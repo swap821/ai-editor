@@ -504,14 +504,38 @@ def run_once(
     return report
 
 
+def _ps(text: object) -> str:
+    """*text* as a PowerShell single-quoted string."""
+    return "'" + str(text).replace("'", "''") + "'"
+
+
 def task_command() -> str:
-    """The Task Scheduler command that runs this every 30 minutes, as the operator."""
-    python = Path(sys.executable).resolve()
+    """The command that registers this every 30 minutes as the operator, for
+    PowerShell, his shell.
+
+    2026-11-28: the schtasks form printed here before quoted its paths with
+    backslash-quotes that PowerShell reads itself; the doorbell he "installed"
+    never existed. PowerShell's own task cmdlets take the program and its
+    arguments as separate values, so nothing is re-quoted. The repository's
+    pythonw.exe runs it with no console window flashing up every half hour."""
+    python = REPO_ROOT / ".venv" / "Scripts" / "pythonw.exe"
+    if not python.is_file():
+        python = Path(sys.executable).resolve().with_name("pythonw.exe")
+    if not python.is_file():
+        python = Path(sys.executable).resolve()
     script = Path(__file__).resolve()
-    action = f'\\"{python}\\" \\"{script}\\" --once'
+    argument = '"' + str(script) + '" --once'
+    action = (
+        f"New-ScheduledTaskAction -Execute {_ps(python)} "
+        f"-Argument {_ps(argument)} -WorkingDirectory {_ps(REPO_ROOT)}"
+    )
+    trigger = (
+        "New-ScheduledTaskTrigger -Once -At (Get-Date) "
+        "-RepetitionInterval (New-TimeSpan -Minutes 30)"
+    )
     return (
-        f'schtasks /Create /TN "GAGOS health watch" /SC MINUTE /MO 30 '
-        f'/TR "{action}" /RL LIMITED /F'
+        "Register-ScheduledTask -TaskName 'GAGOS health watch' "
+        f"-Action ({action}) -Trigger ({trigger}) -Force"
     )
 
 
@@ -524,7 +548,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument(
         "--print-task",
         action="store_true",
-        help="print the scheduled-task command (creating it is the operator's act)",
+        help="print the scheduled-task command for PowerShell (creating it is the operator's act)",
     )
     args = parser.parse_args(argv)
     if args.print_task:

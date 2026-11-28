@@ -233,8 +233,27 @@ def test_the_toast_escapes_markup_and_quotes(monkeypatch) -> None:
 
 def test_the_scheduled_task_is_printed_not_created() -> None:
     command = hw.task_command()
-    assert command.startswith("schtasks /Create") and "--once" in command
-    assert "/SC MINUTE /MO 30" in command
+    assert command.startswith("Register-ScheduledTask -TaskName 'GAGOS health watch'")
+    assert "--once" in command and "New-TimeSpan -Minutes 30" in command
+
+
+def test_the_printed_task_needs_no_requoting_in_powershell(
+    monkeypatch, tmp_path
+) -> None:
+    """2026-11-28: the old schtasks form failed in his PowerShell and no
+    doorbell was installed. The cmdlets take program and arguments apart; a
+    quote in a path is doubled for PowerShell's single-quoted strings."""
+    root = tmp_path / "it's here"
+    scripts = root / ".venv" / "Scripts"
+    scripts.mkdir(parents=True)
+    (scripts / "pythonw.exe").write_bytes(b"")
+    monkeypatch.setattr(hw, "REPO_ROOT", root)
+    command = hw.task_command()
+    assert (
+        f"-Execute '{str(scripts / 'pythonw.exe').replace(chr(39), chr(39) * 2)}'"
+        in command
+    )
+    assert "it''s here" in command and "it's here" not in command
 
 
 def test_main_without_a_mode_does_nothing() -> None:
