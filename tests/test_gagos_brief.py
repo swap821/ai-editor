@@ -323,3 +323,75 @@ def test_since_is_a_time_and_never_reaches_too_far_back(brief_env) -> None:
     ).json()["brief"]
     since = datetime.fromisoformat(told["since"])
     assert datetime.now(timezone.utc) - since <= timedelta(days=30, minutes=1)
+
+
+# -- a stalled change is said (2026-11-28) ----------------------------------------------
+#
+# 2026-11-24 to 11-28 one change waited four days for its reviewer, the
+# operator's plan at its usage limit, while every hour ran and the brief said
+# nothing.
+
+
+def _stalled(hours: float, *, later: float = 0):
+    """The brief *later* hours on, for one change made *hours* before 18:00."""
+    from datetime import datetime, timedelta, timezone
+
+    from aios.application.observability import brief as b
+
+    base = datetime(2026, 11, 28, 18, 0, tzinfo=timezone.utc)
+    now = base + timedelta(hours=later)
+    made = base - timedelta(hours=hours)
+    facts = b.Facts(
+        since=now - timedelta(hours=24),
+        now=now,
+        mission_envelope={"live": True},
+        unjudged=(
+            {
+                "rel": "frontend/src/workbench/GagosChrome.jsx",
+                "created_at": made.isoformat(),
+            },
+        ),
+        hours=(
+            {
+                "day": "2026-11-28T17",
+                "status": "ran",
+                "reason": "",
+                "updated_at": now.isoformat(),
+            },
+        ),
+    )
+    return b.compose(facts)
+
+
+def test_a_change_unjudged_for_hours_is_said_as_broken() -> None:
+    assert _stalled(80).broke == (
+        "GAGOS's changes have waited more than 6 hours to be judged "
+        "(the oldest, GagosChrome.jsx, since 2026-11-25 10:00 UTC).",
+    )
+
+
+def test_a_fresh_change_is_not_a_stall() -> None:
+    assert _stalled(2).broke == ()
+
+
+def test_the_stall_line_stays_the_same_while_the_stall_lasts() -> None:
+    """The doorbell rings once per line: the line must not change each hour."""
+    assert _stalled(80).broke == _stalled(80, later=3).broke
+
+
+def test_the_ledger_hands_the_brief_its_unjudged_changes(tmp_path) -> None:
+    from datetime import datetime, timezone
+
+    from aios.application.observability import brief as b
+
+    led = DailyLedger(tmp_path / "ledger.db")
+    with led._db() as db:
+        db.execute(
+            "INSERT INTO proposals (proposal_id, day, created_at, rel, rule, warnings, "
+            "base_digest, base_commit, base_text, model, status) "
+            "VALUES ('gd-1', '2026-11-24', '2026-11-24T13:52:19+00:00', 'a/B.jsx', 'gagos/task', '[]', 'd', 'c', 't', 'm', 'proposed')"
+        )
+    found = b.ledger_facts(
+        tmp_path / "ledger.db", datetime(2026, 11, 20, tzinfo=timezone.utc)
+    )
+    assert [u["rel"] for u in found["unjudged"]] == ["a/B.jsx"]

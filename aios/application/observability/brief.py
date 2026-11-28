@@ -27,11 +27,13 @@ import sqlite3
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 #: The hourly job runs every hour; this long without a recorded hour is silence.
 SILENT_AFTER = timedelta(hours=3)
+#: A change of GAGOS's still unjudged this long is a stall, said as broken.
+UNJUDGED_AFTER = timedelta(hours=6)
 #: At most this many lines in a list; the rest are counted, never dropped silently.
 MAX_LINES = 6
 _PR_NUMBER = re.compile(r"/pull/(\d+)$")
@@ -100,6 +102,9 @@ class Facts:
     stop_engaged: bool = False
     #: Its hours: ``day`` (slot), ``status``, ``reason``, ``updated_at``.
     hours: tuple[Mapping[str, Any], ...] = ()
+    #: Its changes not yet judged (``proposed``): ``rel``, ``created_at``,
+    #: oldest first.
+    unjudged: tuple[Mapping[str, Any], ...] = ()
 
 
 def _when(value: Any) -> datetime | None:
@@ -182,6 +187,23 @@ def compose(facts: Facts) -> Brief:
             )
         elif hour.get("reason"):
             broke.append(f"Hour {hour.get('day')} failed: {hour.get('reason')}.")
+    # A change left unjudged for hours is a stall even while every hour runs
+    # (2026-11-24 to 11-28: one change waited 4 days for its reviewer, the
+    # operator's plan at its usage limit, and the brief said nothing).
+    stuck = [
+        (when, u)
+        for u in facts.unjudged
+        if (when := _when(u.get("created_at"))) is not None
+        and facts.now - when > UNJUDGED_AFTER
+    ]
+    if stuck:
+        when, oldest = min(stuck, key=lambda pair: pair[0])
+        broke.append(
+            f"GAGOS's changes have waited more than "
+            f"{int(UNJUDGED_AFTER.total_seconds() // 3600)} hours to be judged "
+            f"(the oldest, {PurePosixPath(str(oldest.get('rel'))).name}, since "
+            f"{when.strftime('%Y-%m-%d %H:%M')} UTC)."
+        )
     last = max(
         (w for h in facts.hours if (w := _when(h.get("updated_at"))) is not None),
         default=None,
@@ -245,6 +267,13 @@ def ledger_facts(ledger_db: Path, since: datetime) -> dict[str, Any]:
                 "ORDER BY updated_at DESC LIMIT 48"
             )
         )
+        unjudged = tuple(
+            dict(r)
+            for r in conn.execute(
+                "SELECT rel, created_at FROM proposals WHERE status = 'proposed' "
+                "ORDER BY created_at LIMIT 20"
+            )
+        )
     finally:
         conn.close()
     return {
@@ -253,6 +282,7 @@ def ledger_facts(ledger_db: Path, since: datetime) -> dict[str, Any]:
         "proposal_statuses": statuses,
         "goals_taken": int(taken),
         "hours": hours,
+        "unjudged": unjudged,
     }
 
 
@@ -335,6 +365,7 @@ __all__ = [
     "Facts",
     "MAX_LINES",
     "SILENT_AFTER",
+    "UNJUDGED_AFTER",
     "organ_owner",
     "organs_waiting_on_operator",
     "compose",

@@ -1983,6 +1983,31 @@ def run_codex(
         )
 
 
+def claude_said(proc: subprocess.CompletedProcess) -> str:
+    """What the Claude Code CLI said when it failed. It reports a usage limit
+    in its JSON's ``result`` on stdout, not on stderr: 2026-11-24 to 11-28
+    the reviewer logged "Claude Code exited 1:" with nothing after it, 69
+    hours running, while the operator's plan was at its limit. Scrubbed whole,
+    then shortened (a cut could split a secret), as the plan client does."""
+    from aios.core.privacy_filter import scrub_exception
+
+    try:
+        data = json.loads(proc.stdout or "")
+    except ValueError:
+        data = {}
+    result = data.get("result") if isinstance(data, dict) else None
+    return scrub_exception(str(result or proc.stderr or ""))[-300:]
+
+
+def _claude_failed(proc: subprocess.CompletedProcess) -> ReviewUnavailable:
+    from aios.core.model_availability import is_usage_limit_error
+
+    said = claude_said(proc)
+    if is_usage_limit_error(said):
+        return ReviewUnavailable(f"Claude Code is at a usage limit: {said}")
+    return ReviewUnavailable(f"Claude Code exited {proc.returncode}: {said}")
+
+
 def run_claude(
     prompt: str, *, model: str | None, timeout_s: float
 ) -> tuple[str, str, str]:
@@ -2011,15 +2036,11 @@ def run_claude(
     # A failed process gives no verdict, whatever it printed (Codex's
     # post-merge review of #566); the proposal keeps waiting for Claude.
     if proc.returncode != 0:
-        raise ReviewUnavailable(
-            f"Claude Code exited {proc.returncode}: {(proc.stderr or '')[-300:]}"
-        )
+        raise _claude_failed(proc)
     try:
         data = json.loads(proc.stdout or "")
     except ValueError as exc:
-        raise ReviewUnavailable(
-            f"Claude Code exited {proc.returncode}: {(proc.stderr or '')[-300:]}"
-        ) from exc
+        raise _claude_failed(proc) from exc
     if data.get("is_error") or data.get("structured_output") is None:
         raise ReviewUnavailable(
             f"Claude Code returned no verdict: {str(data.get('result'))[:300]}"
@@ -2254,6 +2275,10 @@ def cmd_review(args: argparse.Namespace) -> int:
         except (ReviewUnavailable, ValueError) as exc:
             unavailable += 1
             print(f"  {ids}: {args.reviewer} gave no verdict: {exc}")
+            if "at a usage limit" in str(exc):
+                # Every review after it would hit the same limit this hour.
+                print(f"  the other reviews wait: {args.reviewer} is at a usage limit")
+                break
             continue
         # One verdict for the whole task, recorded on every file of it.
         for m in unit:
