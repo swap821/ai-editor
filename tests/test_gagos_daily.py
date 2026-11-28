@@ -2009,3 +2009,37 @@ def test_the_reviewer_is_told_a_file_is_created_or_deleted(
     assert "This change creates the file." in prompt
     assert "This change deletes the file." in prompt
     assert prompt.count("This change") == 2, "the edit needs no such note"
+
+
+# -- the reviewer says what Claude Code said (2026-11-28) -------------------------------
+#
+# 2026-11-24 to 11-28 the reviewer logged "Claude Code exited 1:" with nothing
+# after it, 69 hours running: the CLI reports a usage limit in its JSON's result
+# on stdout, and only stderr was read.
+
+LIMIT = "You've hit your weekly limit · resets 9pm (Asia/Kolkata)"
+
+
+def test_a_failed_review_says_what_claude_code_said(monkeypatch) -> None:
+    monkeypatch.setattr(tool, "_claude_executable", lambda: "claude.exe")
+    said = json.dumps({"is_error": True, "result": "Prompt is too long"})
+    monkeypatch.setattr(tool.subprocess, "run", _fake_run(stdout=said, returncode=1))
+    with pytest.raises(tool.ReviewUnavailable, match="exited 1: Prompt is too long"):
+        tool.run_claude("p", model=None, timeout_s=5)
+
+
+def test_a_usage_limit_is_named_as_one(monkeypatch) -> None:
+    monkeypatch.setattr(tool, "_claude_executable", lambda: "claude.exe")
+    said = json.dumps({"is_error": True, "result": LIMIT})
+    monkeypatch.setattr(tool.subprocess, "run", _fake_run(stdout=said, returncode=1))
+    with pytest.raises(tool.ReviewUnavailable, match="at a usage limit: You've hit"):
+        tool.run_claude("p", model=None, timeout_s=5)
+
+
+def test_stderr_still_speaks_when_stdout_is_empty(monkeypatch) -> None:
+    monkeypatch.setattr(tool, "_claude_executable", lambda: "claude.exe")
+    monkeypatch.setattr(
+        tool.subprocess, "run", _fake_run(stderr="not logged in", returncode=1)
+    )
+    with pytest.raises(tool.ReviewUnavailable, match="exited 1: not logged in"):
+        tool.run_claude("p", model=None, timeout_s=5)
