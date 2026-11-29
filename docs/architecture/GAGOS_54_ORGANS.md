@@ -809,7 +809,7 @@ this region tracks current truth. If you moved an organ's status, run the
 script (then `build_release_manifest.py`) rather than editing here.
 
 - **Counts:** 57 green / 2 yellow / 59 total
-- **Source ledger sha256:** `781701db60ce9e3100eef6641b4f84980faa677470c4bba3d1c802ac7d9351f5`
+- **Source ledger sha256:** `589907cb8a3c6b4296870e0daeb61c09bd5ec0aed781f2890e620753beab8cff`
 
 Status, owner, evidence SHA and residuals below are copied mechanically
 from the ledger. This section asserts only that it faithfully reflects
@@ -823,7 +823,7 @@ re-audits recorded above.
 |---|-------|------------------|--------------|-------|
 | 1 | Security Gateway | `SecurityGatewayAuthority` | `8848c35fd512` | live |
 | 2 | Scope Lock | `ScopeLockAuthority` | `743c6848c1c7` | live |
-| 3 | Secret Scanner | `SecretScannerAuthority` | `8848c35fd512` | live |
+| 3 | Secret Scanner | `SecretScannerAuthority` | `591195a38520` | live |
 | 4 | Tamper-Evident Audit Logger | `AuditLoggerAuthority` | `8848c35fd512` | live |
 | 5 | Prompt Injection Shield | `InjectionShieldAuthority` | `8848c35fd512` | live |
 | 6 | Edge Trust Boundary | `EdgeTrustAuthority` | `7491bb65261a` | live |
