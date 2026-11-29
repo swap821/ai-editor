@@ -143,3 +143,10 @@ def test_the_lab_sync_tool_is_tested_in_ci() -> None:
     tool's own tests (temporary labs) pin that such a file is pulled instead."""
     steps = _ci()["jobs"]["frontend-tests"]["steps"]
     assert any(str(step.get("run", "")).strip() == "npm run test:port" for step in steps)
+
+
+def test_the_palette_canon_is_checked_in_ci() -> None:
+    """2026-11-29: the operator's palette is the one sacred canon of the face,
+    and tools/check_css_canon.py ran only by hand. CI runs it."""
+    steps = _ci()["jobs"]["frontend-tests"]["steps"]
+    assert any("tools/check_css_canon.py" in str(step.get("run", "")) for step in steps)
