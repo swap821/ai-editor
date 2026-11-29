@@ -3374,6 +3374,13 @@ def _colony_admission(mission_id: str):
 #: promotion (organ 16). The daily backend loads the same two from the
 #: operator's keystore (tools/daily_backend.py KEYS); the hour has no others.
 MISSION_KEYS = ("AIOS_VERIFICATION_AUTHORITY_KEY", "AIOS_PROMOTION_AUTHORITY_KEY")
+#: The key what the hour learns is signed with (Plan Phase 3b): a mission's
+#: memory, its trajectory and the skill it drafts, and a skill's activation.
+#: The memory authority reads it once, when the hour first builds it, and a
+#: mission builds it: loaded only at the skills' part, it came too late
+#: (2026-11-29: the first skill activated in the operator's skill envelope was
+#: left inert, and no mission since 2026-11-14 left a signed row).
+LEARNING_KEY = "AIOS_LEARNING_KEY_LIVE"
 
 
 def _keys_missing(names: tuple[str, ...], store=None) -> list[str]:
@@ -3397,7 +3404,11 @@ def _keys_missing(names: tuple[str, ...], store=None) -> list[str]:
 
 
 def mission_keys_missing(store=None) -> list[str]:
-    """The mission keys still missing once loaded (:func:`_keys_missing`)."""
+    """The mission keys still missing once loaded (:func:`_keys_missing`).
+    The learning key is loaded with them, before a mission builds the memory
+    authority, but not required: a mission without it runs, and what it
+    learns is unsigned, as the skills' part says."""
+    _keys_missing((LEARNING_KEY,), store)
     return _keys_missing(MISSION_KEYS, store)
 
 
@@ -3409,7 +3420,7 @@ def mission_keys_missing(store=None) -> list[str]:
 #: AIOS_LEARNING_KEY_LIVE (Plan Phase 4c-2); an unsigned skill is active and
 #: inert. The daily backend loads all three from the same keystore
 #: (tools/daily_backend.py KEYS); without any of them the hour activates none.
-SKILL_KEYS = ("AIOS_LEARNING_KEY_LIVE", *MISSION_KEYS)
+SKILL_KEYS = (LEARNING_KEY, *MISSION_KEYS)
 #: Who originates an activation inside the skill envelope: never the operator
 #: who signed it (INVARIANT III).
 SKILL_ORIGINATOR = "GAGOS (its hour)"
