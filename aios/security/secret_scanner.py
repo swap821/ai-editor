@@ -256,6 +256,17 @@ def _has_aws_context(payload: str, position: int, radius: int = 100) -> bool:
 #: never mistaken for a path.
 _PATH_SEGMENT = re.compile(r"^[A-Za-z0-9_.@-]+$")
 
+#: A camelCase or PascalCase name: letters only, each word after the first one
+#: capital then lowercase. Exempt in Pass 2 only (proposal of 2026-11-14,
+#: docs/security/PROPOSAL_ENTROPY_CAMELCASE_NAMES.md): Pass 1's named formats
+#: and Pass 3's context-gated window still apply, so a name with a secret
+#: keyword inside it (``...Authority``, ``...Token``) is still caught there.
+_CAMEL_CASE_NAME = re.compile(r"[a-z]+(?:[A-Z][a-z]+)+|[A-Z][a-z]+(?:[A-Z][a-z]+)+")
+
+
+def _is_camel_case_name(token: str) -> bool:
+    return _CAMEL_CASE_NAME.fullmatch(token) is not None
+
 
 def _is_filesystem_path(token: str) -> bool:
     """True when *token* is a filesystem path rather than a credential.
@@ -429,6 +440,8 @@ class SecretScannerAuthority:
             # has no context gate -- unlike Pass 3, which requires
             # _has_secret_context before redacting.
             if _is_filesystem_path(token):
+                return token
+            if _is_camel_case_name(token):
                 return token
             if (
                 len(token) >= _credential_like_min_len(token)
