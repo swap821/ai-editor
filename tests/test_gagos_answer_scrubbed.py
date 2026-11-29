@@ -70,3 +70,17 @@ def test_every_writer_is_told_and_the_telling_passes_the_scanners(system) -> Non
 
     assert dw.SCANNER_NAMES_NOTE in system
     assert tool.would_be_altered("x", system) is None
+
+
+def test_the_refusal_says_where_the_scanner_took_its_secret() -> None:
+    """2026-11-29: the spoken brief was refused as scrubbed six times and no
+    record said what a writer had written there. The refusal now quotes the
+    answer around each new mark, the hidden part still hidden."""
+    with pytest.raises(dw.ProposalRefused) as exc:
+        dw.parse_proposal(_scrubbed_answer(), original=BASE)
+    said = str(exc.value)
+    assert said.startswith("the answer was scrubbed on its way back from the writer (")
+    where = said.split("where: ", 1)[1]
+    assert "const <REDACTED:ASSIGNED_SECRET:" in where
+    assert "token = getTabStoreSnapshot" not in where, "what was hidden stays hidden"
+    assert len(where) <= dw.SCRUB_PLACES * (2 * dw.SCRUB_CONTEXT + 60)
