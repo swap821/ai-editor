@@ -122,6 +122,31 @@ function readManifest(manifestPath) {
   return manifest;
 }
 
+// THE LAB'S LAST SYNC (2026-11-29). GAGOS delivers changes to product files
+// directly and updates the manifest, so a lab file can be BEHIND the product
+// as well as ahead of it. Without a record of the last sync the two look the
+// same, and a port pushed the stale lab copy over GAGOS's change. The lab now
+// records each file's digest at the moment lab and product last agreed: a lab
+// file still at that digest is behind (pulled, never pushed); a product entry
+// still at it means the lab is ahead (pushed); both moved is a conflict.
+const LAB_STATE = ['GAG demo', 'gag-orchestrator', '.port-state.json'];
+
+function readLabState(root) {
+  const state = inspectUnderRoot(root, LAB_STATE, 'Lab sync state', 'file');
+  if (!state.exists) return {};
+  try {
+    const parsed = JSON.parse(readFileSync(state.path, 'utf8'));
+    return parsed && typeof parsed.files === 'object' && parsed.files ? parsed.files : {};
+  } catch (error) {
+    throw new Error('Invalid lab sync state: ' + error.message);
+  }
+}
+
+function writeLabState(root, files) {
+  const parent = ensureDirectoriesUnderRoot(root, LAB_STATE.slice(0, -1), 'Lab sync state');
+  writeFileSync(join(parent, LAB_STATE.at(-1)), JSON.stringify({ version: 1, files }, null, 2) + '\n');
+}
+
 function restoreAcceptedSource(root) {
   const manifestFile = inspectUnderRoot(root, ['frontend', 'superbrain-source.json'], 'Manifest', 'file');
   if (!manifestFile.exists) throw new Error('Source manifest missing; accepted product source cannot be restored.');
@@ -140,18 +165,28 @@ function restoreAcceptedSource(root) {
   }
 
   const destinationRoot = ['GAG demo', 'gag-orchestrator', 'src'];
+  const lastSync = readLabState(root);
   const restored = [];
   const unchanged = [];
+  const updated = [];
   for (const path of paths) {
     const destination = inspectUnderRoot(root, [...destinationRoot, ...path.split('/')], 'Lab destination', 'file');
     if (!destination.exists) {
       restored.push(path);
       continue;
     }
-    if (!readFileSync(destination.path).equals(productBytes.get(path))) {
-      throw new Error('Lab source conflict: ' + path + '; existing bytes differ. No files were restored.');
+    const existing = readFileSync(destination.path);
+    if (existing.equals(productBytes.get(path))) {
+      unchanged.push(path);
+      continue;
     }
-    unchanged.push(path);
+    // Behind, not edited: the lab file is exactly what it was at the last
+    // sync and only the product moved on (a GAGOS delivery). Safe to update.
+    if (lastSync[path] !== undefined && digestFor(existing, manifest.version) === lastSync[path]) {
+      updated.push({ path, destination: destination.path });
+      continue;
+    }
+    throw new Error('Lab source conflict: ' + path + '; existing bytes differ. No files were restored.');
   }
 
   for (const path of restored) {
@@ -165,7 +200,11 @@ function restoreAcceptedSource(root) {
       throw error;
     }
   }
-  return { mode: 'restore', files: paths.length, restored, unchanged, changed: [] };
+  for (const { path, destination } of updated) writeFileSync(destination, productBytes.get(path));
+  writeLabState(root, { ...manifest.files });
+  return {
+    mode: 'restore', files: paths.length, restored, unchanged, updated: updated.map((u) => u.path), changed: [],
+  };
 }
 
 function list(root, current = root) {
@@ -193,20 +232,53 @@ export function syncSuperbrain(root, mode) {
       writeFileSync(join(lab, path), readFileSync(join(product, path)));
     }
     writeFileSync(manifestPath, JSON.stringify({ version: 2, baseline: 'accepted product; source SHA-256 normalizes CRLF to LF', files }, null, 2) + '\n');
+    writeLabState(root, files);
     return { mode, files: Object.keys(files).length, changed: [] };
   }
   const manifest = readManifest(manifestPath);
   const digestForManifest = (bytes) => digestFor(bytes, manifest.version);
+  const lastSync = readLabState(root);
+  const synced = Object.keys(lastSync).length > 0;
+  const productBytes = new Map();
+  const addedInProduct = [];
   for (const [path, digest] of Object.entries(manifest.files)) {
     const source = inspectUnderRoot(root, ['frontend', 'src', 'superbrain', ...path.split('/')], 'Product source', 'file');
-    if (!source.exists || digestForManifest(readFileSync(source.path)) !== digest) {
+    const bytes = source.exists ? readFileSync(source.path) : null;
+    if (!bytes || digestForManifest(bytes) !== digest) {
       throw new Error('Product drift: ' + path + '. Reconcile the outside edit in the lab before porting.');
     }
+    productBytes.set(path, bytes);
     const destination = inspectUnderRoot(root, ['GAG demo', 'gag-orchestrator', 'src', ...path.split('/')], 'Lab source', 'file');
-    if (!destination.exists) throw new Error('Lab source missing: ' + path + '; deletion requires explicit migration.');
+    if (!destination.exists) {
+      // A product file the lab never had since its last sync (GAGOS added it): pulled into the lab.
+      if (synced && lastSync[path] === undefined) {
+        addedInProduct.push(path);
+        continue;
+      }
+      throw new Error('Lab source missing: ' + path + '; deletion requires explicit migration.');
+    }
   }
-  const paths = list(lab);
-  const contents = new Map(paths.map((path) => [path, readFileSync(join(lab, path))]));
+  const paths = [...new Set([...list(lab), ...addedInProduct])].sort();
+  const contents = new Map(list(lab).map((path) => [path, readFileSync(join(lab, path))]));
+  // Each managed file against the last sync: behind (pulled), ahead (pushed), or both moved (refused).
+  const behind = [...addedInProduct];
+  for (const [path, accepted] of Object.entries(manifest.files)) {
+    const labBytes = contents.get(path);
+    if (labBytes === undefined) continue;
+    const labDigest = digestForManifest(labBytes);
+    if (labDigest === accepted) continue;
+    if (lastSync[path] === undefined) {
+      throw new Error('No record of the last sync for ' + path + '; run port:restore before porting.');
+    }
+    if (labDigest === lastSync[path]) {
+      behind.push(path);
+      continue;
+    }
+    if (accepted !== lastSync[path]) {
+      throw new Error('Lab and product both changed: ' + path + '; reconcile it in the lab before porting.');
+    }
+  }
+  for (const path of behind) contents.set(path, productBytes.get(path));
   const resolves = (target) => ['', ...extensions, ...extensions.map((ext) => '/index' + ext)].some((suffix) => {
     const candidate = resolve(target + suffix);
     if (inside(product, candidate)) {
@@ -230,6 +302,10 @@ export function syncSuperbrain(root, mode) {
     return digestForManifest(contents.get(path)) !== manifest.files[path];
   });
   if (mode === 'port') {
+    for (const path of behind) {
+      mkdirSync(dirname(join(lab, path)), { recursive: true });
+      writeFileSync(join(lab, path), contents.get(path));
+    }
     for (const path of changed) {
       mkdirSync(dirname(join(product, path)), { recursive: true });
       writeFileSync(join(product, path), contents.get(path));
@@ -238,8 +314,9 @@ export function syncSuperbrain(root, mode) {
     manifest.baseline = 'accepted product; source SHA-256 normalizes CRLF to LF';
     manifest.files = Object.fromEntries(paths.map((path) => [path, hash(contents.get(path))]));
     writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+    writeLabState(root, { ...manifest.files });
   }
-  return { mode, files: paths.length, changed };
+  return { mode, files: paths.length, changed, behind };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -525,6 +525,12 @@ jobs:
         # undefined"). Nothing ran what was built; this reads it.
         run: node tools/check-chunk-cycles.mjs
 
+      - name: Lab sync tool's own tests
+        # 2026-11-29: the lab is gitignored, so CI cannot check it; it can check
+        # the tool. A port used to push a stale lab file over a change GAGOS had
+        # delivered to the product; these tests pin that it is pulled instead.
+        run: npm run test:port
+
   frontend:
     needs: frontend-tests
     runs-on: ubuntu-latest
