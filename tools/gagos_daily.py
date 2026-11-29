@@ -3238,9 +3238,10 @@ SLOT_SPENT = ("awaiting_approval", "blocked", "failed")
 #: What became of a mission GAGOS ran (move A3): its worker's change was
 #: promoted, the run failed, or the envelope no longer approved it.
 RUN_STATES = ("completed", "run_failed", "run_refused")
-#: A run whose sandbox could not run (2026-11-15): the change was never judged,
-#: so the goal goes back to open, once, for a later slot. Its slot stays spent:
-#: a consumed envelope slot is never granted again.
+#: A run that judged nothing: its sandbox could not run (2026-11-15) or a model
+#: it needed could not be reached (2026-11-24). The goal goes back to open,
+#: once, for a later slot. Its slot stays spent: a consumed envelope slot is
+#: never granted again.
 RETURNED = "run_unavailable"
 
 
@@ -3265,6 +3266,7 @@ def missions_hour(
     asked, and the hour says why. Nothing here approves or runs a mission."""
     if not goals_through_clerk():
         return
+    give_back_stranded(led)
     from aios.operations import council_origination
 
     if envelope is None:
@@ -4012,6 +4014,45 @@ def model_unreachable(outcome: Mapping[str, Any]) -> bool:
     return f"{LLMError.__name__}:" in str(outcome.get("reason") or "")
 
 
+def give_back_stranded(led: DailyLedger) -> list[str]:
+    """Each goal still open whose last run failed because a model it needed
+    could not be reached, and never given back, is given back now, once
+    (2026-11-29). A run's give-back is decided when the run ends, and the rule
+    for an unreachable model came in on the afternoon of 2026-11-24. A run
+    that ended that morning, when the operator's plan ran out of sessions,
+    kept its goal with the council for good: gt-8639d9d8ce, GAGOS's own,
+    briefed, open and never run again. A goal a writer took is left as it is:
+    its work was refused, or a newer goal replaced it."""
+    open_now = {t["task_id"] for t in led.tasks(status="open")}
+    returned = led.returned_goals()
+    stranded = [
+        (tid, o)
+        for tid, o in led.originations().items()
+        if o.get("state") == "run_failed"
+        and tid in open_now
+        and tid not in returned
+        and model_unreachable(o)
+    ]
+    for tid, o in stranded:
+        led.record_origination(
+            tid,
+            {
+                "state": RETURNED,
+                "reason": o.get("reason"),
+                "mission_id": o.get("mission_id"),
+                "envelope_id": o.get("envelope_id"),
+                "slot": o.get("slot"),
+            },
+        )
+        print(
+            f"  {tid} is open again for a later slot of the envelope: its mission "
+            f"{o.get('mission_id')} failed when a model it needed could not be "
+            "reached, before such a goal was given back (a goal is given back "
+            "once; the slot stays spent)"
+        )
+    return [tid for tid, _ in stranded]
+
+
 def runs_hour(
     led: DailyLedger, root: Path, *, region: str, envelope=None, run=None
 ) -> None:
@@ -4670,7 +4711,7 @@ MISSION_STATES = {
     "blocked": "blocked by the council",
     "run_failed": "failed in its run",
     "run_refused": "refused at its run by the envelope",
-    RETURNED: "given back, its sandbox could not run",
+    RETURNED: "given back, never judged",
     "awaiting_approval": "not yet run",
 }
 

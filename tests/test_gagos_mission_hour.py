@@ -477,7 +477,7 @@ def test_the_report_does_not_count_an_unjudged_run_as_decided(led, tmp_path) -> 
     _originated(led)
     tool.runs_hour(led, tmp_path, region="r", run=_run_whose_sandbox(UNJUDGED))
     in_all = next(line for line in tool.mission_section(led) if "in all:" in line)
-    assert "given back, its sandbox could not run 1" in in_all
+    assert "given back, never judged 1" in in_all
     assert "decided" not in in_all
 
 
@@ -549,3 +549,58 @@ def test_a_run_that_failed_for_another_reason_is_not_given_back(led, tmp_path) -
         run=_run_failing("the council's critique rejected it"),
     )
     assert led.originations()[tid]["state"] == "run_failed"
+
+
+# -- a goal stranded before the give-back existed (2026-11-29) ----------------------
+#
+# gt-8639d9d8ce, GAGOS's own lint goal, failed at 10:55Z on 2026-11-24 when the
+# operator's plan ran out of sessions; the give-back for that came in the same
+# afternoon. Its goal stayed open, briefed and never run again.
+
+
+def test_a_goal_stranded_before_the_give_back_is_given_back_once(
+    led, tmp_path, capsys
+) -> None:
+    tid = _originated(led, state="run_failed")
+    with led._db() as db:
+        db.execute(
+            "UPDATE goal_missions SET reason = ? WHERE task_id = ?",
+            (OUT_OF_SESSIONS, tid),
+        )
+    sent = []
+
+    def originate(task, seen):
+        sent.append(task["task_id"])
+        return {"state": "awaiting_approval", "mission_id": "mission-second00000"}
+
+    tool.missions_hour(led, tmp_path, envelope=_Live(), originate=originate)
+    assert sent == [tid]
+    assert tid in led.returned_goals()
+    assert "open again for a later slot" in capsys.readouterr().out
+
+    tool.runs_hour(led, tmp_path, region="r", run=_run_failing(OUT_OF_SESSIONS))
+    assert led.originations()[tid]["state"] == "run_failed"
+    assert "given back once already" in capsys.readouterr().out
+    assert tool.give_back_stranded(led) == []
+
+
+def test_a_stranded_goal_a_writer_took_is_left_as_it_is(led, tmp_path) -> None:
+    tid = _originated(led, state="run_failed")
+    with led._db() as db:
+        db.execute(
+            "UPDATE goal_missions SET reason = ? WHERE task_id = ?",
+            (OUT_OF_SESSIONS, tid),
+        )
+    led.take_task(tid, "gd-0123456789")
+    assert tool.give_back_stranded(led) == []
+    assert led.originations()[tid]["state"] == "run_failed"
+
+
+def test_a_goal_that_failed_for_another_reason_is_not_stranded(led) -> None:
+    tid = _originated(led, state="run_failed")
+    with led._db() as db:
+        db.execute(
+            "UPDATE goal_missions SET reason = ? WHERE task_id = ?",
+            ("the council's critique rejected it", tid),
+        )
+    assert tool.give_back_stranded(led) == []
