@@ -408,7 +408,7 @@ describe('GagosChrome voice UX', () => {
 
   it('speaker button shows interrupt label while speaking', async () => {
     vi.stubGlobal('speechSynthesis', {
-      speak: vi.fn((u: any) => { if (u.onstart) u.onstart(); }),
+      speak: vi.fn((u: { onstart?: (() => void) | null }) => { if (u.onstart) u.onstart(); }),
       cancel: vi.fn(),
       getVoices: vi.fn(() => []),
       pause: vi.fn(),
