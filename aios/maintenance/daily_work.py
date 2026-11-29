@@ -545,8 +545,23 @@ def refuse_scrubbed(new_text: str, shown: str) -> None:
         raise ProposalRefused(
             "the answer was scrubbed on its way back from the writer "
             f"({', '.join(kinds)}): a scanner took part of the code for a secret, "
-            "so it is not what the writer wrote"
+            "so it is not what the writer wrote; where: "
+            + "; ".join(_around(new_text, m) for m in new[:SCRUB_PLACES])
         )
+
+
+#: How many scrubbed places a refusal quotes, and how much of each side.
+SCRUB_PLACES, SCRUB_CONTEXT = 2, 60
+
+
+def _around(text: str, mark: re.Match[str]) -> str:
+    """The answer around a scrubber's mark, the hidden part still hidden: what
+    the scanner took for a secret, said where it sits (2026-11-29: the spoken
+    brief was refused as scrubbed six times, and no record said what a writer
+    had written there, so nothing could be changed in its goal)."""
+    start = max(0, mark.start() - SCRUB_CONTEXT)
+    end = min(len(text), mark.end() + SCRUB_CONTEXT)
+    return "`" + " / ".join(text[start:end].split("\n")).strip() + "`"
 
 
 #: The envelope's words when every mission slot is used
