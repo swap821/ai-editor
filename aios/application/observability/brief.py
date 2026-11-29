@@ -293,17 +293,19 @@ OWNER_GAGOS, OWNER_OPERATOR, OWNER_OUTSIDE = "gagos", "operator", "outside"
 
 
 def organ_owner(blocker: str) -> str:
-    """``operator`` for an attestation (or a stale one), ``outside`` for
-    another machine or a human red-team, else ``gagos``."""
+    """``outside`` for another machine or a human red-team, ``operator`` for an
+    attestation (or a stale one), else ``gagos``. Outside is asked first: a
+    blocker that says no signature can discharge it names attestation only to
+    say so (2026-11-29, organ 55's outside-machine blocker was read as his)."""
     lowered = str(blocker or "").lower()
-    if "attestation" in lowered:
-        return OWNER_OPERATOR
     if (
         "outside-machine" in lowered
         or "machine other than" in lowered
         or "human red-team" in lowered
     ):
         return OWNER_OUTSIDE
+    if "attestation" in lowered:
+        return OWNER_OPERATOR
     return OWNER_GAGOS
 
 

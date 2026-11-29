@@ -207,6 +207,26 @@ def test_the_brief_and_the_self_model_name_the_same_organs() -> None:
     assert in_brief == in_model == {44, 55}
 
 
+def test_a_blocker_no_signature_can_discharge_is_not_his() -> None:
+    """2026-11-29: organ 55's one blocker says an operator signature cannot
+    discharge it, and names attestation to say so; the brief told him it
+    waited on him."""
+    from aios.operations import self_model
+
+    reel = {
+        "organ_id": 55,
+        "name": "Reel",
+        "status": "yellow",
+        "known_blockers": [
+            "Outside-machine — NOT dischargeable by an operator signature. An "
+            "attestation is a human saying 'I observed this'; it cannot make a "
+            "second machine exist."
+        ],
+    }
+    assert organs_waiting_on_operator([reel]) == ()
+    assert [g.owner for g in self_model.organ_gaps([reel])] == [self_model.OUTSIDE]
+
+
 def test_the_ledger_is_read_read_only(tmp_path) -> None:
     led = DailyLedger(tmp_path / "ledger.db")
     led.record_delivery(
