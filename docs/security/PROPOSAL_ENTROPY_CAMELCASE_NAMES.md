@@ -4,6 +4,75 @@
 - Written 2026-11-14 by the coding agent, at the operator's word ("Plz honestly fix it also").
 - `aios/security/secret_scanner.py` is frozen core (AGENTS.md §VIII). Applying any change to it is RED, and the agent cannot apply this; only the operator can.
 - Nothing here takes effect by itself. Every number below was measured on `5c530fa2` without writing the frozen file. The rule was evaluated beside the scanner, or patched in memory for one process.
+- **Updated 2026-11-28**, at the operator's choice ("Write a scanner fix for you to apply"): new evidence, one correction, a ready test and exact apply steps. See the next section. The 11-14 text below is kept as written.
+
+## Update, 2026-11-28: the same names now block writers' answers
+
+**It reaches past masking.** A writer's answer also passes the secret policy on its way back, and GAGOS rightly refuses an answer that comes back altered (`refuse_scrubbed`, "the answer was scrubbed on its way back from the writer (HIGH_ENTROPY)").
+- The spoken brief, a three-file face change the operator chose on 2026-11-24, was refused this way twice: on 2026-11-28 at 18:56Z (gd-861c141125) and at 21:54Z, when one leg of the council's mission (gd-95cde539bd) was refused and the mission failed with it.
+- `GagosChrome.jsx` itself carries a flagged name: `ExpertCouncilDashboard` (lines 91 and 978). Any answer that quotes those lines, or that coins a long camelCase name of its own (a test name such as `waitingOnlyBriefShowsNoEmptyHeading` is flagged), is scrubbed.
+- No retry fixes this from outside the frozen core: GAGOS cannot see what the scanner removed.
+
+**Measured on master `89b2eada`, rule patched in memory for one process, frozen file not written:**
+
+| | Today | With the rule |
+|---|---|---|
+| `GagosChrome.jsx`, whole file | HIGH_ENTROPY | clean |
+| `ExpertCouncilDashboard` | HIGH_ENTROPY | clean |
+| `waitingOnlyBriefShowsNoEmptyHeading` | HIGH_ENTROPY | clean |
+| `deriveTurnMetabolismSnapshot` | HIGH_ENTROPY | clean |
+| `frontend/src`, 643 files: camelCase names of 20+ characters | 765 names, 33 flagged | **30 freed**, 3 still flagged |
+| `AKIAIOSFODNN7EXAMPLE` | AWS_ACCESS_KEY | AWS_ACCESS_KEY |
+| a `ghp_` token | GITHUB_TOKEN | GITHUB_TOKEN |
+| `password = CorrectHorseBatteryStapleMountain` | ASSIGNED_SECRET | ASSIGNED_SECRET |
+| random keys `xK9mQ2vR7pL4wN8sT3yB6hJ1dF5gZ0cA`, `qWeRtYuIoPaSdFgHjKlZxCvBnM` | HIGH_ENTROPY | HIGH_ENTROPY |
+
+**Correction to the 11-14 text.** It lists `EmergencyStopHardWiringAuthority` among the names this rule frees. It does not.
+- Pass 3, the sliding window, looks for a secret keyword near a candidate, and that check reads the name itself: "auth" is inside "Authority".
+- So a camelCase name containing `auth`, `key`, `token`, `access`, `api`, `connect`, `private`, `secret`, `credential`, `password` or `bearer` stays redacted. The 3 still flagged above are `ApprovalDecisionSurfaceAuthority`, `ProvenanceExplanationSurfaceAuthority` and `installKeyboardViewportTracking`.
+- The rule is unchanged. Its honest claim is: it frees camelCase names that have no secret keyword inside them.
+
+**A test to add in the same diff as the rule** (`tests/test_secret_scanner_camel_case.py`). It cannot be merged before the rule, because it would fail on today's scanner:
+
+```python
+"""Pass 2 leaves camelCase names alone; every secret shape is still caught (§VIII, 2026-11)."""
+
+import pytest
+
+from aios.security.secret_scanner import scan_and_redact
+
+
+@pytest.mark.parametrize("name", [
+    "ExpertCouncilDashboard",
+    "deriveTurnMetabolismSnapshot",
+    "waitingOnlyBriefShowsNoEmptyHeading",
+    "LivingWorkspaceShell",
+])
+def test_a_camel_case_name_is_not_a_secret(name: str) -> None:
+    assert scan_and_redact(f"const x = {name};").findings == ()
+
+
+@pytest.mark.parametrize("text, label", [
+    ("AKIAIOSFODNN7EXAMPLE", "AWS_ACCESS_KEY"),
+    ("ghp_" + "aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5", "GITHUB_TOKEN"),
+    ("password = CorrectHorseBatteryStapleMountain", "ASSIGNED_SECRET"),
+    ("xK9mQ2vR7pL4wN8sT3yB6hJ1dF5gZ0cA", "HIGH_ENTROPY"),
+    ("qWeRtYuIoPaSdFgHjKlZxCvBnM", "HIGH_ENTROPY"),
+])
+def test_every_secret_shape_is_still_caught(text: str, label: str) -> None:
+    assert label in scan_and_redact(text).findings
+
+
+def test_a_name_with_a_secret_keyword_inside_is_still_caught() -> None:
+    """Pass 3 reads the name itself ("auth" in Authority); the rule does not change that."""
+    assert scan_and_redact("x = EmergencyStopHardWiringAuthority;").findings
+```
+
+**Applying, step by step (the operator's acts):**
+1. In one branch, apply the diff under "Propose" to `aios/security/secret_scanner.py` and add the test above.
+2. Add a §VIII record in `release/section-viii/`, in your own words, naming `aios/security/secret_scanner.py`. `scripts/check_frozen_core.py` refuses the diff without one.
+3. Organ 3 (Secret Scanner) is in the frozen spine, so its evidence goes stale. Re-sign it at your terminal with `python scripts/phase4_attach_ledger.py --operator-spine --organs 3`; the tool refuses to run without a human at a terminal. Then rebuild the organ doc and the release manifest.
+4. After the merge, GAGOS's next hour masks and scrubs with the new rule. No GAGOS code changes. The spoken brief can then be re-queued.
 
 ## Observe
 
@@ -18,7 +87,7 @@
 - **46** of them are camelCase or PascalCase names, occurring 552 times. Examples:
   - `LivingWorkspaceShell`
   - `derivePhysicalSnapshot`
-  - `EmergencyStopHardWiringAuthority`
+  - `EmergencyStopHardWiringAuthority` (Pass 2 does redact it; but see the 2026-11-28 correction: Pass 3 still catches it, so the rule does not free it)
   - `subscribePendingApproval`
 - The other 97 are mostly path fragments, kebab-case ids and SCREAMING_SNAKE constants. This proposal leaves them as they are.
 
