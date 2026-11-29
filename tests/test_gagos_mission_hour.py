@@ -10,6 +10,7 @@ is withdrawn.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -270,18 +271,43 @@ class _Store:
         return self.values.get(name)
 
 
-def test_a_run_loads_only_its_two_keys_from_the_keystore(monkeypatch) -> None:
+def test_a_run_loads_only_its_keys_from_the_keystore(monkeypatch) -> None:
     # Set empty through monkeypatch, so what the load puts in the environment
     # is taken out again after the test.
-    for name in tool.MISSION_KEYS:
+    for name in tool.SKILL_KEYS:
         monkeypatch.setenv(name, "")
     store = _Store(
         AIOS_VERIFICATION_AUTHORITY_KEY="v" * 40,
         AIOS_PROMOTION_AUTHORITY_KEY="p" * 40,
+        AIOS_LEARNING_KEY_LIVE="l" * 64,
         AWS_BEARER_TOKEN_BEDROCK="never asked",
     )
     assert tool.mission_keys_missing(store) == []
-    assert sorted(store.asked) == sorted(tool.MISSION_KEYS)
+    assert sorted(store.asked) == sorted(tool.SKILL_KEYS)
+
+
+def test_what_a_mission_learns_is_signed_its_key_loaded_before(monkeypatch) -> None:
+    """2026-11-29: the memory authority reads the learning key once, when the
+    hour first builds it, and a mission builds it. The key came only at the
+    skills' part, after: GAGOS's first skill activated in the operator's
+    envelope was left inert, and no mission since 2026-11-14 left a signed
+    row. The key now comes with the mission's, and is not required by them."""
+    for name in tool.SKILL_KEYS:
+        monkeypatch.setenv(name, "")
+    store = _Store(
+        AIOS_VERIFICATION_AUTHORITY_KEY="v" * 40,
+        AIOS_PROMOTION_AUTHORITY_KEY="p" * 40,
+        AIOS_LEARNING_KEY_LIVE="l" * 64,
+    )
+    tool.mission_keys_missing(store)
+    assert os.environ[tool.LEARNING_KEY] == "l" * 64
+
+    monkeypatch.setenv(tool.LEARNING_KEY, "")
+    without = _Store(
+        AIOS_VERIFICATION_AUTHORITY_KEY="v" * 40,
+        AIOS_PROMOTION_AUTHORITY_KEY="p" * 40,
+    )
+    assert tool.mission_keys_missing(without) == [], "a mission runs without it"
 
 
 def test_without_its_keys_no_mission_runs_and_the_hour_says_which(
@@ -604,3 +630,12 @@ def test_a_goal_that_failed_for_another_reason_is_not_stranded(led) -> None:
             ("the council's critique rejected it", tid),
         )
     assert tool.give_back_stranded(led) == []
+
+
+def test_the_hour_signs_with_the_keys_the_backend_loads() -> None:
+    """One keystore, two processes: what the hour signs with is what the daily
+    backend signs with, so a row learned in the hour verifies as one learned
+    at the counter."""
+    from tools import daily_backend
+
+    assert set(tool.SKILL_KEYS) <= set(daily_backend.KEYS)

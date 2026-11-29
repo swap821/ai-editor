@@ -958,6 +958,21 @@
         "tests/test_gagos_self_model.py::test_the_hour_reads_the_audit_the_operator_runs"
       ],
       "note": "2026-11-24: drift becomes one of GAGOS's own gaps. The hour loads the audit module from its own tree rather than deriving it again; the guard compares the hour's summary with the audit's own result. Its first draft could never load the module (a dataclass needs its module registered), and the guard caught it."
+    },
+    {
+      "id": "hour-signing-keys",
+      "fact": "The keys GAGOS's hour signs with (its missions' verification and promotion, and what it learns), and the keys the daily backend loads from the same keystore.",
+      "state": "agreed",
+      "source": null,
+      "places": [
+        "tools/gagos_daily.py::SKILL_KEYS",
+        "tools/daily_backend.py::KEYS"
+      ],
+      "guards": [
+        "tests/test_gagos_mission_hour.py::test_the_hour_signs_with_the_keys_the_backend_loads",
+        "tests/test_gagos_mission_hour.py::test_what_a_mission_learns_is_signed_its_key_loaded_before"
+      ],
+      "note": "2026-11-29: the hour loaded the learning key only at its skills' part, after a mission had built the memory authority without it; the first skill activated in the operator's skill envelope was left inert. The hour's keys are a subset of the backend's (the backend also loads the executor's, the checkpoint's and the audit chain's)."
     }
   ]
 }
