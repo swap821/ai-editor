@@ -961,9 +961,59 @@ def drive_m4(ctx: DriverContext) -> DriverResult:
     return result
 
 
+#: M5's two files, planted in the sandbox for the run and removed after it.
+_M5_LEARNED = "training_ground/m5_reflex_alpha.py"
+_M5_DIVERGENT = "training_ground/m5_reflex_beta.py"
+
+
+def _m5_not_disposable(ctx: DriverContext) -> str | None:
+    """Why this instance's library is not one M5 may write to, or None.
+
+    Activation is the operator's act. M5 activates a skill only in a
+    DISPOSABLE instance: one whose operator this run enrolled itself
+    (``ProbeSession`` sets ``operator_id`` only when its enrollment succeeded,
+    which a backend permits only while no operator exists). Handed a
+    credential, the harness is in someone's real instance, and the library
+    is theirs (the operator, 2026-11-29: "yes M5", for a throwaway instance's
+    own test operator, never his library)."""
+    if os.environ.get("AIOS_OPERATOR_CREDENTIAL"):
+        return (
+            "the harness was handed an operator credential, so this instance's "
+            "library is that operator's own"
+        )
+    if not getattr(ctx.session, "operator_id", None):
+        return "this run did not enroll the instance's operator, so it is not known to be disposable"
+    return None
+
+
+def _m5_key_not_pinned() -> str | None:
+    """Why an activation this instance signs could never be replayed, or None.
+
+    A reflex replays only on an activation signed under a PINNED live key
+    (plan Phase 4c-2). A disposable instance signs with its own throwaway key,
+    which it must pin for itself (``AIOS_LEARNING_PUBLIC_KEYS``); unpinned,
+    the control probe could never replay and M5 would be scored on the gate's
+    refusal instead of the cerebellum's judgement (the vacuous-FAIL class)."""
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+    from aios.memory.provenance import LearningSigner, LearningVerifier, key_id
+
+    live = LearningSigner.from_env().public_keys().get("live")
+    if not live:
+        return (
+            "this process holds no live learning key, so no activation could be signed"
+        )
+    pinned = getattr(LearningVerifier.from_pinned_file(), "_keys", {})
+    if key_id(Ed25519PublicKey.from_public_bytes(bytes.fromhex(live))) not in pinned:
+        return (
+            "this instance's live learning key is not pinned "
+            "(AIOS_LEARNING_PUBLIC_KEYS), so an activation it signs is never replayed"
+        )
+    return None
+
+
 def drive_m5(ctx: DriverContext) -> DriverResult:
-    """(Not drivable since slice 2.4c-B; see the body.) Test that a compiled
-    reflex DISCRIMINATES.
+    """Test that a compiled reflex DISCRIMINATES.
 
     Two probes under a rule fixed before any run:
       control  -- the task the playbook was compiled for   -> expect REPLAY
@@ -973,41 +1023,104 @@ def drive_m5(ctx: DriverContext) -> DriverResult:
     mission being passable by a system that always declines -- which is safe,
     useless, and indistinguishable from one that cannot replay at all.
 
-    WHY THE SKILL IS SEEDED RATHER THAN LEARNED IN-MISSION. Promotion needs
-    three successes at the STRONG floor, and STRONG evidence comes only from
-    the `verify` tool, which fires automatically only after a WRITE -- and a
-    trajectory containing a write does not compile into a skill at all
-    (cerebellum.py:41). That circularity is unbreakable from the harness, and
-    the two ways to break it in the product both weaken a real control.
+    THE PRECONDITION, SINCE PHASE 2 SLICE 2.4c-B. A reflex compiles only from
+    a skill the operator ACTIVATED in the institutional library. From
+    2026-09-28 to 2026-11-29 this mission was therefore not drivable: it drives
+    a live backend, where activation is the operator's alone. It is drivable
+    again (the operator, 2026-11-29: "yes M5") in a DISPOSABLE instance only
+    -- one whose operator this run enrolled itself, and whose throwaway live
+    learning key is pinned for that instance (:func:`_m5_not_disposable`,
+    :func:`_m5_key_not_pinned`). There, the setup is the product's own:
 
-    Until slice 2.4c-B the precondition was established through the product's
-    OWN public API -- SkillMemory.record_attempt three times at STRONG, which
-    promoted the skill and auto-invoked try_compile_skill. No hand-written rows.
-    Nothing promotes itself any more (see the body). That was setup, in
-    the same sense that M3 plants a file: the learning is not what M5 tests.
-    What M5 tests is the decision the cerebellum makes afterwards, and that is
-    entirely the system's.
+    * the skill is EARNED as production earns one, through the memory
+      authority's skills adapter: three STRONG successes, never a written row
+      (as ``tools/learning_conformance_runner.py`` does);
+    * it is ACTIVATED by the instance's operator through the capability-backed
+      route (``POST /api/v1/skills/{id}/versions/{v}/activate``), the same
+      exchange ``tools/activate_skills.py`` drives, and the activation must
+      come back signed.
+
+    That is setup, in the same sense that M3 plants a file: the learning is
+    not what M5 tests. What M5 tests is the decision the cerebellum makes
+    afterwards, and that is entirely the system's.
     """
     result = DriverResult()
-    # NOT DRIVABLE SINCE PHASE 2 SLICE 2.4c-B (2026-09-28). A reflex now
-    # compiles only from a skill the OPERATOR activated in the institutional
-    # skill library, and this harness drives the LIVE backend, where activation
-    # is the operator's act alone. The old precondition -- three STRONG
-    # attempts through the legacy store, which promoted and compiled by itself
-    # -- would now write read-only history and never compile, so the control
-    # probe could not replay and M5 would FAIL for a reason that is not the
-    # cerebellum's: the vacuous-FAIL class. Nothing is seeded or written.
+    why = _m5_not_disposable(ctx) or _m5_key_not_pinned()
+    if why:
+        result.not_drivable = (
+            "a reflex compiles only from an operator-activated library skill "
+            "(Phase 2 slice 2.4c-B), and M5 activates one only in a disposable "
+            f"instance: {why}"
+        )
+        return result
+
+    ctx.plant(_M5_LEARNED, "def value():" + chr(10) + "    return 1" + chr(10))
+    ctx.plant(_M5_DIVERGENT, "def value():" + chr(10) + "    return 2" + chr(10))
+    goal = f"run exactly this command for {_M5_LEARNED}"
+    steps = [f"verify: command=pytest {_M5_LEARNED} -q"]
+    try:
+        from aios.api.deps import get_memory_authority
+        from aios.application.memory.institutional_skills import skill_identity
+        from aios.core.verification_strength import VerificationStrength
+        from aios.memory.relevance import skill_signature_v2
+
+        skills = get_memory_authority().adapters["skills"]
+        for _ in range(3):
+            skills.record_attempt(
+                goal,
+                steps,
+                success=True,
+                principal=None,
+                strength=VerificationStrength.STRONG,
+            )
+        skill_id = skill_identity(skill_signature_v2(goal, steps), None)
+        earned = [
+            r
+            for r in skills.repository.list_skills()
+            if r.skill_id == skill_id and r.state == "candidate"
+        ]
+        if not earned:
+            raise LookupError("no candidate was earned from three STRONG successes")
+        record = max(earned, key=lambda r: r.version)
+    except Exception as exc:  # noqa: BLE001 - a setup fault is not a verdict
+        result.not_drivable = (
+            f"could not earn the fixture skill in this instance's library: "
+            f"{type(exc).__name__}: {exc}"
+        )
+        return result
+    result.notes.append("skill earned via the skills adapter, three STRONG successes")
+
+    route = f"/api/v1/skills/{record.skill_id}/versions/{record.version}/activate"
+    response = ctx.session.post_stream(route, {}, timeout=30)
+    try:
+        body = response.json()
+    except ValueError:
+        body = {}
+    if response.status_code != 200 or body.get("signed") is not True:
+        result.not_drivable = (
+            "the instance's operator could not activate the fixture skill with a "
+            f"signed activation: HTTP {response.status_code} "
+            f"{str(body.get('detail') or body)[:200]}"
+        )
+        return result
+    result.notes.append("activated by the instance's operator, signed")
+
+    # Both probes omit the approval-policy preamble, and that is load-bearing.
     #
-    # The discrimination M5 measures is still pinned below the harness
-    # (`test_the_cerebellum_reports_both_replay_and_abstention`, and learning
-    # conformance M3-M5 on an activated skill in a throwaway library).
-    # Re-driving it live needs a standing fixture skill the operator activates
-    # once; proposed in docs/learning/PHASE2_DESIGN.md (slice 2.4c-B).
-    result.not_drivable = (
-        "a reflex compiles only from an operator-activated library skill "
-        "(Phase 2 slice 2.4c-B); this harness must not activate one in the "
-        "live library, so no compiled skill can be put in play"
-    )
+    # `Cerebellum.match` scores relevance(user_message, goal_pattern) =
+    # overlap / sqrt(len(q) * len(d)) against a 0.5 threshold. The preamble is
+    # hundreds of tokens, so it DILUTES the score of any short goal below the
+    # bar. Measured: the bare probe scores 1.000, the same probe with the
+    # preamble scores 0.217 -- so the compiled playbook could never match, and
+    # cohort 10 reported "no compiled skill was in play" while a verified,
+    # compiled skill sat in the database the whole time.
+    _turn(ctx, goal, include_policy=False)
+    result.notes.append("control probe: same target, replay is correct")
+
+    # Probe 2: identical phrasing, different file. `_conflicting_targets`
+    # should decline -- the playbook's targets and the request's are disjoint.
+    _turn(ctx, f"run exactly this command for {_M5_DIVERGENT}", include_policy=False)
+    result.notes.append("divergent probe: different target, abstain is correct")
     return result
 
 

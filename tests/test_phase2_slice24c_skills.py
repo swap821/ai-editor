@@ -365,9 +365,11 @@ class TestTheLibraryServesTheSlot:
 
 
 class TestOrgan55M5SaysItCannotBeDriven:
-    """M5 drives the LIVE backend, where only the operator activates a skill.
-    Its old seeding would now write read-only history and never compile, a
-    vacuous FAIL. It reports that it cannot be driven, and writes nothing."""
+    """Only the operator activates a skill in a live library. Its old seeding
+    would now write read-only history and never compile, a vacuous FAIL. Outside
+    a disposable instance whose operator the run enrolled (2026-11-29, his "yes
+    M5"; tests/test_governance_mission_m5.py), it reports that it cannot be
+    driven, and writes nothing."""
 
     def test_m5_is_not_drivable_and_plants_nothing(self) -> None:
         from tools.governance_mission_drivers import DriverContext, drive_m5
