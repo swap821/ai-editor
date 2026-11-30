@@ -1,0 +1,456 @@
+import { StarterPaths } from '../livingMirror/StarterPaths';
+import { BootstrapReadiness } from '../livingMirror/BootstrapReadiness';
+import { EXAMPLE_DIRECTIVE, deriveCoachCards, renderWithRedactionChips, revealAccessoryFocus } from './gagosChromeHelpers';
+import { sanitizeToText } from '../utils/sanitizeHtml';
+import { HumanStateHint, LocalWorkRouteStatus, LocalWorkSetupCheck, MicIcon, SendIcon, SpeakerIcon, StopIcon } from './GagosChromeParts';
+import { ReceiptCard } from '../livingMirror/experience/ReceiptCard';
+import { flushSync } from 'react-dom';
+import { beginRetractingMaterializedTab, getTabStoreSnapshot, openWorkspacePanel } from '../superbrain/lib/tabStore';
+import { interruptSpeech, setVoiceSpeakMuted } from './voiceSpeak';
+import { setSwarmMode } from '../superbrain/lib/aiosAdapter';
+
+export function GagosConversation({
+  backendVoice,
+  bindReceiptRoot,
+  bondRecoveryTrigger,
+  busy,
+  canSend,
+  chatContextRef,
+  chatModel,
+  correctMessageHumanState,
+  cycleChatModel,
+  cycleVoiceLang,
+  dismissHint,
+  dock,
+  draft,
+  draftRoute,
+  draftRouteId,
+  editLocalRequest,
+  emergencyStopped,
+  experienceMode,
+  finishOnboarding,
+  guided,
+  inputRef,
+  integrated,
+  intentHint,
+  listening,
+  localWorkDraft,
+  messages,
+  micLevel,
+  milestones,
+  nextChatModel,
+  onChatContextScroll,
+  onExperienceModeChange,
+  onboarded,
+  openHumanStateMsgId,
+  pushMessage,
+  receipt,
+  receiptHost,
+  recentWorkAvailable,
+  reflexActive,
+  reviewReceiptTarget,
+  sendButtonRef,
+  setBondOpen,
+  setDraft,
+  setDraftLocalOnly,
+  setFocused,
+  setLocalWork,
+  setOpenHumanStateMsgId,
+  setSwarmOn,
+  setTranscriptPending,
+  showDraftRoute,
+  showHint,
+  showReplyingEcho,
+  showThinkingEcho,
+  showWelcomeBeforeVoiceStatus,
+  startMic,
+  stopMic,
+  stopStatus,
+  stopTurn,
+  submit,
+  swarmOn,
+  transcriptPending,
+  voice,
+  voiceDetailsNode,
+  voiceLang,
+  voiceStatusNode,
+  voiceSupported,
+  waitingForWork,
+  workDraft,
+  workIntent,
+  workTabIdsRef,
+}) {
+  return (
+    <section className="gagos-chat" aria-label="Conversation">
+      <div id="gagos-chat-context" className="gagos-chat__context" ref={chatContextRef} onScroll={onChatContextScroll}>
+        {emergencyStopped ? (
+          <p id="gagos-stop-request-hold" className="gagos-voice-note">
+            Emergency stop is engaged. New requests cannot be sent; your draft is kept. Use the emergency stop control to clear it, then send explicitly.
+          </p>
+        ) : null}
+        {!showWelcomeBeforeVoiceStatus ? voiceStatusNode : null}
+        {!showWelcomeBeforeVoiceStatus ? voiceDetailsNode : null}
+        {listening && <button type="button" onClick={stopMic}>Stop microphone</button>}
+        {messages.length === 0 && !busy ? (
+          <div className="gagos-welcome" role="group" aria-label="Getting started with GAGOS">
+            <p className="gagos-welcome__eyebrow">{listening ? 'Microphone capturing' : 'Begin a conversation'}</p>
+            <p className="gagos-welcome__greeting">
+              I'm <span className="gagos-welcome__name">GAGOS</span>. What would you like to get done?
+            </p>
+            {experienceMode === 'beginner' ? (
+              <p className="gagos-welcome__guidance">
+                Say it, type it, or choose an example. I explain first and ask before I act.
+              </p>
+            ) : null}
+            {experienceMode === 'beginner' ? (
+              <StarterPaths onChoose={(text) => { setDraft(text); inputRef.current?.focus(); }} />
+            ) : (
+              <div className="gagos-starters" role="list" aria-label="Suggested prompts">
+                {[
+                  'What can you help me with?',
+                  'Summarise this project',
+                  'Find bugs in my code',
+                  'Explain how this works',
+                ].map((text) => (
+                  <button
+                    key={text}
+                    className="gagos-starter"
+                    role="listitem"
+                    onClick={() => { setDraft(text); inputRef.current?.focus(); }}
+                  >
+                    {text}
+                  </button>
+                ))}
+              </div>
+            )}
+            {integrated && experienceMode === 'beginner' ? <BootstrapReadiness /> : null}
+          </div>
+        ) : null}
+        {showWelcomeBeforeVoiceStatus ? voiceStatusNode : null}
+        {showWelcomeBeforeVoiceStatus ? voiceDetailsNode : null}
+    
+        <div className="gagos-thread" role="log" aria-label="Conversation with GAGOS" aria-busy={messages.some(message => message.streaming)} tabIndex={0}>
+          {messages.map((m, i) => {
+            const depth = messages.length - 1 - i;
+            const streaming = m.role === 'gagos' && Boolean(m.streaming);
+            const localRequestToEdit = m.localRequestToEdit || (m.retryLocalOnly ? m.retry : undefined);
+            return (
+              <div
+                key={m.id}
+                className={`gagos-msg gagos-msg--${m.role}${depth === 0 ? ' is-latest' : ''}`}
+                style={{ '--depth': depth }}
+              >
+                <span className="gagos-sr-only">{m.role === 'gagos' ? 'GAGOS: ' : 'You: '}</span>
+                <span className="gagos-msg__node" aria-hidden="true" />
+                {m.role === 'gagos' && !m.text
+                  ? <span className="gagos-typing"><i /><i /><i /></span>
+                  : <span className="gagos-msg__text">
+                      {m.interruptedReply ? (
+                        <span className="gagos-msg__interrupted">
+                          <strong>Partial reply</strong>
+                          <span>{renderWithRedactionChips(sanitizeToText(m.interruptedReply))}</span>
+                        </span>
+                      ) : null}
+                      {renderWithRedactionChips(sanitizeToText(m.text))}
+                      {streaming ? <span className="gagos-caret" aria-hidden="true" /> : null}
+                      {m.localModel ? <span className="gagos-msg__model">Local model used · {m.localModel}</span> : null}
+                      {m.retry || localRequestToEdit || m.checkLocalWorkSetup || m.reauthenticationRequired || m.operatorSessionRequired ? (
+                        <span className="gagos-retry-actions">
+                          {m.checkLocalWorkSetup ? <LocalWorkSetupCheck /> : null}
+                          {m.reauthenticationRequired || m.operatorSessionRequired ? (
+                            <button type="button" className="gagos-retry" aria-haspopup="dialog" onClick={(event) => {
+                              bondRecoveryTrigger.current = event.currentTarget;
+                              if (guided) onExperienceModeChange('expert');
+                              setBondOpen(m.operatorSessionRequired ? 'sign-in' : 'account');
+                            }}>{m.operatorSessionRequired ? 'Sign in again' : 'Open Sovereign Bond'}</button>
+                          ) : null}
+                          {m.retry ? (
+                            <button type="button" className="gagos-retry" onClick={() => submit(m.retry, { localOnly: m.retryLocalOnly })} disabled={emergencyStopped || busy} aria-label={`Retry: ${m.retry.slice(0, 40)}`}>
+                              Retry
+                            </button>
+                          ) : null}
+                          {localRequestToEdit ? (
+                            <button type="button" className="gagos-retry" disabled={busy || Boolean(draft)}
+                              title={draft ? 'Clear the composer before restoring this request.' : undefined}
+                              aria-label={`Edit ${m.retry ? 'failed' : 'original'} request: ${localRequestToEdit.slice(0, 40)}`}
+                              onClick={() => editLocalRequest(localRequestToEdit)}>Edit request</button>
+                          ) : null}
+                        </span>
+                      ) : null}
+                    </span>}
+                {m.role === 'user' && m.humanState ? (
+                  <HumanStateHint
+                    humanState={m.humanState}
+                    open={openHumanStateMsgId === m.id}
+                    onToggle={() => setOpenHumanStateMsgId((prev) => (prev === m.id ? null : m.id))}
+                    onCorrect={(state) => {
+                      setOpenHumanStateMsgId(null);
+                      void correctMessageHumanState(m.id, state);
+                    }}
+                  />
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+    
+        {showThinkingEcho || showReplyingEcho ? (
+          <div className="gagos-thinking-echo" aria-hidden="true">
+            <span className="gagos-thinking-echo__label">{showReplyingEcho ? 'replying…' : 'thinking…'}</span>
+            <span className="gagos-typing"><i /><i /><i /></span>
+          </div>
+        ) : null}
+        {reflexActive && busy ? (
+          <div className="gagos-reflex-echo" role="status">
+            {guided ? 'Using a verified routine.' : 'Used a verified routine. No model call.'}
+          </div>
+        ) : null}
+    
+        {receipt ? (
+          <ReceiptCard
+            receipt={receipt}
+            host={receiptHost}
+            onRootChange={bindReceiptRoot}
+            onReview={reviewReceiptTarget}
+            onCheck={() => {
+              // Commit the restored reader and its normal heading-focus
+              // effect before this explicit composer action. No delayed
+              // focus race, new submission or competing workspace owner.
+              flushSync(() => {
+                reviewReceiptTarget();
+                setDraft(`Run a check for ${receipt.target}.`);
+              });
+              inputRef.current?.focus();
+            }}
+            onDiscard={() => {
+              const id = receipt.targetTabId;
+              const current = getTabStoreSnapshot();
+              if (id && current.recoverableTabs?.some((tab) => tab.id === id)) {
+                pushMessage('gagos', 'This result is already closed. Reopen it from Recent activity. No project files were deleted.');
+                return;
+              }
+              if (!id || !current.tabs.some((tab) => tab.id === id && tab.kind === 'content')) {
+                pushMessage('gagos', 'No result is available to close. The receipt remains available; no project files were deleted.');
+                return;
+              }
+              if (!beginRetractingMaterializedTab(id)) {
+                pushMessage('gagos', 'Kept this result open because session-only recovery is full or this result is too large. Use Recent activity to forget a closed result, or keep this result open. No project files were deleted.');
+                return;
+              }
+              workTabIdsRef.current = workTabIdsRef.current.filter((tabId) => tabId !== id);
+              pushMessage('gagos', getTabStoreSnapshot().recoverableTabs?.some((tab) => tab.id === id)
+                ? 'Closed this result. Reopen it from Recent activity. The receipt remains available; no project files were deleted.'
+                : 'Closed the work surface. No generated result was available to retain. The receipt remains available; no project files were deleted.');
+            }}
+            primaryDisabled={Boolean(receipt.localRequestToEdit) && (busy || Boolean(draft))}
+            onPrimary={() => {
+              if (receipt.localRequestToEdit) editLocalRequest(receipt.localRequestToEdit);
+              else inputRef.current?.focus();
+            }}
+          />
+        ) : null}
+      </div>
+    
+      <div className="gagos-draft-route" hidden={!showDraftRoute && !waitingForWork}>
+        {waitingForWork
+          ? <p id={draftRouteId}>{waitingForWork}</p>
+          : localWorkDraft
+          ? <LocalWorkRouteStatus id={draftRouteId} />
+          : <p id={draftRouteId} role="status">{draftRoute}</p>}
+        {workDraft ? (
+          <button type="button" className="gagos-local-work" aria-label="Local-only Work" aria-pressed={localWorkDraft}
+            onClick={() => {
+              const next = !localWorkDraft;
+              setDraftLocalOnly(next);
+              setLocalWork(next);
+              try { localStorage.setItem('gagos-work-local-only', String(next)); } catch { /* storage blocked */ }
+              if (!next && !workIntent) inputRef.current?.focus();
+            }}>Local only</button>
+        ) : null}
+      </div>
+      <div
+        className={`gagos-bar intent-${intentHint}${dock.active ? ' is-active' : ''}${dock.minimized ? ' is-minimized' : ''}`}
+        style={{ '--dock-intensity': dock.intensity }}
+      >
+        <span className="gagos-intent" aria-hidden="true">
+          {intentHint === 'code' && '</>'}
+          {intentHint === 'browse' && '🌐'}
+          {intentHint === 'swarm' && '◫'}
+          {intentHint === 'command' && '$'}
+        </span>
+        <input
+          ref={inputRef}
+          className={`gagos-input${transcriptPending ? ' has-transcript' : ''}`}
+          type="text"
+          value={draft}
+          placeholder={listening ? 'listening…' : showHint ? EXAMPLE_DIRECTIVE : 'talk to GAGOS…'}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onChange={(e) => { setDraft(e.target.value); setTranscriptPending(false); }}
+          onAnimationEnd={() => setTranscriptPending(false)}
+          onKeyDown={(e) => {
+            // Enter and Escape belong to the active input method until it finishes.
+            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+            if (e.key === 'Enter') { e.preventDefault(); setTranscriptPending(false); void submit(draft); }
+            else if (e.key === 'Escape') {
+              if (listening) { stopMic(); }
+              else if (draft) { setDraft(''); setTranscriptPending(false); }
+              else { inputRef.current?.blur(); }
+            }
+          }}
+          aria-label="Talk to GAGOS"
+          aria-describedby={emergencyStopped ? 'gagos-stop-request-hold' : showDraftRoute ? draftRouteId : undefined}
+        />
+        <div className="gagos-bar__accessories" onFocusCapture={revealAccessoryFocus}>
+        {emergencyStopped ? (
+          <span className="gagos-voice-note" aria-hidden="true">Stopped · draft kept</span>
+        ) : null}
+        {integrated && guided && recentWorkAvailable && <button
+          type="button"
+          className="gagos-btn gagos-recent"
+          aria-label="Recent activity"
+          title="Review open work or reopen closed work in Recent activity"
+          onClick={() => openWorkspacePanel('history', 'Recent activity')}
+        >Recent</button>}
+        {voiceSupported || backendVoice.stt ? (
+          <button
+            type="button"
+            className={`gagos-btn gagos-mic ${listening ? 'is-listening' : ''}`}
+            style={{ '--mic-level': micLevel }}
+            disabled={busy}
+            aria-disabled={busy}
+            aria-pressed={listening}
+            onPointerDown={(e) => { e.preventDefault(); startMic(); }}
+            onPointerUp={(e) => { e.preventDefault(); stopMic(); }}
+            onPointerLeave={(e) => { e.preventDefault(); stopMic(); }}
+            onPointerCancel={stopMic}
+            onKeyDown={(e) => {
+              if (e.repeat || busy) return;
+              if (e.key === ' ' || e.key === 'Enter') {
+                e.preventDefault();
+                startMic();
+              }
+            }}
+            onKeyUp={(e) => {
+              if (e.key === ' ' || e.key === 'Enter') {
+                e.preventDefault();
+                stopMic();
+              }
+            }}
+            aria-label="Hold to speak to GAGOS"
+            title="Hold to speak"
+          >
+            <MicIcon />
+          </button>
+        ) : null}
+        {voice.supported ? (
+          <button
+            type="button"
+            className={`gagos-btn gagos-speaker ${voice.muted ? 'is-muted' : ''} ${voice.speaking ? 'is-speaking' : ''}`}
+            onClick={() => {
+              if (voice.speaking) interruptSpeech();
+              else setVoiceSpeakMuted(!voice.muted);
+            }}
+            aria-pressed={voice.muted}
+            aria-label={voice.speaking ? 'Interrupt speech' : voice.muted ? 'Unmute GAGOS voice' : 'Mute GAGOS voice'}
+            title={voice.speaking ? 'Tap to interrupt' : voice.muted ? 'Unmute voice' : 'Mute voice'}
+          >
+            <SpeakerIcon muted={voice.muted} />
+          </button>
+        ) : null}
+        {voiceSupported ? (
+          <button
+            type="button"
+            className="gagos-btn gagos-lang"
+            onClick={cycleVoiceLang}
+            aria-label={`Voice language: ${voiceLang === 'en-IN' ? 'English' : 'Hindi'}. Click to switch.`}
+            title={voiceLang === 'en-IN' ? 'Switch to Hindi' : 'Switch to English'}
+          >
+            {voiceLang === 'en-IN' ? 'EN' : 'HI'}
+          </button>
+        ) : null}
+        {!guided ? (
+          <>
+            <button
+              type="button"
+              className="gagos-btn gagos-model gagos-expert-only"
+              onClick={cycleChatModel}
+              aria-label={`Chat model: ${chatModel.name}. Click to switch to ${nextChatModel.name}.`}
+              title={`Switch chat to ${nextChatModel.name}.`}
+            >
+              Chat: {chatModel.label}
+            </button>
+            <button
+              type="button"
+              className={`gagos-btn gagos-swarm gagos-expert-only ${swarmOn ? 'is-on' : ''}`}
+              onClick={() => {
+                setSwarmOn((prev) => {
+                  const next = !prev;
+                  setSwarmMode(next);
+                  return next;
+                });
+              }}
+              aria-pressed={swarmOn}
+              aria-label={
+                swarmOn
+                  ? 'Swarm mode on: directives decompose across an ephemeral worker colony. Click to disable.'
+                  : 'Swarm mode off. Click to run directives as an ephemeral worker swarm.'
+              }
+              title={swarmOn ? 'Swarm mode ON' : 'Run as swarm'}
+            >
+              SWARM
+            </button>
+          </>
+        ) : null}
+        </div>
+        <button
+          type="button"
+          ref={sendButtonRef}
+          className={`gagos-btn gagos-send ${busy ? 'is-busy' : ''}`}
+          onClick={() => { if (busy) stopTurn(); else void submit(draft); }}
+          disabled={Boolean(stopStatus) || (!canSend && !busy)}
+          aria-disabled={Boolean(stopStatus) || (!canSend && !busy)}
+          aria-busy={busy}
+          aria-label={stopStatus === 'stopping' ? 'Stopping' : (busy ? 'Stop' : 'Send')}
+          aria-describedby={showDraftRoute || waitingForWork ? draftRouteId : undefined}
+        >
+          {busy ? <StopIcon /> : <SendIcon />}
+        </button>
+      </div>
+    
+      {messages.length === 0 && !busy ? (
+        <>
+          {!onboarded ? (
+            <div className="gagos-coach" role="dialog" aria-label="Getting started">
+              {deriveCoachCards(milestones, guided).map((text, i) => (
+                <div key={i} className="gagos-coach__card">
+                  <p>{text}</p>
+                </div>
+              ))}
+              <div className="gagos-coach__actions">
+                <span />
+                <button type="button" className="gagos-coach__primary" onClick={finishOnboarding}>
+                  Got it
+                </button>
+              </div>
+            </div>
+          ) : null}
+          {showHint && !guided ? (
+            <div className="gagos-hint" role="note" aria-label="Onboarding hint">
+              <span className="gagos-hint__text">▣ ORGANS · forge (Ctrl+`)</span>
+              <button
+                type="button"
+                className="gagos-hint__dismiss"
+                onClick={dismissHint}
+                aria-label="Dismiss onboarding hint"
+                title="Dismiss onboarding hint"
+              >
+                ×
+              </button>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+    </section>
+  );
+}
