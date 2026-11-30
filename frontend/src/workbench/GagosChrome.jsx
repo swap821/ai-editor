@@ -600,11 +600,15 @@ export default function GagosChrome({
   }, []);
 
   // Backend intent preview
+  // A cleared draft resets the hint during render, not in an effect.
+  const draftIsBlank = !draft.trim();
+  const [draftWasBlank, setDraftWasBlank] = useState(draftIsBlank);
+  if (draftIsBlank !== draftWasBlank) {
+    setDraftWasBlank(draftIsBlank);
+    if (draftIsBlank) setIntentHint('neutral');
+  }
   useEffect(() => {
-    if (!draft.trim()) {
-      setIntentHint('neutral');
-      return undefined;
-    }
+    if (!draft.trim()) return undefined;
     let alive = true;
     const t = window.setTimeout(async () => {
       const result = await previewIntent(draft);
