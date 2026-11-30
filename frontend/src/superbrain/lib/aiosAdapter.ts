@@ -32,6 +32,16 @@ export function humanizeRedactionMarkers(text: string | null | undefined): strin
 export const AIOS_BASE =
   process.env.NEXT_PUBLIC_AIOS_URL ?? 'http://localhost:8000';
 
+export const LOCAL_SECURITY_WARMUP_MESSAGE = 'The local security check is warming up. Try again in a moment.';
+export const LOCAL_MODEL_INVENTORY_UNAVAILABLE = 'local_model_inventory_unavailable';
+export const OPERATOR_SESSION_REQUIRED = 'operator_session_required';
+const REJECTION_CODE_HEADER = 'X-AIOS-Rejection-Code';
+
+export function localConversationRateNotice(seconds?: number): string {
+  const wait = seconds === undefined ? 'a moment' : `about ${seconds} ${seconds === 1 ? 'second' : 'seconds'}`;
+  return `Too many requests in this conversation. Wait ${wait}, then retry.`;
+}
+
 function authHeaders(): Record<string, string> {
   return {};
 }
@@ -65,6 +75,16 @@ export interface DirectiveResult {
   paused: boolean;
   /** Final synthesized answer text (possibly empty when paused/offline). */
   answer: string;
+  routeError?: string;
+  /** Recognized Local-only refusal or terminal failure. */
+  localFailureCode?: 'model_no_output' | 'model_timeout' | 'model_out_of_memory' | 'agent_loop' | 'approved_write_blocked'
+    | 'approval_deferred' | 'security_encoder_busy' | 'reauthentication_required' | 'conversation_rate_limited'
+    | typeof LOCAL_MODEL_INVENTORY_UNAVAILABLE | typeof OPERATOR_SESSION_REQUIRED;
+  retryAfterSeconds?: number;
+  /** Ollama model reported to have produced output on this completed Local-only turn. */
+  localModel?: string;
+  /** This completed Local-only replay reported a write matching its pending decision. */
+  approvedWriteConfirmed?: true;
   /** Latest code from THIS request, not the shared legacy visualization cache. */
   emittedCode?: { code: string; language: string; filepath: string };
 }
@@ -123,6 +143,10 @@ export async function* readSse(body: ReadableStream<Uint8Array>): AsyncGenerator
 /** A pause the operator must resolve: the server-issued capability plus
  *  everything needed to judge it (the diff IS the decision surface). */
 export interface PendingApproval {
+  /** The backend confirmed the paused turn uses Local-only inference. */
+  localOnly?: boolean;
+  /** A pre-admission retry kept this exact permission available. */
+  retryNotice?: string;
   token: string;
   /** The directive whose replay redeems the token. */
   prompt: string;
@@ -146,6 +170,7 @@ export interface PendingApproval {
 }
 
 let pendingApproval: PendingApproval | null = null;
+let pendingApprovalRevision = 0;
 
 /** The approval currently awaiting the operator (null when none). */
 export function getPendingApproval(): PendingApproval | null {
@@ -172,9 +197,11 @@ export function subscribePendingApproval(listener: ApprovalListener): () => void
 
 /** The ONLY writer of `pendingApproval`: assigns then notifies subscribers, so
  *  the persisted truth and every bound surface can never drift apart. */
-function setPendingApprovalState(next: PendingApproval | null): void {
+function setPendingApprovalState(next: PendingApproval | null): number {
   pendingApproval = next;
+  const revision = ++pendingApprovalRevision;
   for (const listener of approvalListeners) listener(next);
+  return revision;
 }
 
 // Dev aid (remote): inject a realistic pending approval to exercise the FULL approval
@@ -202,7 +229,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'production') {
   host.__clearApproval = () => setPendingApprovalState(null);
 }
 
-function captureApproval(text: string, data: Record<string, unknown>): void {
+function captureApproval(text: string, data: Record<string, unknown>, localOnly: boolean): void {
   const input = (data.input ?? {}) as Record<string, unknown>;
   const commands = Array.isArray(input.commands) ? input.commands : [];
   // The backend names the exact target: creations carry {filepath, content},
@@ -223,6 +250,7 @@ function captureApproval(text: string, data: Record<string, unknown>): void {
   const kind: PendingApproval['kind'] =
     creations.length > 0 ? 'create' : edits.length > 0 ? 'edit' : isBrowse ? 'browse' : commands.length > 0 ? 'command' : 'other';
   setPendingApprovalState({
+    ...(localOnly || data.localOnly === true ? { localOnly: true } : {}),
     token: String(input.approvalToken ?? ''),
     prompt: text,
     summary: String(data.text ?? 'Approval required'),
@@ -251,37 +279,140 @@ export function getSwarmMode(): boolean {
   return swarmMode;
 }
 
+interface LocalWorkControl {
+  onStopAvailable?: (turnId: string) => void;
+  onStopped?: (turnId: string, approvedWriteConfirmed: boolean) => void;
+  onStopStreamLost?: (turnId: string) => Promise<void>;
+}
+
+type ApprovedWriteTarget = Pick<PendingApproval, 'kind' | 'filepath'>;
+type LocalStopReceipt = {
+  status: 'stopping' | 'stopped' | 'paused' | 'finished' | 'unconfirmed';
+  approvedWriteConfirmed?: true;
+  operatorSessionRequired?: true;
+};
+
+function needsOperatorSession(code: string | null, detail: unknown): boolean {
+  return code === OPERATOR_SESSION_REQUIRED
+    || (code === null && detail === 'authenticated operator session required');
+}
+
+function matchesApprovedWrite(writes: unknown, approval?: ApprovedWriteTarget): boolean {
+  return Boolean(
+    approval?.filepath && (approval.kind === 'create' || approval.kind === 'edit')
+    && Array.isArray(writes) && writes.some((write: unknown) =>
+      write !== null && typeof write === 'object'
+      && 'filepath' in write && write.filepath === approval.filepath
+      && 'action' in write && write.action === approval.kind),
+  );
+}
+
+async function fetchLocalTurnStop(
+  turnId: string, signal: AbortSignal, method: 'GET' | 'POST', approval?: ApprovedWriteTarget,
+): Promise<LocalStopReceipt> {
+  const response = await fetch(`${AIOS_BASE}/api/generate/local/${encodeURIComponent(turnId)}/stop`, {
+    method, credentials: FETCH_CREDENTIALS, headers: authHeaders(), redirect: 'error', cache: 'no-store', signal,
+  });
+  if (response.status === 401) {
+    const rejection = await response.json().catch(() => null);
+    return needsOperatorSession(response.headers.get(REJECTION_CODE_HEADER), rejection?.detail)
+      ? { status: 'unconfirmed', operatorSessionRequired: true }
+      : { status: 'unconfirmed' };
+  }
+  if (!response.ok) return { status: 'unconfirmed' };
+  const receipt = await response.json();
+  if (receipt?.turn_id !== turnId) return { status: 'unconfirmed' };
+  const approvedWriteConfirmed = matchesApprovedWrite(receipt.approved_file_writes, approval) ? true : undefined;
+  switch (receipt.status) {
+    case 'stopping':
+      if (response.status === (method === 'POST' ? 202 : 200)) {
+        return { status: 'stopping', approvedWriteConfirmed };
+      }
+      break;
+    case 'stopped':
+    case 'paused':
+    case 'finished':
+    case 'unconfirmed':
+      if (response.status === 200) return { status: receipt.status, approvedWriteConfirmed };
+      break;
+  }
+  return { status: 'unconfirmed' };
+}
+
+export function requestLocalTurnStop(turnId: string, signal: AbortSignal, approval?: ApprovedWriteTarget) {
+  return fetchLocalTurnStop(turnId, signal, 'POST', approval);
+}
+
+export function readLocalTurnStop(turnId: string, signal: AbortSignal, approval?: ApprovedWriteTarget) {
+  return fetchLocalTurnStop(turnId, signal, 'GET', approval);
+}
+
 async function streamTurn(
   text: string,
   tokens: string[],
   signal?: AbortSignal,
   onChunk?: (answer: string) => void,
   onCodeChunk?: (code: string, language: string, filepath?: string) => void,
+  localOnly = false,
+  control?: LocalWorkControl,
+  approval?: ApprovedWriteTarget,
 ): Promise<DirectiveResult> {
   let answer = '';
   let paused = false;
   let completed = false;
+  let routeConfirmed = !localOnly;
+  let controlledTurnId: string | undefined;
+  let reportedError = false;
   let emittedCode: DirectiveResult['emittedCode'];
+  const confirmedWrite = (writes: unknown) => localOnly && matchesApprovedWrite(writes, approval);
   const checkAborted = () => {
     if (signal?.aborted) throw Object.assign(new Error('Turn aborted by operator'), { name: 'AbortError' });
   };
   try {
     const sessionFields = await sessionBodyFields();
     checkAborted();
-    const response = await fetch(`${AIOS_BASE}/api/generate`, {
+    const response = await fetch(`${AIOS_BASE}/api/generate${localOnly ? '/local' : ''}`, {
       method: 'POST',
       signal,
       credentials: FETCH_CREDENTIALS,
+      ...(localOnly ? { redirect: 'error' } : {}),
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({
         messages: [{ role: 'user', content: [{ text }] }],
         modelId: 'auto',
         ...sessionFields,
         approvalTokens: tokens,
+        ...(localOnly ? { continueLocalConversation: true } : {}),
         ...(swarmMode ? { swarm: true } : {}),
       }),
     });
     checkAborted();
+    if (localOnly && (response.status === 401 || response.status === 403 || response.status === 429 || response.status === 503)) {
+      const code = response.headers.get(REJECTION_CODE_HEADER);
+      const rejection = await response.json().catch(() => null);
+      checkAborted();
+      // The exact legacy text is for older backends without a refusal header.
+      if (response.status === 401 && needsOperatorSession(code, rejection?.detail)) {
+        return { ok: false, paused: false, answer: '', localFailureCode: OPERATOR_SESSION_REQUIRED };
+      }
+      if (response.status === 403 && (code === 'reauthentication_required'
+        || (code === null && rejection?.detail === 'recent strong Human Sovereign re-authentication required'))) {
+        return { ok: false, paused: false, answer: '', localFailureCode: 'reauthentication_required' };
+      }
+      if (response.status === 429 && (code === 'conversation_rate_limited'
+        || (code === null && typeof rejection?.detail === 'string'
+          && rejection.detail.startsWith('Too many conversation turns; slow down.')))) {
+        const hint = response.headers.get('Retry-After');
+        const seconds = hint && /^\d+$/.test(hint) ? Number(hint) : undefined;
+        return {
+          ok: false, paused: false, answer: '', localFailureCode: 'conversation_rate_limited',
+          retryAfterSeconds: seconds !== undefined && Number.isSafeInteger(seconds) && seconds > 0 ? seconds : undefined,
+        };
+      }
+      if (response.status === 503 && rejection?.detail?.code === 'security_encoder_busy') {
+        return { ok: false, paused: false, answer: '', localFailureCode: 'security_encoder_busy' };
+      }
+    }
     if (!response.ok || !response.body) {
       throw new Error(`backend responded ${response.status}`);
     }
@@ -289,14 +420,31 @@ async function streamTurn(
       // Fetch can already have buffered frames when the operator cancels.
       // Local abort is an admission boundary, not a backend-stop receipt.
       checkAborted();
+      if (!routeConfirmed) {
+        if (frame.event !== 'turn.started' || frame.data.localOnly !== true) {
+          throw new Error('Backend did not confirm the requested Local-only Work route');
+        }
+        routeConfirmed = true;
+        if (frame.data.stopSupported === true && typeof frame.data.turn_id === 'string'
+            && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(frame.data.turn_id)) {
+          controlledTurnId = frame.data.turn_id;
+          control?.onStopAvailable?.(controlledTurnId);
+        }
+      }
       switch (frame.event) {
+        case 'turn.stopped':
+          if (controlledTurnId && frame.data.turn_id === controlledTurnId && frame.data.status === 'stopped') {
+            control?.onStopped?.(controlledTurnId, confirmedWrite(frame.data.approved_file_writes));
+            return { ok: false, paused: false, answer, ...(emittedCode ? { emittedCode } : {}) };
+          }
+          break;
         case 'text_chunk':
           answer += String(frame.data.text ?? '');
           onChunk?.(answer);
           break;
         case 'human_required':
           paused = true;
-          captureApproval(text, frame.data);
+          captureApproval(text, frame.data, localOnly);
           return { ok: true, paused, answer, ...(emittedCode ? { emittedCode } : {}) };
         case 'code_chunk': {
           const code = String(frame.data.code ?? '');
@@ -313,16 +461,45 @@ async function streamTurn(
           lastEmittedCode = emittedCode;
           break;
         }
-        case 'done':
+        case 'done': {
           completed = true;
-          return { ok: completed, paused: false, answer, ...(emittedCode ? { emittedCode } : {}) };
-        case 'error':
+          const approvedWriteConfirmed = confirmedWrite(frame.data.approved_file_writes);
+          const servedModelId = frame.data.served_model_id;
+          const localModel = localOnly && frame.data.model_produced_output === true && typeof servedModelId === 'string'
+            ? /^ollama\.([a-zA-Z0-9][a-zA-Z0-9._:/-]*)$/.exec(servedModelId)?.[1]
+            : undefined;
+          return {
+            ok: completed, paused: false, answer,
+            ...(emittedCode ? { emittedCode } : {}),
+            ...(approvedWriteConfirmed ? { approvedWriteConfirmed: true } : {}),
+            ...(localModel ? { localModel } : {}),
+          };
+        }
+        case 'error': {
+          const code = frame.data.code;
+          reportedError = true;
+          const approvedWriteConfirmed = confirmedWrite(frame.data.approved_file_writes);
+          const localFailureCode = localOnly && (code === 'model_no_output' || code === 'model_timeout'
+            || code === 'model_out_of_memory'
+            || code === LOCAL_MODEL_INVENTORY_UNAVAILABLE
+            || code === 'agent_loop' || code === 'approved_write_blocked'
+            || code === 'approval_deferred') ? code : undefined;
+          if (localFailureCode || approvedWriteConfirmed) {
+            return {
+              ok: false, paused: false, answer,
+              ...(localFailureCode ? { localFailureCode } : {}),
+              ...(approvedWriteConfirmed ? { approvedWriteConfirmed: true } : {}),
+              ...(emittedCode ? { emittedCode } : {}),
+            };
+          }
           throw new Error(String(frame.data.text ?? 'the backend reported an error'));
+        }
         default:
           break;
       }
     }
     checkAborted();
+    if (controlledTurnId) await control?.onStopStreamLost?.(controlledTurnId);
     // The SSE connection closing is not itself proof the turn finished --
     // only a real terminal frame ('done') or a legitimate pause
     // ('human_required') is. A drop with neither (backend crash, proxy
@@ -333,8 +510,12 @@ async function streamTurn(
     if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) {
       throw Object.assign(new Error('Turn aborted by operator'), { name: 'AbortError' });
     }
+    if (controlledTurnId && !reportedError) await control?.onStopStreamLost?.(controlledTurnId);
     
-    return { ok: false, paused: false, answer, ...(emittedCode ? { emittedCode } : {}) };
+    return {
+      ok: false, paused: false, answer, ...(emittedCode ? { emittedCode } : {}),
+      ...(localOnly && !routeConfirmed ? { routeError: 'Local-only Work could not start. Check the backend and installed local model, then retry.' } : {}),
+    };
   }
 }
 
@@ -346,10 +527,22 @@ export async function sendDirective(
   signal?: AbortSignal,
   onChunk?: (answer: string) => void,
   onCodeChunk?: (code: string, language: string, filepath?: string) => void,
+  localOnly = false,
+  control?: LocalWorkControl,
 ): Promise<DirectiveResult> {
   setPendingApprovalState(null);
   resetSwarmHUD();
-  return streamTurn(text, [], signal, onChunk, onCodeChunk);
+  return streamTurn(text, [], signal, onChunk, onCodeChunk, localOnly, control);
+}
+
+export function sendLocalDirective(
+  text: string,
+  signal?: AbortSignal,
+  onChunk?: (answer: string) => void,
+  onCodeChunk?: (code: string, language: string, filepath?: string) => void,
+  control?: LocalWorkControl,
+): Promise<DirectiveResult> {
+  return sendDirective(text, signal, onChunk, onCodeChunk, true, control);
 }
 
 /** Stream one CONVERSATIONAL turn through the GAGOS voice mind (POST
@@ -551,7 +744,7 @@ export async function speakText(
 /** The operator authorizes: redeem the capability by replaying the turn with
  *  the server-issued token. The replay may pause again on the NEXT caution
  *  action — a fresh PendingApproval is captured and the panel continues. */
-export interface DirectiveReplayOptions {
+export interface DirectiveReplayOptions extends LocalWorkControl {
   /** Bind a visible decision to its server-issued capability, never a newer ask. */
   expectedToken?: string;
   signal?: AbortSignal;
@@ -564,9 +757,17 @@ export async function approvePendingApproval(options: DirectiveReplayOptions = {
   if (!pending?.token || (options.expectedToken !== undefined && options.expectedToken !== pending.token)) {
     return { ok: false, paused: false, answer: '' };
   }
-  setPendingApprovalState(null);
-  
-  return streamTurn(pending.prompt, [pending.token], options.signal, options.onChunk, options.onCodeChunk);
+  const replayRevision = setPendingApprovalState(null);
+  const result = await streamTurn(pending.prompt, [pending.token], options.signal, options.onChunk, options.onCodeChunk,
+    pending.localOnly === true, options, { kind: pending.kind, filepath: pending.filepath });
+  const retryNotice = result.localFailureCode === 'security_encoder_busy' ? LOCAL_SECURITY_WARMUP_MESSAGE
+    : result.localFailureCode === 'conversation_rate_limited' ? localConversationRateNotice(result.retryAfterSeconds)
+      : undefined;
+  if (retryNotice && !options.signal?.aborted && pendingApprovalRevision === replayRevision) {
+    setPendingApprovalState({ ...pending, retryNotice });
+    return { ...result, paused: true };
+  }
+  return result;
 }
 
 /** The operator declines: the rejection is recorded through the real

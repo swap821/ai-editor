@@ -16,8 +16,10 @@ export type ReceiptAction =
   | 'Run a check'
   | 'Discard'
   | 'Choose a safer option'
+  | 'Edit request'
   | 'Explain'
   | 'See what failed'
+  | 'Review partial work'
   | 'Try another approach'
   | 'Undo';
 
@@ -29,6 +31,8 @@ export interface Receipt {
   actions: ReceiptAction[];
   /** Available only when the underlying result actually supplied it. */
   targetTabId?: string;
+  /** Operator prompt for a new Local-only turn after declining a proposal. */
+  localRequestToEdit?: string;
 }
 
 export interface ReceiptInput {
@@ -42,23 +46,36 @@ export interface ReceiptInput {
   /** True only when the source supplied a currently valid, guarded recovery action. */
   undoAvailable?: boolean;
   targetTabId?: string;
+  localRequestToEdit?: string;
+  /** Product copy derived from a known terminal failure. */
+  failureReason?: string;
+  /** Exact file-write evidence can arrive even when the reply fails. */
+  approvedWriteConfirmed?: boolean;
 }
 
 export function deriveReceipt(input: ReceiptInput): Receipt {
   if (input.action === 'reject') {
     return {
       kind: 'refusal',
-      title: 'I did not do that.',
+      title: input.succeeded ? 'I did not do that.' : 'Decline unconfirmed',
       message: input.succeeded
         ? 'It would have exceeded your permission.'
         : 'The decline was not confirmed by the server. This interface did not authorize the action.',
       target: input.target,
-      actions: ['Choose a safer option', 'Explain'],
+      actions: [input.localRequestToEdit ? 'Edit request' : 'Choose a safer option', 'Explain'],
       targetTabId: input.targetTabId,
+      ...(input.localRequestToEdit ? { localRequestToEdit: input.localRequestToEdit } : {}),
     };
   }
 
   if (!input.succeeded) {
+    const actions: ReceiptAction[] = [];
+    if (input.failureReason && input.localRequestToEdit) {
+      if (input.targetTabId) actions.push('Review partial work');
+    } else {
+      actions.push('See what failed');
+    }
+    actions.push(input.localRequestToEdit ? 'Edit request' : 'Try another approach');
     return input.restored
       ? {
           kind: 'failure-rollback',
@@ -70,15 +87,16 @@ export function deriveReceipt(input: ReceiptInput): Receipt {
         }
       : {
           kind: 'failure',
-          title: 'That did not work.',
-          message: input.verification === 'fail'
+          title: input.approvedWriteConfirmed ? 'Reply incomplete' : 'That did not work.',
+          message: input.failureReason || (input.verification === 'fail'
             ? 'The request did not complete. A reported check failed.'
             : input.verification === 'pass'
               ? 'The request did not complete. A reported check passed, but completion is still unconfirmed.'
-              : 'The request did not complete. Its verification state is unknown.',
+              : 'The request did not complete. Its verification state is unknown.'),
           target: input.target,
-          actions: ['See what failed', 'Try another approach'],
+          actions,
           targetTabId: input.targetTabId,
+          ...(input.localRequestToEdit ? { localRequestToEdit: input.localRequestToEdit } : {}),
         };
   }
 

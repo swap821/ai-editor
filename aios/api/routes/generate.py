@@ -5,7 +5,10 @@ Behaviour unchanged; ``main`` includes this router and re-exports ``generate``.
 
 from __future__ import annotations
 
+from contextlib import nullcontext
+
 from fastapi import APIRouter
+from aios.domain.intelligence.local_work import LOCAL_WORK_ROUTE, LOCAL_WORK_STOP_ROUTE
 
 from aios.agents.reflection_agent import ReflectionAgent
 from aios.agents.swarm_patterns import SwarmPatternMemory
@@ -47,6 +50,7 @@ from aios.api.turn_http import (
     _build_turn_context,
     _check_prompt_injection,
     _enforce_conversation_rate_limit,
+    _sse,
     _to_chat_messages,
     get_compactor,
 )
@@ -67,6 +71,7 @@ from aios.application.turns.task_scope import (
     bound_stream_factory,
     resolve_task_scope,
 )
+from aios.application.turns.local_turn_stop import LocalTurn, StopReceipt, local_turn_stops, stop_aware_stream
 from aios.core.alignment import AlignmentInterpreter
 from aios.core.autonomy import AutonomyLedger
 from aios.core.bedrock import BedrockClient
@@ -85,6 +90,7 @@ from aios.memory.consolidation import MemoryConsolidator
 from aios.memory.conversation import ConversationStateStore
 from aios.memory.curriculum import CurriculumManager
 from aios.memory.development import DevelopmentTracker
+from aios.memory.embeddings import cached_embedding_loads
 from aios.memory.facts import SemanticFacts
 from aios.memory.mistake import MistakeMemory
 from aios.memory.semantic import SemanticMemory
@@ -94,7 +100,7 @@ from fastapi import (
     HTTPException,
     Request,
 )
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from typing import (
     Any,
     Callable,
@@ -105,7 +111,41 @@ from typing import (
 api_router = APIRouter()
 
 
+class _LocalWorkResponse(StreamingResponse):
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            # Connection loss alone supplies no observation of termination.
+            local_turn_stops.finish(self.local_turn, "unconfirmed")
+
+    local_turn: LocalTurn
+
+
+def _local_stop_response(receipt: StopReceipt | None, *, requesting: bool = False) -> JSONResponse:
+    headers = {"Cache-Control": "no-store"}
+    if receipt is None:
+        raise HTTPException(status_code=404, detail="Local Work turn unavailable", headers=headers)
+    code = 202 if requesting and receipt["status"] == "stopping" else 200
+    return JSONResponse(receipt, status_code=code, headers=headers)
+
+
+@api_router.get(LOCAL_WORK_STOP_ROUTE)
+def read_local_stop(
+    turn_id: str, principal: Principal = Depends(require_privileged_operator),
+) -> JSONResponse:
+    return _local_stop_response(local_turn_stops.read_receipt(principal.session_id, turn_id))
+
+
+@api_router.post(LOCAL_WORK_STOP_ROUTE, dependencies=[Depends(enforce_action_boundary)])
+def request_local_stop(
+    turn_id: str, principal: Principal = Depends(require_privileged_operator),
+) -> JSONResponse:
+    return _local_stop_response(local_turn_stops.request_receipt(principal.session_id, turn_id), requesting=True)
+
+
 @api_router.post("/api/generate", dependencies=[Depends(enforce_action_boundary)])
+@api_router.post(LOCAL_WORK_ROUTE, dependencies=[Depends(enforce_action_boundary)])
 def generate(
     req: GenerateRequest,
     request: Request,
@@ -187,9 +227,35 @@ def generate(
     _enforce_conversation_rate_limit(session_id)
     if len(user_text) > 2000:
         raise HTTPException(status_code=422, detail="Input exceeds 2000 characters.")
-    if injection_reason := _check_prompt_injection(user_text):
+    from aios.application.turns.generate_pipeline import (
+        prepare_generate_state,
+        resolve_generate_approvals,
+        stream_generate,
+    )
+
+    explicit_local_only = getattr(request.scope.get("route"), "path", None) == LOCAL_WORK_ROUTE
+    approval_error = None
+    try:
+        approvals, local_only = resolve_generate_approvals(
+            req.approval_tokens, capabilities, explicit_local_only=explicit_local_only,
+        )
+    except HTTPException as exc:
+        # An unresolved binding cannot establish permission for remote setup.
+        # Keep the existing prompt check ahead of the approval error response.
+        approvals, local_only, approval_error = [], True, exc
+    with cached_embedding_loads() if local_only else nullcontext() as cache:
+        injection_reason = _check_prompt_injection(user_text)
+    if injection_reason:
         raise HTTPException(
             status_code=400, detail=f"[SECURITY BLOCK] {injection_reason}"
+        )
+    if approval_error is not None:
+        raise approval_error
+    if cache is not None and cache.busy:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "security_encoder_busy", "message": "The local security check is warming up."},
+            headers={"Retry-After": "1"},
         )
 
     ctx = _build_turn_context(
@@ -229,6 +295,8 @@ def generate(
         compactor=compactor,
         extra={
             "route": "/api/generate",
+            "local_only": local_only,
+            "generate_approvals": approvals,
             "request_model": req,
             "http_request": request,
             "principal": _principal,
@@ -238,11 +306,6 @@ def generate(
             "representative_context_store": representative_context_store,
         },
     )
-    from aios.application.turns.generate_pipeline import (
-        prepare_generate_state,
-        stream_generate,
-    )
-
     stream_factory, preparer = stream_generate, prepare_generate_state
     if task_scope is not None:
         # Prepared inside the binding (the reflex match reads the scope), and
@@ -250,12 +313,29 @@ def generate(
         # thread-pool thread.
         stream_factory = bound_stream_factory(stream_generate, task_scope)
         preparer = bound_preparer(prepare_generate_state, task_scope)
-    turn = TurnCoordinator(
-        deps=runtime,
-        handlers=production_handlers(stream_factory, preparer=preparer),
-    ).coordinate(ctx)
-    return StreamingResponse(
+    local_turn = local_turn_stops.open(session_id, ctx.turn_id) if explicit_local_only else None
+    if local_turn is not None:
+        runtime.extra["local_turn_stop"] = local_turn
+        factory = stream_factory
+
+        def stream_factory(context, dependencies):
+            return stop_aware_stream(factory(context, dependencies), local_turn, _sse)
+
+    try:
+        turn = TurnCoordinator(
+            deps=runtime,
+            handlers=production_handlers(stream_factory, preparer=preparer),
+        ).coordinate(ctx)
+    except BaseException:
+        if local_turn is not None:
+            local_turn_stops.finish(local_turn, "unconfirmed")
+        raise
+    cls = _LocalWorkResponse if local_turn is not None else StreamingResponse
+    response = cls(
         turn.events,
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+    if isinstance(response, _LocalWorkResponse):
+        response.local_turn = local_turn
+    return response

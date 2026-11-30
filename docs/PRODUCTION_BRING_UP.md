@@ -16,6 +16,13 @@ Measured by `python tools/production_readiness.py`
   - `OLLAMA_HOST` points at `host.docker.internal`. Before, it dialled
     127.0.0.1, which is the container itself, so production had no local
     model.
+  - Local-only Work pins the address Docker injects for
+    `host.docker.internal:11434`. The model must already be installed and
+    reachable through that gateway. A custom remote Ollama endpoint stays
+    outside Local-only Work.
+  - The gateway health check calls nginx on `127.0.0.1:8080`, matching its
+    IPv4 listener. Docker Desktop containers can resolve `localhost` to IPv6
+    first, which makes the old health check fail while the gateway is serving.
 - **The container is given its keys:** verification, learning, and any cloud
   key stored.
 - **The container sees the pinned learning keys.**
@@ -72,12 +79,12 @@ checkout). Without it, PowerShell answers "The term 'gagos' is not recognized"
 
 ## Known unknowns: the drill exists to find these
 
-None of these has ever been exercised on Docker Desktop for Windows. Each is
-answered by the drill, not assumed:
+The drill verifies these on the operator's actual production profile:
 
-- **Ollama from inside a container.** Does `host.docker.internal:11434`
-  reach Ollama listening on the host's 127.0.0.1? Docker Desktop forwards it;
-  this is still to be measured.
+- **Ollama from inside the production container.** A disposable Docker Desktop
+  container reached the host's installed models through the pinned address on
+  Windows. On Linux, the host daemon must be reachable on the Docker bridge.
+  Use the Local-only readiness check and a supervised turn on the restored copy.
 - **Starting jobs.** The executor asks the daemon to bind-mount
   `AIOS_EXECUTOR_HOST_WORKSPACE_ROOT` (a Windows path) into each worker
   container. It may also need `AIOS_DOCKER_SOCKET_GID` set for Docker

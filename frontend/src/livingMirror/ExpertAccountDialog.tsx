@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import SovereigntyPanel from '../superbrain/components/ui/SovereigntyPanel';
 
 /** Product focus adapter; the managed ceremony keeps all account authority. */
-export function ExpertAccountDialog({ onClose }: { onClose: () => void }) {
+export function ExpertAccountDialog({ onClose, startAtSignIn = false }: { onClose: () => void; startAtSignIn?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const dialog = host.current?.querySelector<HTMLElement>('[role="dialog"]');
@@ -28,5 +28,5 @@ export function ExpertAccountDialog({ onClose }: { onClose: () => void }) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
-  return <div ref={host} style={{ display: 'contents' }}><SovereigntyPanel onClose={onClose} /></div>;
+  return <div ref={host} style={{ display: 'contents' }}><SovereigntyPanel onClose={onClose} startAtSignIn={startAtSignIn} /></div>;
 }

@@ -12,7 +12,7 @@ from __future__ import annotations
 import sqlite3
 import threading
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 from filelock import FileLock
 
@@ -83,6 +83,7 @@ class SemanticMemory:
         verification_status: str = "unverified",
         count_occurrence: bool = True,
         principal_id: Optional[str] = None,
+        on_written: Callable[[int, sqlite3.Row | None, sqlite3.Row], None] | None = None,
     ) -> int:
         """Persist *text*, embed it, and add the vector to the index.
 
@@ -96,7 +97,8 @@ class SemanticMemory:
         The SQLite row supplies the stable vector id. If embedding, vector add,
         or index persistence fails afterward, the row is deleted again so the
         relational store never claims a semantic memory that cannot be retrieved.
-        Returns the new row/vector id.
+        Returns the row/vector id. The optional callback receives the exact
+        before and after rows after successful persistence, under the write lock.
         """
         assert_learning_permitted("semantic.add")
         if memory_type not in {"chat", "lesson", "fact", "preference", "procedure"}:
@@ -110,57 +112,68 @@ class SemanticMemory:
             raise ValueError("semantic memory text must be non-empty")
         digest = content_hash(text)
         init_memory_db(self.db_path)
-        self.write_lock_path.parent.mkdir(parents=True, exist_ok=True)
-        with (
-            _SEMANTIC_WRITE_LOCK,
-            FileLock(str(self.write_lock_path), timeout=_LOCK_TIMEOUT_S),
-        ):
-            with get_connection(self.db_path) as conn:
-                conn.execute("BEGIN IMMEDIATE")
-                existing = conn.execute(
-                    _DUPLICATE_MATCH, (digest, principal_id)
-                ).fetchone()
-                if existing is not None:
-                    mem_id = int(existing["id"])
-                    if count_occurrence:
-                        conn.execute(
-                            "UPDATE semantic_memory "
-                            "SET occurrence_count = occurrence_count + 1, "
-                            "last_seen_at = CURRENT_TIMESTAMP WHERE id = ?",
-                            (mem_id,),
-                        )
-                    return mem_id
-                cur = conn.execute(
-                    "INSERT INTO semantic_memory "
-                    "(text_content, content_hash, memory_type, verification_status, "
-                    "principal_id) VALUES (?, ?, ?, ?, ?)",
-                    (text, digest, memory_type, verification_status, principal_id),
-                )
-                mem_id = int(cur.lastrowid)
-                # Denormalise vector_id == id for legacy-tool compatibility.
-                conn.execute(
-                    "UPDATE semantic_memory SET vector_id = ? WHERE id = ?",
-                    (mem_id, mem_id),
-                )
-            try:
-                vector = self.embedder.encode(text)[0]
-                # Another process may have persisted since this object loaded.
-                # Reload under the shared lock before mutating to avoid lost updates.
-                reload_index = getattr(self.index, "reload", None)
-                if callable(reload_index):
-                    reload_index()
-                self.index.add(mem_id, vector)
-                self.index.persist()
-            except Exception:
-                # Compensate the already-committed id allocation. A failed persist is
-                # atomic on disk (VectorIndex writes a temp file then replaces), so
-                # removing the DB row prevents durable DB/index drift. An in-process
-                # orphan vector is harmless because retrieval joins candidates back
-                # to existing DB rows and therefore filters it out.
+        lock_path = self.write_lock_path
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        embedder = self._embedder
+        while True:
+            with _SEMANTIC_WRITE_LOCK, FileLock(str(lock_path), timeout=_LOCK_TIMEOUT_S):
+                mem_id = None
+                prior = written = None
                 with get_connection(self.db_path) as conn:
-                    conn.execute("DELETE FROM semantic_memory WHERE id = ?", (mem_id,))
-                raise
-        return mem_id
+                    conn.execute("BEGIN IMMEDIATE")
+                    existing = conn.execute(_DUPLICATE_MATCH, (digest, principal_id)).fetchone()
+                    if existing is not None:
+                        mem_id = int(existing["id"])
+                        if on_written is not None:
+                            prior = conn.execute(
+                                "SELECT * FROM semantic_memory WHERE id = ?", (mem_id,),
+                            ).fetchone()
+                        if count_occurrence:
+                            conn.execute(
+                                "UPDATE semantic_memory "
+                                "SET occurrence_count = occurrence_count + 1, "
+                                "last_seen_at = CURRENT_TIMESTAMP WHERE id = ?",
+                                (mem_id,),
+                            )
+                    elif embedder is not None:
+                        cur = conn.execute(
+                            "INSERT INTO semantic_memory "
+                            "(text_content, content_hash, memory_type, verification_status, "
+                            "principal_id) VALUES (?, ?, ?, ?, ?)",
+                            (text, digest, memory_type, verification_status, principal_id),
+                        )
+                        mem_id = int(cur.lastrowid)
+                        # Denormalise vector_id == id for legacy-tool compatibility.
+                        conn.execute(
+                            "UPDATE semantic_memory SET vector_id = ? WHERE id = ?",
+                            (mem_id, mem_id),
+                        )
+                    if on_written is not None and mem_id is not None:
+                        written = conn.execute(
+                            "SELECT * FROM semantic_memory WHERE id = ?", (mem_id,),
+                        ).fetchone()
+                if mem_id is not None:
+                    if existing is None and embedder is not None:
+                        try:
+                            vector = embedder.encode(text)[0]
+                            # Reload under the shared lock to include other writers.
+                            reload_index = getattr(self.index, "reload", None)
+                            if callable(reload_index):
+                                reload_index()
+                            self.index.add(mem_id, vector)
+                            self.index.persist()
+                        except Exception:
+                            # Compensate an allocated row if its vector cannot be persisted.
+                            # Retrieval ignores any in-process vector whose row is absent.
+                            with get_connection(self.db_path) as conn:
+                                conn.execute("DELETE FROM semantic_memory WHERE id = ?", (mem_id,))
+                            raise
+                    if on_written is not None and written is not None:
+                        on_written(mem_id, prior, written)
+                    return mem_id
+            # A cold load can take time or use the ordinary route's network.
+            # Release all writer locks and recheck duplicates before allocating a row.
+            embedder = self.embedder
 
     def duplicate_of(
         self, text: str, principal_id: Optional[str] = None

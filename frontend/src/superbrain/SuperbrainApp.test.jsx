@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SuperbrainApp from './SuperbrainApp';
+import { __resetSovereignIdentityForTests, refreshSovereignStatus } from './lib/sovereignIdentity';
+import { useMirrorStore } from './lib/mirrorStore';
 
 const mocks = vi.hoisted(() => ({
   startMirrorClient: vi.fn(),
@@ -38,6 +40,14 @@ vi.mock('../workbench/OrganismScene', () => ({
   ),
 }));
 
+async function measureOperator(operatorId) {
+  vi.stubGlobal('fetch', vi.fn(async () => ({
+    ok: true,
+    json: async () => ({ authenticated: operatorId !== null, operatorId }),
+  })));
+  await act(async () => { await refreshSovereignStatus(); });
+}
+
 function appRoot(container) {
   const root = container.querySelector('.lm-app');
   if (!root) throw new Error('app root missing');
@@ -46,6 +56,8 @@ function appRoot(container) {
 
 describe('SuperbrainApp', () => {
   beforeEach(() => {
+    __resetSovereignIdentityForTests();
+    useMirrorStore.setState(useMirrorStore.getInitialState(), true);
     mocks.startMirrorClient.mockReset();
     mocks.stopMirrorClient.mockReset();
     mocks.writeExperienceMode.mockReset();
@@ -54,6 +66,7 @@ describe('SuperbrainApp', () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it('renders the integrated chrome inside the conversation landmark', () => {
@@ -78,12 +91,45 @@ describe('SuperbrainApp', () => {
     expect(appRoot(container).getAttribute('data-experience-mode')).toBe('changed');
   });
 
-  it('starts the mirror client on mount and stops it on unmount', () => {
+  it('starts the mirror on mount for a measured operator and stops it on unmount', async () => {
+    await measureOperator('operator-one');
     const { unmount } = render(<SuperbrainApp />);
     expect(mocks.startMirrorClient).toHaveBeenCalledTimes(1);
     expect(mocks.stopMirrorClient).not.toHaveBeenCalled();
     unmount();
     expect(mocks.stopMirrorClient).toHaveBeenCalledTimes(1);
+  });
+
+  it('connects on measured sign-in and clears the old projection on sign-out', async () => {
+    render(<SuperbrainApp />);
+    await measureOperator(null);
+    expect(mocks.startMirrorClient).not.toHaveBeenCalled();
+
+    await measureOperator('operator-one');
+    expect(mocks.startMirrorClient).toHaveBeenCalledTimes(1);
+    await measureOperator('operator-one');
+    expect(mocks.startMirrorClient).toHaveBeenCalledTimes(1);
+
+    act(() => useMirrorStore.setState({
+      projection: 'fresh', approvalRequired: true, snapshotReceivedAt: '2026-11-25T00:00:00Z',
+    }));
+    await measureOperator(null);
+    expect(mocks.stopMirrorClient).toHaveBeenCalledTimes(1);
+    expect(useMirrorStore.getState().snapshotReceivedAt).toBeNull();
+    expect(useMirrorStore.getState().approvalRequired).toBe(false);
+    expect(mocks.startMirrorClient).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the private mirror when the operator session can no longer be measured', async () => {
+    await measureOperator('operator-one');
+    render(<SuperbrainApp />);
+    act(() => useMirrorStore.setState({ projection: 'fresh', approvalRequired: true }));
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Session unavailable')));
+
+    await act(async () => { await refreshSovereignStatus(); });
+    expect(mocks.stopMirrorClient).toHaveBeenCalledTimes(1);
+    expect(useMirrorStore.getState().projection).toBe('unavailable');
+    expect(useMirrorStore.getState().approvalRequired).toBe(false);
   });
 
   it('passes booted=false to the scene until the scene reports boot complete', async () => {

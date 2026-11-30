@@ -25,6 +25,7 @@ from aios.memory.consolidation import MemoryConsolidator
 from aios.memory.compaction import MemoryCompactor
 from aios.memory.development import DevelopmentTracker
 from aios.memory.episodic import EpisodicMemory
+from aios.memory.embeddings import EmbeddingModelBusy
 from aios.memory.facts import SemanticFacts
 from aios.memory.mistake import MistakeMemory, distinct_lessons
 from aios.memory.relevance import content_hash
@@ -101,6 +102,7 @@ class LegacySemanticMemoryAdapter:
         prior: Any = None,
         existed: bool,
         source: Any = None,
+        written: Any = None,
         principal: Optional[str],
     ) -> None:
         """A new row is attested as new; a repeat or a promotion extends the
@@ -109,9 +111,11 @@ class LegacySemanticMemoryAdapter:
         signature."""
         if self.provenance is None:
             return
-        target = source if source is not None else self.store
-        getter = getattr(target, "get", None)
-        row = getter(int(mem_id)) if callable(getter) else None
+        row = written
+        if row is None:
+            target = source if source is not None else self.store
+            getter = getattr(target, "get", None)
+            row = getter(int(mem_id)) if callable(getter) else None
         if row is None:
             return
         if not existed:
@@ -190,31 +194,21 @@ class LegacySemanticMemoryAdapter:
     ) -> int:
         """Persist a scrubbed unverified chat observation via the semantic store,
         as *principal*'s (plan Phase 4c)."""
-        write_budget.spend(self, "semantic_memory")
         target = indexer if indexer is not None else self.store
+        if isinstance(target, LegacySemanticMemoryAdapter):
+            return target.add(
+                content, memory_type="chat", verification_status="unverified", principal=principal,
+            )
+        if isinstance(target, SemanticMemory):
+            return self._add_to_store(
+                target, content, memory_type="chat", verification_status="unverified", principal=principal,
+            )
+        write_budget.spend(self, "semantic_memory")
         prior = self._prior(target, content, principal)
         try:
-            if isinstance(target, LegacySemanticMemoryAdapter):
-                # The live indexer IS this adapter (``deps.get_semantic_indexer``),
-                # whose ``add`` takes ``principal``: it scopes, signs and
-                # budgets the write itself, exactly as before plan Phase 4c.
-                mem_id = int(
-                    target.add(
-                        content,
-                        memory_type="chat",
-                        verification_status="unverified",
-                        principal=principal,
-                    )
-                )
-            else:
-                mem_id = int(
-                    target.add(
-                        content,
-                        memory_type="chat",
-                        verification_status="unverified",
-                        principal_id=principal,
-                    )
-                )
+            mem_id = int(target.add(
+                content, memory_type="chat", verification_status="unverified", principal_id=principal,
+            ))
         except TypeError:
             # A legacy indexer that takes no keywords writes the row with no
             # principal: recall withholds it from everyone (plan Phase 4c), so
@@ -231,19 +225,25 @@ class LegacySemanticMemoryAdapter:
         return mem_id
 
     def add(self, *args: Any, principal: Optional[str], **kwargs: Any) -> int:
-        write_budget.spend(self, "semantic_memory")
-        prior = self._prior(
-            self.store, args[0] if args else kwargs.get("text"), principal
-        )
-        mem_id = int(self.store.add(*args, principal_id=principal, **kwargs))
-        self._attest(
-            mem_id,
-            "recorded",
-            prior=prior,
-            existed=prior is not None,
-            principal=principal,
-        )
-        return mem_id
+        return self._add_to_store(self.store, *args, principal=principal, **kwargs)
+
+    def _add_to_store(
+        self, store: SemanticMemory, *args: Any, principal: Optional[str], **kwargs: Any,
+    ) -> int:
+        def attest(mem_id: int, prior: Any, written: Any) -> None:
+            self._attest(
+                mem_id, "recorded", prior=prior, existed=prior is not None, written=written, principal=principal,
+            )
+
+        refund = write_budget.spend(self, "semantic_memory")
+        try:
+            return int(store.add(
+                *args, principal_id=principal, on_written=attest if self.provenance is not None else None, **kwargs,
+            ))
+        except EmbeddingModelBusy:
+            if refund is not None:
+                refund()
+            raise
 
     def promote(self, mem_id: int, *, principal: Optional[str]) -> None:
         prior = self.store.get(int(mem_id)) if self.provenance is not None else None
@@ -330,6 +330,12 @@ class WorkingMemoryAdapter:
 
     def history(self, *args: Any, **kwargs: Any) -> list[dict[str, str]]:
         return list(self.store.history(*args, **kwargs))
+
+    def append_local_exchange(self, session_id: str, prompt: str, answer: str) -> None:
+        self.store.append_local_exchange(session_id, prompt, answer)
+
+    def local_history(self, session_id: str) -> list[dict[str, str]]:
+        return self.store.local_history(session_id)
 
     def clear(self, *args: Any, **kwargs: Any) -> None:
         self.store.clear(*args, **kwargs)

@@ -24,6 +24,7 @@ import {
 import { startMirrorClient, stopMirrorClient } from './lib/aiosMirror';
 import { useTabStore } from './lib/tabStore';
 import { useMirrorStore } from './lib/mirrorStore';
+import { subscribeSovereignStatus } from './lib/sovereignIdentity';
 import { QualityTierProvider } from './components/QualityTierProvider';
 import './superbrain.css';
 import '../livingMirror/compactWorkingChrome.css';
@@ -32,12 +33,12 @@ function createOrganismScene() {
   return lazy(() => import('../workbench/OrganismScene'));
 }
 
-export default function SuperbrainApp() {
+export default function SuperbrainApp({ isolatedFixture = false } = {}) {
   // Preference lifetime belongs to the app, not a replaceable GL context.
-  return <QualityTierProvider><SuperbrainAppContent /></QualityTierProvider>;
+  return <QualityTierProvider><SuperbrainAppContent isolatedFixture={import.meta.env.DEV && isolatedFixture} /></QualityTierProvider>;
 }
 
-function SuperbrainAppContent() {
+function SuperbrainAppContent({ isolatedFixture }) {
   const [booted, setBooted] = useState(false);
   const [experienceMode, setExperienceMode] = useState(() => readExperienceMode());
   const [inputAttentionActive, setInputAttentionActive] = useState(false);
@@ -249,7 +250,31 @@ function SuperbrainAppContent() {
     measuredAttentionRef.current = attention.startedAt;
     recordFrontendMetric('workspace-materialization', Math.max(0, performance.now() - attention.startedAt));
   }, [snapshot.attention, working]);
-  useEffect(() => { void startMirrorClient(); return stopMirrorClient; }, []);
+  useEffect(() => {
+    if (isolatedFixture) {
+      // The development journey owns a fenced, synthetic transport with no operator identity.
+      void startMirrorClient();
+      return stopMirrorClient;
+    }
+    /** @type {string | null | undefined} */
+    let operatorId;
+    const unsubscribe = subscribeSovereignStatus((identity) => {
+      if (identity.measured !== 'measured' && !operatorId) return;
+      const nextOperator = identity.measured === 'measured' && identity.sessionActive ? identity.operatorId : null;
+      if (nextOperator === operatorId) return;
+      if (operatorId) stopMirrorClient();
+      operatorId = nextOperator;
+      useMirrorStore.setState({
+        ...useMirrorStore.getInitialState(),
+        projection: operatorId ? 'unknown' : 'unavailable',
+      }, true);
+      if (operatorId) void startMirrorClient();
+    });
+    return () => {
+      unsubscribe();
+      stopMirrorClient();
+    };
+  }, [isolatedFixture]);
   return <div
     ref={appRootRef}
     className={`lm-app${compactWorking ? ' lm-compact-working-chrome' : ''}`}

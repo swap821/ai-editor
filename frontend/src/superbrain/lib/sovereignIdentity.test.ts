@@ -138,13 +138,50 @@ describe('sovereignIdentity adapter', () => {
   it('releasing the session refetches measured truth instead of assuming logout', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse({ ok: true }))
+      .mockResolvedValueOnce(jsonResponse({ authenticated: false }))
       .mockResolvedValueOnce(jsonResponse({ authenticated: false }));
     vi.stubGlobal('fetch', fetchMock);
 
-    await releaseSovereignSession();
+    expect(await releaseSovereignSession()).toEqual({ kind: 'released' });
 
     expect(getSovereignStatus().sessionActive).toBe(false);
     expect(getSovereignStatus().operatorId).toBeNull();
+  });
+
+  it('clears the measured operator at release and ignores earlier session reads', async () => {
+    let finishOldRead!: (response: Response) => void;
+    let finishRelease!: (response: Response) => void;
+    const oldRead = new Promise<Response>((resolve) => { finishOldRead = resolve; });
+    const release = new Promise<Response>((resolve) => { finishRelease = resolve; });
+    const signedIn = jsonResponse({ authenticated: true, operatorId: 'op-1' });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(signedIn)
+      .mockReturnValueOnce(oldRead)
+      .mockReturnValueOnce(release)
+      .mockRejectedValueOnce(new TypeError('Backend offline'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await refreshSovereignStatus();
+    const lateRead = refreshSovereignStatus();
+    const releaseOutcome = releaseSovereignSession();
+    expect(getSovereignStatus()).toMatchObject({ measured: 'unknown', operatorId: null, accessSuspended: true });
+    await refreshSovereignStatus();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    finishRelease(jsonResponse({ authenticated: false }));
+    expect(await releaseOutcome).toEqual({ kind: 'unconfirmed' });
+    finishOldRead(signedIn);
+    await lateRead;
+    expect(getSovereignStatus()).toMatchObject({ measured: 'unknown', operatorId: null });
+  });
+
+  it('reports a refused release and remeasures whether the session is still active', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({}, 403))
+      .mockResolvedValueOnce(jsonResponse({ authenticated: true, operatorId: 'op-1' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await releaseSovereignSession()).toEqual({ kind: 'failed', detail: 'backend responded 403' });
+    expect(getSovereignStatus()).toMatchObject({ measured: 'measured', operatorId: 'op-1' });
   });
 });

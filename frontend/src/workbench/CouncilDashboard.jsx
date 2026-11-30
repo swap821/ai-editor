@@ -17,6 +17,16 @@ import SecurityAuditPanel from './SecurityAuditPanel';
 import './CouncilDashboard.css';
 
 const EMPTY_DETAIL = { summary: null, report: null, ledger: null };
+const DASHBOARD_VIEWS = [
+  ['missions', 'Missions'],
+  ['proposals', 'Self-Analysis'],
+  ['sovereign', 'Sovereign State'],
+  ['knowledge', 'Knowledge & Memory'],
+  ['policy', 'Policy & Control'],
+  ['services', 'Services & Runtime'],
+  ['debugger', 'Debugger & Alignment'],
+  ['security', 'Security Audit'],
+];
 
 function titleCase(value) {
   return String(value || 'unknown').replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
@@ -451,17 +461,14 @@ export default function CouncilDashboard() {
         </button>
       </div>
 
+      <label className="council-dashboard__view-picker">
+        <span>Governance view</span>
+        <select value={view} onChange={(event) => setView(event.target.value)}>
+          {DASHBOARD_VIEWS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+      </label>
       <div className="council-dashboard__tabs" role="tablist" aria-label="Dashboard views">
-        {[
-          ['missions', 'Missions'],
-          ['proposals', 'Self-Analysis'],
-          ['sovereign', 'Sovereign State'],
-          ['knowledge', 'Knowledge & Memory'],
-          ['policy', 'Policy & Control'],
-          ['services', 'Services & Runtime'],
-          ['debugger', 'Debugger & Alignment'],
-          ['security', 'Security Audit'],
-        ].map(([key, label]) => (
+        {DASHBOARD_VIEWS.map(([key, label]) => (
           <button
             key={key}
             type="button"

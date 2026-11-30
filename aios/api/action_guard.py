@@ -21,6 +21,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 
 from aios.api.deps import get_action_broker, get_emergency_stop, get_identity_service
+from aios.api.http_refusals import operator_session_required, strong_reauthentication_required
 from aios.application.action_broker import ActionBroker, PolicyBrokerError
 from aios.application.governance import EmergencyStopError
 from aios.application.identity.service import IdentityService
@@ -32,6 +33,7 @@ from aios.domain.actions.envelope import (
 from aios.domain.capabilities.contracts import CapabilityBinding
 from aios.domain.capabilities.proof import ConsumedCapabilityProof
 from aios.domain.identity.models import Principal
+from aios.domain.intelligence.local_work import LOCAL_WORK_ROUTE
 from aios.policy.kernel import _route_match
 
 
@@ -50,6 +52,7 @@ _EXACT_BROKER_ROUTE_KEYS = frozenset(
         "/api/v1/self-analysis/proposals/{proposal_id}/apply",
         "/api/v1/council/missions/{mission_id}/rollback",
         "/api/generate",
+        LOCAL_WORK_ROUTE,
     }
 )
 
@@ -205,19 +208,12 @@ async def enforce_action_boundary(
     # (or a body session fallback handled by the route itself).  Only
     # ``server-session`` routes require the durable operator principal.
     if authority.actor_source == "server-session" and principal is None:
-        raise HTTPException(
-            status_code=401, detail="authenticated operator session required"
-        )
+        raise operator_session_required()
     if authority.authority_class == "YELLOW":
         if principal is None:
-            raise HTTPException(
-                status_code=401, detail="authenticated operator session required"
-            )
+            raise operator_session_required()
         if principal.authentication_level != "privileged":
-            raise HTTPException(
-                status_code=403,
-                detail="recent strong Human Sovereign re-authentication required",
-            )
+            raise strong_reauthentication_required()
 
     payload = await _request_payload(request)
     _validate_json_body_against_route(request, payload)
@@ -287,9 +283,7 @@ async def enforce_action_boundary(
         and authority.action_type is ActionType.EMERGENCY_STOP_CLEAR
     ):
         if principal is None or binding is None:
-            raise HTTPException(
-                status_code=401, detail="authenticated operator session required"
-            )
+            raise operator_session_required()
         stop = get_emergency_stop()
         if token is None:
             try:

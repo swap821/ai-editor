@@ -10,6 +10,7 @@ export interface VoiceSpeakState {
   supported: boolean;
   muted: boolean;
   speaking: boolean;
+  localVoiceUnavailable?: boolean;
 }
 
 const MUTE_KEY = 'gagos-voice-muted';
@@ -75,7 +76,7 @@ function writeMute(muted: boolean): void {
 
 function selectVoice(): SpeechSynthesisVoice | undefined {
   if (typeof window === 'undefined' || !window.speechSynthesis) return undefined;
-  const voices = window.speechSynthesis.getVoices();
+  const voices = window.speechSynthesis.getVoices().filter((voice) => voice.localService === true);
   return (
     voices.find((v) => v.lang.toLowerCase().startsWith('hi-in')) ??
     voices.find((v) => v.lang.toLowerCase().startsWith('en-in')) ??
@@ -120,11 +121,16 @@ function publishSpeakingComplete(): void {
 }
 
 function speakViaBrowser(trimmed: string): void {
+  const voice = selectVoice();
+  if (!voice) {
+    pendingSpeech = false;
+    set({ localVoiceUnavailable: true });
+    return;
+  }
   const myGeneration = speakGeneration;
   const utter = new window.SpeechSynthesisUtterance(trimmed);
   currentUtterance = utter;
-  const voice = selectVoice();
-  if (voice) utter.voice = voice;
+  utter.voice = voice;
   utter.rate = 1;
   utter.pitch = 1;
   utter.onstart = () => {
@@ -192,6 +198,7 @@ function speakViaBackend(trimmed: string): void {
 
 function speak(text: string): void {
   if (!state.supported || state.muted || !text.trim()) return;
+  if (state.localVoiceUnavailable) set({ localVoiceUnavailable: false });
   cancelSpeech();
   pendingSpeech = true;
   const trimmed = text.trim();
@@ -231,10 +238,10 @@ function ingest(event: { type: string; source?: string; data?: { phase?: string;
 export function startVoiceSpeak(): () => void {
   startCount += 1;
   if (startCount === 1) {
-    set({ supported: isSupported(), muted: readMute() });
+    set({ supported: isSupported(), muted: readMute(), localVoiceUnavailable: false });
     if (state.supported) {
-      // Prime the voice list; browsers that load voices asynchronously will still
-      // fall back to the default voice on the first utterance.
+      // Prime the voice list. A reply stays readable if the browser has
+      // no confirmed local voice when playback is requested.
       try {
         window.speechSynthesis.getVoices();
       } catch {
@@ -264,7 +271,7 @@ export function startVoiceSpeak(): () => void {
 
 export function setVoiceSpeakMuted(muted: boolean): void {
   writeMute(muted);
-  set({ muted });
+  set({ muted, localVoiceUnavailable: false });
   if (muted && cancelSpeech()) publishSpeakingComplete();
 }
 

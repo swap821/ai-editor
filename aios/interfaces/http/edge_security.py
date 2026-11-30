@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse
 
 from aios import config
 from aios.api.deps import get_session_manager
+from aios.api.http_refusals import OPERATOR_SESSION_REQUIRED, REJECTION_CODE_HEADER
 
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 _MUTATION_METHODS = frozenset({"POST", "PUT", "DELETE", "PATCH"})
@@ -580,6 +581,7 @@ class EdgeTrustAuthority:
         # to loopback trust is exactly the bug being fixed.
         return JSONResponse(
             status_code=401,
+            headers={REJECTION_CODE_HEADER: OPERATOR_SESSION_REQUIRED},
             content={
                 "detail": (
                     "this route requires a bonded operator session; loopback "

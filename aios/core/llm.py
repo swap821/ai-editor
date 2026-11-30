@@ -1,18 +1,29 @@
-"""Local LLM client abstraction (Ollama-backed, standard-library only).
+"""Local LLM client abstraction (Ollama-backed).
 
 Defines the minimal :class:`LLMClient` protocol the reflection agent and planner
 depend on, plus :class:`OllamaClient`, which talks to a local Ollama server's
-HTTP API using only ``urllib`` — no extra dependencies. Because the agents
-depend on the *protocol*, tests inject a fake client and need neither a network
-connection nor a model.
+HTTP API. Buffered requests inside a controlled Local-only turn can cancel
+their connection while waiting on Ollama. Agents depend on the protocol and
+can inject a fake client in tests.
 """
 
 from __future__ import annotations
 
+import asyncio
+import ipaddress
+import io
 import json
+import ssl
+from collections.abc import Callable
+from contextlib import contextmanager
+from contextvars import ContextVar
+from copy import copy
 import urllib.error
 import urllib.request
+from pathlib import Path
+from time import monotonic
 from typing import Iterator, Optional, Protocol, runtime_checkable, Any
+from urllib.parse import urlsplit, urlunsplit
 
 from aios import config
 from aios.core import model_calls
@@ -20,6 +31,127 @@ from aios.core import model_calls
 
 class LLMError(RuntimeError):
     """Raised when a local LLM request fails."""
+
+
+class LocalModelInferenceTimeout(LLMError):
+    """Ollama did not return a Local-only chat result within its deadline."""
+
+
+class LocalModelOutOfMemory(LLMError):
+    """The pinned local Ollama request failed because model memory could not be allocated."""
+
+
+class LocalModelInventoryUnavailable(LLMError):
+    """The local Ollama inventory could not be read or understood."""
+
+
+_ollama_stop_checkpoint: ContextVar[Callable[[], None] | None] = ContextVar(
+    "ollama_stop_checkpoint", default=None,
+)
+
+
+@contextmanager
+def local_ollama_stop_scope(checkpoint: Callable[[], None]) -> Iterator[None]:
+    """Bind the admitted turn's Stop check while its synchronous iterator advances."""
+    token = _ollama_stop_checkpoint.set(checkpoint)
+    try:
+        yield
+    finally:
+        _ollama_stop_checkpoint.reset(token)
+
+
+async def _read_interruptible_ollama_response(
+    request: urllib.request.Request, timeout: float, checkpoint: Callable[[], None] | None,
+    *, deadline: float | None = None,
+) -> bytes:
+    # This path is only used after for_local_work has pinned a local address.
+    # Keep both ambient proxies and redirects off at the new transport boundary.
+    import httpx
+
+    # Match urllib admission's system trust and hostname checks for HTTPS.
+    verify = ssl.create_default_context() if request.type == "https" else True
+    if deadline is not None:
+        timeout = min(timeout, deadline - monotonic())
+        if timeout <= 0:
+            raise TimeoutError("Local Ollama deadline expired before dispatch")
+    try:
+        async with asyncio.timeout(timeout), httpx.AsyncClient(
+            trust_env=False, follow_redirects=False, verify=verify, timeout=timeout,
+        ) as client:
+            if checkpoint is not None:
+                checkpoint()
+
+            async def send():
+                if deadline is not None and monotonic() >= deadline:
+                    raise TimeoutError("Local Ollama deadline expired before dispatch")
+                return await client.request(
+                    request.get_method(), request.full_url,
+                    content=request.data, headers=request.header_items(),
+                )
+
+            pending = asyncio.create_task(send())
+            try:
+                while checkpoint is not None and not pending.done():
+                    await asyncio.wait((pending,), timeout=0.2)
+                    checkpoint()
+                response = await pending
+            finally:
+                pending.cancel()
+                await asyncio.gather(pending, return_exceptions=True)
+    except httpx.TimeoutException as exc:
+        raise TimeoutError(str(exc)) from exc
+    except httpx.NetworkError as exc:
+        raise ConnectionError(str(exc)) from exc
+    except httpx.RequestError as exc:
+        raise OSError(str(exc)) from exc
+
+    if not response.is_success:
+        raise urllib.error.HTTPError(
+            request.full_url, response.status_code, response.reason_phrase,
+            None, io.BytesIO(response.content),
+        )
+    return response.content
+
+
+_DOCKER_MARKER = Path("/.dockerenv")
+_DOCKER_HOSTS = Path("/etc/hosts")
+_DOCKER_OLLAMA_HOSTNAME = "host.docker.internal"
+_DOCKER_OLLAMA_URL = f"http://{_DOCKER_OLLAMA_HOSTNAME}:11434"
+_DOCKER_PRIVATE_NETWORKS = tuple(
+    ipaddress.ip_network(network)
+    for network in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7")
+)
+
+
+def _docker_ollama_authority() -> str:
+    """Pin an address injected by Docker under the launcher-owned trust contract."""
+    try:
+        if not config.LOCAL_WORK_DOCKER_HOST_GATEWAY or not _DOCKER_MARKER.is_file():
+            raise ValueError
+        addresses = set()
+        for row in _DOCKER_HOSTS.read_text(encoding="utf-8").splitlines():
+            fields = row.partition("#")[0].split()
+            if _DOCKER_OLLAMA_HOSTNAME in fields[1:]:
+                address = ipaddress.ip_address(fields[0])
+                if getattr(address, "scope_id", None) is not None or not any(
+                    address in network for network in _DOCKER_PRIVATE_NETWORKS
+                ):
+                    raise ValueError
+                addresses.add(address)
+        ipv4 = [address for address in addresses if address.version == 4]
+        ipv6 = [address for address in addresses if address.version == 6]
+        if not addresses or len(ipv4) > 1 or len(ipv6) > 1:
+            raise ValueError
+    except (OSError, ValueError) as exc:
+        raise LLMError(
+            "Local-only Work could not verify the Docker host gateway"
+        ) from exc
+    return f"{ipv4[0]}:11434" if ipv4 else f"[{ipv6[0]}]:11434"
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 @runtime_checkable
@@ -56,6 +188,99 @@ class OllamaClient:
         # every answer -- measured 2026-10-12 at 51-64 s per clerical job that
         # took 1.2-4.6 s with think=false, for the same correct answer.
         self.think = think
+        self._local_opener: urllib.request.OpenerDirector | None = None
+
+    def for_local_work(self, model: str | None = None) -> OllamaClient:
+        """Copy this client with a direct, pinned same-machine transport."""
+        from aios.application.intelligence.transport_target import is_loopback_http_url
+
+        if self.host == _DOCKER_OLLAMA_URL:
+            target = f"http://{_docker_ollama_authority()}"
+        else:
+            try:
+                parsed = urlsplit(self.host)
+                hostname = parsed.hostname
+                address = ipaddress.ip_address(
+                    "127.0.0.1" if hostname == "localhost" else hostname or ""
+                )
+            except ValueError as exc:
+                raise LLMError(
+                    "Local-only Work requires a loopback IP or localhost"
+                ) from exc
+            if not is_loopback_http_url(self.host):
+                raise LLMError("Local-only Work requires a loopback Ollama address")
+            authority = f"[{address}]" if address.version == 6 else str(address)
+            if parsed.port is not None:
+                authority = f"{authority}:{parsed.port}"
+            target = urlunsplit((parsed.scheme, authority, parsed.path, "", ""))
+        strict = copy(self)
+        strict.host = target
+        strict.model = model or self.model
+        strict._local_opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({}), _NoRedirect()
+        )
+        return strict
+
+    def _open(self, request: urllib.request.Request, timeout: float):
+        if self._local_opener is not None:
+            return self._local_opener.open(request, timeout=timeout)
+        return urllib.request.urlopen(request, timeout=timeout)
+
+    def _read_response(
+        self, request: urllib.request.Request, timeout: float, *, deadline: float | None = None,
+    ) -> bytes:
+        checkpoint = _ollama_stop_checkpoint.get()
+        if self._local_opener is not None and (checkpoint is not None or deadline is not None):
+            # Strict chat uses a wall-clock timeout even when the turn has no
+            # Stop record. The HTTP request closes before this step returns.
+            return asyncio.run(_read_interruptible_ollama_response(request, timeout, checkpoint, deadline=deadline))
+        with self._open(request, timeout=timeout) as response:
+            return response.read()
+
+    def require_local_model(self, model: str, *, deadline: float | None = None) -> None:
+        """Fail closed on absent weights or an Ollama cloud stub."""
+        if self._local_opener is None:
+            return
+        if model.lower().endswith((":cloud", "-cloud")):
+            raise LLMError("Local-only Work requires an installed local model")
+        request = urllib.request.Request(f"{self.host}/api/tags")
+        for limit in (4, 6):
+            timeout = limit if deadline is None else min(limit, deadline - monotonic())
+            if timeout <= 0:
+                raise LocalModelInventoryUnavailable("The retry deadline expired during local model revalidation")
+            try:
+                catalog = json.loads(self._read_response(request, timeout, deadline=deadline))
+                break
+            except (OSError, ValueError) as exc:
+                reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+                retryable = isinstance(reason, (TimeoutError, ConnectionError))
+                if isinstance(exc, urllib.error.HTTPError):
+                    # The local daemon can briefly fail listing installed models.
+                    retryable = exc.code == 500
+                    exc.close()
+                if limit == 4 and retryable:
+                    continue
+                raise LocalModelInventoryUnavailable(
+                    "Ollama did not provide a readable local model inventory"
+                ) from exc
+        rows = catalog.get("models") if isinstance(catalog, dict) else None
+        if not isinstance(rows, list):
+            raise LocalModelInventoryUnavailable(
+                "Ollama did not provide a readable local model inventory"
+            )
+        matches = [
+            row
+            for row in rows
+            if isinstance(row, dict)
+            and str(row.get("name") or row.get("model") or "").removesuffix(":latest")
+            == model.removesuffix(":latest")
+        ]
+        if (
+            len(matches) != 1
+            or not matches[0].get("digest")
+            or any(matches[0].get(key) for key in ("remote_host", "remote_model"))
+        ):
+            raise LLMError("Local-only Work requires an installed local model")
 
     def _with_think(self, payload: dict[str, object]) -> dict[str, object]:
         if self.think is not None:
@@ -92,10 +317,10 @@ class OllamaClient:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
+        self.require_local_model(self.model)
         model_calls.observe("ollama", self.model, "complete")
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
-                body = json.loads(response.read().decode("utf-8"))
+            body = json.loads(self._read_response(request, self.timeout_s).decode("utf-8"))
         except urllib.error.HTTPError as exc:
             # Surface Ollama's own error body (e.g. out-of-memory, unknown model).
             detail = ""
@@ -163,26 +388,83 @@ class OllamaClient:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        model_calls.observe("ollama", model or self.model, "chat")
+        selected_model = model or self.model
+        self.require_local_model(selected_model)
+        deadline = monotonic() + self.timeout_s
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
-                body = json.loads(response.read().decode("utf-8"))
+            message = self._chat_once(
+                request, selected_model, timeout=self.timeout_s,
+                deadline=deadline if self._local_opener is not None else None,
+            )
+        except LocalModelOutOfMemory:
+            retried = self._retry_local_chat(request, selected_model, deadline)
+            if retried is None:
+                raise
+            return retried
+        if self._local_opener is not None and not (
+            str(message.get("content") or "").strip() or message.get("tool_calls")
+        ):
+            retried = self._retry_local_chat(request, selected_model, deadline)
+            if retried is not None:
+                return retried
+        return message
+
+    def _retry_local_chat(
+        self, request: urllib.request.Request, model: str, deadline: float,
+    ) -> dict[str, Any] | None:
+        # The buffered first response provided no action. Recheck the model
+        # and use only the original deadline's remainder on the same endpoint.
+        if self._local_opener is None or deadline - monotonic() <= 1:
+            return None
+        try:
+            self.require_local_model(model, deadline=deadline)
+        except LocalModelInventoryUnavailable:
+            if monotonic() >= deadline:
+                return None
+            raise
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            return None
+        message = self._chat_once(request, model, timeout=remaining, deadline=deadline)
+        if monotonic() > deadline:
+            raise LocalModelInferenceTimeout("The local model took too long to reply.")
+        return message
+
+    def _chat_once(
+        self, request: urllib.request.Request, model: str, *, timeout: float, deadline: float | None = None,
+    ) -> dict[str, Any]:
+        model_calls.observe("ollama", model, "chat")
+        try:
+            if deadline is not None:
+                timeout = min(timeout, deadline - monotonic())
+                if timeout <= 0:
+                    raise TimeoutError("Local Ollama deadline expired before dispatch")
+            body = json.loads(self._read_response(request, timeout, deadline=deadline).decode("utf-8"))
         except urllib.error.HTTPError as exc:
             detail = ""
             try:
                 detail = exc.read().decode("utf-8", "replace").strip()
             except Exception:  # noqa: BLE001 - best-effort detail extraction
                 detail = ""
+            if self._local_opener is not None and exc.code == 500 and (
+                "out of memory" in detail.lower() or "out-of-memory" in detail.lower()
+            ):
+                raise LocalModelOutOfMemory("Ollama ran out of memory while running the local model.") from exc
             raise LLMError(
                 f"Ollama returned HTTP {exc.code} for model "
-                f"'{model or self.model}': {detail or exc.reason}"
+                f"'{model}': {detail or exc.reason}"
             ) from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+            if self._local_opener is not None and isinstance(reason, TimeoutError):
+                raise LocalModelInferenceTimeout(
+                    "The local model took too long to reply."
+                ) from exc
             raise LLMError(f"Ollama chat to {self.host} failed: {exc}") from exc
         except json.JSONDecodeError as exc:
             raise LLMError(f"Ollama returned a non-JSON response: {exc}") from exc
 
-        message = body.get("message")
+        message = body.get("message") if isinstance(body, dict) else None
         if not isinstance(message, dict):
             return {"role": "assistant", "content": ""}
         return message
@@ -215,9 +497,10 @@ class OllamaClient:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
+        self.require_local_model(model or self.model)
         model_calls.observe("ollama", model or self.model, "stream_complete")
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
+            with self._open(request, timeout=self.timeout_s) as response:
                 for raw_line in response:
                     line = raw_line.decode("utf-8", "replace").strip()
                     if not line:

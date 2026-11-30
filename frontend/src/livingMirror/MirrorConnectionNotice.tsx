@@ -4,6 +4,7 @@ import type { ExperienceMode } from './experienceMode';
 import { getMirrorConnectionCopy, type MirrorConnectionIdentity } from './mirrorConnectionCopy';
 import { useMirrorStore } from '../superbrain/lib/mirrorStore';
 import { startMirrorClient, stopMirrorClient } from '../superbrain/lib/aiosMirror';
+import { refreshSovereignStatus } from '../superbrain/lib/sovereignIdentity';
 import { RenderingQualityControls } from './RenderingQualityControls';
 
 const COMPACT_CONNECTION_QUERY = '(max-width: 767px)';
@@ -36,6 +37,10 @@ export function MirrorConnectionNotice({ experienceMode = 'beginner', onOpenAuth
   }, []);
 
   const retry = () => {
+    if (identity && (identity.measured !== 'measured' || !identity.sessionActive || identity.operatorId === null)) {
+      void refreshSovereignStatus();
+      return;
+    }
     stopMirrorClient();
     void startMirrorClient();
   };

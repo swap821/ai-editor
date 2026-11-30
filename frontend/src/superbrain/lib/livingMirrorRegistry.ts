@@ -34,6 +34,7 @@ type ReactionSpec = {
   announcement?: (payload: Record<string, unknown>) => string;
   react?: (event: MirrorEventEnvelope) => void;
   operational?: boolean;
+  cursorOnly?: boolean;
 };
 
 const value = (payload: Record<string, unknown>, ...keys: string[]): unknown => {
@@ -381,6 +382,10 @@ const core: Record<string, ReactionSpec> = {
       if (intent) publish({ type: 'agent-dispatch', label: `INTENT ${intent.toUpperCase()}`, detail: typeof payload.confidence === 'number' ? `declared understanding · ${(Number(payload.confidence) * 100).toFixed(0)}%` : 'declared understanding', intensity: 0.3, source: 'mirror' });
     },
   },
+  'text_chunk': {
+    validPayload: (p) => typeof p.text === 'string',
+    cursorOnly: true,
+  },
   'snapshot_required': {
     operational: false,
     announcement: () => 'Mirror replay paused; a fresh snapshot is required.',
@@ -422,6 +427,12 @@ export class LivingMirrorAuthority {
     }
     if (!required(spec.requiredFields, event.payload) || (spec.validPayload && !spec.validPayload(event.payload))) {
       useMirrorStore.getState().setAnnouncement('Incomplete backend event ignored.');
+      return true;
+    }
+    if (spec.cursorOnly) {
+      // Reply fragments belong to the chat stream. Keep the mirror cursor
+      // current without displacing operational history or announcing each chunk.
+      useMirrorStore.setState({ lastEventId: event.id });
       return true;
     }
     event = { ...event, payload: redactProjection(event.payload) as Record<string, unknown> };

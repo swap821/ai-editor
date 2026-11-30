@@ -21,7 +21,7 @@ export interface MaterializedTabContent {
   /** A retained nonterminal/partial result. Permission hold, submitted replay,
    *  decline and local cancellation imply neither completion nor verification;
    *  local cancellation does not establish backend termination. */
-  completion?: 'incomplete' | 'cancelled' | 'awaiting-approval' | 'awaiting-replay' | 'declined';
+  completion?: 'incomplete' | 'cancelled' | 'stopped' | 'awaiting-approval' | 'awaiting-replay' | 'declined';
   /** PREVIEW of the work's result: the verdict + captured run/verify output, so
    *  the focused slab can show what the code DID (not just what it says). Set when
    *  a verify_result for this file arrives. */

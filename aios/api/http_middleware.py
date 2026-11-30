@@ -22,6 +22,7 @@ from fastapi.responses import JSONResponse
 
 from aios import config
 from aios.api.deps import get_observability_authority, get_policy_kernel
+from aios.api.http_refusals import REJECTION_CODE_HEADER
 from aios.core.metrics import MetricsMiddleware
 from aios.interfaces.http import edge_security
 from aios.logging_config import session_log_key
@@ -227,4 +228,5 @@ def install(app: FastAPI) -> None:
         allow_credentials=True,
         allow_methods=_CORS_METHODS,
         allow_headers=_CORS_HEADERS,
+        expose_headers=[REJECTION_CODE_HEADER, "Retry-After"],
     )

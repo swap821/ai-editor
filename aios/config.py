@@ -505,6 +505,10 @@ EXECUTOR_REMOTE_WORKSPACE_ROOT: Final[str] = _env_str(
 )
 
 OLLAMA_HOST: Final[str] = _env_str("OLLAMA_HOST", "http://127.0.0.1:11434")
+# Docker Compose supplies its host-gateway mapping. Native deployments use loopback.
+LOCAL_WORK_DOCKER_HOST_GATEWAY: Final[bool] = _env_bool(
+    "AIOS_LOCAL_WORK_DOCKER_HOST_GATEWAY", False
+)
 # The LOCAL CLERK model, not the cloud brain. It serves the default-on aliveness
 # organs -- CRAG, reflection, narrative self-model, facts extraction -- which
 # summarise and classify. They do not write code and they do not call tools.
@@ -1028,6 +1032,7 @@ __all__ = [
     "EXECUTOR_WORKSPACE_ROOT",
     "EXECUTOR_REMOTE_WORKSPACE_ROOT",
     "OLLAMA_HOST",
+    "LOCAL_WORK_DOCKER_HOST_GATEWAY",
     "LLM_MODEL",
     "LLM_REQUEST_TIMEOUT_S",
     "LLM_TEMPERATURE",

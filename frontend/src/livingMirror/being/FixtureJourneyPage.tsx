@@ -51,6 +51,6 @@ export default function FixtureJourneyPage({ fixture }: { fixture: ReturnType<ty
       {visualCheck && <span role="status">{visualCheck}</span>}
       </>}
     </aside>
-    <div className="fixture-journey__app" ref={appViewportRef}><SuperbrainApp /></div>
+    <div className="fixture-journey__app" ref={appViewportRef}><SuperbrainApp isolatedFixture /></div>
   </div>;
 }

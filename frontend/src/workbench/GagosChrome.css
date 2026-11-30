@@ -703,9 +703,19 @@
 }
 
 /* Retry on a failed turn — a graceful way back, never a silent dead-end. */
+.gagos-retry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block-start: 6px;
+}
+.gagos-local-check-result {
+  flex-basis: 100%;
+  order: 1;
+}
 .gagos-retry {
   display: inline-block;
-  margin-left: 9px;
+  min-height: 44px;
   padding: 2px 11px;
   border-radius: 8px;
   font: inherit;
@@ -719,6 +729,7 @@
 }
 .gagos-retry:hover { background: var(--phase-accent-dim); border-color: rgba(123, 245, 251, 0.5); }
 .gagos-retry:focus-visible { outline: 2px solid rgba(123, 245, 251, 0.6); outline-offset: 2px; }
+.gagos-retry:disabled { opacity: 0.65; cursor: default; }
 
 /* Organ 30 — the classifier's guess, always visible + always correctable.
    Quiet by design: a whisper under the operator's own line, never a badge
@@ -872,6 +883,20 @@
   pointer-events: none;
 }
 .gagos-msg__text { display: inline; }
+.gagos-msg--gagos .gagos-msg__text { white-space: pre-wrap; }
+.gagos-msg__interrupted {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.gagos-msg__interrupted strong { font-size: 12px; font-weight: 600; }
+.gagos-msg__model {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
 .gagos-msg--user {
   /* the operator's directive — the seed of the memory, in the spine's purple */
   color: rgba(204, 192, 240, 0.74);
@@ -1277,6 +1302,46 @@
   font-size: 12px;
   line-height: 1.45;
 }
+.gagos-draft-route {
+  flex: 0 0 auto;
+  min-width: 0;
+  margin: 0;
+  padding-inline: 12px;
+  color: rgba(228, 236, 250, 0.86);
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.gagos-draft-route:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gagos-draft-route p { margin: 0; }
+.gagos-local-status {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.gagos-local-status p { flex: 1 1 12rem; }
+.gagos-local-work {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 10px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  pointer-events: auto;
+}
+.gagos-local-work[aria-pressed="true"] { color: var(--neon-cyan); }
+.gagos-local-work[aria-disabled="true"] { opacity: 0.65; cursor: default; }
+.gagos-local-work:focus-visible { outline: 2px solid var(--neon-cyan); outline-offset: -3px; }
 .gagos-welcome__name {
   color: #aef3ff;
   font-weight: 560;
@@ -1816,6 +1881,16 @@
   .lm-app[data-experience-mode="beginner"][data-working="false"]:not([data-keyboard-open="true"]) .gagos-chat {
     height: clamp(168px, 26dvh, 210px);
     max-height: clamp(168px, 26dvh, 210px);
+  }
+
+  /* Keep the latest editable reply readable, including when a draft adds route controls. */
+  .lm-app[data-experience-mode="beginner"][data-working="false"]:not([data-keyboard-open="true"])
+    .gagos-chrome:not([data-approval-pending="true"]) > .gagos-chat:is(
+      :has(.gagos-msg.is-latest .gagos-retry-actions),
+      :has(.gagos-retry-actions):has(.gagos-draft-route:not([hidden]))
+    ) {
+    height: clamp(260px, 50dvh, 330px);
+    max-height: clamp(260px, 50dvh, 330px);
   }
 
   .lm-app[data-experience-mode="beginner"][data-working="false"]:not([data-keyboard-open="true"]) .gagos-welcome {

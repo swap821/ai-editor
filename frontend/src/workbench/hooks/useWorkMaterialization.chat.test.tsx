@@ -442,6 +442,19 @@ it('composer draft: a draft typed before unmount is back after a fresh mount', (
   expect(second.result.current.messages).toEqual([]);
 });
 
+it('composer draft: legacy text survives migration without changing its route', () => {
+  window.sessionStorage.clear();
+  const text = '{"text":"plain text from the earlier composer","localOnly":true}';
+  window.sessionStorage.setItem('gagos.composer.draft', text);
+  const first = mountChat();
+  expect(first.result.current.draft).toBe(text);
+  expect(first.result.current.draftRequiresLocalWork).toBe(false);
+  first.unmount();
+  const second = mountChat();
+  expect(second.result.current.draft).toBe(text);
+  expect(second.result.current.draftRequiresLocalWork).toBe(false);
+});
+
 it('composer draft: emptying the draft removes its stored copy', () => {
   window.sessionStorage.clear();
   const { result } = mountChat();

@@ -325,6 +325,15 @@ describe('CouncilDashboard sovereignty views', () => {
     expect(screen.getByRole('tab', { name: 'Sovereign State' })).toBeInTheDocument();
   });
 
+  it('opens the same Sovereign State view from the compact view chooser', async () => {
+    render(<CouncilDashboard />);
+    const chooser = screen.getByRole('combobox', { name: 'Governance view' });
+    expect(chooser).toHaveValue('missions');
+    fireEvent.change(chooser, { target: { value: 'sovereign' } });
+    expect(chooser).toHaveValue('sovereign');
+    expect(await screen.findByRole('heading', { name: /Constitution & Emergency Stop/i })).toBeInTheDocument();
+  });
+
   it('lists Self-Analysis proposals and rejects one via the live endpoint', async () => {
     render(<CouncilDashboard />);
     fireEvent.click(screen.getByRole('tab', { name: 'Self-Analysis' }));

@@ -15,6 +15,7 @@ export type MirrorConnectionState = {
 /** The measured operator session (sovereignIdentity's SovereignStatus). */
 export type MirrorConnectionIdentity = {
   sessionActive: boolean;
+  operatorId?: string | null;
   measured: 'unknown' | 'measured';
 };
 
@@ -58,7 +59,7 @@ export function getMirrorConnectionCopy(
   // (2026-11-16: a signed-out face said "check the connection").
   const mirrorAccessUnavailable = state.projection === 'unavailable'
     || /(?:http\s*(?:401|403)|unauthori[sz]ed)/i.test(state.lastAnnouncement ?? '');
-  if (mirrorAccessUnavailable && identity?.measured === 'measured' && !identity.sessionActive) {
+  if (mirrorAccessUnavailable && identity?.measured === 'measured' && (!identity.sessionActive || identity.operatorId === null)) {
     return {
       label: 'Not signed in',
       detail: mode === 'expert'

@@ -12,10 +12,11 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, Depends
 
+from aios import config
 from aios.api.deps import get_bedrock_client, get_gemini_client, get_ollama_client
 from aios.core.bedrock import BedrockClient
 from aios.core.gemini import GeminiClient
-from aios.core.llm import OllamaClient
+from aios.core.llm import LLMError, LocalModelInventoryUnavailable, OllamaClient
 from aios.core.model_selector import (
     TASKS,
     describe_choice,
@@ -37,6 +38,27 @@ def models_local(client: OllamaClient = Depends(get_ollama_client)) -> dict[str,
         if isinstance(model, str) and supports_tool_protocol(model)
     ]
     return {**info, "models": chat_models}
+
+
+@router.get("/api/v1/models/local/work-readiness")
+def local_work_readiness(
+    client: OllamaClient = Depends(get_ollama_client),
+) -> dict[str, str]:
+    """Check the default Work model's transport and inventory without inference."""
+    model = config.LLM_MODEL
+    if not model or not supports_tool_protocol(model):
+        return {"status": "model_unavailable"}
+    try:
+        strict_client = client.for_local_work(model)
+    except LLMError:
+        return {"status": "transport_unavailable"}
+    try:
+        strict_client.require_local_model(model)
+    except LocalModelInventoryUnavailable:
+        return {"status": "ollama_unreachable"}
+    except LLMError:
+        return {"status": "model_unavailable"}
+    return {"status": "ready", "model": model}
 
 
 @router.get("/api/v1/models/bedrock")

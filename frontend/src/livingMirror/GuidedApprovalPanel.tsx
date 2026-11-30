@@ -80,6 +80,9 @@ export interface GuidedApprovalOutcome {
   /** The replay reached another real approval boundary before completing. */
   paused: boolean;
   emittedCode?: DirectiveResult['emittedCode'];
+  localFailureCode?: DirectiveResult['localFailureCode'];
+  localModel?: DirectiveResult['localModel'];
+  approvedWriteConfirmed?: DirectiveResult['approvedWriteConfirmed'];
   /** Request-owned text may carry the artifact when no code frame was sent. */
   answer?: DirectiveResult['answer'];
 }
@@ -123,14 +126,16 @@ export function GuidedApprovalPanel({
 }) {
   const [busy, setBusy] = useState<'authorize' | 'reject' | null>(null);
   const panelRef = useRef<HTMLElement>(null);
-  const firstActionRef = useRef<HTMLButtonElement>(null);
+  const declineRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const renderStartedAtRef = useRef(monotonicNow());
+  const descriptionIds = 'guided-approval-summary guided-approval-impact guided-approval-denial'
+    + (pending.retryNotice ? ' guided-approval-warmup' : '');
 
   useEffect(() => {
     previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const panel = panelRef.current;
-    const action = firstActionRef.current;
+    const action = declineRef.current;
     const bounds = action?.getBoundingClientRect();
     const viewport = window.visualViewport;
     const visibleTop = viewport?.offsetTop ?? 0;
@@ -185,11 +190,17 @@ export function GuidedApprovalPanel({
       let succeeded = false;
       let paused = false;
       let emittedCode: DirectiveResult['emittedCode'];
+      let localFailureCode: DirectiveResult['localFailureCode'];
+      let localModel: DirectiveResult['localModel'];
+      let approvedWriteConfirmed: DirectiveResult['approvedWriteConfirmed'];
       let answer = '';
       try {
         const result = await approvePendingApproval({ ...onReplayStarted?.(), expectedToken: pending.token });
         paused = result.paused;
         emittedCode = result.emittedCode;
+        localFailureCode = result.localFailureCode;
+        localModel = result.localModel;
+        approvedWriteConfirmed = result.approvedWriteConfirmed;
         answer = result.answer;
         // `ok` also covers a legitimate human_required pause. That is not a
         // completed result: the next server-issued boundary must remain the
@@ -208,6 +219,9 @@ export function GuidedApprovalPanel({
           succeeded,
           paused,
           ...(emittedCode ? { emittedCode } : {}),
+          ...(localFailureCode ? { localFailureCode } : {}),
+          ...(localModel ? { localModel } : {}),
+          ...(approvedWriteConfirmed ? { approvedWriteConfirmed } : {}),
           ...(answer ? { answer } : {}),
         });
       }
@@ -246,7 +260,7 @@ export function GuidedApprovalPanel({
       role="alertdialog"
       aria-modal="true"
       aria-label="GAGOS permission request"
-      aria-describedby="guided-approval-summary guided-approval-impact guided-approval-denial"
+      aria-describedby={descriptionIds}
       onKeyDown={trapFocus}
     >
       <header className="approval-head">
@@ -254,6 +268,11 @@ export function GuidedApprovalPanel({
       </header>
 
       <div className="approval-body" role="region" aria-label="Permission request details" tabIndex={0}>
+        {pending.retryNotice ? (
+          <p id="guided-approval-warmup" className="approval-explanation" role="status">
+            {pending.retryNotice}
+          </p>
+        ) : null}
         {/* Request-owned text belongs to the readable proposal; a long path
             must not consume fixed decision chrome. Description IDs stay put. */}
         <span id="guided-approval-summary" className="approval-summary">
@@ -284,7 +303,6 @@ export function GuidedApprovalPanel({
         <button
           type="button"
           className="approval-authorize"
-          ref={firstActionRef}
           onClick={authorize}
           disabled={busy !== null}
         >
@@ -293,6 +311,7 @@ export function GuidedApprovalPanel({
         <button
           type="button"
           className="approval-reject"
+          ref={declineRef}
           onClick={reject}
           disabled={busy !== null}
         >

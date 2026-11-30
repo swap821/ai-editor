@@ -7,21 +7,30 @@ from ToolAgent and returns the same (output, status, failed) tuple.
 from __future__ import annotations
 
 import difflib
+import hashlib
 import ipaddress
+import logging
 import os
 import socket
 import tempfile
 import urllib.parse
 from pathlib import Path
+from time import monotonic, sleep
 from typing import Any, Optional
 
+from filelock import FileLock, Timeout
+
+from aios import config
 from aios.agents.file_surgery import perform_file_surgery
 from aios.agents.self_analysis_agent import SelfAnalysisAgent
+from aios.application.turns.local_turn_stop import local_stop_checkpoint
 from aios.core.planner import Planner, PlannerError
 from aios.policy.credential_paths import is_credential_path, refusal_reason
 from aios.security import scope_lock
 from aios.security.gateway import Zone
 from aios.security.secret_scanner import scan_and_redact
+
+logger = logging.getLogger(__name__)
 
 
 def _resolve_within(root: Path, candidate: str) -> Optional[Path]:
@@ -64,14 +73,29 @@ def _atomic_write_text(target: Path, content: str, *, replace: bool) -> None:
             handle.write(content)
             handle.flush()
             os.fsync(handle.fileno())
+        # Snapshot, audit and staging can all take time. Check the durable
+        # Stop state again at the boundary that would change the target.
+        local_stop_checkpoint()
         if replace:
             os.replace(staged, target)
         else:
             os.link(staged, target)
-            staged.unlink()
-    except Exception:
-        staged.unlink(missing_ok=True)
-        raise
+    finally:
+        # Publication is the commit point. Windows can report a sharing
+        # violation while the temporary name is still open.
+        for retry_delay in (0.025, 0.050, None):
+            try:
+                staged.unlink(missing_ok=True)
+                break
+            except OSError as exc:
+                winerror = getattr(exc, "winerror", None)
+                if winerror != 32 or retry_delay is None:
+                    logger.warning(
+                        "Could not remove staged write file %s (errno=%s, winerror=%s)",
+                        staged.name, exc.errno, winerror,
+                    )
+                    break
+                sleep(retry_delay)
 
 
 def read_file(
@@ -124,6 +148,20 @@ def read_directory(
     return ("\n".join(entries) if entries else "(empty)", "ok", False)
 
 
+def _acquire_edit_lock(path: Path):
+    lock = FileLock(str(path))
+    deadline = monotonic() + 30
+    while True:
+        local_stop_checkpoint()
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            raise Timeout(str(path))
+        try:
+            return lock.acquire(timeout=min(remaining, 0.25))
+        except Timeout:
+            continue
+
+
 def edit_file(
     filepath: str,
     old_string: str,
@@ -165,6 +203,39 @@ def edit_file(
             False,
         )
     target = Path(scope.resolved)
+    if approved is None:
+        return _edit_scoped_file(
+            target, filepath, old_string, new_string, apply=False, snapshot=snapshot, audit=audit
+        )
+
+    # A replacement is atomic, but the read, snapshot and replacement must
+    # also be serialized for approved edits to the same canonical file.
+    lock_id = hashlib.sha256(os.fsencode(os.path.normcase(target))).hexdigest()
+    lock_path = config.DATA_DIR / "file-edits" / f"{lock_id}.lock"
+    try:
+        with _acquire_edit_lock(lock_path):
+            local_stop_checkpoint()
+            current_scope = scope_lock.is_path_in_scope(str(read_root / filepath))
+            if not current_scope.in_scope or Path(current_scope.resolved) != target:
+                return ("[BLOCKED] The approved edit target changed while waiting.", "blocked", False)
+            return _edit_scoped_file(
+                target, filepath, old_string, new_string,
+                apply=True, snapshot=snapshot, audit=audit,
+            )
+    except (OSError, Timeout):
+        return ("[BLOCKED] Could not obtain exclusive access for the approved edit.", "blocked", False)
+
+
+def _edit_scoped_file(
+    target: Path,
+    filepath: str,
+    old_string: str,
+    new_string: str,
+    *,
+    apply: bool,
+    snapshot: Any,
+    audit: Any,
+) -> tuple[str, str, bool]:
     if not target.is_file():
         return (
             f"[ERROR] No such file in the sandbox scope: {filepath} "
@@ -206,7 +277,7 @@ def edit_file(
     )
     scrubbed = scan_and_redact(diff).scrubbed
 
-    if approved is None:
+    if not apply:
         # Unapproved: pause the turn for human approval, showing the diff.
         return (scrubbed or "(no textual change)", "approval", False)
 

@@ -19,8 +19,11 @@ Two collaborators live here:
 from __future__ import annotations
 
 import threading
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional, Sequence, Union
+from typing import Iterator, Optional, Sequence, Union
 
 import faiss
 import numpy as np
@@ -34,6 +37,35 @@ _HNSW_EF_CONSTRUCTION: int = 200
 _HNSW_EF_SEARCH: int = 128
 
 
+@dataclass
+class _CachedEmbeddingLoad:
+    busy: bool = False
+
+
+_cached_embedding_loads: ContextVar[_CachedEmbeddingLoad | None] = ContextVar(
+    "cached_embedding_loads", default=None,
+)
+
+
+def cached_embedding_loads_enabled() -> bool:
+    return _cached_embedding_loads.get() is not None
+
+
+@contextmanager
+def cached_embedding_loads() -> Iterator[_CachedEmbeddingLoad]:
+    """Allow encoder construction from already available files during Local-only Work."""
+    scope = _CachedEmbeddingLoad()
+    token = _cached_embedding_loads.set(scope)
+    try:
+        yield scope
+    finally:
+        _cached_embedding_loads.reset(token)
+
+
+class EmbeddingModelBusy(RuntimeError):
+    """The optional encoder is still being initialized by another request."""
+
+
 class EmbeddingModel:
     """Thread-safe lazy singleton wrapping a sentence-transformers encoder."""
 
@@ -41,20 +73,44 @@ class EmbeddingModel:
     _lock: threading.Lock = threading.Lock()
 
     def __init__(self) -> None:
+        cached_only = cached_embedding_loads_enabled()
+        if cached_only:
+            from huggingface_hub import constants as hub_constants
+
+            # Recent Hub clients can fetch an agent registry while building
+            # headers, before honoring local_files_only. Opt this process out
+            # of optional SDK telemetry without changing model download policy.
+            hub_constants.HF_HUB_DISABLE_TELEMETRY = True
+
         # Imported lazily so that importing this module does not pull in torch.
         from sentence_transformers import SentenceTransformer
 
-        self._model = SentenceTransformer(config.EMBEDDING_MODEL)
+        if cached_only:
+            self._model = SentenceTransformer(config.EMBEDDING_MODEL, local_files_only=True)
+        else:
+            self._model = SentenceTransformer(config.EMBEDDING_MODEL)
         self.dim: int = config.EMBEDDING_DIM
 
     @classmethod
     def instance(cls) -> "EmbeddingModel":
-        """Return the process-wide singleton, constructing it on first call."""
-        if cls._instance is None:
-            with cls._lock:
-                if cls._instance is None:
-                    cls._instance = cls()
-        return cls._instance
+        """Return the singleton without making Local-only wait for another load."""
+        ready = cls._instance
+        if ready is not None:
+            return ready
+        scope = _cached_embedding_loads.get()
+        if not cls._lock.acquire(blocking=scope is None):
+            ready = cls._instance
+            if ready is not None:
+                return ready
+            if scope is not None:
+                scope.busy = True
+            raise EmbeddingModelBusy("The local embedding encoder is still initializing")
+        try:
+            if cls._instance is None:
+                cls._instance = cls()
+            return cls._instance
+        finally:
+            cls._lock.release()
 
     def encode(self, texts: Union[str, Sequence[str]]) -> np.ndarray:
         """Encode text(s) into L2-normalised float32 embeddings.

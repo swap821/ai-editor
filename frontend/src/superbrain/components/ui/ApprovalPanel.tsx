@@ -85,6 +85,9 @@ export interface ApprovalOutcome {
   /** A renewed permission boundary is not terminal completion. */
   paused: boolean;
   emittedCode?: DirectiveResult['emittedCode'];
+  localFailureCode?: DirectiveResult['localFailureCode'];
+  localModel?: DirectiveResult['localModel'];
+  approvedWriteConfirmed?: DirectiveResult['approvedWriteConfirmed'];
   /** Request-owned text may carry the artifact when no code frame was sent. */
   answer?: DirectiveResult['answer'];
 }
@@ -111,11 +114,17 @@ export default function ApprovalPanel({
       let succeeded = false;
       let paused = false;
       let emittedCode: DirectiveResult['emittedCode'];
+      let localFailureCode: DirectiveResult['localFailureCode'];
+      let localModel: DirectiveResult['localModel'];
+      let approvedWriteConfirmed: DirectiveResult['approvedWriteConfirmed'];
       let answer = '';
       try {
         const result = await approvePendingApproval({ ...onReplayStarted?.(), expectedToken: pending.token });
         paused = result.paused;
         emittedCode = result.emittedCode;
+        localFailureCode = result.localFailureCode;
+        localModel = result.localModel;
+        approvedWriteConfirmed = result.approvedWriteConfirmed;
         answer = result.answer;
         succeeded = result.ok && !result.paused;
       } catch {
@@ -133,6 +142,9 @@ export default function ApprovalPanel({
           succeeded,
           paused,
           ...(emittedCode ? { emittedCode } : {}),
+          ...(localFailureCode ? { localFailureCode } : {}),
+          ...(localModel ? { localModel } : {}),
+          ...(approvedWriteConfirmed ? { approvedWriteConfirmed } : {}),
           ...(answer ? { answer } : {}),
         });
       }
@@ -165,7 +177,8 @@ export default function ApprovalPanel({
   }, [onSettled, onRejectStarted, pending.token, pending.kind, pending.filepath, pending.content, pending.diff]);
 
   return (
-    <section className="approval-panel" role="alertdialog" aria-label="Operator approval required">
+    <section className="approval-panel" role="alertdialog" aria-label="Operator approval required"
+      aria-describedby={pending.retryNotice ? 'expert-approval-warmup' : undefined}>
       <header className="approval-head">
         <span className="approval-title">
           OPERATOR APPROVAL REQUIRED
@@ -174,6 +187,11 @@ export default function ApprovalPanel({
       </header>
 
       <div className="approval-body" role="region" aria-label="Approval request details" tabIndex={0}>
+        {pending.retryNotice ? (
+          <p id="expert-approval-warmup" className="approval-explanation" role="status">
+            {pending.retryNotice}
+          </p>
+        ) : null}
         {/* Keep the complete server-owned request in one scrollable region.
             Long paths/summaries cannot erase the body or decision actions. */}
         {pending.filepath ? <span className="approval-summary">{pending.filepath}</span> : null}

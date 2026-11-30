@@ -7,6 +7,7 @@ import { createFixtureJourneyTransport } from './fixtureJourneyTransport';
 import { installFixtureJourney } from './installFixtureJourney';
 import { __resetAiosAdapterForTests, getPendingApproval } from '../../superbrain/lib/aiosAdapter';
 import { useMirrorStore } from '../../superbrain/lib/mirrorStore';
+import { __resetSovereignIdentityForTests } from '../../superbrain/lib/sovereignIdentity';
 import { __resetTabStoreForTests, closeWorkspace, finishMaterializedTabRetraction, focusWorkspace, getTabStoreSnapshot, openWorkspacePanel, showContentSurface, updateMaterializedTab } from '../../superbrain/lib/tabStore';
 import { getConversationPhase, setConversationPhase } from '../../superbrain/lib/conversationPhaseBus';
 import { getReplyVoice } from '../../superbrain/lib/replyVoiceBus';
@@ -28,6 +29,7 @@ const previousUrl = window.location.href;
 const responsiveStyleCleanups: Array<() => void> = [];
 afterEach(() => {
   cleanup(); fixture?.dispose(); __resetAiosAdapterForTests(); __resetTabStoreForTests();
+  __resetSovereignIdentityForTests();
   responsiveStyleCleanups.splice(0).forEach(dispose => dispose());
   document.querySelectorAll('style[data-fixture-journey-test]').forEach((style) => style.remove());
   useMirrorStore.setState(useMirrorStore.getInitialState(), true); setConversationPhase('idle');
@@ -54,7 +56,15 @@ async function mount(reduced = false, isolate = false, narrow = false, responsiv
     vi.stubGlobal('navigator', { language: 'en', languages: ['en'], userAgent: navigator.userAgent, sendBeacon: vi.fn(), mediaDevices: { getUserMedia: vi.fn() } });
     fixture = installFixtureJourney(window);
   } else fixture = createFixtureJourneyTransport({ origin: window.location.origin, assetFetch: vi.fn<typeof fetch>() });
-  vi.stubGlobal('fetch', fixture.fetch); vi.stubGlobal('EventSource', fixture.EventSource);
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    // Exercise the unflagged app with a measured test identity. The isolated
+    // browser fixture continues to have a synthetic transport and no identity.
+    if (officialEntry && (init?.method ?? 'GET') === 'GET' && String(input).endsWith('/api/v1/auth/session')) {
+      return Promise.resolve(Response.json({ authenticated: true, operatorId: 'test-operator' }));
+    }
+    return fixture.fetch(input, init);
+  });
+  vi.stubGlobal('EventSource', fixture.EventSource);
   const style = document.createElement('style'); style.dataset.fixtureJourneyTest = 'true';
   // Read the real styles rather than Vitest's disabled CSS-import stub.
   style.textContent = readFileSync('src/workbench/GagosChrome.css', 'utf8')

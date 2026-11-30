@@ -25,8 +25,10 @@ from pathlib import Path
 from typing import Any, Optional
 
 from aios import config
+from aios.core.injection_scan import inspect_injection
 from aios.core.llm import LLMClient, OllamaClient
 from aios.core.verification_strength import VerificationStrength
+from aios.memory.embeddings import cached_embedding_loads_enabled
 from aios.memory.mistake import MistakeMemory, distinct_lessons
 
 logger = logging.getLogger(__name__)
@@ -220,9 +222,14 @@ class ReflectionAgent:
             return self.llm.complete(prompt, system=system, json_mode=True)
         return self.llm.complete(prompt, system=system)
 
-    def _reflect_parsed(self, prompt: str, system: str = REFLECT_SYSTEM_PROMPT) -> dict:
+    def _reflect_parsed(self, prompt: str, system: str = REFLECT_SYSTEM_PROMPT) -> dict | None:
         """Complete and parse a lesson, retrying a bounded number of times on an
         unparseable response before surfacing the :class:`ReflectionError`."""
+        if cached_embedding_loads_enabled():
+            detection, encoder_busy = inspect_injection(prompt)
+            if detection or encoder_busy:
+                logger.debug("Skipped reflection because its inputs could not clear screening")
+                return None
         last_error: Optional[ReflectionError] = None
         for _ in range(self._MAX_REFLECT_ATTEMPTS):
             raw = self._complete_reflection(prompt, system)
@@ -275,6 +282,8 @@ class ReflectionAgent:
             command=command, error_output=error_output[:2000]
         )
         data = self._reflect_parsed(prompt)
+        if data is None:
+            return None
 
         try:
             confidence_delta = float(data.get("confidence_delta", -0.1))
@@ -351,6 +360,8 @@ class ReflectionAgent:
             change=change[:3000],
         )
         data = self._reflect_parsed(prompt, system=RESOLVE_SYSTEM_PROMPT)
+        if data is None:
+            return None
         lesson_text = str(data["lesson_text"]).strip()
         if lesson_text.lower().startswith(NO_SPECIFIC_LESSON):
             logger.info("resolution taught nothing specific: %s", lesson_text[:200])

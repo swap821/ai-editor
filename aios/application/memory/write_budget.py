@@ -57,23 +57,24 @@ class LearningWriteBudget:
         self.per_minute = int(per_minute)
         self._clock = clock
         self._lock = threading.Lock()
-        self._spent: dict[str, Deque[float]] = {}
+        self._spent: dict[str, Deque[tuple[float, object]]] = {}
         #: Refusals by table, for the operator's doctor view.
         self.refused: dict[str, int] = {}
 
-    def spend(self, table: str) -> None:
-        """Take one write from *table*'s budget, or raise before anything is written."""
-        now = self._clock()
+    def spend(self, table: str) -> Callable[[], None]:
+        """Take one write from *table*'s budget and return its refund callback."""
         with self._lock:
+            now = self._clock()
             spent = self._spent.setdefault(table, deque())
-            while spent and now - spent[0] >= WINDOW_SECONDS:
+            while spent and now - spent[0][0] >= WINDOW_SECONDS:
                 spent.popleft()
             if len(spent) >= self.per_minute:
                 self.refused[table] = self.refused.get(table, 0) + 1
                 first = self.refused[table] == 1
             else:
-                spent.append(now)
-                return
+                charge = (now, object())
+                spent.append(charge)
+                return lambda: self._refund(table, charge)
         if first:
             logger.warning(
                 "learning write cap reached for %s (%d per %ds); refusing further "
@@ -84,6 +85,14 @@ class LearningWriteBudget:
             )
         raise LearningWriteCapExceeded(table, self.per_minute)
 
+    def _refund(self, table: str, charge: tuple[float, object]) -> None:
+        with self._lock:
+            try:
+                self._spent[table].remove(charge)
+            except ValueError:
+                # An expired or already refunded charge no longer counts.
+                pass
+
     def status(self) -> dict[str, Any]:
         return {
             "per_minute": self.per_minute,
@@ -91,7 +100,7 @@ class LearningWriteBudget:
         }
 
 
-def spend(adapter: Any, table: str) -> None:
+def spend(adapter: Any, table: str) -> Optional[Callable[[], None]]:
     """Spend from *adapter*'s attached budget, if it has one.
 
     Production attaches a budget to every learning adapter in
@@ -100,7 +109,8 @@ def spend(adapter: Any, table: str) -> None:
     """
     budget: Optional[LearningWriteBudget] = getattr(adapter, "write_budget", None)
     if budget is not None:
-        budget.spend(table)
+        return budget.spend(table)
+    return None
 
 
 __all__ = [

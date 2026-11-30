@@ -43,7 +43,7 @@ afterEach(() => {
 });
 
 describe('GuidedApprovalPanel', () => {
-  it('explains a create request in plain language and focuses the Allow button', () => {
+  it('explains a create request in plain language and focuses the decline button', () => {
     render(<GuidedApprovalPanel pending={makePending()} onSettled={vi.fn()} />);
 
     expect(screen.getByRole('alertdialog').getAttribute('aria-label')).toBe('GAGOS permission request');
@@ -51,7 +51,7 @@ describe('GuidedApprovalPanel', () => {
     expect(facts).toContain('Whatcreate src/a.ts');
     expect(facts).toContain('Wheresrc/a.ts');
     expect(facts).toContain('If you say noGAGOS will not perform this action.');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Allow once' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: "Don't allow" }));
     expect(mocks.recordFrontendMetric).toHaveBeenCalledWith('approval-render', 5);
   });
 

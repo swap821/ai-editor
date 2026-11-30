@@ -39,6 +39,7 @@ from aios.memory.crag import (
     refine_context,
 )
 from aios.memory.development import DevelopmentTracker
+from aios.memory.embeddings import EmbeddingModelBusy
 from aios.memory.facts import SemanticFacts
 from aios.memory.mistake import MistakeMemory
 from aios.memory.retrieval import hybrid_search
@@ -307,15 +308,17 @@ def _crag_document_source(query: str) -> list[str]:
     return ingestor.search_chunks(query, limit=5)
 
 
-def _crag_external_sources(*, cloud_source: Any | None = None) -> list:
+def _crag_external_sources(
+    *, cloud_source: Any | None = None, allow_network_sources: bool = True
+) -> list:
     """The enabled external corrective sources (each independently opt-in).
     The cloud source is the turn's gated one, or none at all."""
     sources: list = []
     if config.CRAG_DOCUMENTS:
         sources.append(_crag_document_source)
-    if config.CRAG_CLOUD and cloud_source is not None:
+    if allow_network_sources and config.CRAG_CLOUD and cloud_source is not None:
         sources.append(cloud_source)
-    if config.CRAG_WEBSEARCH:
+    if allow_network_sources and config.CRAG_WEBSEARCH:
         sources.append(_crag_web_source)
     return sources
 
@@ -443,6 +446,7 @@ def _recall_memory(
     crag_judge: Any | None = None,
     crag_cloud_source: Any | None = None,
     principal: Optional[str],
+    allow_network_sources: bool = True,
 ) -> Optional[str]:
     """Best-effort hybrid recall of relevant semantic memories for *query*.
 
@@ -520,7 +524,10 @@ def _recall_memory(
                 CragAction.AMBIGUOUS,
             ):
                 try:
-                    sources = _crag_external_sources(cloud_source=crag_cloud_source)
+                    sources = _crag_external_sources(
+                        cloud_source=crag_cloud_source,
+                        allow_network_sources=allow_network_sources,
+                    )
                     ext_docs = external_retrieve(query, sources)
                     external_body = refine_context(query, ext_docs) if ext_docs else ""
                 except Exception as exc:  # noqa: BLE001 - external is additive
@@ -837,6 +844,8 @@ def _index_turn(
                 # with no principal, so recall withholds it from everyone
                 # (plan Phase 4c) -- the fallback can never widen recall.
                 indexer.add(clean)
+    except EmbeddingModelBusy:
+        logger.debug("Skipped semantic chat indexing while the encoder initializes")
     except Exception as exc:  # noqa: BLE001 - indexing must not break the chat
         logger.warning(
             "Failed to index completed turn into semantic memory", exc_info=exc
