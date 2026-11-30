@@ -153,3 +153,89 @@ def test_injected_repo_dir_keeps_db_in_tree(tmp_path) -> None:
         "an injected repo_dir uses an in-tree .git database"
     )
     assert engine.repo_dir == tmp_path.resolve()
+
+
+# SQLite's side files and files that vanish mid-scan (2026-12-01). In CI two
+# concurrent approval replays failed one approved write: the pre-create
+# snapshot's `git add -A` listed `test.db-wal`, the database checkpointed it
+# away, and git died with "unable to index file", so the write was refused.
+
+
+def test_sqlite_side_files_are_never_snapshotted(tmp_path) -> None:
+    engine = RollbackEngine(repo_dir=tmp_path)
+    (tmp_path / "work.txt").write_text("content", encoding="utf-8")
+    for name in ("data.db-wal", "data.db-shm", "nested/old.sqlite3-journal"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("transient", encoding="utf-8")
+
+    snap = engine.create_snapshot("with side files present")
+
+    tree = engine.repo.git.ls_tree("-r", "--name-only", snap.sha).splitlines()
+    assert "work.txt" in tree
+    assert not [path for path in tree if path.endswith(("-wal", "-shm", "-journal"))]
+
+
+def test_a_rollback_leaves_a_live_databases_side_file_alone(tmp_path) -> None:
+    engine = RollbackEngine(repo_dir=tmp_path)
+    (tmp_path / "work.txt").write_text("v1", encoding="utf-8")
+    snap = engine.create_snapshot("v1")
+    (tmp_path / "app.db-wal").write_text("live journal", encoding="utf-8")
+    (tmp_path / "work.txt").write_text("v2", encoding="utf-8")
+
+    engine.rollback(snap.sha)
+
+    assert (tmp_path / "work.txt").read_text(encoding="utf-8") == "v1"
+    assert (tmp_path / "app.db-wal").read_text(encoding="utf-8") == "live journal"
+
+
+def test_a_repo_that_already_tracked_a_side_file_untracks_it(tmp_path) -> None:
+    engine = RollbackEngine(repo_dir=tmp_path)
+    (tmp_path / "app.db-wal").write_text("tracked before the fix", encoding="utf-8")
+    engine.repo.git.add("--force", "app.db-wal")
+    engine.repo.index.commit("an older snapshot that tracked it")
+
+    reopened = RollbackEngine(repo_dir=tmp_path)
+
+    assert reopened.repo.git.ls_files("--", "app.db-wal") == ""
+    assert (tmp_path / "app.db-wal").exists(), "only untracked, never deleted"
+
+
+def test_a_file_vanishing_mid_scan_is_retried(tmp_path, monkeypatch) -> None:
+    from git import Git, GitCommandError
+
+    engine = RollbackEngine(repo_dir=tmp_path)
+    (tmp_path / "work.txt").write_text("content", encoding="utf-8")
+    calls = []
+
+    def add_once_racing(self, *args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise GitCommandError(
+                ["git", "add", "-A"],
+                128,
+                stderr='error: open("editor.swp"): No such file or directory',
+            )
+        return self._call_process("add", *args, **kwargs)
+
+    # GitPython's Git uses __slots__, so the command is patched on the class.
+    monkeypatch.setattr(Git, "add", add_once_racing, raising=False)
+    snap = engine.create_snapshot("after one vanished file")
+
+    assert len(calls) == 2
+    assert "work.txt" in engine.repo.git.ls_tree("-r", "--name-only", snap.sha)
+
+
+def test_any_other_git_failure_is_not_retried(tmp_path, monkeypatch) -> None:
+    from git import Git, GitCommandError
+
+    engine = RollbackEngine(repo_dir=tmp_path)
+    calls = []
+
+    def add_fails(self, *args, **kwargs):
+        calls.append(1)
+        raise GitCommandError(["git", "add", "-A"], 128, stderr="fatal: index locked")
+
+    monkeypatch.setattr(Git, "add", add_fails, raising=False)
+    with pytest.raises(RollbackError, match="index locked"):
+        engine.create_snapshot("fails closed")
+    assert len(calls) == 1

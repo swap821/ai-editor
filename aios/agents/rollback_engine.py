@@ -27,12 +27,25 @@ from pathlib import Path
 from typing import Optional
 
 from filelock import FileLock, Timeout
-from git import Actor, Repo  # GitPython
+from git import Actor, GitCommandError, Repo  # GitPython
 
 from aios import config
 
 #: Identity stamped on snapshot commits (avoids needing global git config).
 _AUTHOR = Actor("GAGOS Rollback", "rollback@aios.local")
+
+#: SQLite's transient side files, never snapshotted (2026-12-01). A live database
+#: in WAL mode creates and removes ``<db>-wal``/``-shm`` as connections come and
+#: go, so ``git add -A`` could list one and find it gone a moment later: "unable
+#: to index file 'test.db-wal'". The snapshot then failed closed and an APPROVED
+#: write was refused (CI, two concurrent approval replays). They are not
+#: content, and restoring a stale one beside its database corrupts it, so they
+#: are excluded through the repository's own ``info/exclude`` (in the git
+#: database, never the work-tree). A rollback's ``git clean`` leaves them too.
+_TRANSIENT_SIDECARS = ("*-wal", "*-shm", "*-journal")
+
+#: Bounded retries of ``git add -A`` when any other file vanishes mid-scan.
+_ADD_ATTEMPTS = 3
 
 
 class RollbackError(RuntimeError):
@@ -143,7 +156,9 @@ class RollbackEngine:
         pointer = self.repo_dir / ".git"
         external = self._git_dir != pointer
         if pointer.exists():
-            return Repo(self.repo_dir)
+            repo = Repo(self.repo_dir)
+            self._exclude_transient_sidecars(repo)
+            return repo
 
         if external:
             self._git_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -168,6 +183,7 @@ class RollbackEngine:
             )
         else:
             repo = Repo.init(self.repo_dir)
+        self._exclude_transient_sidecars(repo)
         # Keep the work-tree byte-for-byte unchanged while establishing the
         # rollback baseline.  A marker file would change the enrolled-project
         # baseline before PromotionAuthority can apply the staged diff.
@@ -184,6 +200,40 @@ class RollbackEngine:
             )
         return repo
 
+    @staticmethod
+    def _exclude_transient_sidecars(repo: Repo) -> None:
+        """Keep SQLite's side files out of every snapshot (see _TRANSIENT_SIDECARS).
+
+        Written to ``<git-dir>/info/exclude``, never to the work-tree, and
+        idempotent. Any side file an earlier snapshot already tracks is
+        untracked, so a rollback can never restore a stale one.
+        """
+        exclude = Path(repo.git_dir) / "info" / "exclude"
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        present = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
+        missing = [p for p in _TRANSIENT_SIDECARS if p not in present.splitlines()]
+        if missing:
+            lead = "" if not present or present.endswith("\n") else "\n"
+            exclude.write_text(
+                present + lead + "\n".join(missing) + "\n", encoding="utf-8"
+            )
+        tracked = repo.git.ls_files("--", *_TRANSIENT_SIDECARS).splitlines()
+        if tracked:
+            repo.git.rm("--cached", "--quiet", "--", *tracked)
+
+    def _stage_everything(self) -> None:
+        """``git add -A``, retried when a file vanishes between listing and reading."""
+        for attempt in range(_ADD_ATTEMPTS):
+            try:
+                self.repo.git.add(A=True)
+                return
+            except GitCommandError as exc:
+                vanished = "No such file or directory" in str(exc) or (
+                    "unable to index file" in str(exc)
+                )
+                if not vanished or attempt == _ADD_ATTEMPTS - 1:
+                    raise
+
     def create_snapshot(self, message: str = "pre-action snapshot") -> Snapshot:
         """Stage everything and commit a snapshot. Returns the snapshot.
 
@@ -192,7 +242,7 @@ class RollbackEngine:
         """
         try:
             with self._repo_lock:
-                self.repo.git.add(A=True)
+                self._stage_everything()
                 if not self.repo.is_dirty(untracked_files=True):
                     head = self.repo.head.commit
                     return Snapshot(sha=head.hexsha, message=f"(clean) {message}")
