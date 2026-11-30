@@ -268,6 +268,18 @@ def _is_camel_case_name(token: str) -> bool:
     return _CAMEL_CASE_NAME.fullmatch(token) is not None
 
 
+def _is_code_names(candidate: str) -> bool:
+    """Pass 3 only: base64-alphabet characters with no digit, '+' or '/', and at
+    most a quarter of the letters capitals -- the shape of code names run
+    together (``fetchGagosBrief.mockResolvedValue``), not of a key (proposal of
+    2026-11-30, docs/security/PROPOSAL_PASS3_CODE_NAMES.md). Random letters are
+    about half capitals, so a key made of letters alone still fails it."""
+    if re.search(r"[0-9+/]", candidate):
+        return False
+    letters = [c for c in candidate if c.isalpha()]
+    return bool(letters) and sum(c.isupper() for c in letters) * 4 <= len(letters)
+
+
 def _is_filesystem_path(token: str) -> bool:
     """True when *token* is a filesystem path rather than a credential.
 
@@ -363,6 +375,8 @@ def _sliding_window_entropy_scan(payload: str) -> list[tuple[int, int, str]]:
             if len(candidate) < _ENTROPY_MIN_LEN:
                 continue
             if _is_false_positive_base64(candidate):
+                continue
+            if _is_code_names(candidate):
                 continue
             if shannon_entropy(candidate) >= _ENTROPY_THRESHOLD:
                 # Require contextual confirmation to reduce false positives.
