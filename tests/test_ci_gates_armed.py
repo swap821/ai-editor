@@ -142,7 +142,9 @@ def test_the_lab_sync_tool_is_tested_in_ci() -> None:
     delivered to the product. The lab is gitignored, so CI cannot check it; the
     tool's own tests (temporary labs) pin that such a file is pulled instead."""
     steps = _ci()["jobs"]["frontend-tests"]["steps"]
-    assert any(str(step.get("run", "")).strip() == "npm run test:port" for step in steps)
+    assert any(
+        str(step.get("run", "")).strip() == "npm run test:port" for step in steps
+    )
 
 
 def test_the_palette_canon_is_checked_in_ci() -> None:
