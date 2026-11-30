@@ -7,11 +7,18 @@ the assembled prompt, where the same line sat at another offset: the
 operator's goal gt-838f049241 was refused unsent, "the secret policy would
 scrub this file". Pinned without a model:
 
-* the scanner's behaviour that causes it (a real line from
-  useWorkMaterialization.js, scrubbed only at 2 mod 5);
+* the scanner's behaviour that causes it (a real line, scrubbed only at some
+  offsets);
 * masking with the old oracle misses it at the offset the prompt used;
 * ``mask_redact`` masks it, so the masked text survives the scrubbers at
   every offset, and unmasking restores the file exactly.
+
+The line was first one from useWorkMaterialization.js (``turnTokenRef.current
+!== token || !ownsWorkSurface(...)``). The proposed Pass 3 rule of 2026-11-30
+(docs/security/PROPOSAL_PASS3_CODE_NAMES.md) frees code names like those, so
+the fixture is now a line the rule still flags at some offsets: a real
+declaration from aios/security/audit_logger.py, a key word beside digits
+(``Ed25519``). It passes with today's scanner and with the rule.
 """
 
 from __future__ import annotations
@@ -21,11 +28,8 @@ import pytest
 from aios.maintenance.daily_work import mask_lines, unmask
 from tools import gagos_daily as tool
 
-LINE = (
-    "        if (turnTokenRef.current !== token || "
-    "!ownsWorkSurface(writingTab.id, token)) return;"
-)
-FILE = "const a = 1;\n" + LINE + "\nexport default a;\n"
+LINE = "    private_key: Optional[Ed25519PrivateKey] = None"
+FILE = "const a = 10;\n" + LINE + "\nexport default a;\n"
 
 
 def _scrubbed_at(text: str, offset: int) -> bool:
