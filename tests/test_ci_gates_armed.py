@@ -135,3 +135,20 @@ def test_the_built_face_is_checked_for_chunk_cycles() -> None:
         i for i, run in enumerate(runs) if "tools/check-chunk-cycles.mjs" in run
     )
     assert check > build
+
+
+def test_the_lab_sync_tool_is_tested_in_ci() -> None:
+    """2026-11-29: a port pushed a stale lab file over a change GAGOS had
+    delivered to the product. The lab is gitignored, so CI cannot check it; the
+    tool's own tests (temporary labs) pin that such a file is pulled instead."""
+    steps = _ci()["jobs"]["frontend-tests"]["steps"]
+    assert any(
+        str(step.get("run", "")).strip() == "npm run test:port" for step in steps
+    )
+
+
+def test_the_palette_canon_is_checked_in_ci() -> None:
+    """2026-11-29: the operator's palette is the one sacred canon of the face,
+    and tools/check_css_canon.py ran only by hand. CI runs it."""
+    steps = _ci()["jobs"]["frontend-tests"]["steps"]
+    assert any("tools/check_css_canon.py" in str(step.get("run", "")) for step in steps)

@@ -283,3 +283,91 @@ test('restore refuses a final-destination junction without changing its outside 
   assert.deepEqual(readFileSync(outside), original);
   assert.equal(existsSync(join(f.lab, 'value.ts')), false);
 });
+
+// -- the lab's last sync (2026-11-29) ------------------------------------------
+//
+// GAGOS delivers product changes directly and updates the manifest, so a lab
+// file can be behind the product. A port used to push the stale lab copy over
+// GAGOS's change; it now pulls it, and refuses when both sides moved.
+
+function deliver(f, path, text) {
+  // What GAGOS's delivery does: the product file and its manifest digest together.
+  writeFileSync(join(f.product, path), text);
+  const manifestPath = join(f.root, 'frontend/superbrain-source.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  manifest.files[path] = createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex');
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+}
+
+test('a product change delivered by GAGOS is pulled into the lab, never overwritten', () => {
+  const f = fixture();
+  syncSuperbrain(f.root, 'bootstrap');
+  deliver(f, 'value.ts', 'export const value = 2;\n');
+
+  const checked = syncSuperbrain(f.root, 'check');
+  assert.deepEqual(checked.behind, ['value.ts']);
+  assert.deepEqual(checked.changed, []);
+
+  const ported = syncSuperbrain(f.root, 'port');
+  assert.deepEqual(ported.changed, []);
+  assert.equal(readFileSync(join(f.product, 'value.ts'), 'utf8'), 'export const value = 2;\n');
+  assert.equal(readFileSync(join(f.lab, 'value.ts'), 'utf8'), 'export const value = 2;\n');
+  assert.deepEqual(syncSuperbrain(f.root, 'check').behind, []);
+});
+
+test('a lab edit still ports while another file is pulled', () => {
+  const f = fixture();
+  syncSuperbrain(f.root, 'bootstrap');
+  deliver(f, 'value.ts', 'export const value = 2;\n');
+  writeFileSync(join(f.lab, 'index.ts'), "import './value';\nexport const live = false;\n");
+
+  const ported = syncSuperbrain(f.root, 'port');
+  assert.deepEqual(ported.changed, ['index.ts']);
+  assert.deepEqual(ported.behind, ['value.ts']);
+  assert.match(readFileSync(join(f.product, 'index.ts'), 'utf8'), /live = false/);
+  assert.equal(readFileSync(join(f.product, 'value.ts'), 'utf8'), 'export const value = 2;\n');
+});
+
+test('a file both sides changed since the last sync is refused before any write', () => {
+  const f = fixture();
+  syncSuperbrain(f.root, 'bootstrap');
+  deliver(f, 'value.ts', 'export const value = 2;\n');
+  writeFileSync(join(f.lab, 'value.ts'), 'export const value = 3;\n');
+  const manifestBefore = readFileSync(join(f.root, 'frontend/superbrain-source.json'));
+
+  assert.throws(() => syncSuperbrain(f.root, 'port'), /both changed: value\.ts/);
+  assert.equal(readFileSync(join(f.product, 'value.ts'), 'utf8'), 'export const value = 2;\n');
+  assert.deepEqual(readFileSync(join(f.root, 'frontend/superbrain-source.json')), manifestBefore);
+});
+
+test('a file GAGOS added to the product reaches the lab', () => {
+  const f = fixture();
+  syncSuperbrain(f.root, 'bootstrap');
+  deliver(f, 'added.ts', 'export const added = true;\n');
+
+  assert.deepEqual(syncSuperbrain(f.root, 'check').behind, ['added.ts']);
+  syncSuperbrain(f.root, 'port');
+  assert.equal(readFileSync(join(f.lab, 'added.ts'), 'utf8'), 'export const added = true;\n');
+});
+
+test('restore brings a behind file up to date but refuses a file edited in the lab', () => {
+  const f = fixture();
+  syncSuperbrain(f.root, 'bootstrap');
+  deliver(f, 'value.ts', 'export const value = 2;\n');
+  assert.deepEqual(syncSuperbrain(f.root, 'restore').updated, ['value.ts']);
+  assert.equal(readFileSync(join(f.lab, 'value.ts'), 'utf8'), 'export const value = 2;\n');
+
+  writeFileSync(join(f.lab, 'value.ts'), 'export const value = 9;\n');
+  deliver(f, 'value.ts', 'export const value = 4;\n');
+  assert.throws(() => syncSuperbrain(f.root, 'restore'), /Lab source conflict: value\.ts/);
+  assert.equal(readFileSync(join(f.lab, 'value.ts'), 'utf8'), 'export const value = 9;\n');
+});
+
+test('a lab with no record of its last sync fails closed on a differing file', () => {
+  const f = fixture();
+  syncSuperbrain(f.root, 'bootstrap');
+  rmSync(join(f.root, 'GAG demo/gag-orchestrator/.port-state.json'));
+  writeFileSync(join(f.lab, 'value.ts'), 'export const value = 5;\n');
+  assert.throws(() => syncSuperbrain(f.root, 'port'), /No record of the last sync for value\.ts/);
+  assert.equal(readFileSync(join(f.product, 'value.ts'), 'utf8'), 'export const value = 1;\r\n');
+});
