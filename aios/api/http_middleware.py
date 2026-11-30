@@ -207,7 +207,20 @@ REQUEST_MIDDLEWARE = (
 
 
 def install(app: FastAPI) -> None:
-    """Register every API middleware on *app*, in main's original order."""
+    """Register every API middleware on *app*.
+
+    CORS is registered LAST, so it is the outermost layer (2026-11-30). Before,
+    it was the innermost: a refusal from the token, origin or rate-limit checks
+    never passed through it and carried no CORS header, so the operator's face
+    (a different origin in development) saw a failed fetch where the backend had
+    said "sign in" -- it could not tell an expired session from an unreachable
+    backend. Only *readability* changes: every check runs as before and in the
+    same order among themselves, CORS still answers only the allowed origins,
+    and a preflight carries no credentials.
+    """
+    app.add_middleware(MetricsMiddleware)
+    for middleware in REQUEST_MIDDLEWARE:
+        app.middleware("http")(middleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=_validate_cors_origins(config.API_CORS_ORIGINS),
@@ -215,6 +228,3 @@ def install(app: FastAPI) -> None:
         allow_methods=_CORS_METHODS,
         allow_headers=_CORS_HEADERS,
     )
-    app.add_middleware(MetricsMiddleware)
-    for middleware in REQUEST_MIDDLEWARE:
-        app.middleware("http")(middleware)
