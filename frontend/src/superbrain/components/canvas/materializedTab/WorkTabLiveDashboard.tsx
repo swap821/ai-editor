@@ -1,7 +1,7 @@
 import { Text, Line } from '@react-three/drei';
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { useMetric, useMetricHistory, type MetricKey } from '@/lib/metricsStore';
+import { useMetric, useMetricHistory, type MetricKey, type MetricValue } from '@/lib/metricsStore';
 import type { SurfaceTheme } from './theme';
 
 /**
@@ -10,6 +10,9 @@ import type { SurfaceTheme } from './theme';
  * MaterializedTab.tsx (structure audit, 2026-07-10). Re-renders on the
  * metrics store tick (~1.8s) via useSyncExternalStore inside useMetric --
  * no per-frame cost. Colors are theme tokens only (sacred palette preserved).
+ *
+ * Shows nothing until the first real poll, and no bar for a channel with no
+ * real sample (2026-12-01, frontend plan F4): it used to draw demo values.
  */
 const DASH_CHANNELS: ReadonlyArray<{ key: MetricKey; label: string }> = [
   { key: 'research', label: 'R' },
@@ -34,7 +37,7 @@ export function WorkTabLiveDashboard({
   const tools = useMetric('tools');
   const signals = useMetric('signals');
   const toolsHistory = useMetricHistory('tools');
-  const values: Record<MetricKey, number> = { research, memory, tools, signals };
+  const values: Record<MetricKey, MetricValue> = { research, memory, tools, signals };
 
   const x0 = width * 0.08; // first bar x (right half; code lives on the left)
   const dx = width * 0.09; // bar spacing
@@ -53,6 +56,8 @@ export function WorkTabLiveDashboard({
     );
   }, [toolsHistory, x0, dx, barW, baseY, maxBarH, height, z]);
 
+  if (Object.values(values).every((value) => value === null)) return null;
+
   return (
     <group renderOrder={11}>
       <Text
@@ -69,7 +74,7 @@ export function WorkTabLiveDashboard({
       </Text>
       {DASH_CHANNELS.map((ch, i) => {
         const v = values[ch.key];
-        const bh = Math.max(0.004, (v / 99) * maxBarH);
+        const bh = v === null ? 0 : Math.max(0.004, (v / 99) * maxBarH);
         const x = x0 + i * dx;
         return (
           <group key={ch.key}>
@@ -77,16 +82,18 @@ export function WorkTabLiveDashboard({
               <planeGeometry args={[barW, maxBarH]} />
               <meshBasicMaterial color={theme.muted} transparent opacity={0.16} depthWrite={false} />
             </mesh>
-            <mesh position={[x, baseY + bh * 0.5, z]} renderOrder={11}>
-              <planeGeometry args={[barW, bh]} />
-              <meshBasicMaterial
-                color={theme.accent}
-                transparent
-                opacity={0.92}
-                blending={THREE.AdditiveBlending}
-                depthWrite={false}
-              />
-            </mesh>
+            {v === null ? null : (
+              <mesh position={[x, baseY + bh * 0.5, z]} renderOrder={11}>
+                <planeGeometry args={[barW, bh]} />
+                <meshBasicMaterial
+                  color={theme.accent}
+                  transparent
+                  opacity={0.92}
+                  blending={THREE.AdditiveBlending}
+                  depthWrite={false}
+                />
+              </mesh>
+            )}
             <Text position={[x, baseY - height * 0.04, z]} color={theme.header} fontSize={0.018} anchorX="center" anchorY="middle" renderOrder={11}>
               {ch.label}
             </Text>

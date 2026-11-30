@@ -1,11 +1,13 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as dashboardModule from './WorkTabLiveDashboard';
 
+const REAL = { research: 0, memory: 33, tools: 66, signals: 99 };
+const metric = vi.hoisted(() => ({ values: {} as Record<string, number | null> }));
+
 vi.mock('@/lib/metricsStore', () => ({
-  useMetric: (key: string) =>
-    ({ research: 0, memory: 33, tools: 66, signals: 99 })[key],
+  useMetric: (key: string) => metric.values[key],
   useMetricHistory: () => [0, 99],
 }));
 
@@ -25,6 +27,9 @@ const theme = {
   header: '#444444',
 } as unknown as Parameters<typeof Dashboard>[0]['theme'];
 
+beforeEach(() => {
+  metric.values = { ...REAL };
+});
 afterEach(cleanup);
 
 describe('WorkTabLiveDashboard', () => {
@@ -71,5 +76,19 @@ describe('WorkTabLiveDashboard', () => {
     expect(points[1][0]).toBeCloseTo(35.95);
     expect(points[1][1]).toBeCloseTo(2.3);
     expect(points[1][2]).toBe(3);
+  });
+
+  // 2026-12-01 (frontend plan F4): it used to draw demo values before any poll.
+  it('draws nothing before the first real sample', () => {
+    metric.values = { research: null, memory: null, tools: null, signals: null };
+    const { container } = render(<Dashboard width={100} height={10} z={3} theme={theme} />);
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('draws no bar for a channel with no real sample yet', () => {
+    metric.values = { ...REAL, memory: null };
+    const { container } = render(<Dashboard width={100} height={10} z={3} theme={theme} />);
+    // Four tracks, but only three filled bars.
+    expect(container.querySelectorAll('mesh')).toHaveLength(7);
   });
 });

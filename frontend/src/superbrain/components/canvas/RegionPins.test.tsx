@@ -4,8 +4,10 @@ import * as THREE from 'three';
 
 import { PinChip } from '@/components/canvas/RegionPins';
 
+const metric = vi.hoisted(() => ({ value: 42 as number | null }));
+
 vi.mock('@/lib/metricsStore', () => ({
-  useMetric: () => 42,
+  useMetric: () => metric.value,
   useMetricHistory: () => [30, 50, 42],
 }));
 
@@ -36,5 +38,16 @@ describe('RegionPins · PinChip', () => {
     fireEvent.keyDown(chip, { key: ' ' });
     expect(chip).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByLabelText('RESEARCH history')).not.toBeInTheDocument();
+  });
+
+  // 2026-12-01 (frontend plan F4): a pin showed a demo percentage before any poll.
+  it('shows no number before the first real sample', () => {
+    metric.value = null;
+    render(<PinChip pin={pin} label={new THREE.Vector3(0, 0, 0)} />);
+    const chip = screen.getByRole('button', { name: /RESEARCH/ });
+    expect(chip).toHaveTextContent('—');
+    expect(chip).not.toHaveTextContent('%');
+    expect(chip).toHaveAttribute('title', 'RESEARCH — no real reading yet');
+    metric.value = 42;
   });
 });

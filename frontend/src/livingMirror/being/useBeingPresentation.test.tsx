@@ -119,3 +119,50 @@ describe('useBeingPresentation', () => {
   });
 });
 
+
+// 2026-12-01 (frontend plan F4): the hook subscribed to the whole mirror and tab
+// stores, so a write that changed nothing the being shows re-rendered the face.
+describe('useBeingPresentation re-renders only for what it shows', () => {
+  let renders = 0;
+  function CountingProbe() {
+    renders += 1;
+    useBeingPresentation();
+    return null;
+  }
+
+  beforeEach(() => {
+    renders = 0;
+    __resetTabStoreForTests();
+  });
+
+  it('ignores a mirror write that changes no field it reads', () => {
+    render(<CountingProbe />);
+    const before = renders;
+    act(() => {
+      const { status, phase } = useMirrorStore.getState();
+      useMirrorStore.setState({ status, phase }); // a poll repeating itself
+      useMirrorStore.setState({ lastAnnouncement: 'not read by the presentation' });
+    });
+    expect(renders).toBe(before);
+  });
+
+  it('re-renders when a field it reads changes', () => {
+    render(<CountingProbe />);
+    const before = renders;
+    act(() => {
+      useMirrorStore.setState({ approvalRequired: !useMirrorStore.getState().approvalRequired });
+    });
+    expect(renders).toBe(before + 1);
+  });
+
+  it('ignores a tab-store write that changes no field it reads', async () => {
+    const tabStore = await import('../../superbrain/lib/tabStore');
+    tabStore.setWorkResultOutcome(null);
+    render(<CountingProbe />);
+    const before = renders;
+    act(() => {
+      tabStore.setWorkResultOutcome(null); // the same value again: a new snapshot object
+    });
+    expect(renders).toBe(before);
+  });
+});
