@@ -18,7 +18,12 @@ earlier sections keep the commit they were measured on). The whole story, from t
   - The presentation functions take those Picks, so reading a new field without subscribing to it is a type error.
   - New render-count tests: on the old hook, 2 of 5 fail.
 - **Checks:** tsc clean; lint within budget; 1,117 tests in the 87 affected frontend files; `port:check` clean; the backend tests that read these modules pass. No organ's evidence moved.
-- **Not yet:** part 3, PERF-01's frame p95 at most 20 ms on the shipped build (last measured 25.1 ms). It needs a Docker build of the gateway image and a headed run on the operator's desktop, so it waits for his go.
+- **Part 3, PERF-01, measured with the operator's go (2026-11-30 20:20Z).** Shipped build, headed, journey Chrome, 1264x625 at DPR 1, on the NVIDIA RTX 3050:
+  - this branch (`eada4ac4`): **passed**. Frame p95 16.8 ms, input p95 19.6 ms, 1.6 ms of main thread a frame. 2 long frames (100 ms and 64 ms), with no script attributed.
+  - master without F4 (`132cff6f`), same conditions, minutes later: **passed too**. Frame p95 16.8 ms, input p95 20.6 ms, no long frame.
+  - **So F4 is not what makes PERF-01 pass.** Both builds sit at the display's 60 Hz cap there. One run each cannot tell the two long frames from noise.
+  - **The 25.1 ms failure (2026-11-16) was a different path:** the integrated AMD Radeon GPU, at DPR 1.25. Which GPU Chrome uses, and the display scaling, are Windows settings, so that path was not re-measured. Whether PERF-01 holds there is still open.
+  - Records: `docs/frontend/evidence/journeys/2026-11-30-perf-01-eada4ac450fd.md` and `...-132cff6fc575.md`.
 
 ## 2026-12-01, approved writes are no longer refused by a vanishing SQLite side file (branch `fix/snapshot-skips-sqlite-sidecars`)
 
