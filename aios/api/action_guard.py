@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import time
 import uuid
 from dataclasses import dataclass
 from typing import Any
@@ -34,7 +33,6 @@ from aios.domain.actions.envelope import (
     Principal as EnvelopePrincipal,
 )
 from aios.domain.capabilities.contracts import CapabilityBinding
-from aios.domain.capabilities.proof import ConsumedCapabilityProof
 from aios.domain.identity.models import Principal
 from aios.domain.intelligence.local_work import LOCAL_WORK_ROUTE
 from aios.policy.kernel import _route_match
