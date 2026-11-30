@@ -988,7 +988,9 @@ def test_agent_edit_pauses_with_diff(sandbox) -> None:
 
 
 @pytest.mark.parametrize("same_snippet", [False, True])
-def test_concurrent_approved_edits_use_the_current_file(sandbox, monkeypatch, same_snippet) -> None:
+def test_concurrent_approved_edits_use_the_current_file(
+    sandbox, monkeypatch, same_snippet
+) -> None:
     from aios.agents import tool_handlers
 
     target = sandbox / "parallel_edit.txt"
@@ -1024,7 +1026,9 @@ def test_concurrent_approved_edits_use_the_current_file(sandbox, monkeypatch, sa
     def edit(second, old, new):
         worker.second = second
         return tool_handlers.edit_file(
-            target.name, old, new,
+            target.name,
+            old,
+            new,
             read_root=sandbox,
             approved_edits={target.name: (old, new)},
             snapshot=snapshot,
@@ -1035,7 +1039,9 @@ def test_concurrent_approved_edits_use_the_current_file(sandbox, monkeypatch, sa
         first = workers.submit(edit, False, "Left: original", "Left: alpha")
         assert first_at_snapshot.wait(10)
         second = workers.submit(
-            edit, True, "Left: original" if same_snippet else "Right: original",
+            edit,
+            True,
+            "Left: original" if same_snippet else "Right: original",
             "Left: beta" if same_snippet else "Right: beta",
         )
         try:
@@ -1084,19 +1090,28 @@ def test_stop_before_publish_keeps_approved_file_unchanged(
         }
         if action == "create":
             status = tool_handlers.create_file(
-                target.name, "approved\n",
-                approved_creations={target.name: "approved\n"}, **kwargs,
+                target.name,
+                "approved\n",
+                approved_creations={target.name: "approved\n"},
+                **kwargs,
             )[1]
         else:
             status = tool_handlers.edit_file(
-                target.name, "original", "approved",
-                approved_edits={target.name: ("original", "approved")}, **kwargs,
+                target.name,
+                "original",
+                "approved",
+                approved_edits={target.name: ("original", "approved")},
+                **kwargs,
             )[1]
         yield f"event: step\ndata: {status}\n\n"
 
-    emitted = list(local_turn_stop.stop_aware_stream(
-        frames(), turn, lambda event, _: f"event: {event}\n\n",
-    ))
+    emitted = list(
+        local_turn_stop.stop_aware_stream(
+            frames(),
+            turn,
+            lambda event, _: f"event: {event}\n\n",
+        )
+    )
     assert emitted == ["event: turn.stopped\n\n"]
     assert stops.read("fixture-session", "publish-turn") == "stopped"
     if action == "create":
@@ -1129,20 +1144,27 @@ def test_temp_cleanup_sharing_violation_preserves_the_published_create(
     with monkeypatch.context() as scoped:
         scoped.setattr(Path, "unlink", windows_sharing_violation)
         output, status, failed = tool_handlers.create_file(
-            target.name, "approved\n", read_root=sandbox,
+            target.name,
+            "approved\n",
+            read_root=sandbox,
             approved_creations={target.name: "approved\n"},
-            snapshot=lambda _: None, audit=lambda *_: None,
+            snapshot=lambda _: None,
+            audit=lambda *_: None,
         )
 
     assert target.read_text(encoding="utf-8") == "approved\n"
     assert status == "ok" and not failed and output.startswith("Created ")
     assert len(attempts) == min(3, locked_attempts + 1)
     assert attempts[0].exists() is (locked_attempts == 3)
-    assert ("Could not remove staged write file" in caplog.text) is (locked_attempts == 3)
+    assert ("Could not remove staged write file" in caplog.text) is (
+        locked_attempts == 3
+    )
 
 
 @pytest.mark.parametrize("action", ["create", "edit"])
-def test_stop_after_publication_retains_the_exact_approved_write(sandbox, monkeypatch, action):
+def test_stop_after_publication_retains_the_exact_approved_write(
+    sandbox, monkeypatch, action
+):
     from aios.agents import tool_handlers
     from aios.application.turns import local_turn_stop
 
@@ -1165,10 +1187,18 @@ def test_stop_after_publication_retains_the_exact_approved_write(sandbox, monkey
         llm=ScriptedChat([]),
         executor=_executor(),
         read_root=sandbox,
-        approved_creations=[{"filepath": target.name, "content": "approved\n"}] if action == "create" else [],
+        approved_creations=[{"filepath": target.name, "content": "approved\n"}]
+        if action == "create"
+        else [],
         approved_edits=[
-            {"filepath": target.name, "old_string": "original", "new_string": "approved"},
-        ] if action == "edit" else [],
+            {
+                "filepath": target.name,
+                "old_string": "original",
+                "new_string": "approved",
+            },
+        ]
+        if action == "edit"
+        else [],
         snapshot=lambda *_: None,
         audit_log=lambda *_: None,
     )
@@ -1182,9 +1212,13 @@ def test_stop_after_publication_retains_the_exact_approved_write(sandbox, monkey
         "status": "stopped",
         "approved_file_writes": [{"filepath": target.name, "action": action}],
     }
-    emitted = list(local_turn_stop.stop_aware_stream(
-        frames(), turn, lambda event, data: (event, data),
-    ))
+    emitted = list(
+        local_turn_stop.stop_aware_stream(
+            frames(),
+            turn,
+            lambda event, data: (event, data),
+        )
+    )
     assert target.read_text(encoding="utf-8") == "approved\n"
     assert emitted == [("turn.stopped", expected)]
     independent_store = local_turn_stop.LocalTurnStops(db_path)
@@ -1213,15 +1247,23 @@ def test_stop_while_waiting_for_another_edit_is_checked_quickly(sandbox, monkeyp
 
     def frames():
         status = tool_handlers.edit_file(
-            target.name, "original", "approved",
-            read_root=sandbox, approved_edits={target.name: ("original", "approved")},
-            snapshot=None, audit=lambda *_: None,
+            target.name,
+            "original",
+            "approved",
+            read_root=sandbox,
+            approved_edits={target.name: ("original", "approved")},
+            snapshot=None,
+            audit=lambda *_: None,
         )[1]
         yield f"event: step\ndata: {status}\n\n"
 
-    emitted = list(local_turn_stop.stop_aware_stream(
-        frames(), turn, lambda event, _: f"event: {event}\n\n",
-    ))
+    emitted = list(
+        local_turn_stop.stop_aware_stream(
+            frames(),
+            turn,
+            lambda event, _: f"event: {event}\n\n",
+        )
+    )
     assert emitted == ["event: turn.stopped\n\n"]
     assert len(attempts) == 1 and 0 < attempts[0] <= 0.5
     assert target.read_text(encoding="utf-8") == "original\n"
@@ -1637,7 +1679,9 @@ def test_agent_pre_applies_granted_creation_when_model_ignores_it(sandbox) -> No
         approved_creations=[{"filepath": "granted.py", "content": "x = 1\n"}],
     )
     events = list(
-        agent.run([{"role": "user", "content": "Call create_file to create granted.py"}])
+        agent.run(
+            [{"role": "user", "content": "Call create_file to create granted.py"}]
+        )
     )
     types = [e["type"] for e in events]
 
@@ -1649,7 +1693,9 @@ def test_agent_pre_applies_granted_creation_when_model_ignores_it(sandbox) -> No
         and str(e.get("id", "")).startswith("grant-create")
     ]
     assert pre_applied and "granted.py" in pre_applied[0]["output"]
-    assert len(chat.calls) == 1, "an already applied grant satisfies the explicit request"
+    assert len(chat.calls) == 1, (
+        "an already applied grant satisfies the explicit request"
+    )
     assert "human_required" not in types
     assert types[-1] == "done"
 
@@ -1665,7 +1711,10 @@ def test_agent_with_no_tools_ignores_an_existing_write_grant(sandbox) -> None:
     events = list(agent.run([{"role": "user", "content": "Reply without tools"}]))
 
     assert not (sandbox / "granted.py").exists()
-    assert not any(event["type"].startswith("tool_") or event["type"] == "human_required" for event in events)
+    assert not any(
+        event["type"].startswith("tool_") or event["type"] == "human_required"
+        for event in events
+    )
     assert len(chat.calls) == 1
     assert events[-1]["type"] == "done"
 

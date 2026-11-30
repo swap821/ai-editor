@@ -21,7 +21,10 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 
 from aios.api.deps import get_action_broker, get_emergency_stop, get_identity_service
-from aios.api.http_refusals import operator_session_required, strong_reauthentication_required
+from aios.api.http_refusals import (
+    operator_session_required,
+    strong_reauthentication_required,
+)
 from aios.application.action_broker import ActionBroker, PolicyBrokerError
 from aios.application.governance import EmergencyStopError
 from aios.application.identity.service import IdentityService

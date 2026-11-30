@@ -222,13 +222,17 @@ class ReflectionAgent:
             return self.llm.complete(prompt, system=system, json_mode=True)
         return self.llm.complete(prompt, system=system)
 
-    def _reflect_parsed(self, prompt: str, system: str = REFLECT_SYSTEM_PROMPT) -> dict | None:
+    def _reflect_parsed(
+        self, prompt: str, system: str = REFLECT_SYSTEM_PROMPT
+    ) -> dict | None:
         """Complete and parse a lesson, retrying a bounded number of times on an
         unparseable response before surfacing the :class:`ReflectionError`."""
         if cached_embedding_loads_enabled():
             detection, encoder_busy = inspect_injection(prompt)
             if detection or encoder_busy:
-                logger.debug("Skipped reflection because its inputs could not clear screening")
+                logger.debug(
+                    "Skipped reflection because its inputs could not clear screening"
+                )
                 return None
         last_error: Optional[ReflectionError] = None
         for _ in range(self._MAX_REFLECT_ATTEMPTS):

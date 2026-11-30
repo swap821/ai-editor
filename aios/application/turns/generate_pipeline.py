@@ -236,7 +236,10 @@ def _record_proposals(proposals: list, elapsed_ms: int) -> None:
 
 
 def resolve_generate_approvals(
-    tokens: list[str], capabilities: CapabilityAuthority, *, explicit_local_only: bool,
+    tokens: list[str],
+    capabilities: CapabilityAuthority,
+    *,
+    explicit_local_only: bool,
 ) -> tuple[list[tuple[str, Capability]], bool]:
     """Inspect the server approval bindings before any prompt-dependent preparation."""
     try:
@@ -246,7 +249,8 @@ def resolve_generate_approvals(
             status_code=400, detail=f"invalid approval token: {exc}"
         ) from exc
     local_approval_count = sum(
-        1 for _, capability in approvals
+        1
+        for _, capability in approvals
         if capability.binding.route == LOCAL_WORK_ROUTE
         and capability.binding.contract_digest == LOCAL_WORK_CONTRACT
     )
@@ -264,12 +268,16 @@ def prepare_generate_state(context: TurnContext, runtime: RuntimeDeps) -> None:
     _refresh_main_bindings()
     local_only = runtime.extra["local_only"]
     with cached_embedding_loads() if local_only else nullcontext():
-        _prepare_generation_state(context, runtime, runtime.extra["generate_approvals"], local_only)
+        _prepare_generation_state(
+            context, runtime, runtime.extra["generate_approvals"], local_only
+        )
 
 
 def _prepare_generation_state(
-    context: TurnContext, runtime: RuntimeDeps,
-    approvals: list[tuple[str, Capability]], local_only: bool,
+    context: TurnContext,
+    runtime: RuntimeDeps,
+    approvals: list[tuple[str, Capability]],
+    local_only: bool,
 ) -> None:
     extra = runtime.extra
     req = extra["request_model"]
@@ -303,7 +311,10 @@ def _prepare_generation_state(
         and chat_messages[0].get("role") == "user"
     )
     if continue_local_conversation and not req.approval_tokens:
-        chat_messages = [*runtime.memory_authority.local_conversation_history(session_id), *chat_messages]
+        chat_messages = [
+            *runtime.memory_authority.local_conversation_history(session_id),
+            *chat_messages,
+        ]
     # Routing signals the words cannot carry: an image is either attached or it
     # is not, and a 200k-character history is a long-context problem whatever
     # the last message asks for. Passing only `user_text` left `vision` and
@@ -439,7 +450,11 @@ def _prepare_generation_state(
                 **binding_policy,
             )
             envelope = _generate_action_envelope(
-                principal, request, capability.binding.action_type, payload, **binding_policy
+                principal,
+                request,
+                capability.binding.action_type,
+                payload,
+                **binding_policy,
             )
             # Preserve request-time validation while leaving the token available
             # if a later advisory or governed-context gate prevents execution.
@@ -450,7 +465,9 @@ def _prepare_generation_state(
             status_code=400, detail=f"invalid approval token: {exc}"
         ) from exc
 
-    def redeem_generate_approvals() -> tuple[list[dict[str, Any]] | None, tuple[str, ...]]:
+    def redeem_generate_approvals() -> tuple[
+        list[dict[str, Any]] | None, tuple[str, ...]
+    ]:
         redeemed: list[Capability] = []
         for token, capability, binding, envelope in approval_requests:
             local_stop_checkpoint()
@@ -458,7 +475,11 @@ def _prepare_generation_state(
                 envelope, capability_token=token, capability_binding=binding
             )
             proof = decision.consumed_capability_proof
-            if not decision.allowed or proof is None or proof.capability_id != capability.capability_id:
+            if (
+                not decision.allowed
+                or proof is None
+                or proof.capability_id != capability.capability_id
+            ):
                 raise PolicyBrokerError("generate capability was not authorised")
             redeemed.append(capability)
             if capability.binding.action_type == "command":
@@ -466,15 +487,24 @@ def _prepare_generation_state(
         # A single redeemed approval can resume its own pause. A batch of
         # explicit approvals applies only those decisions, with no shared tail.
         continuation = (
-            turn_state.take(session_id, approval_digest=credential_digest(approvals[0][0]))
-            if len(redeemed) == 1 else None
+            turn_state.take(
+                session_id, approval_digest=credential_digest(approvals[0][0])
+            )
+            if len(redeemed) == 1
+            else None
         )
         resume_tail = continuation.tail if continuation is not None else None
-        carried = capabilities.continuation_grants(
-            continuation.grant_ids, session_id=session_id, route=approval_route
-        ) if continuation is not None and continuation.grant_ids else []
+        carried = (
+            capabilities.continuation_grants(
+                continuation.grant_ids, session_id=session_id, route=approval_route
+            )
+            if continuation is not None and continuation.grant_ids
+            else []
+        )
         constitution = principal.constitution_digest or None
-        grants = [cap for cap in carried if cap.binding.constitution_digest == constitution]
+        grants = [
+            cap for cap in carried if cap.binding.constitution_digest == constitution
+        ]
         grants.extend(redeemed)
         for capability in grants:
             exact_payload = _validate_generate_action_payload(
@@ -772,7 +802,9 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
 
 
 def _stream_generate(
-    context: TurnContext, runtime: RuntimeDeps, state: dict[str, Any],
+    context: TurnContext,
+    runtime: RuntimeDeps,
+    state: dict[str, Any],
 ) -> Iterator[str]:
     ctx = context
     _issue_generate_capability = state["_issue_generate_capability"]
@@ -836,10 +868,13 @@ def _stream_generate(
 
     def advisory_end() -> str:
         if req.approval_tokens:
-            return sse("error", {
-                "code": "approval_deferred",
-                "text": "Clarification is needed before the approved action can run.",
-            })
+            return sse(
+                "error",
+                {
+                    "code": "approval_deferred",
+                    "text": "Clarification is needed before the approved action can run.",
+                },
+            )
         return sse("done", {})
 
     # Telemetry (Phase 1 lap-counter, roadmap SS1): observation-only, never
@@ -1394,7 +1429,12 @@ def _stream_generate(
     cloud_client: Optional[Any] = None
     cloud_provider: Optional[str] = None
     cloud_model: Optional[str] = None
-    if req.swarm and not req.approval_tokens and not local_only and profile_allows_cloud_burst():
+    if (
+        req.swarm
+        and not req.approval_tokens
+        and not local_only
+        and profile_allows_cloud_burst()
+    ):
         # Provider construction belongs to the API dependency composition.
         # Reusing the injected clients keeps swarm burst on the same governed
         # provider boundary as the primary turn and keeps tests able to replace
@@ -1459,7 +1499,11 @@ def _stream_generate(
             {
                 "text": text,
                 **({"code": code} if code else {}),
-                **({"approved_file_writes": approved_file_writes} if approved_file_writes else {}),
+                **(
+                    {"approved_file_writes": approved_file_writes}
+                    if approved_file_writes
+                    else {}
+                ),
             },
         )
 
@@ -1942,12 +1986,18 @@ def _stream_generate(
                 try:
                     resume_tail, grant_ids = state["redeem_generate_approvals"]()
                 except (CapabilityError, PolicyBrokerError, KeyError) as exc:
-                    logger.warning("Generate approval refused at execution", exc_info=exc)
-                    return iter(({
-                        "type": "error",
-                        "code": "approved_write_blocked",
-                        "text": "An approved action could not be started.",
-                    },))
+                    logger.warning(
+                        "Generate approval refused at execution", exc_info=exc
+                    )
+                    return iter(
+                        (
+                            {
+                                "type": "error",
+                                "code": "approved_write_blocked",
+                                "text": "An approved action could not be started.",
+                            },
+                        )
+                    )
             if req.swarm and not reply_only and not req.approval_tokens:
                 return _swarm_events(
                     lambda **overrides: make_agent(
@@ -2011,7 +2061,9 @@ def _stream_generate(
                 "Never infer authority from the model response.",
                 "Keep all tool calls inside the existing ToolAgent security pipeline.",
             ),
-            permitted_tools=() if reply_only else (
+            permitted_tools=()
+            if reply_only
+            else (
                 "read_file",
                 "read_directory",
                 "execute_terminal",
@@ -2469,7 +2521,9 @@ def _stream_generate(
             # unresolved FAIL on another.
             # A forced verification takes precedence over the model's verdicts.
             authoritative = auto_verdicts or verify_verdicts
-            verification_failed = any(verdict == "FAIL" for verdict in authoritative.values())
+            verification_failed = any(
+                verdict == "FAIL" for verdict in authoritative.values()
+            )
             if loop_errors:
                 # A turn the tool loop ended in an error did not complete.
                 # Found 2026-10-30 on the operator's daily backend: in 5 of 14
@@ -2517,11 +2571,14 @@ def _stream_generate(
                 and answer.strip()
             ):
                 try:
-                    runtime.memory_authority.record_local_conversation(session_id, user_text, answer)
+                    runtime.memory_authority.record_local_conversation(
+                        session_id, user_text, answer
+                    )
                 except Exception as exc:  # noqa: BLE001 - retention is optional after completion
                     from aios.logging_config import get_logger
 
                     get_logger(__name__).warning(
-                        "Completed Local-only exchange could not be retained", error=type(exc).__name__,
+                        "Completed Local-only exchange could not be retained",
+                        error=type(exc).__name__,
                     )
             yield sse("done", done)

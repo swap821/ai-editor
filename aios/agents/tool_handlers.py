@@ -92,7 +92,9 @@ def _atomic_write_text(target: Path, content: str, *, replace: bool) -> None:
                 if winerror != 32 or retry_delay is None:
                     logger.warning(
                         "Could not remove staged write file %s (errno=%s, winerror=%s)",
-                        staged.name, exc.errno, winerror,
+                        staged.name,
+                        exc.errno,
+                        winerror,
                     )
                     break
                 sleep(retry_delay)
@@ -205,7 +207,13 @@ def edit_file(
     target = Path(scope.resolved)
     if approved is None:
         return _edit_scoped_file(
-            target, filepath, old_string, new_string, apply=False, snapshot=snapshot, audit=audit
+            target,
+            filepath,
+            old_string,
+            new_string,
+            apply=False,
+            snapshot=snapshot,
+            audit=audit,
         )
 
     # A replacement is atomic, but the read, snapshot and replacement must
@@ -217,13 +225,26 @@ def edit_file(
             local_stop_checkpoint()
             current_scope = scope_lock.is_path_in_scope(str(read_root / filepath))
             if not current_scope.in_scope or Path(current_scope.resolved) != target:
-                return ("[BLOCKED] The approved edit target changed while waiting.", "blocked", False)
+                return (
+                    "[BLOCKED] The approved edit target changed while waiting.",
+                    "blocked",
+                    False,
+                )
             return _edit_scoped_file(
-                target, filepath, old_string, new_string,
-                apply=True, snapshot=snapshot, audit=audit,
+                target,
+                filepath,
+                old_string,
+                new_string,
+                apply=True,
+                snapshot=snapshot,
+                audit=audit,
             )
     except (OSError, Timeout):
-        return ("[BLOCKED] Could not obtain exclusive access for the approved edit.", "blocked", False)
+        return (
+            "[BLOCKED] Could not obtain exclusive access for the approved edit.",
+            "blocked",
+            False,
+        )
 
 
 def _edit_scoped_file(

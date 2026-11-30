@@ -83,7 +83,8 @@ class SemanticMemory:
         verification_status: str = "unverified",
         count_occurrence: bool = True,
         principal_id: Optional[str] = None,
-        on_written: Callable[[int, sqlite3.Row | None, sqlite3.Row], None] | None = None,
+        on_written: Callable[[int, sqlite3.Row | None, sqlite3.Row], None]
+        | None = None,
     ) -> int:
         """Persist *text*, embed it, and add the vector to the index.
 
@@ -116,17 +117,23 @@ class SemanticMemory:
         lock_path.parent.mkdir(parents=True, exist_ok=True)
         embedder = self._embedder
         while True:
-            with _SEMANTIC_WRITE_LOCK, FileLock(str(lock_path), timeout=_LOCK_TIMEOUT_S):
+            with (
+                _SEMANTIC_WRITE_LOCK,
+                FileLock(str(lock_path), timeout=_LOCK_TIMEOUT_S),
+            ):
                 mem_id = None
                 prior = written = None
                 with get_connection(self.db_path) as conn:
                     conn.execute("BEGIN IMMEDIATE")
-                    existing = conn.execute(_DUPLICATE_MATCH, (digest, principal_id)).fetchone()
+                    existing = conn.execute(
+                        _DUPLICATE_MATCH, (digest, principal_id)
+                    ).fetchone()
                     if existing is not None:
                         mem_id = int(existing["id"])
                         if on_written is not None:
                             prior = conn.execute(
-                                "SELECT * FROM semantic_memory WHERE id = ?", (mem_id,),
+                                "SELECT * FROM semantic_memory WHERE id = ?",
+                                (mem_id,),
                             ).fetchone()
                         if count_occurrence:
                             conn.execute(
@@ -140,7 +147,13 @@ class SemanticMemory:
                             "INSERT INTO semantic_memory "
                             "(text_content, content_hash, memory_type, verification_status, "
                             "principal_id) VALUES (?, ?, ?, ?, ?)",
-                            (text, digest, memory_type, verification_status, principal_id),
+                            (
+                                text,
+                                digest,
+                                memory_type,
+                                verification_status,
+                                principal_id,
+                            ),
                         )
                         mem_id = int(cur.lastrowid)
                         # Denormalise vector_id == id for legacy-tool compatibility.
@@ -150,7 +163,8 @@ class SemanticMemory:
                         )
                     if on_written is not None and mem_id is not None:
                         written = conn.execute(
-                            "SELECT * FROM semantic_memory WHERE id = ?", (mem_id,),
+                            "SELECT * FROM semantic_memory WHERE id = ?",
+                            (mem_id,),
                         ).fetchone()
                 if mem_id is not None:
                     if existing is None and embedder is not None:
@@ -166,7 +180,10 @@ class SemanticMemory:
                             # Compensate an allocated row if its vector cannot be persisted.
                             # Retrieval ignores any in-process vector whose row is absent.
                             with get_connection(self.db_path) as conn:
-                                conn.execute("DELETE FROM semantic_memory WHERE id = ?", (mem_id,))
+                                conn.execute(
+                                    "DELETE FROM semantic_memory WHERE id = ?",
+                                    (mem_id,),
+                                )
                             raise
                     if on_written is not None and written is not None:
                         on_written(mem_id, prior, written)

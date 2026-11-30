@@ -34,7 +34,12 @@ from aios.application.memory.write_budget import (
 from aios.core.verification_strength import VerificationStrength
 from aios.domain.learning.repository import SkillRepository
 from aios.memory.db import init_memory_db
-from aios.memory.embeddings import EmbeddingModel, EmbeddingModelBusy, VectorIndex, cached_embedding_loads
+from aios.memory.embeddings import (
+    EmbeddingModel,
+    EmbeddingModelBusy,
+    VectorIndex,
+    cached_embedding_loads,
+)
 from aios.memory.facts import SemanticFacts
 from aios.memory.mistake import MistakeMemory
 from aios.memory.semantic import SemanticMemory
@@ -166,20 +171,28 @@ class _RecordingSemanticStore(SemanticMemory):
 
 
 @pytest.mark.parametrize("inject_indexer", [False, True])
-def test_a_refused_semantic_memory_writes_nothing(tmp_path: Path, inject_indexer: bool) -> None:
+def test_a_refused_semantic_memory_writes_nothing(
+    tmp_path: Path, inject_indexer: bool
+) -> None:
     store = _RecordingSemanticStore(tmp_path / "memory.sqlite")
     semantic = LegacySemanticMemoryAdapter(store)
     semantic.write_budget = LearningWriteBudget(1, clock=Clock())
     indexer = semantic if inject_indexer else None
-    semantic.record_chat("first observation", indexer=indexer, principal="principal:test")
+    semantic.record_chat(
+        "first observation", indexer=indexer, principal="principal:test"
+    )
     with pytest.raises(LearningWriteCapExceeded):
-        semantic.record_chat("second observation", indexer=indexer, principal="principal:test")
+        semantic.record_chat(
+            "second observation", indexer=indexer, principal="principal:test"
+        )
     with pytest.raises(LearningWriteCapExceeded):
         semantic.add("third", principal="principal:test")
     assert store.added == ["first observation"]
 
 
-def test_a_busy_semantic_encoder_releases_only_the_skipped_chat_charge(tmp_path: Path, monkeypatch) -> None:
+def test_a_busy_semantic_encoder_releases_only_the_skipped_chat_charge(
+    tmp_path: Path, monkeypatch
+) -> None:
     import numpy as np
 
     db = tmp_path / "memory.sqlite"
@@ -203,7 +216,9 @@ def test_a_busy_semantic_encoder_releases_only_the_skipped_chat_charge(tmp_path:
     with cached_embedding_loads():
         semantic.record_chat("first ready chat", indexer=semantic, principal=principal)
         with pytest.raises(LearningWriteCapExceeded):
-            semantic.record_chat("second ready chat", indexer=semantic, principal=principal)
+            semantic.record_chat(
+                "second ready chat", indexer=semantic, principal=principal
+            )
     assert store.count() == 1 and store.index.size == 1
 
 

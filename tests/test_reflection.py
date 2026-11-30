@@ -101,7 +101,9 @@ def test_reflect_writes_pending_lesson(db_path: Path) -> None:
 
 
 @pytest.mark.parametrize("resolved", [False, True])
-def test_local_reflection_skips_unscreened_failure_output(db_path: Path, monkeypatch, resolved: bool) -> None:
+def test_local_reflection_skips_unscreened_failure_output(
+    db_path: Path, monkeypatch, resolved: bool
+) -> None:
     from aios.memory.embeddings import EmbeddingModel, cached_embedding_loads
     from aios.security.gateway import _GATEWAY
     from aios.security.injection_shield import InjectionShieldAuthority
@@ -114,7 +116,9 @@ def test_local_reflection_skips_unscreened_failure_output(db_path: Path, monkeyp
 
     def reflect(output):
         if resolved:
-            return agent.reflect_resolution("test fixture", output, "Updated fixture.", task_id="fixture")
+            return agent.reflect_resolution(
+                "test fixture", output, "Updated fixture.", task_id="fixture"
+            )
         return agent.reflect("test fixture", output, task_id="fixture")
 
     with EmbeddingModel._lock, cached_embedding_loads():

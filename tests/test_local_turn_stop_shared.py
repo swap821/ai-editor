@@ -16,7 +16,13 @@ from tests.test_approval_resume_sse_safety import (
     _extract_approval_token,
     client as approval_client,
 )
-from tests.test_local_turn_stop_prototype import PATH, configure, observed_frames, payload, stream
+from tests.test_local_turn_stop_prototype import (
+    PATH,
+    configure,
+    observed_frames,
+    payload,
+    stream,
+)
 
 
 client = approval_client
@@ -42,10 +48,15 @@ def request_via_other_process(client, method, endpoint):
     worker = subprocess.run(
         [sys.executable, "-B", "-c", WORKER_REQUEST],
         input=json.dumps({"method": method, "path": endpoint, "headers": headers}),
-        text=True, capture_output=True, timeout=35, check=False,
+        text=True,
+        capture_output=True,
+        timeout=35,
+        check=False,
     )
     assert worker.returncode == 0, worker.stderr[-4000:]
-    line = next(row for row in worker.stdout.splitlines() if row.startswith("stop_result="))
+    line = next(
+        row for row in worker.stdout.splitlines() if row.startswith("stop_result=")
+    )
     return json.loads(line.removeprefix("stop_result="))
 
 
@@ -67,20 +78,30 @@ def test_second_process_requests_stop_and_reads_the_owner_receipt(client, monkey
         live = asyncio.create_task(stream(client, received))
         try:
             assert await asyncio.to_thread(entered.wait, 12)
-            started = next(data for event, data in observed_frames(received) if event == "turn.started")
+            started = next(
+                data
+                for event, data in observed_frames(received)
+                if event == "turn.started"
+            )
             assert started.get("stopSupported") is True
             turn_id = started["turn_id"]
             endpoint = f"{PATH}/{turn_id}/stop"
-            code, body = await asyncio.to_thread(request_via_other_process, client, "POST", endpoint)
+            code, body = await asyncio.to_thread(
+                request_via_other_process, client, "POST", endpoint
+            )
             assert (code, body) == (202, {"turn_id": turn_id, "status": "stopping"})
-            assert not any(event == "turn.stopped" for event, _ in observed_frames(received))
+            assert not any(
+                event == "turn.stopped" for event, _ in observed_frames(received)
+            )
         finally:
             release.set()
             await asyncio.wait_for(live, 20)
         frames = observed_frames(received)
         assert frames[-1] == ("turn.stopped", {"turn_id": turn_id, "status": "stopped"})
         assert len(calls) == 1
-        code, body = await asyncio.to_thread(request_via_other_process, client, "GET", endpoint)
+        code, body = await asyncio.to_thread(
+            request_via_other_process, client, "GET", endpoint
+        )
         assert (code, body) == (200, frames[-1][1])
 
     asyncio.run(observe())
@@ -130,9 +151,15 @@ def test_second_api_process_reads_the_committed_write_after_stop(client, monkeyp
         live = asyncio.create_task(stream(client, messages, replay))
         target = client._sandbox / "test_alpha.py"
         try:
-            assert await asyncio.to_thread(published.wait, 15), observed_frames(messages)
+            assert await asyncio.to_thread(published.wait, 15), observed_frames(
+                messages
+            )
             assert target.read_text(encoding="utf-8") == _ALPHA_CONTENT
-            started = next(data for event, data in observed_frames(messages) if event == "turn.started")
+            started = next(
+                data
+                for event, data in observed_frames(messages)
+                if event == "turn.started"
+            )
             assert started["stopSupported"] is True
             turn_id = started["turn_id"]
             endpoint = f"{PATH}/{turn_id}/stop"
@@ -145,11 +172,17 @@ def test_second_api_process_reads_the_committed_write_after_stop(client, monkeyp
         expected = {
             "turn_id": turn_id,
             "status": "stopped",
-            "approved_file_writes": [{"filepath": "training_ground/test_alpha.py", "action": "create"}],
+            "approved_file_writes": [
+                {"filepath": "training_ground/test_alpha.py", "action": "create"}
+            ],
         }
         assert observed_frames(messages)[-1] == ("turn.stopped", expected)
-        assert not any(event in {"done", "error"} for event, _ in observed_frames(messages))
-        code, body = await asyncio.to_thread(request_via_other_process, client, "GET", endpoint)
+        assert not any(
+            event in {"done", "error"} for event, _ in observed_frames(messages)
+        )
+        code, body = await asyncio.to_thread(
+            request_via_other_process, client, "GET", endpoint
+        )
         assert (code, body) == (200, expected)
         repeated = await asyncio.to_thread(client.post, endpoint)
         assert (repeated.status_code, repeated.json()) == (200, expected)

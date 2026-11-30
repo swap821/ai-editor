@@ -43,7 +43,8 @@ class _CachedEmbeddingLoad:
 
 
 _cached_embedding_loads: ContextVar[_CachedEmbeddingLoad | None] = ContextVar(
-    "cached_embedding_loads", default=None,
+    "cached_embedding_loads",
+    default=None,
 )
 
 
@@ -86,7 +87,9 @@ class EmbeddingModel:
         from sentence_transformers import SentenceTransformer
 
         if cached_only:
-            self._model = SentenceTransformer(config.EMBEDDING_MODEL, local_files_only=True)
+            self._model = SentenceTransformer(
+                config.EMBEDDING_MODEL, local_files_only=True
+            )
         else:
             self._model = SentenceTransformer(config.EMBEDDING_MODEL)
         self.dim: int = config.EMBEDDING_DIM
@@ -104,7 +107,9 @@ class EmbeddingModel:
                 return ready
             if scope is not None:
                 scope.busy = True
-            raise EmbeddingModelBusy("The local embedding encoder is still initializing")
+            raise EmbeddingModelBusy(
+                "The local embedding encoder is still initializing"
+            )
         try:
             if cls._instance is None:
                 cls._instance = cls()

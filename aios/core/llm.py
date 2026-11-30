@@ -46,7 +46,8 @@ class LocalModelInventoryUnavailable(LLMError):
 
 
 _ollama_stop_checkpoint: ContextVar[Callable[[], None] | None] = ContextVar(
-    "ollama_stop_checkpoint", default=None,
+    "ollama_stop_checkpoint",
+    default=None,
 )
 
 
@@ -61,8 +62,11 @@ def local_ollama_stop_scope(checkpoint: Callable[[], None]) -> Iterator[None]:
 
 
 async def _read_interruptible_ollama_response(
-    request: urllib.request.Request, timeout: float, checkpoint: Callable[[], None] | None,
-    *, deadline: float | None = None,
+    request: urllib.request.Request,
+    timeout: float,
+    checkpoint: Callable[[], None] | None,
+    *,
+    deadline: float | None = None,
 ) -> bytes:
     # This path is only used after for_local_work has pinned a local address.
     # Keep both ambient proxies and redirects off at the new transport boundary.
@@ -75,9 +79,15 @@ async def _read_interruptible_ollama_response(
         if timeout <= 0:
             raise TimeoutError("Local Ollama deadline expired before dispatch")
     try:
-        async with asyncio.timeout(timeout), httpx.AsyncClient(
-            trust_env=False, follow_redirects=False, verify=verify, timeout=timeout,
-        ) as client:
+        async with (
+            asyncio.timeout(timeout),
+            httpx.AsyncClient(
+                trust_env=False,
+                follow_redirects=False,
+                verify=verify,
+                timeout=timeout,
+            ) as client,
+        ):
             if checkpoint is not None:
                 checkpoint()
 
@@ -85,8 +95,10 @@ async def _read_interruptible_ollama_response(
                 if deadline is not None and monotonic() >= deadline:
                     raise TimeoutError("Local Ollama deadline expired before dispatch")
                 return await client.request(
-                    request.get_method(), request.full_url,
-                    content=request.data, headers=request.header_items(),
+                    request.get_method(),
+                    request.full_url,
+                    content=request.data,
+                    headers=request.header_items(),
                 )
 
             pending = asyncio.create_task(send())
@@ -107,8 +119,11 @@ async def _read_interruptible_ollama_response(
 
     if not response.is_success:
         raise urllib.error.HTTPError(
-            request.full_url, response.status_code, response.reason_phrase,
-            None, io.BytesIO(response.content),
+            request.full_url,
+            response.status_code,
+            response.reason_phrase,
+            None,
+            io.BytesIO(response.content),
         )
     return response.content
 
@@ -227,13 +242,23 @@ class OllamaClient:
         return urllib.request.urlopen(request, timeout=timeout)
 
     def _read_response(
-        self, request: urllib.request.Request, timeout: float, *, deadline: float | None = None,
+        self,
+        request: urllib.request.Request,
+        timeout: float,
+        *,
+        deadline: float | None = None,
     ) -> bytes:
         checkpoint = _ollama_stop_checkpoint.get()
-        if self._local_opener is not None and (checkpoint is not None or deadline is not None):
+        if self._local_opener is not None and (
+            checkpoint is not None or deadline is not None
+        ):
             # Strict chat uses a wall-clock timeout even when the turn has no
             # Stop record. The HTTP request closes before this step returns.
-            return asyncio.run(_read_interruptible_ollama_response(request, timeout, checkpoint, deadline=deadline))
+            return asyncio.run(
+                _read_interruptible_ollama_response(
+                    request, timeout, checkpoint, deadline=deadline
+                )
+            )
         with self._open(request, timeout=timeout) as response:
             return response.read()
 
@@ -247,9 +272,13 @@ class OllamaClient:
         for limit in (4, 6):
             timeout = limit if deadline is None else min(limit, deadline - monotonic())
             if timeout <= 0:
-                raise LocalModelInventoryUnavailable("The retry deadline expired during local model revalidation")
+                raise LocalModelInventoryUnavailable(
+                    "The retry deadline expired during local model revalidation"
+                )
             try:
-                catalog = json.loads(self._read_response(request, timeout, deadline=deadline))
+                catalog = json.loads(
+                    self._read_response(request, timeout, deadline=deadline)
+                )
                 break
             except (OSError, ValueError) as exc:
                 reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
@@ -320,7 +349,9 @@ class OllamaClient:
         self.require_local_model(self.model)
         model_calls.observe("ollama", self.model, "complete")
         try:
-            body = json.loads(self._read_response(request, self.timeout_s).decode("utf-8"))
+            body = json.loads(
+                self._read_response(request, self.timeout_s).decode("utf-8")
+            )
         except urllib.error.HTTPError as exc:
             # Surface Ollama's own error body (e.g. out-of-memory, unknown model).
             detail = ""
@@ -393,7 +424,9 @@ class OllamaClient:
         deadline = monotonic() + self.timeout_s
         try:
             message = self._chat_once(
-                request, selected_model, timeout=self.timeout_s,
+                request,
+                selected_model,
+                timeout=self.timeout_s,
                 deadline=deadline if self._local_opener is not None else None,
             )
         except LocalModelOutOfMemory:
@@ -410,7 +443,10 @@ class OllamaClient:
         return message
 
     def _retry_local_chat(
-        self, request: urllib.request.Request, model: str, deadline: float,
+        self,
+        request: urllib.request.Request,
+        model: str,
+        deadline: float,
     ) -> dict[str, Any] | None:
         # The buffered first response provided no action. Recheck the model
         # and use only the original deadline's remainder on the same endpoint.
@@ -431,7 +467,12 @@ class OllamaClient:
         return message
 
     def _chat_once(
-        self, request: urllib.request.Request, model: str, *, timeout: float, deadline: float | None = None,
+        self,
+        request: urllib.request.Request,
+        model: str,
+        *,
+        timeout: float,
+        deadline: float | None = None,
     ) -> dict[str, Any]:
         model_calls.observe("ollama", model, "chat")
         try:
@@ -439,17 +480,26 @@ class OllamaClient:
                 timeout = min(timeout, deadline - monotonic())
                 if timeout <= 0:
                     raise TimeoutError("Local Ollama deadline expired before dispatch")
-            body = json.loads(self._read_response(request, timeout, deadline=deadline).decode("utf-8"))
+            body = json.loads(
+                self._read_response(request, timeout, deadline=deadline).decode("utf-8")
+            )
         except urllib.error.HTTPError as exc:
             detail = ""
             try:
                 detail = exc.read().decode("utf-8", "replace").strip()
             except Exception:  # noqa: BLE001 - best-effort detail extraction
                 detail = ""
-            if self._local_opener is not None and exc.code == 500 and (
-                "out of memory" in detail.lower() or "out-of-memory" in detail.lower()
+            if (
+                self._local_opener is not None
+                and exc.code == 500
+                and (
+                    "out of memory" in detail.lower()
+                    or "out-of-memory" in detail.lower()
+                )
             ):
-                raise LocalModelOutOfMemory("Ollama ran out of memory while running the local model.") from exc
+                raise LocalModelOutOfMemory(
+                    "Ollama ran out of memory while running the local model."
+                ) from exc
             raise LLMError(
                 f"Ollama returned HTTP {exc.code} for model "
                 f"'{model}': {detail or exc.reason}"

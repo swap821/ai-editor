@@ -91,7 +91,10 @@ from typing import Callable, Generator, Iterator, Optional, Protocol, Any, cast
 
 from aios import config
 from aios.agents import recall_envelope, tool_handlers, tool_loop_helpers
-from aios.application.turns.local_turn_stop import local_stop_checkpoint, record_local_approved_write
+from aios.application.turns.local_turn_stop import (
+    local_stop_checkpoint,
+    record_local_approved_write,
+)
 from aios.core.autonomy import AutonomyLedger
 from aios.core.cerebellum import (
     not_launched,
@@ -191,7 +194,10 @@ def _guard_tool_output(output: str) -> tuple[str, Optional[str]]:
     if reason is not None:
         return _UNTRUSTED_TOOL_OUTPUT_BANNER + truncated, reason
     if encoder_busy:
-        return "[Tool output withheld while the local security check is warming up.]", None
+        return (
+            "[Tool output withheld while the local security check is warming up.]",
+            None,
+        )
     return truncated, None
 
 
@@ -1346,7 +1352,11 @@ class ToolAgent:
                 }
                 return
             except LocalModelOutOfMemory as exc:
-                yield {"type": "error", "code": turn_failures.MODEL_OUT_OF_MEMORY, "text": str(exc)}
+                yield {
+                    "type": "error",
+                    "code": turn_failures.MODEL_OUT_OF_MEMORY,
+                    "text": str(exc),
+                }
                 return
             except LocalModelInventoryUnavailable:
                 yield {

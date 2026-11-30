@@ -86,7 +86,9 @@ def stash(
     approval_digest: str,
     grant_ids: tuple[str, ...] = (),
 ) -> None:
-    _TURN_STATE.stash(session_id, tail, approval_digest=approval_digest, grant_ids=grant_ids)
+    _TURN_STATE.stash(
+        session_id, tail, approval_digest=approval_digest, grant_ids=grant_ids
+    )
 
 
 def take(session_id: str, *, approval_digest: str) -> TurnContinuation | None:

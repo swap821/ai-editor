@@ -995,8 +995,11 @@ _ROUTE_AUTHORITY: dict[str, RouteAuthority] = {
 
 _ROUTE_AUTHORITY[LOCAL_WORK_ROUTE] = _ROUTE_AUTHORITY["/api/generate"]
 _ROUTE_AUTHORITY[LOCAL_WORK_STOP_ROUTE] = RouteAuthority(
-    "GREEN", 60, "server-session",
-    audit_event="generation_stop", action_type=ActionType.GENERATION_STOP,
+    "GREEN",
+    60,
+    "server-session",
+    audit_event="generation_stop",
+    action_type=ActionType.GENERATION_STOP,
     serves_operator_data=False,
 )
 

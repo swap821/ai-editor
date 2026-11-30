@@ -59,7 +59,10 @@ def detect_injection(text: str) -> Optional[str]:
 
 def inspect_injection(text: str) -> tuple[Optional[str], bool]:
     """Report the detection and whether an in-progress encoder prevented this scan."""
-    from aios.memory.embeddings import cached_embedding_loads, cached_embedding_loads_enabled
+    from aios.memory.embeddings import (
+        cached_embedding_loads,
+        cached_embedding_loads_enabled,
+    )
 
     if not cached_embedding_loads_enabled():
         return detect_injection(text), False

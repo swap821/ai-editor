@@ -16,7 +16,9 @@ from aios import config
 from aios.core.llm import local_ollama_stop_scope
 
 
-Disposition = Literal["running", "stopping", "stopped", "finished", "paused", "unconfirmed"]
+Disposition = Literal[
+    "running", "stopping", "stopped", "finished", "paused", "unconfirmed"
+]
 Terminal = Literal["stopped", "finished", "paused", "unconfirmed"]
 _STATES = frozenset(get_args(Disposition))
 logger = logging.getLogger(__name__)
@@ -38,6 +40,7 @@ class StopReceipt(TypedDict):
 class _StopAtBoundary(BaseException):
     """Leave the controlled iterator without converting a stop into an error frame."""
 
+
 class _StopStateUnavailable(BaseException):
     """Stop advancing a controlled turn whose Stop state can no longer be read."""
 
@@ -56,7 +59,11 @@ class LocalTurnStops:
     """The API processes must share one local SQLite data directory."""
 
     def __init__(self, db_path: Path | None = None) -> None:
-        self._db_path = db_path if db_path is not None else config.DATA_DIR / "local-turn-stops.sqlite3"
+        self._db_path = (
+            db_path
+            if db_path is not None
+            else config.DATA_DIR / "local-turn-stops.sqlite3"
+        )
         self._schema_lock = Lock()
         self._initialized = False
 
@@ -99,7 +106,9 @@ class LocalTurnStops:
             "SELECT state FROM local_turn_stop WHERE owner_key = ? AND turn_id = ? AND expires_at > ?",
             (turn.owner_key, turn.turn_id, time()),
         ).fetchone()
-        return cast(Disposition, row[0]) if row is not None and row[0] in _STATES else None
+        return (
+            cast(Disposition, row[0]) if row is not None and row[0] in _STATES else None
+        )
 
     def open(self, session_id: str, turn_id: str) -> LocalTurn | None:
         turn = LocalTurn.for_session(session_id, turn_id)
@@ -108,7 +117,10 @@ class LocalTurnStops:
                 db.execute("BEGIN IMMEDIATE")
                 now = time()
                 db.execute("DELETE FROM local_turn_stop WHERE expires_at <= ?", (now,))
-                if db.execute("SELECT COUNT(*) FROM local_turn_stop").fetchone()[0] >= 256:
+                if (
+                    db.execute("SELECT COUNT(*) FROM local_turn_stop").fetchone()[0]
+                    >= 256
+                ):
                     return None
                 db.execute(
                     "INSERT INTO local_turn_stop VALUES (?, ?, 'running', ?)",
@@ -127,10 +139,13 @@ class LocalTurnStops:
         turn = LocalTurn.for_session(session_id, turn_id)
         try:
             with self._connection() as db, db:
-                db.execute("""
+                db.execute(
+                    """
                     UPDATE local_turn_stop SET state = 'stopping'
                     WHERE owner_key = ? AND turn_id = ? AND state = 'running' AND expires_at > ?
-                """, (turn.owner_key, turn.turn_id, time()))
+                """,
+                    (turn.owner_key, turn.turn_id, time()),
+                )
                 return self._receipt(db, turn)
         except sqlite3.Error:
             logger.warning("Local-only Stop request could not be recorded")
@@ -141,19 +156,26 @@ class LocalTurnStops:
 
     @staticmethod
     def _receipt(db: sqlite3.Connection, turn: LocalTurn) -> StopReceipt | None:
-        rows = db.execute("""
+        rows = db.execute(
+            """
             SELECT turns.state, writes.filepath, writes.action
             FROM local_turn_stop AS turns
             LEFT JOIN local_turn_stop_write AS writes USING (owner_key, turn_id)
             WHERE turns.owner_key = ? AND turns.turn_id = ? AND turns.expires_at > ?
             ORDER BY writes.filepath, writes.action
-        """, (turn.owner_key, turn.turn_id, time())).fetchall()
+        """,
+            (turn.owner_key, turn.turn_id, time()),
+        ).fetchall()
         if not rows or rows[0][0] not in _STATES:
             return None
-        receipt: StopReceipt = {"turn_id": turn.turn_id, "status": cast(Disposition, rows[0][0])}
+        receipt: StopReceipt = {
+            "turn_id": turn.turn_id,
+            "status": cast(Disposition, rows[0][0]),
+        }
         writes: list[ApprovedFileWrite] = [
             {"filepath": filepath, "action": action}
-            for _, filepath, action in rows if filepath is not None
+            for _, filepath, action in rows
+            if filepath is not None
         ]
         if writes:
             receipt["approved_file_writes"] = writes
@@ -170,16 +192,23 @@ class LocalTurnStops:
             logger.warning("Local-only Stop receipt unavailable")
             return None
 
-    def record_approved_write(self, turn: LocalTurn, filepath: str, action: WriteAction) -> None:
+    def record_approved_write(
+        self, turn: LocalTurn, filepath: str, action: WriteAction
+    ) -> None:
         try:
             with self._connection() as db, db:
-                db.execute("""
+                db.execute(
+                    """
                     INSERT OR IGNORE INTO local_turn_stop_write (owner_key, turn_id, filepath, action)
                     SELECT owner_key, turn_id, ?, ? FROM local_turn_stop
                     WHERE owner_key = ? AND turn_id = ? AND expires_at > ?
-                """, (filepath, action, turn.owner_key, turn.turn_id, time()))
+                """,
+                    (filepath, action, turn.owner_key, turn.turn_id, time()),
+                )
         except sqlite3.Error:
-            logger.warning("Local-only approved write could not be added to the Stop receipt")
+            logger.warning(
+                "Local-only approved write could not be added to the Stop receipt"
+            )
 
     def _read_turn(self, turn: LocalTurn) -> Disposition | None:
         try:
@@ -200,12 +229,15 @@ class LocalTurnStops:
         try:
             with self._connection() as db, db:
                 now = time()
-                db.execute("""
+                db.execute(
+                    """
                     UPDATE local_turn_stop SET state = ?, expires_at = ?
                     WHERE owner_key = ? AND turn_id = ?
                       AND state IN ('running', 'stopping') AND expires_at > ?
                       AND (? != 'stopped' OR state = 'stopping')
-                """, (state, now + 120, turn.owner_key, turn.turn_id, now, state))
+                """,
+                    (state, now + 120, turn.owner_key, turn.turn_id, now, state),
+                )
                 return self._state(db, turn)
         except sqlite3.Error:
             logger.warning("Local-only Stop terminal receipt could not be recorded")
@@ -213,7 +245,9 @@ class LocalTurnStops:
 
 
 local_turn_stops = LocalTurnStops()
-_current_turn: ContextVar[LocalTurn | None] = ContextVar("local_turn_stop", default=None)
+_current_turn: ContextVar[LocalTurn | None] = ContextVar(
+    "local_turn_stop", default=None
+)
 
 
 def local_stop_checkpoint() -> None:
@@ -230,7 +264,9 @@ def record_local_approved_write(filepath: str, action: WriteAction) -> None:
 
 
 def stop_aware_stream(
-    source: Iterator[str], turn: LocalTurn, format_sse: Callable[[str, dict], str],
+    source: Iterator[str],
+    turn: LocalTurn,
+    format_sse: Callable[[str, dict], str],
 ) -> Iterator[str]:
     """Publish a stopped receipt only after closing the synchronous iterator."""
     stopped = False

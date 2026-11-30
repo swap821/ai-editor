@@ -184,7 +184,8 @@ SESSION_ID = "resume-continuation-session"
 
 @pytest.mark.parametrize("route", ["/api/generate", "/api/generate/local"])
 def test_two_pause_chain_replays_convo_tail_and_teaches_one_skill(
-    client: TestClient, route: str,
+    client: TestClient,
+    route: str,
 ) -> None:
     fake_ollama: ScriptedRecordingOllama = client._fake_ollama  # type: ignore[attr-defined]
     sandbox: Path = client._sandbox  # type: ignore[attr-defined]

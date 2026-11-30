@@ -70,14 +70,18 @@ def test_local_working_history_retains_only_bounded_complete_pairs() -> None:
 
     local = wm.local_history("local")
     assert len(local) == 48
-    assert local[:2] == [{"role": "user", "content": "prompt 2"}, {"role": "assistant", "content": "reply 2"}]
+    assert local[:2] == [
+        {"role": "user", "content": "prompt 2"},
+        {"role": "assistant", "content": "reply 2"},
+    ]
     assert wm.history("local") == [] and wm.local_history("other") == []
 
     wm.append_local_exchange("local", "old", "a" * 7_000)
     wm.append_local_exchange("local", "new", "b" * 7_000)
     wm.append_local_exchange("local", "oversized", "c" * 12_000)
     assert wm.local_history("local") == [
-        {"role": "user", "content": "new"}, {"role": "assistant", "content": "b" * 7_000},
+        {"role": "user", "content": "new"},
+        {"role": "assistant", "content": "b" * 7_000},
     ]
     assert wm.sessions() == ["local"]
     wm.clear("local")
@@ -432,7 +436,8 @@ def test_hybrid_search_expands_past_inactive_vector_candidates(db_path: Path) ->
 
 
 def test_semantic_add_can_consolidate_a_duplicate_without_initializing_encoder(
-    db_path: Path, monkeypatch,
+    db_path: Path,
+    monkeypatch,
 ) -> None:
     class FakeEmbedder:
         def encode(self, text):
@@ -447,13 +452,17 @@ def test_semantic_add_can_consolidate_a_duplicate_without_initializing_encoder(
 
     monkeypatch.setattr(EmbeddingModel, "instance", unexpected_load)
     cold = SemanticMemory(db_path, index=index)
-    assert cold.add("An identical owned observation", principal_id="fixture-owner") == mem_id
+    assert (
+        cold.add("An identical owned observation", principal_id="fixture-owner")
+        == mem_id
+    )
     assert cold.get(mem_id)["occurrence_count"] == 2
     assert index.size == 1
 
 
 def test_semantic_add_attests_actual_prior_when_another_writer_creates_it_during_load(
-    db_path: Path, monkeypatch,
+    db_path: Path,
+    monkeypatch,
 ) -> None:
     from concurrent.futures import ThreadPoolExecutor
     from aios.application.memory.adapters import LegacySemanticMemoryAdapter

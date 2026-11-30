@@ -71,7 +71,12 @@ from aios.application.turns.task_scope import (
     bound_stream_factory,
     resolve_task_scope,
 )
-from aios.application.turns.local_turn_stop import LocalTurn, StopReceipt, local_turn_stops, stop_aware_stream
+from aios.application.turns.local_turn_stop import (
+    LocalTurn,
+    StopReceipt,
+    local_turn_stops,
+    stop_aware_stream,
+)
 from aios.core.alignment import AlignmentInterpreter
 from aios.core.autonomy import AutonomyLedger
 from aios.core.bedrock import BedrockClient
@@ -122,26 +127,36 @@ class _LocalWorkResponse(StreamingResponse):
     local_turn: LocalTurn
 
 
-def _local_stop_response(receipt: StopReceipt | None, *, requesting: bool = False) -> JSONResponse:
+def _local_stop_response(
+    receipt: StopReceipt | None, *, requesting: bool = False
+) -> JSONResponse:
     headers = {"Cache-Control": "no-store"}
     if receipt is None:
-        raise HTTPException(status_code=404, detail="Local Work turn unavailable", headers=headers)
+        raise HTTPException(
+            status_code=404, detail="Local Work turn unavailable", headers=headers
+        )
     code = 202 if requesting and receipt["status"] == "stopping" else 200
     return JSONResponse(receipt, status_code=code, headers=headers)
 
 
 @api_router.get(LOCAL_WORK_STOP_ROUTE)
 def read_local_stop(
-    turn_id: str, principal: Principal = Depends(require_privileged_operator),
+    turn_id: str,
+    principal: Principal = Depends(require_privileged_operator),
 ) -> JSONResponse:
-    return _local_stop_response(local_turn_stops.read_receipt(principal.session_id, turn_id))
+    return _local_stop_response(
+        local_turn_stops.read_receipt(principal.session_id, turn_id)
+    )
 
 
 @api_router.post(LOCAL_WORK_STOP_ROUTE, dependencies=[Depends(enforce_action_boundary)])
 def request_local_stop(
-    turn_id: str, principal: Principal = Depends(require_privileged_operator),
+    turn_id: str,
+    principal: Principal = Depends(require_privileged_operator),
 ) -> JSONResponse:
-    return _local_stop_response(local_turn_stops.request_receipt(principal.session_id, turn_id), requesting=True)
+    return _local_stop_response(
+        local_turn_stops.request_receipt(principal.session_id, turn_id), requesting=True
+    )
 
 
 @api_router.post("/api/generate", dependencies=[Depends(enforce_action_boundary)])
@@ -233,11 +248,15 @@ def generate(
         stream_generate,
     )
 
-    explicit_local_only = getattr(request.scope.get("route"), "path", None) == LOCAL_WORK_ROUTE
+    explicit_local_only = (
+        getattr(request.scope.get("route"), "path", None) == LOCAL_WORK_ROUTE
+    )
     approval_error = None
     try:
         approvals, local_only = resolve_generate_approvals(
-            req.approval_tokens, capabilities, explicit_local_only=explicit_local_only,
+            req.approval_tokens,
+            capabilities,
+            explicit_local_only=explicit_local_only,
         )
     except HTTPException as exc:
         # An unresolved binding cannot establish permission for remote setup.
@@ -254,7 +273,10 @@ def generate(
     if cache is not None and cache.busy:
         raise HTTPException(
             status_code=503,
-            detail={"code": "security_encoder_busy", "message": "The local security check is warming up."},
+            detail={
+                "code": "security_encoder_busy",
+                "message": "The local security check is warming up.",
+            },
             headers={"Retry-After": "1"},
         )
 
@@ -313,7 +335,9 @@ def generate(
         # thread-pool thread.
         stream_factory = bound_stream_factory(stream_generate, task_scope)
         preparer = bound_preparer(prepare_generate_state, task_scope)
-    local_turn = local_turn_stops.open(session_id, ctx.turn_id) if explicit_local_only else None
+    local_turn = (
+        local_turn_stops.open(session_id, ctx.turn_id) if explicit_local_only else None
+    )
     if local_turn is not None:
         runtime.extra["local_turn_stop"] = local_turn
         factory = stream_factory

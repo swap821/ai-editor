@@ -479,7 +479,9 @@ class MemoryAuthority:
     def local_conversation_history(self, session_id: str) -> list[dict[str, str]]:
         return list(self._adapter_operation("working", "local_history", session_id))
 
-    def record_local_conversation(self, session_id: str, prompt: str, answer: str) -> None:
+    def record_local_conversation(
+        self, session_id: str, prompt: str, answer: str
+    ) -> None:
         from aios.core.injection_scan import inspect_injection
         from aios.security.secret_scanner import scan_and_redact
 

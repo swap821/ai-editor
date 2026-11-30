@@ -41,7 +41,9 @@ class FakeResponse:
 
 
 @pytest.mark.parametrize("outcome", ["redirect", "unavailable", "timeout"])
-def test_controlled_local_chat_preserves_transport_and_failure_contract(monkeypatch, outcome):
+def test_controlled_local_chat_preserves_transport_and_failure_contract(
+    monkeypatch, outcome
+):
     import httpx
 
     targets = []
@@ -49,7 +51,9 @@ def test_controlled_local_chat_preserves_transport_and_failure_contract(monkeypa
     async def receive(request):
         targets.append(str(request.url))
         if request.url.path == "/api/tags":
-            return httpx.Response(200, json={"models": [{"name": "qwen", "digest": "installed"}]})
+            return httpx.Response(
+                200, json={"models": [{"name": "qwen", "digest": "installed"}]}
+            )
         if outcome == "timeout":
             await asyncio.sleep(5)
         if outcome == "redirect":
@@ -66,39 +70,65 @@ def test_controlled_local_chat_preserves_transport_and_failure_contract(monkeypa
     host = "http://127.0.0.1:11434"
     client = OllamaClient("qwen", host=host, timeout_s=0.15).for_local_work()
     error_type = llm.LocalModelInferenceTimeout if outcome == "timeout" else LLMError
-    message = {"redirect": "HTTP 307", "unavailable": "model unavailable", "timeout": "took too long"}[outcome]
-    with llm.local_ollama_stop_scope(lambda: None), pytest.raises(error_type, match=message):
+    message = {
+        "redirect": "HTTP 307",
+        "unavailable": "model unavailable",
+        "timeout": "took too long",
+    }[outcome]
+    with (
+        llm.local_ollama_stop_scope(lambda: None),
+        pytest.raises(error_type, match=message),
+    ):
         client.chat([{"role": "user", "content": "LOCAL"}])
 
     assert targets == [f"{host}/api/tags", f"{host}/api/chat"]
 
 
 @pytest.mark.parametrize("certificate_ip", ["127.0.0.1", "127.0.0.2"])
-def test_controlled_local_chat_uses_the_admission_tls_trust(monkeypatch, tmp_path, certificate_ip):
+def test_controlled_local_chat_uses_the_admission_tls_trust(
+    monkeypatch, tmp_path, certificate_ip
+):
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec
     from cryptography.x509.oid import NameOID
 
     key = ec.generate_private_key(ec.SECP256R1())
-    identity = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "GAGOS loopback test")])
+    identity = x509.Name(
+        [x509.NameAttribute(NameOID.COMMON_NAME, "GAGOS loopback test")]
+    )
     now = datetime.now(timezone.utc)
     certificate = (
         x509.CertificateBuilder()
-        .subject_name(identity).issuer_name(identity).public_key(key.public_key())
+        .subject_name(identity)
+        .issuer_name(identity)
+        .public_key(key.public_key())
         .serial_number(x509.random_serial_number())
-        .not_valid_before(now - timedelta(days=1)).not_valid_after(now + timedelta(days=1))
-        .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ip_address(certificate_ip))]), critical=False)
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=1))
+        .add_extension(
+            x509.SubjectAlternativeName([x509.IPAddress(ip_address(certificate_ip))]),
+            critical=False,
+        )
         .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
-        .add_extension(x509.KeyUsage(True, False, False, False, False, True, True, None, None), critical=True)
-        .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
+        .add_extension(
+            x509.KeyUsage(True, False, False, False, False, True, True, None, None),
+            critical=True,
+        )
+        .add_extension(
+            x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False
+        )
         .sign(key, hashes.SHA256())
     )
     cert_file, key_file = tmp_path / "loopback.pem", tmp_path / "fixture-key.pem"
     cert_file.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
-    key_file.write_bytes(key.private_bytes(
-        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption(),
-    ))
+    key_file.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
     monkeypatch.setenv("SSL_CERT_FILE", str(cert_file))
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(cert_file, key_file)
@@ -126,13 +156,21 @@ def test_controlled_local_chat_uses_the_admission_tls_trust(monkeypatch, tmp_pat
         serving = Thread(target=server.serve_forever, daemon=True)
         serving.start()
         try:
-            client = OllamaClient("qwen", host=f"https://127.0.0.1:{server.server_port}").for_local_work()
+            client = OllamaClient(
+                "qwen", host=f"https://127.0.0.1:{server.server_port}"
+            ).for_local_work()
             if certificate_ip == "127.0.0.1":
                 client.require_local_model("qwen")
                 with llm.local_ollama_stop_scope(lambda: None):
-                    assert client.chat([{"role": "user", "content": "LOCAL"}])["content"] == "LOCAL"
+                    assert (
+                        client.chat([{"role": "user", "content": "LOCAL"}])["content"]
+                        == "LOCAL"
+                    )
             else:
-                with llm.local_ollama_stop_scope(lambda: None), pytest.raises(llm.LocalModelInventoryUnavailable):
+                with (
+                    llm.local_ollama_stop_scope(lambda: None),
+                    pytest.raises(llm.LocalModelInventoryUnavailable),
+                ):
                     client.chat([{"role": "user", "content": "LOCAL"}])
         finally:
             server.shutdown()
@@ -246,12 +284,17 @@ def test_local_inventory_retries_a_timeout_only_before_sending_inference(monkeyp
     assert seen == ["GET", "GET"]
 
 
-@pytest.mark.parametrize(("status", "recovery", "expected_timeouts"), [
-    (500, True, [4, 6]),
-    (500, False, [4, 6]),
-    (403, False, [4]),
-])
-def test_local_inventory_retries_one_ollama_internal_error(monkeypatch, status, recovery, expected_timeouts):
+@pytest.mark.parametrize(
+    ("status", "recovery", "expected_timeouts"),
+    [
+        (500, True, [4, 6]),
+        (500, False, [4, 6]),
+        (403, False, [4]),
+    ],
+)
+def test_local_inventory_retries_one_ollama_internal_error(
+    monkeypatch, status, recovery, expected_timeouts
+):
     attempts = []
     host = "http://127.0.0.1:11434"
     client = OllamaClient("qwen", host=host).for_local_work()
@@ -261,7 +304,9 @@ def test_local_inventory_retries_one_ollama_internal_error(monkeypatch, status, 
         assert (request.get_method(), request.full_url) == ("GET", f"{host}/api/tags")
         if recovery and len(attempts) == 2:
             return FakeResponse(b'{"models":[{"name":"qwen","digest":"local"}]}')
-        raise urllib.error.HTTPError(request.full_url, status, "Inventory unavailable", None, None)
+        raise urllib.error.HTTPError(
+            request.full_url, status, "Inventory unavailable", None, None
+        )
 
     monkeypatch.setattr(client, "_open", read)
     if recovery:
@@ -286,17 +331,25 @@ def test_local_chat_retries_an_empty_reply_once_before_any_actions(
         content = "LOCAL" if recovers and seen.count("POST") == 2 else " "
         return FakeResponse(json.dumps({"message": {"content": content}}).encode())
 
-    monkeypatch.setattr(client, "_read_response", lambda request, timeout, **_: read(request, timeout).read())
+    monkeypatch.setattr(
+        client,
+        "_read_response",
+        lambda request, timeout, **_: read(request, timeout).read(),
+    )
     reply = client.chat([{"role": "user", "content": "Answer LOCAL"}])
     assert reply["content"].strip() == ("LOCAL" if recovers else "")
     assert seen == ["GET", "POST", "GET", "POST"]
 
 
 @pytest.mark.parametrize("recovers", [True, False])
-def test_local_chat_retries_a_startup_memory_failure_with_the_remaining_budget(monkeypatch, recovers):
+def test_local_chat_retries_a_startup_memory_failure_with_the_remaining_budget(
+    monkeypatch, recovers
+):
     calls = []
     elapsed = 0.0
-    client = OllamaClient("qwen", host="http://127.0.0.1:11434", timeout_s=9).for_local_work()
+    client = OllamaClient(
+        "qwen", host="http://127.0.0.1:11434", timeout_s=9
+    ).for_local_work()
 
     def read(request, timeout):
         nonlocal elapsed
@@ -308,10 +361,16 @@ def test_local_chat_retries_a_startup_memory_failure_with_the_remaining_budget(m
             return FakeResponse(b'{"message":{"content":"LOCAL"}}')
         elapsed += 4
         payload = b'{"error":"llama-server reported out-of-memory during startup: unable to allocate CUDA_Host buffer"}'
-        raise urllib.error.HTTPError(request.full_url, 500, "Internal Server Error", None, io.BytesIO(payload))
+        raise urllib.error.HTTPError(
+            request.full_url, 500, "Internal Server Error", None, io.BytesIO(payload)
+        )
 
     monkeypatch.setattr(llm, "monotonic", lambda: elapsed)
-    monkeypatch.setattr(client, "_read_response", lambda request, timeout, **_: read(request, timeout).read())
+    monkeypatch.setattr(
+        client,
+        "_read_response",
+        lambda request, timeout, **_: read(request, timeout).read(),
+    )
     messages = [{"role": "user", "content": "Answer LOCAL"}]
     if recovers:
         assert client.chat(messages)["content"] == "LOCAL"
@@ -325,7 +384,9 @@ def test_local_chat_retries_a_startup_memory_failure_with_the_remaining_budget(m
 def test_retry_inventory_cannot_extend_the_local_chat_deadline(monkeypatch):
     calls = []
     elapsed = 0.0
-    client = OllamaClient("qwen", host="http://127.0.0.1:11434", timeout_s=9).for_local_work()
+    client = OllamaClient(
+        "qwen", host="http://127.0.0.1:11434", timeout_s=9
+    ).for_local_work()
 
     def read(request, timeout):
         nonlocal elapsed
@@ -335,14 +396,23 @@ def test_retry_inventory_cannot_extend_the_local_chat_deadline(monkeypatch):
         if len(calls) == 2:
             elapsed += 7
             raise urllib.error.HTTPError(
-                request.full_url, 500, "Internal Server Error", None,
-                io.BytesIO(b'{"error":"llama-server reported out-of-memory during startup"}'),
+                request.full_url,
+                500,
+                "Internal Server Error",
+                None,
+                io.BytesIO(
+                    b'{"error":"llama-server reported out-of-memory during startup"}'
+                ),
             )
         elapsed += timeout
         raise TimeoutError("inventory timed out")
 
     monkeypatch.setattr(llm, "monotonic", lambda: elapsed)
-    monkeypatch.setattr(client, "_read_response", lambda request, timeout, **_: read(request, timeout).read())
+    monkeypatch.setattr(
+        client,
+        "_read_response",
+        lambda request, timeout, **_: read(request, timeout).read(),
+    )
     with pytest.raises(llm.LocalModelOutOfMemory):
         client.chat([{"role": "user", "content": "Answer LOCAL"}])
     assert calls == [("GET", 4), ("POST", 9), ("GET", 2)]
@@ -379,12 +449,18 @@ def test_strict_chat_without_stop_enforces_total_timeout_on_memory_retry(monkeyp
             return FakeResponse(catalog)
         posts += 1
         if posts == 1:
-            raise urllib.error.HTTPError(request.full_url, 500, "Internal Server Error", None, io.BytesIO(error))
+            raise urllib.error.HTTPError(
+                request.full_url, 500, "Internal Server Error", None, io.BytesIO(error)
+            )
         return FakeResponse(answer)
 
     monkeypatch.setattr(llm, "monotonic", lambda: 0)
     monkeypatch.setattr(client, "_open", idle_timeout_only)
-    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: async_client(transport=httpx.MockTransport(receive), **kw))
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kw: async_client(transport=httpx.MockTransport(receive), **kw),
+    )
     with pytest.raises(llm.LocalModelInferenceTimeout):
         client.chat([{"role": "user", "content": "Answer LOCAL"}])
     assert calls == [("GET", f"{host}/api/tags"), ("POST", f"{host}/api/chat")] * 2
@@ -394,7 +470,9 @@ def test_retry_is_not_dispatched_after_telemetry_consumes_its_deadline(monkeypat
     elapsed = 0.0
     observed = 0
     calls = []
-    client = OllamaClient("qwen", host="http://127.0.0.1:11434", timeout_s=5).for_local_work()
+    client = OllamaClient(
+        "qwen", host="http://127.0.0.1:11434", timeout_s=5
+    ).for_local_work()
 
     def observe(*_):
         nonlocal elapsed, observed
@@ -409,8 +487,13 @@ def test_retry_is_not_dispatched_after_telemetry_consumes_its_deadline(monkeypat
             return b'{"models":[{"name":"qwen","digest":"installed"}]}'
         if observed == 1:
             raise urllib.error.HTTPError(
-                request.full_url, 500, "Internal Server Error", None,
-                io.BytesIO(b'{"error":"llama-server reported out-of-memory during startup"}'),
+                request.full_url,
+                500,
+                "Internal Server Error",
+                None,
+                io.BytesIO(
+                    b'{"error":"llama-server reported out-of-memory during startup"}'
+                ),
             )
         return b'{"message":{"content":"Late retry"}}'
 
@@ -435,7 +518,11 @@ def test_local_chat_returns_a_tool_call_without_retrying(monkeypatch):
             json.dumps({"message": {"content": "", "tool_calls": tool_calls}}).encode()
         )
 
-    monkeypatch.setattr(client, "_read_response", lambda request, timeout, **_: read(request, timeout).read())
+    monkeypatch.setattr(
+        client,
+        "_read_response",
+        lambda request, timeout, **_: read(request, timeout).read(),
+    )
     assert (
         client.chat([{"role": "user", "content": "Read a file"}])["tool_calls"]
         == tool_calls
@@ -456,7 +543,11 @@ def test_local_chat_rechecks_model_locality_before_retrying(monkeypatch):
             model["remote_model"] = "cloud-stub"
         return FakeResponse(json.dumps({"models": [model]}).encode())
 
-    monkeypatch.setattr(client, "_read_response", lambda request, timeout, **_: read(request, timeout).read())
+    monkeypatch.setattr(
+        client,
+        "_read_response",
+        lambda request, timeout, **_: read(request, timeout).read(),
+    )
     with pytest.raises(LLMError, match="installed local model"):
         client.chat([{"role": "user", "content": "Answer LOCAL"}])
     assert seen == ["GET", "POST", "GET"]

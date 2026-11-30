@@ -197,18 +197,30 @@ class LegacySemanticMemoryAdapter:
         target = indexer if indexer is not None else self.store
         if isinstance(target, LegacySemanticMemoryAdapter):
             return target.add(
-                content, memory_type="chat", verification_status="unverified", principal=principal,
+                content,
+                memory_type="chat",
+                verification_status="unverified",
+                principal=principal,
             )
         if isinstance(target, SemanticMemory):
             return self._add_to_store(
-                target, content, memory_type="chat", verification_status="unverified", principal=principal,
+                target,
+                content,
+                memory_type="chat",
+                verification_status="unverified",
+                principal=principal,
             )
         write_budget.spend(self, "semantic_memory")
         prior = self._prior(target, content, principal)
         try:
-            mem_id = int(target.add(
-                content, memory_type="chat", verification_status="unverified", principal_id=principal,
-            ))
+            mem_id = int(
+                target.add(
+                    content,
+                    memory_type="chat",
+                    verification_status="unverified",
+                    principal_id=principal,
+                )
+            )
         except TypeError:
             # A legacy indexer that takes no keywords writes the row with no
             # principal: recall withholds it from everyone (plan Phase 4c), so
@@ -228,18 +240,32 @@ class LegacySemanticMemoryAdapter:
         return self._add_to_store(self.store, *args, principal=principal, **kwargs)
 
     def _add_to_store(
-        self, store: SemanticMemory, *args: Any, principal: Optional[str], **kwargs: Any,
+        self,
+        store: SemanticMemory,
+        *args: Any,
+        principal: Optional[str],
+        **kwargs: Any,
     ) -> int:
         def attest(mem_id: int, prior: Any, written: Any) -> None:
             self._attest(
-                mem_id, "recorded", prior=prior, existed=prior is not None, written=written, principal=principal,
+                mem_id,
+                "recorded",
+                prior=prior,
+                existed=prior is not None,
+                written=written,
+                principal=principal,
             )
 
         refund = write_budget.spend(self, "semantic_memory")
         try:
-            return int(store.add(
-                *args, principal_id=principal, on_written=attest if self.provenance is not None else None, **kwargs,
-            ))
+            return int(
+                store.add(
+                    *args,
+                    principal_id=principal,
+                    on_written=attest if self.provenance is not None else None,
+                    **kwargs,
+                )
+            )
         except EmbeddingModelBusy:
             if refund is not None:
                 refund()

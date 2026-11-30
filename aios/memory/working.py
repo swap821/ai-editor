@@ -66,10 +66,12 @@ class WorkingMemory:
             exchanges = tuple(self._local_exchanges.get(session_id, ()))
         messages = []
         for prompt, answer in exchanges:
-            messages.extend((
-                {"role": "user", "content": prompt},
-                {"role": "assistant", "content": answer},
-            ))
+            messages.extend(
+                (
+                    {"role": "user", "content": prompt},
+                    {"role": "assistant", "content": answer},
+                )
+            )
         return messages
 
     def clear(self, session_id: str) -> None:
