@@ -98,13 +98,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 591195a38520c1fd5e01dd562c62d8007b044643: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 591195a38520c1fd5e01dd562c62d8007b044643 exit=0; artifact=release/phase4/live-evidence-591195a38520.json; SecretScannerAuthority.scan_and_redact (read-only) => owner=SecretScannerAuthority; real key detected=('OPENAI_API_KEY',) and absent from redacted output; ordinary prose not flagged",
-        "commit_sha": "591195a38520c1fd5e01dd562c62d8007b044643",
+        "description": "Phase 4 absolute live run on tip 5269e87b8c852a2b45ab753e228b6d7d98bcded5: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 5269e87b8c852a2b45ab753e228b6d7d98bcded5 exit=0; artifact=release/phase4/live-evidence-5269e87b8c85.json; SecretScannerAuthority.scan_and_redact (read-only) => owner=SecretScannerAuthority; real key detected=('OPENAI_API_KEY',) and absent from redacted output; ordinary prose not flagged",
+        "commit_sha": "5269e87b8c852a2b45ab753e228b6d7d98bcded5",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "591195a38520c1fd5e01dd562c62d8007b044643",
+    "last_verified_sha": "5269e87b8c852a2b45ab753e228b6d7d98bcded5",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 SecretScannerAuthority class defined in production_entrypoints ['aios/security/secret_scanner.py'] (Decision A / enforce_owner_attestation)",
