@@ -99,8 +99,15 @@ def test_both_noop_paths_carry_the_hint() -> None:
     from aios.agents import tool_handlers
 
     create_src = executable_source(tool_handlers.create_file)
+    # Since the Local-only Work (2026-11-30) edit_file checks scope and the
+    # approved-edit lock, then hands every edit to _edit_scoped_file, where its
+    # no-op answer now lives.
     edit_src = executable_source(tool_handlers.edit_file)
+    scoped_src = executable_source(tool_handlers._edit_scoped_file)
     assert "_next_step_after_noop" in create_src, (
         "create_file's no-op is still a dead end"
     )
-    assert "_next_step_after_noop" in edit_src, "edit_file's no-op is still a dead end"
+    assert "_edit_scoped_file(" in edit_src, "edit_file no longer delegates its edit"
+    assert "_next_step_after_noop" in scoped_src, (
+        "edit_file's no-op is still a dead end"
+    )
