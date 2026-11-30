@@ -1,20 +1,20 @@
 {
   "schema_version": "1",
-  "created_at": "2026-11-30T11:00:31.740567+00:00",
-  "source_commit_sha": "8b90aaa08a68a5cded32aa2e4b3487c4c2ba8048",
+  "created_at": "2026-11-30T13:28:34.039819+00:00",
+  "source_commit_sha": "7cf7b992e0db85c3eb8dd3a50121def2a8497c47",
   "ledger_path": ".aios/state/ORGAN_GREEN_LEDGER.json",
-  "ledger_sha256": "583a6464c6d361dac69782e5ed9d29cda3245d97356fb962c018fc4f17575b32",
+  "ledger_sha256": "227fd70868c6b5eeb3e5bb1efb9c80adbbddc90b82e919b2083c1e70c4410673",
   "organ_summary": {
     "total": 59,
     "green": 52,
     "yellow": 7
   },
   "files": {
-    ".aios/state/ORGAN_GREEN_LEDGER.json": "583a6464c6d361dac69782e5ed9d29cda3245d97356fb962c018fc4f17575b32",
-    "docs/architecture/GAGOS_54_ORGANS.md": "eb58374ee5be93f53e70f122573aed76b85160b5e4595b3461b3a368ab1bac0a",
+    ".aios/state/ORGAN_GREEN_LEDGER.json": "227fd70868c6b5eeb3e5bb1efb9c80adbbddc90b82e919b2083c1e70c4410673",
+    "docs/architecture/GAGOS_54_ORGANS.md": "2e749a5d3eedc6356b0ca76c79a829e9b3ae56af3bf15d5299e06bb732172f61",
     "release/slice32/granite-qualification-live.json": "d9af4ebe01a98ca895573a70e6b7702e3d2b8216facedbdedf60cf7afcbfa60a",
     "release/phase4/live-evidence-7b3805118d54.json": "da44ad30cf8d5fb3dc0868bfbcc46e1293b2c62bc14eac99b95a10b2e6cd6700",
-    "release/phase4/live-evidence-latest.json": "c43cc1a89bb3c5a6b42cb29960cdeb5fa5f06dad9d53b01222b1a900b10e74aa",
+    "release/phase4/live-evidence-latest.json": "e87d0044a8a9c29f6c298da93664d7f73251957e08dfe13471a513d1197b7629",
     ".aios/state/PHASE_4_5_6_ABSOLUTE_BAR.md": "adc8ebe389d7cdf0c05f6c1be888682c6ff01cdeb520df4c286809fc805f1d6f"
   },
   "note": "seed"
