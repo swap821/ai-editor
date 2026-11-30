@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GAGOS_CSS = ROOT / "frontend" / "src" / "workbench" / "GagosChrome.css"
 GAGOS_JSX = ROOT / "frontend" / "src" / "workbench" / "GagosChrome.jsx"
+GAGOS_HELPERS_JSX = ROOT / "frontend" / "src" / "workbench" / "gagosChromeHelpers.jsx"
 COUNCIL_CSS = ROOT / "frontend" / "src" / "workbench" / "CouncilDashboard.css"
 COUNCIL_JSX = ROOT / "frontend" / "src" / "workbench" / "CouncilDashboard.jsx"
 AIOS_ADAPTER = ROOT / "frontend" / "src" / "superbrain" / "lib" / "aiosAdapter.ts"
@@ -169,7 +170,11 @@ def test_w4_5_shared_redaction_marker_constant_is_exported_and_deduped() -> None
     # textual occurrence of the identifier there.
     assert adapter_source.count("BACKEND_REDACTION_MARKER_RE") == 2
 
-    # GagosChrome no longer defines its own local copy of the pattern.
+    # GagosChrome no longer defines its own local copy of the pattern. Its
+    # redaction chips moved to gagosChromeHelpers.jsx on 2026-12-01 (frontend
+    # plan F3); they import the shared constant there.
+    helpers = GAGOS_HELPERS_JSX.read_text(encoding="utf-8")
     assert "const REDACTION_TOKEN =" not in jsx
-    assert "BACKEND_REDACTION_MARKER_RE" in jsx
-    assert "from '../superbrain/lib/aiosAdapter'" in jsx
+    assert "const REDACTION_TOKEN =" not in helpers
+    assert "BACKEND_REDACTION_MARKER_RE" in helpers
+    assert "from '../superbrain/lib/aiosAdapter'" in helpers

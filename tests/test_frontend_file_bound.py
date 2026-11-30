@@ -1,0 +1,90 @@
+"""Every frontend source file fits the size GAGOS can work on (frontend plan F3).
+
+GAGOS rewrites a file whole, and refuses any file over ``MAX_FILE_CHARS``
+(``tools/gagos_daily.py``). On 2026-11-30 sixteen frontend files were over it,
+and GAGOS was refused on its own face: 38 size refusals since 11-16, 11 of them
+on GagosChrome.jsx. F3 brings each file under the bound, one at a time.
+
+This is the ratchet. A file still over the bound is listed with its size on
+the day it was listed; it may only shrink. No other file may cross the bound.
+When a listed file comes under it, its entry must go, so the list only gets
+shorter. Sizes count every line ending as CRLF, because GAGOS's own checkout on
+the operator's Windows laptop has them; a file that fits there fits anywhere.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from tools.gagos_daily import MAX_FILE_CHARS
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "frontend" / "src"
+EXTENSIONS = {".js", ".jsx", ".ts", ".tsx", ".css"}
+
+#: Still over the bound, with their size (CRLF) on 2026-12-01.
+#: GagosChrome.jsx left the list that day (71,554 -> 37,646).
+OVER_THE_BOUND: dict[str, int] = {
+    "frontend/src/livingMirror/being/FixtureJourneyPage.test.tsx": 74038,
+    "frontend/src/livingMirror/being/focusPresenceFraming.test.tsx": 104081,
+    "frontend/src/livingMirror/being/materializedWorkPlaneOwnership.test.tsx": 88081,
+    "frontend/src/livingMirror/being/workspaceConnectionOverlay.integration.test.tsx": 58707,
+    "frontend/src/livingMirror/livingMirror.css": 96124,
+    "frontend/src/superbrain/components/canvas/MaterializedTab.tsx": 117141,
+    "frontend/src/superbrain/components/canvas/NodeLattice.tsx": 45728,
+    "frontend/src/superbrain/components/canvas/SuperbrainScene.tsx": 104714,
+    "frontend/src/superbrain/lib/aiosAdapter.ts": 56870,
+    "frontend/src/superbrain/superbrain.css": 53962,
+    "frontend/src/workbench/GagosChrome.approvalReplay.test.tsx": 73346,
+    "frontend/src/workbench/GagosChrome.css": 66886,
+    "frontend/src/workbench/GagosChrome.voice.test.tsx": 51272,
+    "frontend/src/workbench/SovereignStatePanel.jsx": 42448,
+    "frontend/src/workbench/SuperbrainReactiveEffects.jsx": 59794,
+}
+
+
+def _sizes() -> dict[str, int]:
+    out = {}
+    for path in SOURCE.rglob("*"):
+        if path.is_file() and path.suffix in EXTENSIONS:
+            text = path.read_bytes().decode("utf-8").replace("\r\n", "\n")
+            out[path.relative_to(ROOT).as_posix()] = len(text) + text.count("\n")
+    return out
+
+
+def test_no_other_frontend_file_crosses_the_bound() -> None:
+    over = {
+        rel: size
+        for rel, size in _sizes().items()
+        if size > MAX_FILE_CHARS and rel not in OVER_THE_BOUND
+    }
+    assert not over, (
+        f"over GAGOS's {MAX_FILE_CHARS}-character bound (split it, as F3 did "
+        f"GagosChrome.jsx): {over}"
+    )
+
+
+def test_a_listed_file_only_shrinks() -> None:
+    sizes = _sizes()
+    grown = {
+        rel: (listed, sizes[rel])
+        for rel, listed in OVER_THE_BOUND.items()
+        if rel in sizes and sizes[rel] > listed
+    }
+    assert not grown, f"a file over the bound grew (listed, now): {grown}"
+
+
+def test_a_file_back_under_the_bound_leaves_the_list() -> None:
+    sizes = _sizes()
+    done = [
+        rel
+        for rel in OVER_THE_BOUND
+        if rel not in sizes or sizes[rel] <= MAX_FILE_CHARS
+    ]
+    assert not done, f"now under the bound or gone; take it off OVER_THE_BOUND: {done}"
+
+
+def test_gagos_chrome_left_the_list_and_stays_off() -> None:
+    rel = "frontend/src/workbench/GagosChrome.jsx"
+    assert rel not in OVER_THE_BOUND
+    assert _sizes()[rel] <= MAX_FILE_CHARS

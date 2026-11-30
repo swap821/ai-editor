@@ -307,7 +307,10 @@ def test_the_plan_models_agree_across_the_counter_the_workshop_and_the_face() ->
     assert set(gagos_daily.CLAUDE_WRITERS) <= set(daily_backend.PLAN_CLAUDE)
     assert set(gagos_daily.CODEX_WRITERS) <= set(daily_backend.PLAN_CODEX)
     menu = re.findall(
-        r"id: 'plan\.([^']+)'", _text("frontend/src/workbench/GagosChrome.jsx")
+        # The face's model menu (CHAT_MODELS) moved out of GagosChrome.jsx with
+        # its other helpers on 2026-12-01 (frontend plan F3).
+        r"id: 'plan\.([^']+)'",
+        _text("frontend/src/workbench/gagosChromeHelpers.jsx"),
     )
     assert menu and set(menu) <= offered, (
         "the face offers a plan model the counter does not"

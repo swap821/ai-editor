@@ -512,7 +512,7 @@
         "tools/gagos_daily.py::CLAUDE_WRITERS",
         "tools/gagos_daily.py::CODEX_WRITERS",
         "tools/gagos_daily.py::MODEL_NAMES",
-        "frontend/src/workbench/GagosChrome.jsx::CHAT_MODELS"
+        "frontend/src/workbench/gagosChromeHelpers.jsx::CHAT_MODELS"
       ],
       "guards": [
         "tests/test_consistency_guards.py::test_the_plan_models_agree_across_the_counter_the_workshop_and_the_face"
@@ -1008,7 +1008,7 @@
         "frontend/src/superbrain/lib/aiosAdapter.ts::LOCAL_MODEL_INVENTORY_UNAVAILABLE",
         "frontend/src/workbench/hooks/turnOutcome.js::LOCAL_MODEL_INVENTORY_UNAVAILABLE",
         "frontend/src/workbench/hooks/useWorkMaterialization.js::LOCAL_MODEL_INVENTORY_UNAVAILABLE",
-        "frontend/src/workbench/GagosChrome.jsx::LOCAL_MODEL_INVENTORY_UNAVAILABLE"
+        "frontend/src/workbench/approvalSettlement.js::LOCAL_MODEL_INVENTORY_UNAVAILABLE"
       ],
       "guards": [
         "tests/test_approval_resume_sse_safety.py::test_admitted_local_inventory_failure_is_typed_and_does_not_extend_history",
@@ -1047,7 +1047,8 @@
         "aios/interfaces/http/edge_security.py::OPERATOR_SESSION_REQUIRED",
         "frontend/src/superbrain/lib/aiosAdapter.ts::OPERATOR_SESSION_REQUIRED",
         "frontend/src/workbench/hooks/useWorkMaterialization.js::operatorSessionRequired",
-        "frontend/src/workbench/GagosChrome.jsx::operatorSessionRequired"
+        "frontend/src/workbench/approvalSettlement.js::operatorSessionRequired",
+        "frontend/src/workbench/GagosConversation.jsx::operatorSessionRequired"
       ],
       "guards": [
         "tests/test_approval_resume_sse_safety.py::test_expired_operator_session_returns_typed_refusal_before_local_admission",
@@ -1055,6 +1056,22 @@
         "frontend/src/workbench/GagosChrome.approvalReplay.test.tsx::retires the expired approval and offers sign-in with the original Local-only request"
       ],
       "note": "The operator sees a sign-in action before beginning a fresh request. An expired Stop can retain partial output and the original draft while termination remains unconfirmed. Session lifetime and authority checks are unchanged."
+    },
+    {
+      "id": "frontend-file-bound",
+      "fact": "The largest file GAGOS may rewrite whole, and so the size every frontend source file is held under (frontend plan F3).",
+      "state": "single",
+      "source": "tools/gagos_daily.py::MAX_FILE_CHARS",
+      "places": [
+        "tools/gagos_daily.py::MAX_FILE_CHARS",
+        "tests/test_frontend_file_bound.py::MAX_FILE_CHARS"
+      ],
+      "guards": [
+        "tests/test_frontend_file_bound.py::test_no_other_frontend_file_crosses_the_bound",
+        "tests/test_frontend_file_bound.py::test_a_listed_file_only_shrinks",
+        "tests/test_frontend_file_bound.py::test_a_file_back_under_the_bound_leaves_the_list"
+      ],
+      "note": "2026-12-01: the frontend's bound is GAGOS's own constant, imported, never a second number. Files still over it are a shrinking list in the guard test (CRLF-counted, as GAGOS's Windows checkout sees them)."
     }
   ]
 }
