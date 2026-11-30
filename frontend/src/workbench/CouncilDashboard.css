@@ -1,4 +1,5 @@
 .council-dashboard {
+  container: council-dashboard / inline-size;
   position: absolute;
   top: 132px;
   right: 30px;
@@ -301,6 +302,33 @@
   box-shadow: 0 0 18px rgba(248, 113, 113, 0.18);
 }
 
+.council-dashboard__snapshot-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 2px;
+}
+
+.council-dashboard__snapshot-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.council-dashboard__snapshot-toolbar > .council-dashboard__icon-btn {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+.council-dashboard__snapshot-toolbar > .council-dashboard__icon-btn:disabled {
+  cursor: wait;
+}
+
 .council-dashboard__detail {
   min-height: 0;
   overflow-y: auto;
@@ -599,16 +627,40 @@
   }
 }
 
-/* Dashboard view tabs (Missions | Self-Analysis | Sovereign State) — reuses
-   the panel's existing border/glow values only. */
+.council-dashboard__view-picker {
+  display: grid;
+  gap: 4px;
+  padding: 8px 14px 10px;
+  font-size: 0.875rem;
+}
+
+.council-dashboard__view-picker select {
+  min-inline-size: 0;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding-inline: 10px;
+  border: 1px solid rgba(180, 210, 240, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.045);
+  color: inherit;
+  color-scheme: dark;
+  font: inherit;
+}
+
 .council-dashboard__tabs {
-  display: flex;
+  display: none;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   padding: 0 14px 10px;
 }
 
+@container council-dashboard (min-width: 720px) {
+  .council-dashboard__view-picker { display: none; }
+  .council-dashboard__tabs { display: grid; }
+}
+
 .council-dashboard__tab {
-  flex: 1;
+  min-block-size: 44px;
   padding: 6px 8px;
   border: 1px solid rgba(180, 210, 240, 0.16);
   border-radius: 8px;

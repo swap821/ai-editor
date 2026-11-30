@@ -15,6 +15,7 @@ scrape_configs:
   - job_name: "aios"
     static_configs:
       - targets:
-          - aios:8000
+          # The gateway proxies /metrics with the Host accepted by the API.
+          - gateway:8080
     metrics_path: /metrics
     scrape_interval: 15s

@@ -87,10 +87,14 @@ import logging
 import re
 import shlex
 from pathlib import Path
-from typing import Callable, Iterator, Optional, Protocol, Any, cast
+from typing import Callable, Generator, Iterator, Optional, Protocol, Any, cast
 
 from aios import config
 from aios.agents import recall_envelope, tool_handlers, tool_loop_helpers
+from aios.application.turns.local_turn_stop import (
+    local_stop_checkpoint,
+    record_local_approved_write,
+)
 from aios.core.autonomy import AutonomyLedger
 from aios.core.cerebellum import (
     not_launched,
@@ -100,8 +104,14 @@ from aios.core.cerebellum import (
 )
 from aios.core import replay_commands, replay_writes, turn_failures
 from aios.core.executor import Executor
-from aios.core.injection_scan import detect_injection
-from aios.core.llm import LLMClient, LLMError
+from aios.core.injection_scan import inspect_injection
+from aios.core.llm import (
+    LLMClient,
+    LLMError,
+    LocalModelInferenceTimeout,
+    LocalModelInventoryUnavailable,
+    LocalModelOutOfMemory,
+)
 from aios.core.stream_protocol import StreamFinished
 from aios.core.planner import Planner
 from aios.core.verification_strength import (
@@ -180,10 +190,15 @@ def _guard_tool_output(output: str) -> tuple[str, Optional[str]]:
     gap is precisely the shape that has produced real containment escapes here.
     """
     truncated = output[:_TOOL_RESULT_LIMIT]
-    reason = detect_injection(truncated)
-    if reason is None:
-        return truncated, None
-    return _UNTRUSTED_TOOL_OUTPUT_BANNER + truncated, reason
+    reason, encoder_busy = inspect_injection(truncated)
+    if reason is not None:
+        return _UNTRUSTED_TOOL_OUTPUT_BANNER + truncated, reason
+    if encoder_busy:
+        return (
+            "[Tool output withheld while the local security check is warming up.]",
+            None,
+        )
+    return truncated, None
 
 
 #: Cap on a single file read.
@@ -1208,6 +1223,7 @@ class ToolAgent:
                 for spec in TOOL_SPECS
                 if str(spec["function"]["name"]) in self.allowed_tools
             ]
+        accepts_tool_calls = self.allowed_tools is None or bool(self.allowed_tools)
         # Reset loop-safety tracking at the start of each fresh run.
         self._reset_loop_safety()
 
@@ -1218,19 +1234,23 @@ class ToolAgent:
         #: message, the operator's messages, and the recall envelope.
         prefix_len = 1 + len(messages) + envelopes
         self._operator_text = recall_envelope.operator_text(messages)
+        required_tools = _explicit_tool_requests(messages)
+        if self.allowed_tools is not None:
+            required_tools.intersection_update(self.allowed_tools)
         if self.resume_tail:
             # Continuation (ratified option A, S3): splice in the PRIOR turn's
             # tail (this session's own last pause -- assistant tool_call(s) +
             # tool results) BEFORE the grant anchor below, so ordering reads:
             # the model's own prior ask -> approved+applied -> continue.
             convo.extend(self.resume_tail)
-        if self.approved_creations or self.approved_edits:
+        if accepts_tool_calls and (self.approved_creations or self.approved_edits):
             # Approved writes land deterministically BEFORE the model speaks.
             # An approval is the human deciding the write happens; it must not
             # depend on the replayed model re-issuing the same tool call (the
             # dropped-grant bug: a granted write silently vanished whenever the
             # replay chose a different path).
-            yield from self._pre_apply_grants(convo)
+            applied_tools = yield from self._pre_apply_grants(convo)
+            required_tools.difference_update(applied_tools)
         # -- Cerebellum short-circuit (sovereignty S1) --------------------------
         # If a compiled playbook matches this turn's user message AND there are
         # no pending approvals (this is a fresh turn, not a continuation), replay
@@ -1303,7 +1323,6 @@ class ToolAgent:
             )
             return
 
-        required_tools = _explicit_tool_requests(messages)
         nudged_tools: set[str] = set()
 
         #: Lessons awaiting corrective evidence, tracked as
@@ -1317,24 +1336,43 @@ class ToolAgent:
         pending_lessons: list[tuple[int, str]] = list(self._recalled_pending)
 
         for _ in range(self.max_iters):
+            local_stop_checkpoint()
             # --- C4: streaming path (real-time cloud tokens) ---
             streamed_text: bool = False
-            if self.stream_fn is not None:
-                try:
+            try:
+                if self.stream_fn is not None:
                     msg, streamed_text = yield from self._stream_iteration(convo, specs)
-                except LLMError as exc:
-                    yield {"type": "error", "text": f"Local inference error: {exc}"}
-                    return
-            else:
-                try:
+                else:
                     msg = self.llm.chat(convo, tools=specs, model=self.model)
-                except LLMError as exc:
-                    yield {"type": "error", "text": f"Local inference error: {exc}"}
-                    return
+            except LocalModelInferenceTimeout:
+                yield {
+                    "type": "error",
+                    "code": turn_failures.MODEL_TIMEOUT,
+                    "text": "The local model took too long to reply.",
+                }
+                return
+            except LocalModelOutOfMemory as exc:
+                yield {
+                    "type": "error",
+                    "code": turn_failures.MODEL_OUT_OF_MEMORY,
+                    "text": str(exc),
+                }
+                return
+            except LocalModelInventoryUnavailable:
+                yield {
+                    "type": "error",
+                    "code": turn_failures.LOCAL_MODEL_INVENTORY_UNAVAILABLE,
+                    "text": "Ollama could not provide its installed model list.",
+                }
+                return
+            except LLMError as exc:
+                yield {"type": "error", "text": f"Local inference error: {exc}"}
+                return
 
-            tool_calls: list[dict[str, Any]] = msg.get("tool_calls") or []
-            if not tool_calls:
-                tool_calls = _extract_text_tool_calls(
+            local_stop_checkpoint()
+            tool_calls: list[dict[str, Any]] = []
+            if accepts_tool_calls:
+                tool_calls = msg.get("tool_calls") or _extract_text_tool_calls(
                     msg.get("content"),
                     enable_react_recovery=self._enable_react_recovery,
                 )
@@ -1770,7 +1808,7 @@ class ToolAgent:
 
     def _pre_apply_grants(
         self, convo: list[dict[str, Any]]
-    ) -> Iterator[dict[str, Any]]:
+    ) -> Generator[dict[str, Any], None, set[str]]:
         """Apply granted-but-unlanded writes through the same gated paths.
 
         Runs at the start of a replayed turn, before the first model call.
@@ -1791,6 +1829,8 @@ class ToolAgent:
         applied: list[tuple[int, str, str]] = []  # (index, filepath, action_type)
         for index, (filepath, content) in enumerate(self.approved_creations.items()):
             output, status, _ = self._create_file(filepath, content)
+            if status == "ok":
+                record_local_approved_write(filepath, "create")
             self._landed_creation_grants.add(filepath)
             call_id = f"grant-create-{index}"
             if status in ("ok", "noop"):
@@ -1840,6 +1880,7 @@ class ToolAgent:
                     "tool": "create_file",
                     "output": output[:_PREVIEW_LIMIT],
                     "id": call_id,
+                    "approved_file_write": {"filepath": filepath, "action": "create"},
                 }
                 _guarded, _inj = _guard_tool_output(output)
                 if _inj is not None:
@@ -1858,6 +1899,7 @@ class ToolAgent:
                     "tool": "create_file",
                     "reason": output[:_PREVIEW_LIMIT],
                     "id": call_id,
+                    "approval_replay_blocked": True,
                 }
                 _guarded, _inj = _guard_tool_output(output)
                 if _inj is not None:
@@ -1868,6 +1910,8 @@ class ToolAgent:
         for index, (filepath, _grant) in enumerate(self.approved_edits.items()):
             # _edit_file substitutes the approved (old, new) pair itself.
             output, status, _ = self._edit_file(filepath, "", "")
+            if status == "ok":
+                record_local_approved_write(filepath, "edit")
             self._landed_edit_grants.add(filepath)
             call_id = f"grant-edit-{index}"
             if status in ("ok", "noop"):
@@ -1905,6 +1949,7 @@ class ToolAgent:
                     "tool": "edit_file",
                     "output": output[:_PREVIEW_LIMIT],
                     "id": call_id,
+                    "approved_file_write": {"filepath": filepath, "action": "edit"},
                 }
                 _guarded, _inj = _guard_tool_output(output)
                 if _inj is not None:
@@ -1923,6 +1968,7 @@ class ToolAgent:
                     "tool": "edit_file",
                     "reason": output[:_PREVIEW_LIMIT],
                     "id": call_id,
+                    "approval_replay_blocked": True,
                 }
                 _guarded, _inj = _guard_tool_output(output)
                 if _inj is not None:
@@ -1937,6 +1983,7 @@ class ToolAgent:
             yield from self._auto_verify(
                 filepath, index, convo, action_type=action_type
             )
+        return {action_type for _, _, action_type in applied}
 
     def _reflect(
         self,
@@ -2279,6 +2326,7 @@ class ToolAgent:
         non-zero exit, timeout, or launch error) -- never a security block or a
         scope denial, which are correct behaviour rather than mistakes.
         """
+        local_stop_checkpoint()
         if self.allowed_tools is not None and name not in self.allowed_tools:
             # Caste enforcement happens where tools execute, not where prompts
             # hope -- this also catches prose-rescued calls, which flow through
@@ -2475,6 +2523,7 @@ class ToolAgent:
 
         RED is refused exactly as before; nothing here approves it.
         """
+        local_stop_checkpoint()
         if self.allowed_tools is not None and name not in self.allowed_tools:
             return self._dispatch(name, args)
         if name in ("verify", "execute_terminal"):
@@ -2655,6 +2704,7 @@ class ToolAgent:
     def _edit_file(
         self, filepath: str, old_string: str, new_string: str
     ) -> tuple[str, str, bool]:
+        local_stop_checkpoint()
         return tool_handlers.edit_file(
             filepath,
             old_string,
@@ -2670,6 +2720,7 @@ class ToolAgent:
         )
 
     def _create_file(self, filepath: str, content: str) -> tuple[str, str, bool]:
+        local_stop_checkpoint()
         return tool_handlers.create_file(
             filepath,
             content,
@@ -2727,6 +2778,7 @@ class ToolAgent:
         (see its docstring) -- ``None`` when the verification passed, was
         blocked/required approval, or recorded nothing.
         """
+        local_stop_checkpoint()
         lesson_sink: dict[str, Any] = {}
         scan_sink: dict[str, Any] = {}
         output = tool_handlers.verify_command(

@@ -40,6 +40,7 @@ describe('result receipts', () => {
   it('does not make an unconfirmed decline sound like a confirmed refusal', () => {
     expect(deriveReceipt({ ...base, action: 'reject', succeeded: false, verification: 'unknown' })).toMatchObject({
       kind: 'refusal',
+      title: 'Decline unconfirmed',
       message: 'The decline was not confirmed by the server. This interface did not authorize the action.',
     });
   });

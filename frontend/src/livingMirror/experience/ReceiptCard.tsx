@@ -8,13 +8,14 @@ type ReceiptCardProps = {
   onCheck?: () => void;
   onDiscard?: () => void;
   onPrimary?: () => void;
+  primaryDisabled?: boolean;
   onUndo?: () => void;
   /** Presentation-only mount point in the matching selected artifact reader. */
   host?: HTMLElement | null;
   onRootChange?: (element: HTMLElement | null) => void;
 };
 
-export function ReceiptCard({ receipt, onReview, onCheck, onDiscard, onPrimary, onUndo, host = null, onRootChange }: ReceiptCardProps) {
+export function ReceiptCard({ receipt, onReview, onCheck, onDiscard, onPrimary, primaryDisabled = false, onUndo, host = null, onRootChange }: ReceiptCardProps) {
   const [explanationOpen, setExplanationOpen] = useState(false);
   const [readerState, setReaderState] = useState<{ receipt: Receipt; open: boolean } | null>(null);
   const critical = receipt.kind === 'failure' || receipt.kind === 'failure-rollback' || receipt.kind === 'refusal';
@@ -43,10 +44,11 @@ export function ReceiptCard({ receipt, onReview, onCheck, onDiscard, onPrimary, 
     window.addEventListener('resize', measure);
     return () => { disposed = true; observer?.disconnect(); window.removeEventListener('resize', measure); card.style.removeProperty('max-height'); };
   }, [host]);
-  const isReview = (action: ReceiptAction) => action === 'Review' || action === 'See changes' || action === 'See what failed';
+  const isReview = (action: ReceiptAction) => action === 'Review' || action === 'See changes'
+    || action === 'See what failed' || action === 'Review partial work';
   const isCheck = (action: ReceiptAction) => action === 'Run a check';
   const isDiscard = (action: ReceiptAction) => action === 'Discard';
-  const isPrimary = (action: ReceiptAction) => action === 'Choose a safer option' || action === 'Try another approach';
+  const isPrimary = (action: ReceiptAction) => action === 'Choose a safer option' || action === 'Try another approach' || action === 'Edit request';
   const isExplanation = (action: ReceiptAction) => action === 'Explain' || action === 'Why verified';
 
   const content = <>
@@ -74,7 +76,8 @@ export function ReceiptCard({ receipt, onReview, onCheck, onDiscard, onPrimary, 
             return <button key={action} type="button" onClick={onDiscard}>{action}</button>;
           }
           if (isPrimary(action) && onPrimary) {
-            return <button key={action} type="button" onClick={onPrimary}>{action}</button>;
+            return <button key={action} type="button" onClick={onPrimary} disabled={primaryDisabled}
+              title={primaryDisabled ? 'Edit this request when the composer is empty and idle.' : undefined}>{action}</button>;
           }
           if (action === 'Undo' && onUndo) {
             return <button key={action} type="button" onClick={onUndo}>{action}</button>;

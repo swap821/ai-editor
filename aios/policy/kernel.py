@@ -16,6 +16,7 @@ from aios import config
 from aios.core import router
 from aios.core.autonomy import AutonomyLedger
 from aios.domain.actions.envelope import ActionEnvelope, ActionType
+from aios.domain.intelligence.local_work import LOCAL_WORK_ROUTE, LOCAL_WORK_STOP_ROUTE
 from aios.domain.policy.decision import PolicyDecision
 from aios.interfaces.http import edge_security
 from aios.policy.constitution import Constitution, build_constitution
@@ -991,6 +992,16 @@ _ROUTE_AUTHORITY: dict[str, RouteAuthority] = {
         action_type=ActionType.MEMORY_COMPACT,
     ),
 }
+
+_ROUTE_AUTHORITY[LOCAL_WORK_ROUTE] = _ROUTE_AUTHORITY["/api/generate"]
+_ROUTE_AUTHORITY[LOCAL_WORK_STOP_ROUTE] = RouteAuthority(
+    "GREEN",
+    60,
+    "server-session",
+    audit_event="generation_stop",
+    action_type=ActionType.GENERATION_STOP,
+    serves_operator_data=False,
+)
 
 # A path can expose more than one HTTP mutation.  Keep the path registry as
 # the public route metadata surface, but make the method-specific authority

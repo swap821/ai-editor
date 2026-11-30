@@ -11,11 +11,13 @@ it is a stable label consumers match on, not a module path.
 from __future__ import annotations
 
 import json
+import math
 import re
 import threading
 import time
 import uuid
 from aios.api.deps import get_memory_authority
+from aios.api.http_refusals import CONVERSATION_RATE_LIMITED, REJECTION_CODE_HEADER
 from aios.application.capabilities.authority import CapabilityError
 from aios.application.memory.adapters import MemoryCompactionAdapter
 from aios.application.turns import (
@@ -40,6 +42,7 @@ from aios.domain.capabilities.digest import (
     resource_digest,
 )
 from aios.domain.identity.models import Principal
+from aios.domain.intelligence.local_work import LOCAL_WORK_CONTRACT, LOCAL_WORK_ROUTE
 from aios.memory.compaction import MemoryCompactor
 from fastapi import (
     HTTPException,
@@ -105,6 +108,7 @@ class GenerateRequest(BaseModel):
     model_id: Optional[str] = Field(None, alias="modelId")
     session_id: str = Field("ui-session", alias="sessionId")
     approval_tokens: list[str] = Field(default_factory=list, alias="approvalTokens")
+    continue_local_conversation: bool = Field(False, alias="continueLocalConversation")
     #: Commands the human has authorised for this turn. When the agent pauses on
     #: a YELLOW command, the frontend re-sends the turn with that command added
     #: here so it actually runs (resumable in-chat approval — blueprint Q5).
@@ -146,6 +150,7 @@ def _generate_capability_binding(
     payload: dict[str, Any],
     *,
     route: str = "/api/generate",
+    local_only: bool = False,
 ) -> CapabilityBinding:
     """Bind one generate approval to the authenticated human and exact action."""
     if action_type not in {"command", "edit", "create"}:
@@ -156,12 +161,12 @@ def _generate_capability_binding(
         authentication_event_id=principal.authentication_event_id,
         session_id=principal.session_id,
         action_type=action_type,
-        route=route,
+        route=LOCAL_WORK_ROUTE if local_only else route,
         http_method="POST",
         payload_digest=payload_digest(payload),
         resource_digest=resource_digest({"workspace": "training_ground"}),
         mission_id=None,
-        contract_digest=None,
+        contract_digest=LOCAL_WORK_CONTRACT if local_only else None,
         policy_version="v1",
         scope="training_ground/",
         verification_requirement=(
@@ -178,10 +183,12 @@ def _generate_action_envelope(
     request: Request,
     action_type: str,
     payload: dict[str, Any],
+    *,
+    local_only: bool = False,
 ) -> ActionEnvelope:
     """Build the R4 envelope for one streamed generate approval."""
     return ActionEnvelope(
-        route="/api/generate",
+        route=LOCAL_WORK_ROUTE if local_only else "/api/generate",
         action_type=ActionType.GENERATE,
         http_method="POST",
         payload=payload,
@@ -195,6 +202,7 @@ def _generate_action_envelope(
         device_id=principal.device_id,
         authentication_event_id=principal.authentication_event_id,
         resource={"workspace": "training_ground"},
+        contract_digest=LOCAL_WORK_CONTRACT if local_only else None,
         requested_capability=f"generate.{action_type}",
         correlation_id=(
             request.headers.get("x-correlation-id")
@@ -551,6 +559,10 @@ def _enforce_conversation_rate_limit(session_id: str) -> None:
                 "Too many conversation turns; slow down. "
                 f"Limit is {_CONVERSATION_RATE_MAX} per {int(_CONVERSATION_RATE_WINDOW_S)}s."
             ),
+            headers={
+                REJECTION_CODE_HEADER: CONVERSATION_RATE_LIMITED,
+                "Retry-After": str(max(1, math.ceil(min(hits) - cutoff))),
+            },
         )
     hits.append(now)
     _CONVERSATION_HITS[session_id] = hits

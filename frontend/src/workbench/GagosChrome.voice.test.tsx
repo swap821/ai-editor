@@ -11,6 +11,10 @@ import { dispatchLivingMirrorEvent } from '../superbrain/lib/livingMirrorRegistr
 import { useMirrorStore } from '../superbrain/lib/mirrorStore';
 import { setEmergencyStopPresentation } from '../livingMirror/emergencyStopPresentation';
 
+const LOCAL_TEST_VOICE: SpeechSynthesisVoice = {
+  name: 'Local English', lang: 'en-US', localService: true, default: true, voiceURI: 'test-local',
+};
+
 const { sendDirective, sendVoiceTurn, approvePendingApproval, getLastEmittedCode, previewIntent, fetchOnboardingState, transcribeAudio, correctHumanState, isWorkIntent, recognitionProbe } = vi.hoisted(() => ({
   sendDirective: vi.fn().mockResolvedValue({ paused: false, answer: 'ok' }),
   sendVoiceTurn: vi.fn().mockResolvedValue('ok'),
@@ -102,7 +106,7 @@ describe('GagosChrome voice UX', () => {
     vi.stubGlobal('speechSynthesis', {
       speak: vi.fn(),
       cancel: vi.fn(),
-      getVoices: vi.fn(() => []),
+      getVoices: vi.fn(() => [LOCAL_TEST_VOICE]),
       pause: vi.fn(),
       resume: vi.fn(),
     });
@@ -148,7 +152,7 @@ describe('GagosChrome voice UX', () => {
       vi.stubGlobal('speechSynthesis', {
         speak: vi.fn((next: Utterance) => { utterance = next; if (playing) next.onstart?.(); }),
         cancel: vi.fn(), // Real browsers need not deliver onend when cancelled.
-        getVoices: vi.fn(() => []), pause: vi.fn(), resume: vi.fn(),
+        getVoices: vi.fn(() => [LOCAL_TEST_VOICE]), pause: vi.fn(), resume: vi.fn(),
       });
       return () => utterance;
     }
@@ -410,7 +414,7 @@ describe('GagosChrome voice UX', () => {
     vi.stubGlobal('speechSynthesis', {
       speak: vi.fn((u: { onstart?: (() => void) | null }) => { if (u.onstart) u.onstart(); }),
       cancel: vi.fn(),
-      getVoices: vi.fn(() => []),
+      getVoices: vi.fn(() => [LOCAL_TEST_VOICE]),
       pause: vi.fn(),
       resume: vi.fn(),
     });
@@ -434,7 +438,7 @@ describe('GagosChrome voice UX', () => {
   it('voice output opt-in: the real speaker control starts quiet and explicitly enables subsequent playback', async () => {
     vi.stubGlobal('speechSynthesis', {
       speak: vi.fn((utter: { onstart?: () => void }) => utter.onstart?.()),
-      cancel: vi.fn(), getVoices: vi.fn(() => []), pause: vi.fn(), resume: vi.fn(),
+      cancel: vi.fn(), getVoices: vi.fn(() => [LOCAL_TEST_VOICE]), pause: vi.fn(), resume: vi.fn(),
     });
     const { default: GagosChrome } = await import('./GagosChrome');
     render(<GagosChrome />);
@@ -510,7 +514,8 @@ describe('GagosChrome voice UX', () => {
 
     const modelBtn = screen.getByRole('button', { name: /chat model/i });
     expect(modelBtn).toBeInTheDocument();
-    expect(modelBtn.textContent).toBe('LOCAL');
+    expect(modelBtn.textContent).toBe('Chat: LOCAL');
+    expect(modelBtn).toHaveAccessibleName('Chat model: Local (Ollama). Click to switch to Auto (your routing rules).');
   });
 
   it('cycles the chat model LOCAL, AUTO, SONNET, GPT and back, and persists it', async () => {
@@ -526,10 +531,10 @@ describe('GagosChrome voice UX', () => {
       seen.push([modelBtn.textContent, localStorage.getItem('gagos-chat-model')]);
     }
     expect(seen).toEqual([
-      ['AUTO', 'auto'],
-      ['SONNET', 'plan.claude-sonnet-5-5'],
-      ['GPT', 'plan.gpt-6.1-sol'],
-      ['LOCAL', null],
+      ['Chat: AUTO', 'auto'],
+      ['Chat: SONNET', 'plan.claude-sonnet-5-5'],
+      ['Chat: GPT', 'plan.gpt-6.1-sol'],
+      ['Chat: LOCAL', null],
     ]);
   });
 
@@ -537,7 +542,7 @@ describe('GagosChrome voice UX', () => {
     localStorage.setItem('gagos-chat-model', 'gemini.gemini-2.5-flash');
     const { default: GagosChrome } = await import('./GagosChrome');
     render(<GagosChrome experienceMode="expert" />);
-    expect(screen.getByRole('button', { name: /chat model/i }).textContent).toBe('LOCAL');
+    expect(screen.getByRole('button', { name: /chat model/i }).textContent).toBe('Chat: LOCAL');
   });
 
   it('threads the selected chat model into sendVoiceTurn for a CHAT turn', async () => {
@@ -552,7 +557,7 @@ describe('GagosChrome voice UX', () => {
     await act(async () => {
       fireEvent.click(modelBtn);
     });
-    expect(modelBtn.textContent).toBe('SONNET');
+    expect(modelBtn.textContent).toBe('Chat: SONNET');
 
     const input = screen.getByLabelText('Talk to GAGOS');
     await act(async () => {
@@ -827,7 +832,7 @@ describe('GagosChrome voice UX', () => {
       vi.stubGlobal('speechSynthesis', {
         speak: (next: typeof utterance) => { utterance = next; if (playing) next.onstart?.(); },
         cancel() {}, // Cancellation need not emit a browser callback.
-        getVoices: () => [], pause() {}, resume() {},
+        getVoices: () => [LOCAL_TEST_VOICE], pause() {}, resume() {},
       });
       const { default: GagosChrome } = await import('./GagosChrome');
       render(<GagosChrome />);

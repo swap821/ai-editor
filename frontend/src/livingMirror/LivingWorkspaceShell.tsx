@@ -106,6 +106,9 @@ function PartialResultNotice({ content, id }: { content: MaterializedTabContent;
   if (content.completion === 'cancelled') {
     return <p id={id} role="status">{hasResult ? 'Generation cancelled locally. Partial result retained; backend termination is unconfirmed.' : 'Generation cancelled locally. Backend termination is unconfirmed.'}</p>;
   }
+  if (content.completion === 'stopped') {
+    return <p id={id} role="status">{hasResult ? 'GAGOS stopped this run. Partial result retained.' : 'GAGOS stopped this run.'}</p>;
+  }
   if (content.completion === 'incomplete') {
     return <p id={id} role="status">{hasResult ? 'Generation interrupted. Partial result; no completed outcome is established.' : 'Generation interrupted. No completed outcome is established.'}</p>;
   }
@@ -304,15 +307,15 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
   // GagosChrome measures the session at startup; the connection notice words
   // a measured signed-out session as such, not as a connection fault.
   const sovereignIdentity = useSyncExternalStore(subscribeSovereignStatus, getSovereignStatus);
+  const accessSuspended = 'accessSuspended' in sovereignIdentity && sovereignIdentity.accessSuspended === true;
   const workspaceOwner = useRef(getSovereignStatus());
   useEffect(() => subscribeSovereignStatus((status) => {
-    // An outage is not sign-out. Keep the last measured owner through unknown
-    // readings; release retained private views on a measured identity change.
-    if (status.measured !== 'measured') return;
+    const accessSuspended = 'accessSuspended' in status && status.accessSuspended === true;
+    if (status.measured !== 'measured' && !accessSuspended) return;
     const previous = workspaceOwner.current;
     workspaceOwner.current = status;
-    if (previous.measured !== 'measured' || (previous.operatorId === status.operatorId
-      && previous.sessionActive === status.sessionActive)) return;
+    if (!accessSuspended && (previous.measured !== 'measured' || (previous.operatorId === status.operatorId
+      && previous.sessionActive === status.sessionActive))) return;
     const current = getTabStoreSnapshot();
     for (const panel of current.panels ?? []) if (panel.open) closeWorkspace(panel.id);
     clearMaterializedTab();
@@ -534,7 +537,7 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
             ? 'Closed-result storage is full or this result is too large. Your result remains open. Reopen Recent activity and explicitly forget a saved copy to free space.'
             : 'A saved result grew beyond the closed-result text limit. Its full content remains available in the open workspaces.'}
         </p>}
-        <WorkspaceHostContext.Provider value={true}>
+        {accessSuspended ? <p role="status">Private workspaces are paused until the operator session is checked.</p> : <WorkspaceHostContext.Provider value={true}>
           {panels.filter((panel) => panel.open).map((panel) => <PersistentWorkspaceBody
             key={panel.id}
             className={panel.kind === 'terminal' ? 'lm-surface__body--terminal' : undefined}
@@ -543,8 +546,8 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
           >
             <Suspense fallback={<p role="status">Loading {panel.title}…</p>}><PanelContent panel={panel} experienceMode={experienceMode} /></Suspense>
           </PersistentWorkspaceBody>)}
-        </WorkspaceHostContext.Provider>
-        {[...snapshot.tabs.filter((tab) => tab.kind === 'content' && tab.lifecycle !== 'retracting' && tab.content),
+        </WorkspaceHostContext.Provider>}
+        {!accessSuspended && [...snapshot.tabs.filter((tab) => tab.kind === 'content' && tab.lifecycle !== 'retracting' && tab.content),
           ...(snapshot.recoverableTabs ?? [])].map((tab) => <PersistentWorkspaceBody
           key={tab.id}
           selected={artifact?.id === tab.id}

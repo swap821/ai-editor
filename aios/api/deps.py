@@ -31,6 +31,10 @@ from aios import config
 from aios.agents.reflection_agent import ReflectionAgent
 from aios.agents.rollback_engine import RollbackEngine
 from aios.agents.swarm_patterns import SwarmPatternMemory
+from aios.api.http_refusals import (
+    operator_session_required,
+    strong_reauthentication_required,
+)
 from aios.application.memory import MemoryAuthority
 from aios.application.memory.human_representation import HumanStateInterpreterAuthority
 from aios.application.capabilities.authority import (
@@ -979,9 +983,7 @@ def get_authenticated_principal(
     """Resolve the operator only from the opaque server-side session cookie."""
     principal = identity.get_authenticated_principal(request.cookies.get("session_id"))
     if principal is None:
-        raise HTTPException(
-            status_code=401, detail="authenticated operator session required"
-        )
+        raise operator_session_required()
     client_address = request.client.host if request.client is not None else ""
     return replace(
         principal,
@@ -1015,10 +1017,7 @@ def require_privileged_operator(
     if principal.principal_type is not PrincipalType.OPERATOR:
         raise HTTPException(status_code=403, detail="Human Sovereign operator required")
     if principal.authentication_level != "privileged":
-        raise HTTPException(
-            status_code=403,
-            detail="recent strong Human Sovereign re-authentication required",
-        )
+        raise strong_reauthentication_required()
     return principal
 
 

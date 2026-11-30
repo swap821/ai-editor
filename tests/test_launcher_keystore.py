@@ -193,6 +193,7 @@ def test_the_container_dials_the_hosts_ollama_not_itself() -> None:
     assert host and "host.docker.internal" in host
     assert not any(lo in host for lo in ("127.0.0.1", "localhost"))
     assert "host.docker.internal:host-gateway" in _aios_service().get("extra_hosts", [])
+    assert env.get("AIOS_LOCAL_WORK_DOCKER_HOST_GATEWAY") == "1"
 
 
 def test_the_container_is_handed_every_production_key() -> None:

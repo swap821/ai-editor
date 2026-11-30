@@ -240,6 +240,8 @@ def test_flood_throttled_with_429(
     blocked = shield_client.post("/api/generate", json=_generate("hi", session))
     assert blocked.status_code == 429
     assert "Too many conversation turns" in blocked.text
+    assert blocked.headers["x-aios-rejection-code"] == "conversation_rate_limited"
+    assert 1 <= int(blocked.headers["retry-after"]) <= 60
 
 
 def test_throttle_is_per_session(
@@ -280,7 +282,11 @@ def test_throttle_window_expiry_lets_traffic_resume(
         shield_client.post("/api/generate", json=_generate("hi", session)).status_code
         == 429
     )
-    clock["t"] += main._CONVERSATION_RATE_WINDOW_S + 1.0
+    clock["t"] += 52.25
+    cooling_down = shield_client.post("/api/generate", json=_generate("hi", session))
+    assert cooling_down.status_code == 429
+    assert cooling_down.headers["retry-after"] == "8"
+    clock["t"] += 8.0
     assert (
         shield_client.post("/api/generate", json=_generate("hi", session)).status_code
         == 200

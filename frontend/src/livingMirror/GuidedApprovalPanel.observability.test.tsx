@@ -53,15 +53,13 @@ describe('GuidedApprovalPanel observability', () => {
     render(<GuidedApprovalPanel pending={pending} onSettled={() => {}} />);
     const dialog = screen.getByRole('alertdialog', { name: 'GAGOS permission request' });
     const readingRegion = screen.getByRole('region', { name: 'Permission request details' });
-    const allow = screen.getByRole('button', { name: 'Allow once' });
     const deny = screen.getByRole('button', { name: "Don't allow" });
 
-    await waitFor(() => expect(allow).toHaveFocus());
+    await waitFor(() => expect(deny).toHaveFocus());
     // A short app may already expose decision and Stop. Focusing the action
     // must not auto-scroll the whole app underneath its reserved fixture band.
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
 
-    deny.focus();
     fireEvent.keyDown(dialog, { key: 'Tab' });
     expect(readingRegion).toHaveFocus();
 

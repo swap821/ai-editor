@@ -398,9 +398,10 @@ class CapabilityAuthority:
                 "requested this action; re-authenticate to approve it"
             )
 
-    def consume(
+    def validate_redemption(
         self, token: str, binding: CapabilityBinding
-    ) -> ConsumedCapabilityProof:
+    ) -> tuple[Capability, float]:
+        """Check a pending capability without reserving or consuming it."""
         EmergencyStopHardWiringAuthority.assert_operational(
             self.emergency_stop, boundary="capability-authority"
         )
@@ -494,6 +495,12 @@ class CapabilityAuthority:
             raise CapabilityError("capability already consumed")
         if capability.expires_at <= now:
             raise CapabilityError("capability expired")
+        return capability, now
+
+    def consume(
+        self, token: str, binding: CapabilityBinding
+    ) -> ConsumedCapabilityProof:
+        capability, now = self.validate_redemption(token, binding)
         if not self.store.consume_if_available(capability.capability_id, now):
             raise CapabilityError("capability already consumed, revoked, or expired")
         token_dig = self._token_digest(token)
@@ -535,6 +542,29 @@ class CapabilityAuthority:
         if not session_id or not route:
             raise CapabilityError("grant lookup requires a session and route")
         return self.store.consumed_for_session(session_id, route, self.clock())
+
+    def continuation_grants(
+        self,
+        grant_ids: tuple[str, ...],
+        *,
+        session_id: str,
+        route: str,
+    ) -> list[Capability]:
+        """Resolve only still-live grants named by the server's paused turn."""
+        now = self.clock()
+        grants = []
+        for grant_id in grant_ids:
+            capability = self.store.by_id(grant_id)
+            if (
+                capability is not None
+                and capability.binding.session_id == session_id
+                and capability.binding.route == route
+                and capability.consumed_at is not None
+                and capability.revoked_at is None
+                and capability.expires_at > now
+            ):
+                grants.append(capability)
+        return grants
 
     def has_any_grant(self) -> bool:
         """Return whether the operator has ever consumed an exact capability."""

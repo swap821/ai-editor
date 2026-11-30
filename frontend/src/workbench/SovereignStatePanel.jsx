@@ -11,7 +11,7 @@
  * Rendered inside the CouncilDashboard aside (its "Sovereign State" tab) and
  * styled entirely with existing council-dashboard classes — no new palette.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { fromEnvelope, displayValue, booleanTone, isMeasured } from '../types/measuredState';
 import { AlertTriangle, Cloud, FileText, RefreshCw, ShieldCheck } from 'lucide-react';
 import {
@@ -19,15 +19,23 @@ import {
   rejectFactProposal,
 } from '../superbrain/lib/aiosAdapter';
 import { API_BASE, API_HEADERS } from '../config';
+import { useMirrorStore } from '../superbrain/lib/mirrorStore';
+import { getSovereignStatus, subscribeSovereignStatus } from '../superbrain/lib/sovereignIdentity';
 
-async function getJson(path, signal) {
+async function getJson(path, signal, credentials = 'include') {
   const response = await fetch(`${API_BASE}${path}`, {
     signal,
-    credentials: 'include',
+    credentials,
     headers: API_HEADERS,
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
+}
+
+function readScope(identity) {
+  if (identity.accessSuspended) return null;
+  if (identity.measured !== 'measured') return undefined;
+  return identity.sessionActive ? identity.operatorId : null;
 }
 
 async function postAction(path, body) {
@@ -203,10 +211,13 @@ function executorSummary(executor) {
 }
 
 export class SovereignHeartbeatSurfaceAuthority {
-  badge(engagedState) {
+  badge(engagedState, lastKnown = false) {
     const status = engagedState?._status;
     if (status === 'loading') return { className: 'warn is-pulsing', text: 'reconnecting...' };
     if (status !== 'measured') return { className: 'warn', text: 'unavailable' };
+    if (lastKnown) return engagedState.value
+      ? { className: 'danger', text: 'Last known · stopped' }
+      : { className: 'warn', text: 'Last known' };
     return engagedState.value
       ? { className: 'danger', text: 'STOPPED' }
       : { className: 'ok', text: 'operational' };
@@ -235,36 +246,48 @@ export default function SovereignStatePanel() {
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const [busyKey, setBusyKey] = useState('');
-  const [manualRefreshing, setManualRefreshing] = useState(false);
   const [readStates, setReadStates] = useState(null);
+  const [checkedAt, setCheckedAt] = useState(null);
+  const statusId = useId();
+  const projection = useMirrorStore((state) => state.projection);
+  const mounted = useRef(false);
+  const pendingRead = useRef(null);
+  const queuedRead = useRef(false);
 
-  const load = useCallback(async (signal) => {
-    setLoading(true);
-    setError('');
-    // Independent reads; one failing section must not blank the others.
-    // Facts ride the adapter's existing quarantine helper (shared with the
-    // memory halo) instead of a re-implemented fetch.
-    const results = await Promise.allSettled([
-      getJson('/api/v1/development/autonomy', signal).then((body) => recordWithArray(body, 'entries')),
-      getJson('/api/v1/memory/facts/pending', signal).then((body) => arrayField(body, 'proposals')),
-      getJson('/api/v1/development/trails', signal).then((body) => recordWithArray(body, 'trails')),
-      getJson('/api/v1/development/curriculum/proposals', signal).then((body) => recordWithArray(body, 'proposals')),
-      getJson('/api/v1/projects/passport/status', signal),
-      getJson('/api/v1/resource/status', signal),
-      getJson('/api/v1/hibernation/status', signal),
-      getJson('/api/v1/pheromones/surface', signal),
-      getJson('/api/v1/council/missions?limit=8', signal).then((body) => recordWithArray(body, 'missions')),
-      getJson('/api/v1/self-analysis/proposals', signal).then((body) => recordWithArray(body, 'proposals')),
-      getJson('/api/v1/v10/status', signal),
-      getJson('/api/v1/mirror/governance', signal),
-      getJson('/api/v1/mirror/executor', signal),
-    ]);
-    // An aborted load is a CANCELLED load (unmount / StrictMode cleanup), not
-    // a failure: bail before any setState, or the abandoned first pass would
-    // overwrite the live pass's state (e.g. paint 'offline' over real data).
-    if (results.some((r) => r.status === 'rejected' && r.reason?.name === 'AbortError')) {
+  const load = useCallback(async function loadSnapshot(queueIfBusy = true) {
+    if (!mounted.current) return;
+    if (pendingRead.current) {
+      if (queueIfBusy) queuedRead.current = true;
+      else pendingRead.current.refreshGovernance = true;
       return;
     }
+    const request = { controller: new AbortController(), refreshGovernance: false };
+    pendingRead.current = request;
+    const { signal } = request.controller;
+    const publicOnly = readScope(getSovereignStatus()) === null;
+    const readPrivate = (path) => publicOnly
+      ? Promise.reject(new Error('Operator session required'))
+      : getJson(path, signal);
+    const readGovernance = () => getJson('/api/v1/mirror/governance', signal, publicOnly ? 'omit' : 'include');
+    setLoading(true);
+    setError('');
+    // The public stop reading remains available during sign-out. Omitting
+    // credentials also excludes private governance fields before DELETE settles.
+    const results = await Promise.allSettled([
+      readPrivate('/api/v1/development/autonomy').then((body) => recordWithArray(body, 'entries')),
+      readPrivate('/api/v1/memory/facts/pending').then((body) => arrayField(body, 'proposals')),
+      readPrivate('/api/v1/development/trails').then((body) => recordWithArray(body, 'trails')),
+      readPrivate('/api/v1/development/curriculum/proposals').then((body) => recordWithArray(body, 'proposals')),
+      readPrivate('/api/v1/projects/passport/status'),
+      readPrivate('/api/v1/resource/status'),
+      readPrivate('/api/v1/hibernation/status'),
+      readPrivate('/api/v1/pheromones/surface'),
+      readPrivate('/api/v1/council/missions?limit=8').then((body) => recordWithArray(body, 'missions')),
+      readPrivate('/api/v1/self-analysis/proposals').then((body) => recordWithArray(body, 'proposals')),
+      readPrivate('/api/v1/v10/status'),
+      readGovernance(),
+      readPrivate('/api/v1/mirror/executor'),
+    ]);
     const [
       autonomyR,
       factsR,
@@ -277,9 +300,18 @@ export default function SovereignStatePanel() {
       councilR,
       selfAnalysisR,
       v10R,
-      governanceR,
+      initialGovernance,
       executorR,
     ] = results;
+    let governanceR = initialGovernance;
+    // During a slow executor read, replay may have advanced past the first
+    // stop reading. Check that public status again without repeating the batch.
+    while (request.refreshGovernance && !signal.aborted) {
+      request.refreshGovernance = false;
+      [governanceR] = await Promise.allSettled([readGovernance()]);
+    }
+    if (signal.aborted || pendingRead.current !== request) return;
+    pendingRead.current = null;
     setReadStates({
       autonomy: autonomyR.status,
       facts: factsR.status,
@@ -295,10 +327,10 @@ export default function SovereignStatePanel() {
       governance: governanceR.status,
       executor: executorR.status,
     });
-    if (autonomyR.status === 'fulfilled') setAutonomy(autonomyR.value);
-    if (factsR.status === 'fulfilled') setFacts(asArray(factsR.value));
-    if (trailsR.status === 'fulfilled') setTrails(trailsR.value);
-    if (curriculumR.status === 'fulfilled') setCurriculum(asArray(curriculumR.value.proposals));
+    setAutonomy(autonomyR.status === 'fulfilled' ? autonomyR.value : null);
+    setFacts(factsR.status === 'fulfilled' ? asArray(factsR.value) : []);
+    setTrails(trailsR.status === 'fulfilled' ? trailsR.value : null);
+    setCurriculum(curriculumR.status === 'fulfilled' ? asArray(curriculumR.value.proposals) : []);
     setV7({
       repoMap: repoMapR.status === 'fulfilled' ? repoMapR.value : null,
       resource: resourceR.status === 'fulfilled' ? resourceR.value : null,
@@ -310,15 +342,46 @@ export default function SovereignStatePanel() {
     setV10(v10R.status === 'fulfilled' ? v10R.value : null);
     setGovernance(governanceR.status === 'fulfilled' ? TRUTHFUL_MIRROR_AUTHORITY.normalizeGovernance(governanceR.value) : null);
     setExecutor(executorR.status === 'fulfilled' ? TRUTHFUL_MIRROR_AUTHORITY.normalizeExecutor(executorR.value) : null);
-    if (TRUTHFUL_MIRROR_AUTHORITY.allUnavailable(results)) setError('Sovereign state link offline');
+    if (TRUTHFUL_MIRROR_AUTHORITY.allUnavailable(results.map((result) => result === initialGovernance ? governanceR : result))) {
+      setError('Sovereign state link offline');
+    }
+    else setCheckedAt(new Date());
     setLoading(false);
+    if (queuedRead.current) {
+      queuedRead.current = false;
+      void loadSnapshot();
+    }
   }, []);
 
   useEffect(() => {
-    const ctrl = new AbortController();
+    mounted.current = true;
+    let scope = readScope(getSovereignStatus());
+    const unsubscribeIdentity = subscribeSovereignStatus((identity) => {
+      const nextScope = readScope(identity);
+      if (nextScope === scope) return;
+      scope = nextScope;
+      pendingRead.current?.controller.abort();
+      pendingRead.current = null;
+      queuedRead.current = false;
+      setCheckedAt(null);
+      void load();
+    });
+    const unsubscribeMirror = useMirrorStore.subscribe(
+      (state) => state.projection,
+      (next) => {
+        if (next === 'fresh') void load(false);
+      },
+    );
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load(ctrl.signal);
-    return () => ctrl.abort();
+    void load();
+    return () => {
+      mounted.current = false;
+      unsubscribeIdentity();
+      unsubscribeMirror();
+      pendingRead.current?.controller.abort();
+      pendingRead.current = null;
+      queuedRead.current = false;
+    };
   }, [load]);
 
   const act = useCallback(
@@ -370,7 +433,14 @@ export default function SovereignStatePanel() {
   const metaLoop = v10?.metaLoop;
   const councilMemory = v10?.councilMemory;
   const provenance = PROVENANCE_EXPLANATION_SURFACE_AUTHORITY.project(governance);
-  const stopBadge = SOVEREIGN_HEARTBEAT_SURFACE_AUTHORITY.badge(fromEnvelope(governance?.emergencyStop?.engaged));
+  const lastKnown = Boolean(checkedAt && (loading || projection === 'stale' || projection === 'snapshot'));
+  const stopBadge = SOVEREIGN_HEARTBEAT_SURFACE_AUTHORITY.badge(
+    fromEnvelope(governance?.emergencyStop?.engaged),
+    lastKnown,
+  );
+  const snapshotStatus = loading
+    ? 'Checking sovereign state'
+    : error ? 'Sovereign state unavailable' : lastKnown ? 'Showing last-known state' : 'Last checked';
   const governanceAvailable = isAvailable(readStates, 'governance');
   const factsAvailable = isAvailable(readStates, 'facts');
   const trailsAvailable = isAvailable(readStates, 'trails');
@@ -380,28 +450,33 @@ export default function SovereignStatePanel() {
   const pendingDisplay = !readStates ? 'loading' : v7ApprovalSourcesAvailable ? `${pendingCount} pending item(s)` : 'unavailable';
 
   return (
-    <div className="council-dashboard__body" aria-label="Sovereign state">
-      {loading && !autonomy && facts.length === 0 && !trails ? (
+    <div className="council-dashboard__body" aria-label="Sovereign state" aria-describedby={statusId}>
+      <div className="council-dashboard__snapshot-toolbar">
+        <div className="council-dashboard__snapshot-status">
+          <span id={statusId} role="status">{snapshotStatus}</span>
+          {checkedAt ? (
+            <time dateTime={checkedAt.toISOString()}>
+              {checkedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}
+            </time>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          className={`council-dashboard__icon-btn${loading ? ' is-refreshing' : ''}`}
+          onClick={() => { void load(); }}
+          disabled={loading}
+          aria-label="Refresh sovereign state"
+          title="Refresh sovereign state"
+        >
+          <RefreshCw size={16} aria-hidden="true" />
+        </button>
+      </div>
+      {loading && !checkedAt ? (
         <div className="council-dashboard__empty">Reading the sovereign ledgers…</div>
       ) : error ? (
         <div className="council-dashboard__empty">{error}</div>
       ) : (
         <div className="council-dashboard__detail">
-          <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '4px 2px 0' }}>
-            <button
-              type="button"
-              className={`council-dashboard__icon-btn${manualRefreshing ? ' is-refreshing' : ''}`}
-              onClick={() => {
-                setManualRefreshing(true);
-                load().finally(() => setManualRefreshing(false));
-              }}
-              aria-label="Refresh sovereign state"
-              title="Refresh"
-            >
-              <RefreshCw size={16} aria-hidden="true" />
-            </button>
-          </div>
-
           <section className="council-dashboard__section" aria-label="V10 truth surface">
             <h3>
               <ShieldCheck size={14} aria-hidden="true" /> Sovereign Organism v10
@@ -625,9 +700,9 @@ export default function SovereignStatePanel() {
                   likewise only true when `configured` was actually measured
                   false -- otherwise the honest answer is that we do not know. */}
               <span
-                className={`council-dashboard__badge is-${executorTone(executor)}`}
+                className={`council-dashboard__badge is-${lastKnown && executor ? 'warn' : executorTone(executor)}`}
               >
-                {executorSummary(executor)}
+                {lastKnown && executor ? 'Last known' : executorSummary(executor)}
               </span>
             </h3>
             <div className="council-dashboard__grid">

@@ -55,3 +55,18 @@ def detect_injection(text: str) -> Optional[str]:
     if any(marker in reason for marker in _INJECTION_REASON_MARKERS):
         return result.reason
     return None
+
+
+def inspect_injection(text: str) -> tuple[Optional[str], bool]:
+    """Report the detection and whether an in-progress encoder prevented this scan."""
+    from aios.memory.embeddings import (
+        cached_embedding_loads,
+        cached_embedding_loads_enabled,
+    )
+
+    if not cached_embedding_loads_enabled():
+        return detect_injection(text), False
+    # A previous attempt may already have marked the surrounding turn busy.
+    with cached_embedding_loads() as scope:
+        detection = detect_injection(text)
+    return detection, scope.busy

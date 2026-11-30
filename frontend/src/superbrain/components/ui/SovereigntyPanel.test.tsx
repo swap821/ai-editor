@@ -50,6 +50,20 @@ describe('SovereigntyPanel — the bond ceremony', () => {
     expect(screen.getByText('op-kumar')).toBeInTheDocument();
   });
 
+  it('reports refused session release without claiming sign-out', async () => {
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) => Promise.resolve(
+      init?.method === 'DELETE'
+        ? jsonResponse({}, 403)
+        : jsonResponse({ authenticated: true, operatorId: 'op-kumar' }),
+    ));
+    render(<SovereigntyPanel onClose={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /release session/i }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Session release could not be confirmed'));
+    expect(screen.getByText('op-kumar')).toBeInTheDocument();
+    expect(screen.queryByText(/session released/i)).not.toBeInTheDocument();
+  });
+
   it('LOCKOUT-CRITICAL: the reveal state hides the close control, ignores Escape, and gates SEAL behind acknowledgment', async () => {
     const onClose = vi.fn();
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {

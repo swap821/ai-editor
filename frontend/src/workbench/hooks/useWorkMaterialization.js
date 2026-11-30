@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   sendDirective,
+  sendLocalDirective,
+  requestLocalTurnStop,
+  readLocalTurnStop,
   sendVoiceTurn,
   fetchOnboardingState,
   correctHumanState,
+  LOCAL_MODEL_INVENTORY_UNAVAILABLE,
+  OPERATOR_SESSION_REQUIRED,
 } from '../../superbrain/lib/aiosAdapter';
 import { publishCognition } from '../../superbrain/lib/cognitionBus';
 import { isWorkIntent } from '../../superbrain/lib/intentRouting';
@@ -27,25 +32,33 @@ import {
   selectNextAvailableVertebraSeat,
 } from '../../superbrain/lib/surfacePlacement';
 import { sanitizeToText } from '../../utils/sanitizeHtml';
-import { isCompleteWorkResult, isEstablishedTurn } from './turnOutcome';
+import { isCompleteWorkResult, isEstablishedTurn, localWorkFailureMessage } from './turnOutcome';
 
 const MAX_MESSAGES = 40;
-// One sessionStorage key: the composer draft is per browser tab and is gone
-// when the tab closes. Storage is best-effort; any error means nothing is stored.
-const DRAFT_STORAGE_KEY = 'gagos.composer.draft';
+// Text and its Local-only routing choice travel together in one per-tab record.
+const DRAFT_STORAGE_KEY = 'gagos.composer.draft.v2';
+const LEGACY_DRAFT_STORAGE_KEY = 'gagos.composer.draft';
+const EMPTY_DRAFT = { text: '', localOnly: false };
 
 function readStoredDraft() {
   try {
-    return window.sessionStorage.getItem(DRAFT_STORAGE_KEY) ?? '';
+    const stored = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    if (stored === null) {
+      return { text: window.sessionStorage.getItem(LEGACY_DRAFT_STORAGE_KEY) ?? '', localOnly: false };
+    }
+    const record = JSON.parse(stored);
+    if (typeof record?.text !== 'string' || typeof record.localOnly !== 'boolean') return EMPTY_DRAFT;
+    return record.text ? { text: record.text, localOnly: record.localOnly } : EMPTY_DRAFT;
   } catch {
-    return '';
+    return EMPTY_DRAFT;
   }
 }
 
-function writeStoredDraft(draft) {
+function writeStoredDraft(record) {
   try {
-    if (draft) window.sessionStorage.setItem(DRAFT_STORAGE_KEY, draft);
-    else window.sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+    if (record.text) window.sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(record));
+    window.sessionStorage.removeItem(LEGACY_DRAFT_STORAGE_KEY);
+    if (!record.text) window.sessionStorage.removeItem(DRAFT_STORAGE_KEY);
   } catch {
     // Private mode, quota, or no window: the draft simply is not kept.
   }
@@ -56,7 +69,9 @@ const workSurfaceOwners = new Map();
 
 /**
  * @typedef {{ id: number, role: string, text: string, streaming?: boolean,
- * retry?: string, humanState?: import('../../superbrain/lib/aiosAdapter').HumanStateHypothesis & { corrected?: string | null } }} ConversationMessage
+ * retry?: string, retryLocalOnly?: boolean, localRequestToEdit?: string, checkLocalWorkSetup?: boolean,
+ * localModel?: string, interruptedReply?: string, reauthenticationRequired?: boolean, operatorSessionRequired?: boolean,
+ * humanState?: import('../../superbrain/lib/aiosAdapter').HumanStateHypothesis & { corrected?: string | null } }} ConversationMessage
  */
 
 const LANG_EXT = {
@@ -141,19 +156,41 @@ export function useWorkMaterialization({
   setOnline,
   setMilestones,
   chatModelId,
+  onTurnAdmitted = undefined,
+  localWork = false,
   emergencyStopped = false,
 }) {
   const [messages, setMessages] = useState(/** @type {ConversationMessage[]} */ ([]));
-  const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState(readStoredDraft);
+  const [runningRoute, setRunningRoute] = useState(/** @type {'local' | 'default' | 'local-replay' | 'default-replay' | null} */ (null));
+  const [stopStatus, setStopStatus] = useState(/** @type {'requesting' | 'stopping' | null} */ (null));
+  const busy = runningRoute !== null;
+  const [draftRecord, setDraftRecord] = useState(() => {
+    const stored = readStoredDraft();
+    return localWork && isWorkIntent(stored.text) ? { ...stored, localOnly: true } : stored;
+  });
+  const { text: draft, localOnly: draftRequiresLocalWork } = draftRecord;
+  const setDraft = useCallback((text) => {
+    setDraftRecord((current) => text
+      ? { text, localOnly: current.localOnly || (localWork && isWorkIntent(text)) }
+      : EMPTY_DRAFT);
+  }, [localWork]);
+  const setDraftLocalOnly = useCallback((localOnly) => {
+    setDraftRecord((current) => current.text && current.localOnly !== localOnly
+      ? { ...current, localOnly }
+      : current);
+  }, []);
+  const restoreLocalDraft = useCallback((text) => {
+    setDraftRecord((current) => !current.text && text ? { text, localOnly: true } : current);
+  }, []);
   useEffect(() => {
-    writeStoredDraft(draft);
-  }, [draft]);
+    writeStoredDraft(draftRecord);
+  }, [draftRecord]);
 
   const msgSeqRef = useRef(0);
   const turnTokenRef = useRef(0);
   const busyRef = useRef(false);
   const abortRef = useRef(null);
+  const activeReplayRef = useRef(null);
   const workTabIdsRef = useRef([]);
   const writingTabIdRef = useRef(null);
   const activeWorkRef = useRef(null);
@@ -217,17 +254,6 @@ export function useWorkMaterialization({
     return () => {
       mountedRef.current = false;
       const token = turnTokenRef.current;
-      // Permission replay is streamed by the existing approval consumer. Its
-      // held identity stays here; distinguish an actual replay from a genuine
-      // approval hold before settling locally interrupted retained work.
-      const replayId = writingTabIdRef.current;
-      if (!activeWorkRef.current && replayId && ownsWorkSurface(replayId, token)) {
-        const snapshot = getTabStoreSnapshot();
-        const replay = [...snapshot.tabs, ...(snapshot.recoverableTabs || [])].find(tab => tab.id === replayId);
-        if (replay?.content?.streaming || replay?.content?.completion === 'awaiting-replay') {
-          activeWorkRef.current = { id: replayId, token };
-        }
-      }
       // Retire before abort: an abort-ignoring wire or approval continuation
       // cannot speak/materialize for a removed owner. This is local disposal,
       // not an operator Stop or proof that backend work terminated.
@@ -237,12 +263,13 @@ export function useWorkMaterialization({
       retireChatReply(token);
       abortRef.current?.abort();
       abortRef.current = null;
+      activeReplayRef.current = null;
       busyRef.current = false;
-      setBusy(false);
+      setRunningRoute(null);
       // Do not publish a global Stop, clear an approval/receipt, or release
       // the shared materialization claim: another owner may already use it.
     };
-  }, [settlePartialWork, retireChatReply, ownsWorkSurface, releaseOwnedSurface]);
+  }, [settlePartialWork, retireChatReply, releaseOwnedSurface]);
 
   /* Organ 30: submit a real correction for one message's human-state guess.
    * Optimistic locally (marks `corrected` immediately so the affordance
@@ -277,34 +304,132 @@ export function useWorkMaterialization({
     return ok;
   }, [messages]);
 
-  const stopTurn = useCallback(() => {
+  const finishLocalStop = useCallback((confirmed = false, approvedWriteConfirmed = false, operatorSessionRequired = false) => {
     if (!mountedRef.current) return;
     if (busyRef.current) {
       const token = turnTokenRef.current;
+      const activeWork = activeWorkRef.current;
+      const replay = activeReplayRef.current;
+      const stoppedWork = replay ?? (activeWork?.token === token ? activeWork : undefined);
+      const localRequestToEdit = stoppedWork?.localRequestToEdit;
+      const writtenFile = approvedWriteConfirmed ? replay?.approvedWriteTarget?.filepath : undefined;
+      // The reader owns fenced snapshots, including a fence without a closing marker.
+      const interruptedReply = localRequestToEdit
+        ? stripAlignmentPreamble(stoppedWork.partialAnswer).replace(/```[\s\S]*?(?:```|$)/g, '').trim()
+        : '';
       // Invalidate callbacks before aborting: even a synchronously delivered
       // abort callback must not mutate the retained result or a subsequent turn.
       turnTokenRef.current += 1;
-      settlePartialWork(token, 'cancelled');
+      settlePartialWork(token, confirmed ? 'stopped' : 'cancelled');
       retireChatReply(token);
+      if (replay) writingTabIdRef.current = null;
+      activeReplayRef.current = null;
       if (abortRef.current) abortRef.current.abort();
       busyRef.current = false;
-      setBusy(false);
+      setRunningRoute(null);
+      setStopStatus(null);
       releaseWorkMaterialization();
       setConversationPhase('idle');
-      pushMessage('gagos', 'Generation cancelled locally; backend termination is unconfirmed.');
+      const status = confirmed ? 'Stop confirmed.' : 'Generation cancelled locally; backend termination is unconfirmed.';
+      const signIn = operatorSessionRequired ? ' Sign in to continue.' : '';
+      const write = writtenFile ? ` File write confirmed for ${writtenFile}.` : '';
+      pushMessage('gagos', `${status}${signIn}${write}`, localRequestToEdit ? {
+        localRequestToEdit, operatorSessionRequired,
+        ...(interruptedReply ? { interruptedReply } : {}),
+      } : undefined);
     }
     // Audio/glyph output can outlive the finished network request. The same
     // explicit stop retires queued/playing output without deleting DOM history.
     publishCognition({ type: 'voice-speaking', source: 'gagos', intensity: 0, data: { phase: 'stopped' } });
   }, [pushMessage, settlePartialWork, retireChatReply]);
 
-  const submit = useCallback(async (raw) => {
+  const stopTurn = useCallback((forceLocal = false) => {
+    const work = activeReplayRef.current ?? activeWorkRef.current;
+    if (forceLocal || !work?.stopTurnId || !mountedRef.current || !busyRef.current) {
+      finishLocalStop();
+      return;
+    }
+    if (work.stopRequested) return;
+    work.stopRequested = true;
+    setStopStatus('requesting');
+    const stillCurrent = () => mountedRef.current && busyRef.current
+      && (activeReplayRef.current ?? activeWorkRef.current) === work;
+    const deadline = AbortSignal.timeout(20_000);
+    work.stopDeadline = deadline;
+    deadline.addEventListener('abort', () => {
+      if (stillCurrent()) finishLocalStop(false, work.approvedWriteConfirmed);
+    }, { once: true });
+    work.stopResponse = requestLocalTurnStop(work.stopTurnId, deadline, work.approvedWriteTarget)
+      .catch(() => ({ status: 'unconfirmed' }));
+    void work.stopResponse.then(({ status, approvedWriteConfirmed, operatorSessionRequired }) => {
+      if (!stillCurrent()) return;
+      work.approvedWriteConfirmed ||= approvedWriteConfirmed;
+      if (status === 'stopped') finishLocalStop(true, approvedWriteConfirmed);
+      else if (status === 'stopping') setStopStatus('stopping');
+      else if (status === 'unconfirmed') finishLocalStop(false, work.approvedWriteConfirmed, operatorSessionRequired);
+      // A normal terminal frame or held decision may have won the race.
+    });
+  }, [finishLocalStop]);
+
+  const workControl = useCallback((work, ownerRef) => ({
+    onStopAvailable: (turnId) => {
+      if (ownerRef.current === work) work.stopTurnId = turnId;
+    },
+    onStopped: (_turnId, approvedWriteConfirmed) => {
+      if (ownerRef.current === work) finishLocalStop(true, approvedWriteConfirmed || work.approvedWriteConfirmed);
+    },
+    onStopStreamLost: async (turnId) => {
+      const ownsRun = () => mountedRef.current && busyRef.current && ownerRef.current === work;
+      if (!ownsRun() || work.stopTurnId !== turnId || !work.stopResponse) return;
+      let receipt = await work.stopResponse;
+      while (ownsRun() && receipt.status === 'stopping' && !work.stopDeadline.aborted) {
+        receipt = await readLocalTurnStop(turnId, work.stopDeadline, work.approvedWriteTarget)
+          .catch(() => ({ status: 'unconfirmed' }));
+        if (!ownsRun()) return;
+        work.approvedWriteConfirmed ||= receipt.approvedWriteConfirmed;
+        if (receipt.status === 'stopping') await new Promise((resolve) => setTimeout(resolve, 300));
+      }
+      if (ownsRun()) finishLocalStop(receipt.status === 'stopped', work.approvedWriteConfirmed, receipt.operatorSessionRequired);
+    },
+  }), [finishLocalStop]);
+
+  const beginApprovalReplay = useCallback((localRequestToEdit, approvedWriteTarget) => {
+    if (!mountedRef.current || busyRef.current || emergencyStopped) {
+      return { signal: AbortSignal.abort() };
+    }
+    // Keep the held request's signal until replay can redeem its permission.
+    // Each replay gets a distinct identity even when it shares that signal.
+    if (!abortRef.current || abortRef.current.signal.aborted) abortRef.current = new AbortController();
+    const replay = { signal: abortRef.current.signal, localRequestToEdit, approvedWriteTarget, partialAnswer: '' };
+    activeReplayRef.current = replay;
+    replay.control = workControl(replay, activeReplayRef);
+    const id = writingTabIdRef.current;
+    const token = turnTokenRef.current;
+    if (id && ownsWorkSurface(id, token)) activeWorkRef.current = { id, token };
+    busyRef.current = true;
+    setRunningRoute(localRequestToEdit ? 'local-replay' : 'default-replay');
+    return replay;
+  }, [emergencyStopped, ownsWorkSurface, workControl]);
+
+  const finishApprovalReplay = useCallback((replay) => {
+    if (activeReplayRef.current !== replay) return false;
+    activeReplayRef.current = null;
+    activeWorkRef.current = null;
+    busyRef.current = false;
+    setRunningRoute(null);
+    setStopStatus(null);
+    return true;
+  }, []);
+
+  const submit = useCallback(async (raw, retry) => {
     const text = String(raw ?? '').trim();
     // Known Stop blocks every entry point BEFORE consuming the draft,
     // changing generation/history or allocating a work surface. Unknown is
     // not an observed latch; the backend remains the authority either way.
     if (!mountedRef.current || !text || busyRef.current || emergencyStopped) return;
-    const workIntent = isWorkIntent(text);
+    const forceLocalWork = retry ? retry.localOnly === true : draftRequiresLocalWork;
+    const workIntent = forceLocalWork || isWorkIntent(text);
+    const localOnly = workIntent && (forceLocalWork || (retry?.localOnly ?? localWork));
 
     const previousToken = turnTokenRef.current;
     const token = previousToken + 1;
@@ -320,8 +445,9 @@ export function useWorkMaterialization({
     }
     releaseOwnedSurface();
     busyRef.current = true;
-    setBusy(true);
-    setDraft('');
+    setRunningRoute(localOnly ? 'local' : 'default');
+    if (!retry) setDraft('');
+    onTurnAdmitted?.();
     if (abortRef.current) abortRef.current.abort();
     abortRef.current = new AbortController();
 
@@ -354,7 +480,7 @@ export function useWorkMaterialization({
         // A new human submission may open its work immediately. Later stream
         // arrival cannot repeat this choice after the human returns elsewhere.
         if (requestFromConversation && getTabStoreSnapshot().focusId === null) focusMaterializedTab(writingTab.id);
-        activeWorkRef.current = { id: writingTab.id, token };
+        activeWorkRef.current = { id: writingTab.id, token, localRequestToEdit: localOnly ? text : undefined };
         claimSurface(writingTab.id, token);
         const retained = getTabStoreSnapshot();
         const records = new Map(retained.tabs.map((tab) => [tab.id, tab]));
@@ -382,7 +508,9 @@ export function useWorkMaterialization({
         // actual path, text-only/pathless updates cannot erase that evidence.
         let observedFilepath = '';
         const onWritingChunk = (answer) => {
-          if (turnTokenRef.current !== token || activeWorkRef.current?.token !== token || !ownsWorkSurface(writingTab.id, token)) return;
+          const activeWork = activeWorkRef.current;
+          if (turnTokenRef.current !== token || activeWork?.token !== token || !ownsWorkSurface(writingTab.id, token)) return;
+          if (localOnly) activeWork.partialAnswer = answer;
           claimWorkMaterialization();
           const partial = extractStreamingCode(answer);
           if (partial.code && partial.code.trim()) {
@@ -412,12 +540,11 @@ export function useWorkMaterialization({
           });
         };
 
-        const result = await sendDirective(
-          text,
-          abortRef.current?.signal,
-          onWritingChunk,
-          onWritingCodeChunk,
-        );
+        const signal = abortRef.current?.signal;
+        const result = localOnly
+          ? await sendLocalDirective(text, signal, onWritingChunk, onWritingCodeChunk,
+            workControl(activeWorkRef.current, activeWorkRef))
+          : await sendDirective(text, signal, onWritingChunk, onWritingCodeChunk);
 
         // Cancel already released this turn's claim. A late response cannot
         // release the claim held by a newer submission.
@@ -492,26 +619,47 @@ export function useWorkMaterialization({
             if (targetId !== writingTab.id) claimSurface(targetId, token);
             updateMaterializedTab(targetId, { content: { code, language, filepath, streaming: false } });
             activeWorkRef.current = null;
-            pushMessage('gagos', `↳ I've materialized ${filepath} on the spine.`);
+            pushMessage('gagos', `↳ I've materialized ${filepath} on the spine.`,
+              result.localModel ? { localModel: result.localModel } : undefined);
           } else {
             if (hasCode) {
               updateMaterializedTab(writingTab.id, { content: {
                 code, language, filepath: fresh?.filepath || observedFilepath || workFilepath(text, language), streaming: true,
               } });
             }
-            settlePartialWork(token, 'incomplete');
             const replyText = cleanText(stripAlignmentPreamble(result?.answer));
-            if (result?.ok && replyText) {
-              pushMessage('gagos', replyText);
-            } else if (replyText) {
-              // Real backend text streamed, but the connection dropped before
-              // a terminal frame arrived -- never present a truncated reply as
-              // a complete one.
-              pushMessage('gagos', `${replyText}\n\n[response interrupted before completion]`);
-              setConversationPhase('error');
-              publishCognition({ type: 'voice-speaking', source: 'gagos', intensity: 0.4, data: { phase: 'error' } });
+            const replied = result?.ok && Boolean(replyText);
+            // A completed Local-only reply can be an explanation or a clarification.
+            // Retire its empty writer or retain its partial reader without publishing a turn failure.
+            settlePartialWork(token, 'incomplete', !(localOnly && replied));
+            const localFailure = localOnly ? localWorkFailureMessage(result?.localFailureCode, result?.retryAfterSeconds) : undefined;
+            if (replied) {
+              pushMessage('gagos', replyText,
+                localOnly ? { localRequestToEdit: text, localModel: result.localModel } : undefined);
             } else {
-              pushMessage('gagos', 'COGNITION FAULT: the stream ended before any code or reply arrived.');
+              const failure = localFailure || result?.routeError || (localOnly
+                ? 'Local-only Work ended without a reply.'
+                : 'COGNITION FAULT: the stream ended before any code or reply arrived.');
+              const message = replyText
+                ? `${replyText}\n\n[${localFailure || 'response interrupted before completion'}]`
+                : failure;
+              const canRetry = result?.localFailureCode === 'security_encoder_busy'
+                || result?.localFailureCode === 'conversation_rate_limited'
+                || result?.localFailureCode === 'model_out_of_memory';
+              const recovery = !canRetry && (localFailure || replyText)
+                ? { localRequestToEdit: text }
+                : { retry: text, retryLocalOnly: true };
+              const checkLocalWorkSetup = Boolean(result?.routeError)
+                || result?.localFailureCode === LOCAL_MODEL_INVENTORY_UNAVAILABLE;
+              pushMessage('gagos', message, localOnly
+                ? {
+                  ...recovery,
+                  ...(checkLocalWorkSetup ? { checkLocalWorkSetup } : {}),
+                  ...(result?.localFailureCode === 'reauthentication_required' ? { reauthenticationRequired: true } : {}),
+                  ...(result?.localFailureCode === OPERATOR_SESSION_REQUIRED ? { operatorSessionRequired: true } : {}),
+                }
+                : undefined);
+              if (localFailure) setOnline(true);
               setConversationPhase('error');
               publishCognition({ type: 'voice-speaking', source: 'gagos', intensity: 0.4, data: { phase: 'error' } });
             }
@@ -579,7 +727,8 @@ export function useWorkMaterialization({
       const isAbort = error instanceof Error && error.name === 'AbortError';
       if (isAbort) {
         setConversationPhase('error');
-        pushMessage('gagos', 'Generation interrupted. No completed outcome is established.');
+        pushMessage('gagos', 'Generation interrupted. No completed outcome is established.',
+          localOnly ? { localRequestToEdit: text } : undefined);
         return;
       }
 
@@ -590,9 +739,9 @@ export function useWorkMaterialization({
         ? "I can't reach my backend right now. It may be offline; your words are safe, retry when it's back."
         : `That turn was interrupted (${detail}).`;
       if (gagosId !== null) {
-        updateMessage(gagosId, partialReply ? partialReply + '\n\n' + msg : msg, { retry: text, streaming: false });
+        updateMessage(gagosId, partialReply ? partialReply + '\n\n' + msg : msg, { retry: text, retryLocalOnly: localOnly, streaming: false });
       } else {
-        pushMessage('gagos', msg, { retry: text });
+        pushMessage('gagos', msg, { retry: text, retryLocalOnly: localOnly });
       }
       setConversationPhase('error');
       publishCognition({ type: 'voice-speaking', source: 'gagos', intensity: 0.4, data: { phase: 'error' } });
@@ -602,10 +751,11 @@ export function useWorkMaterialization({
           if (mountedRef.current && turnTokenRef.current === token) setMilestones(milestones);
         });
         busyRef.current = false;
-        setBusy(false);
+        setRunningRoute(null);
+        setStopStatus(null);
       }
     }
-  }, [pushMessage, updateMessage, setOnline, setMilestones, chatModelId, settlePartialWork, retireChatReply, emergencyStopped, ownsWorkSurface, releaseOwnedSurface, claimSurface]);
+  }, [pushMessage, updateMessage, setOnline, setMilestones, chatModelId, localWork, draftRequiresLocalWork, setDraft, onTurnAdmitted, settlePartialWork, retireChatReply, emergencyStopped, ownsWorkSurface, releaseOwnedSurface, claimSurface, workControl]);
 
   return {
     messages,
@@ -614,16 +764,22 @@ export function useWorkMaterialization({
     updateMessage,
     correctMessageHumanState,
     busy,
+    stopStatus,
+    localWorkPending: runningRoute === 'local' || runningRoute === 'local-replay',
+    approvalReplayPending: runningRoute === 'local-replay' || runningRoute === 'default-replay',
     draft,
     setDraft,
+    draftRequiresLocalWork,
+    setDraftLocalOnly,
+    restoreLocalDraft,
     stopTurn,
+    beginApprovalReplay,
+    finishApprovalReplay,
     submit,
     writingTabIdRef,
     workTabIdsRef,
-    // Read-only generation/signal access for the existing approval consumer.
-    // This hook remains the sole writer of request generation and cancellation.
+    // Read-only generation identity for the existing approval consumer.
     turnTokenRef,
     ownsWorkSurface,
-    getTurnSignal: () => abortRef.current?.signal,
   };
 }

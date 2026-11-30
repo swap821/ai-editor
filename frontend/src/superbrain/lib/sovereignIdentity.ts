@@ -24,6 +24,8 @@ export interface SovereignStatus {
   operatorId: string | null;
   /** 'unknown' until the first measurement resolves, or after a fetch error. */
   measured: 'unknown' | 'measured';
+  /** Explicit release suspends private views before the session can be remeasured. */
+  accessSuspended?: true;
 }
 
 export interface EnrollmentMaterial {
@@ -44,6 +46,11 @@ export type CredentialOutcome =
   | { kind: 'invalid_credential' }
   | { kind: 'failed'; detail: string };
 
+export type ReleaseOutcome =
+  | { kind: 'released' }
+  | { kind: 'unconfirmed' }
+  | { kind: 'failed'; detail: string };
+
 const UNKNOWN_STATUS: SovereignStatus = {
   sessionActive: false,
   operatorId: null,
@@ -51,6 +58,8 @@ const UNKNOWN_STATUS: SovereignStatus = {
 };
 
 let currentStatus: SovereignStatus = UNKNOWN_STATUS;
+let pendingRead: Promise<SovereignStatus> | null = null;
+let releasing = false;
 const listeners = new Set<(status: SovereignStatus) => void>();
 
 function setStatus(next: SovereignStatus): void {
@@ -73,30 +82,41 @@ export function subscribeSovereignStatus(
   };
 }
 
-/** Measure the real session/identity state from the backend. */
-export async function refreshSovereignStatus(): Promise<SovereignStatus> {
+async function measureSovereignStatus(): Promise<SovereignStatus> {
   try {
     const res = await fetch(`${AIOS_BASE}/api/v1/auth/session`, {
       method: 'GET',
       credentials: 'include',
     });
-    if (!res.ok) {
-      setStatus(UNKNOWN_STATUS);
-      return currentStatus;
-    }
+    if (!res.ok) return UNKNOWN_STATUS;
     const data = (await res.json()) as {
       authenticated?: boolean;
       operatorId?: string | null;
     };
-    setStatus({
+    return {
       sessionActive: data.authenticated === true,
       operatorId: typeof data.operatorId === 'string' && data.operatorId ? data.operatorId : null,
       measured: 'measured',
-    });
+    };
   } catch {
-    setStatus(UNKNOWN_STATUS);
+    return UNKNOWN_STATUS;
   }
-  return currentStatus;
+}
+
+/** Share concurrent reads of the same session. Mutations invalidate older reads. */
+export function refreshSovereignStatus(): Promise<SovereignStatus> {
+  if (releasing) return Promise.resolve(currentStatus);
+  if (pendingRead) return pendingRead;
+
+  const read = measureSovereignStatus().then((next) => {
+    if (pendingRead !== read) return currentStatus;
+    pendingRead = null;
+    if (next.measured === 'unknown' && currentStatus.accessSuspended) return currentStatus;
+    setStatus(next);
+    return next;
+  });
+  pendingRead = read;
+  return read;
 }
 
 /** Claim sovereignty: enroll the one Human Sovereign. 409 = already bound. */
@@ -151,6 +171,7 @@ async function presentCredential(
     }
     // Success is only reported after the MEASURED status confirms it — the
     // cookie the server just set is the authority, not the JSON body alone.
+    pendingRead = null;
     const status = await refreshSovereignStatus();
     if (status.operatorId !== data.operatorId) {
       return { kind: 'failed', detail: 'session did not reflect the authenticated operator' };
@@ -171,21 +192,37 @@ export function reauthSovereign(credential: string): Promise<CredentialOutcome> 
   return presentCredential('/api/v1/auth/reauth', credential);
 }
 
-/** Release the SESSION (logout). The bond itself persists server-side. */
-export async function releaseSovereignSession(): Promise<void> {
+/** Withdraw private UI access immediately while the server releases the session. */
+export async function releaseSovereignSession(): Promise<ReleaseOutcome> {
+  if (releasing) return { kind: 'failed', detail: 'release is already in progress' };
+  releasing = true;
+  pendingRead = null;
+  setStatus({ ...UNKNOWN_STATUS, accessSuspended: true });
+
+  let failure: string | null = null;
   try {
-    await fetch(`${AIOS_BASE}/api/v1/auth/session`, {
+    const response = await fetch(`${AIOS_BASE}/api/v1/auth/session`, {
       method: 'DELETE',
       credentials: 'include',
     });
+    if (!response.ok) failure = `backend responded ${response.status}`;
   } catch {
-    // Best-effort; the measured refetch below reports whatever is true.
+    failure = 'the backend could not be reached';
+  } finally {
+    releasing = false;
   }
-  await refreshSovereignStatus();
+
+  const status = await refreshSovereignStatus();
+  if (failure) return { kind: 'failed', detail: failure };
+  if (status.measured !== 'measured') return { kind: 'unconfirmed' };
+  if (status.operatorId) return { kind: 'failed', detail: 'a sovereign session is still active' };
+  return { kind: 'released' };
 }
 
 /** Test seam: reset module state without reloading. */
 export function __resetSovereignIdentityForTests(): void {
   currentStatus = UNKNOWN_STATUS;
+  pendingRead = null;
+  releasing = false;
   listeners.clear();
 }

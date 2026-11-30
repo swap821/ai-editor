@@ -68,6 +68,15 @@ class ScriptedRecordingOllama:
     def list_models(self) -> dict:
         return {"available": True, "models": ["llama3.2:3b"]}
 
+    def for_local_work(self, model=None):
+        return self
+
+    def require_local_model(self, model):
+        assert model == "llama3.2:3b"
+
+    def complete(self, prompt, *, system=None, **kwargs):
+        return FakeLLM().complete(prompt, system=system)
+
     def chat(
         self,
         messages: list,
@@ -173,15 +182,17 @@ def _extract_approval_token(body: str) -> str:
 SESSION_ID = "resume-continuation-session"
 
 
+@pytest.mark.parametrize("route", ["/api/generate", "/api/generate/local"])
 def test_two_pause_chain_replays_convo_tail_and_teaches_one_skill(
     client: TestClient,
+    route: str,
 ) -> None:
     fake_ollama: ScriptedRecordingOllama = client._fake_ollama  # type: ignore[attr-defined]
     sandbox: Path = client._sandbox  # type: ignore[attr-defined]
 
     # --- Turn 1: fresh directive, no tokens -> plans file A -> pauses. ---
     resp1 = client.post(
-        "/api/generate",
+        route,
         json={
             "messages": [
                 {
@@ -205,7 +216,7 @@ def test_two_pause_chain_replays_convo_tail_and_teaches_one_skill(
 
     # --- Turn 2: resume with token 1. ---
     resp2 = client.post(
-        "/api/generate",
+        route,
         json={
             "messages": [
                 {
@@ -254,7 +265,7 @@ def test_two_pause_chain_replays_convo_tail_and_teaches_one_skill(
 
     # --- Turn 3: resume with token 2 -> model concludes. ---
     resp3 = client.post(
-        "/api/generate",
+        route,
         json={
             "messages": [
                 {

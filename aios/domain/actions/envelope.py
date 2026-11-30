@@ -32,6 +32,7 @@ class ActionType(str, Enum):
     CHAT = "chat"
     HUMAN_STATE_CORRECT = "human_state_correct"
     GENERATE = "generate"
+    GENERATION_STOP = "generation_stop"
     TERMINAL = "terminal"
     MEMORY_SEARCH = "memory_search"
     MEMORY_CONSOLIDATE = "memory_consolidate"

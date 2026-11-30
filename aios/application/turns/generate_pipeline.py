@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import time
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 from functools import partial
 from importlib import import_module
@@ -17,6 +18,7 @@ from typing import Any, Callable, Iterator, Optional
 
 from fastapi import HTTPException
 
+from aios.application.capabilities.authority import CapabilityAuthority, CapabilityError
 from aios.application.intelligence.gateway import (
     GovernedAdvisoryCompletionClient,
     complete_compatibility_intelligence_request,
@@ -25,14 +27,25 @@ from aios.application.intelligence.gateway import (
 from aios.agents.reflection_agent import ReflectionAgent
 from aios.core.alignment import AlignmentInterpreter
 from aios.core import turn_failures
+from aios.core.llm import LLMError
+from aios.core.model_selector import supports_tool_protocol
 from aios.application.turns.crag_model_calls import crag_model_calls
+from aios.application.turns.local_turn_stop import local_stop_checkpoint
 from aios.application.turns.task_scope import task_scope_guidance
 from aios.application.turns.turn_context import TurnContext
 from aios.application.turns.turn_coordinator import RuntimeDeps
+from aios.domain.capabilities.contracts import Capability
 from aios.domain.intelligence.representative_context import (
     RepresentativeContextReceiptV1,
 )
+from aios.domain.intelligence.local_work import (
+    LOCAL_WORK_CONTRACT,
+    LOCAL_WORK_ROUTE,
+    requests_list_from_supplied_items,
+    requests_reply_without_tools,
+)
 from aios.infrastructure.identity.sqlite_store import credential_digest
+from aios.memory.embeddings import cached_embedding_loads
 from aios.memory.skills import scoped_skill_attempt, scoped_skill_reuse
 
 _LIVE_NAMES = (
@@ -222,14 +235,50 @@ def _record_proposals(proposals: list, elapsed_ms: int) -> None:
         get_logger(__name__).warning("Curriculum proposals unrecorded", exc_info=exc)
 
 
-def prepare_generate_state(context: TurnContext, runtime: RuntimeDeps) -> None:
-    """Prepare server-owned generation state before the response is created.
+def resolve_generate_approvals(
+    tokens: list[str],
+    capabilities: CapabilityAuthority,
+    *,
+    explicit_local_only: bool,
+) -> tuple[list[tuple[str, Capability]], bool]:
+    """Inspect the server approval bindings before any prompt-dependent preparation."""
+    try:
+        approvals = [(token, capabilities.inspect(token)) for token in tokens]
+    except CapabilityError as exc:
+        raise HTTPException(
+            status_code=400, detail=f"invalid approval token: {exc}"
+        ) from exc
+    local_approval_count = sum(
+        1
+        for _, capability in approvals
+        if capability.binding.route == LOCAL_WORK_ROUTE
+        and capability.binding.contract_digest == LOCAL_WORK_CONTRACT
+    )
+    local_only = bool(explicit_local_only or local_approval_count)
+    if local_only and local_approval_count != len(approvals):
+        raise HTTPException(
+            status_code=400,
+            detail="This approval belongs to a different Work routing mode",
+        )
+    return approvals, local_only
 
-    This runs synchronously inside ``TurnCoordinator.coordinate`` so malformed
-    approval tokens still produce the route's original HTTP error status rather
-    than becoming a late stream failure.
-    """
+
+def prepare_generate_state(context: TurnContext, runtime: RuntimeDeps) -> None:
+    """Prepare server-owned generation state synchronously before streaming."""
     _refresh_main_bindings()
+    local_only = runtime.extra["local_only"]
+    with cached_embedding_loads() if local_only else nullcontext():
+        _prepare_generation_state(
+            context, runtime, runtime.extra["generate_approvals"], local_only
+        )
+
+
+def _prepare_generation_state(
+    context: TurnContext,
+    runtime: RuntimeDeps,
+    approvals: list[tuple[str, Capability]],
+    local_only: bool,
+) -> None:
     extra = runtime.extra
     req = extra["request_model"]
     request = extra["http_request"]
@@ -238,6 +287,34 @@ def prepare_generate_state(context: TurnContext, runtime: RuntimeDeps) -> None:
     user_text = context.directive
     chat_messages = _to_chat_messages(req.messages)
     session_id = context.session_id
+    approval_route = LOCAL_WORK_ROUTE if local_only else "/api/generate"
+    capabilities = extra["capabilities"]
+    reply_only = (
+        bool(extra.get("local_only"))
+        and not req.approval_tokens
+        and (
+            requests_reply_without_tools(user_text)
+            or (
+                len(chat_messages) == 1
+                and req.scope_root is None
+                and not _messages_have_images(req.messages)
+                and requests_list_from_supplied_items(user_text)
+            )
+        )
+    )
+    continue_local_conversation = (
+        local_only
+        and req.continue_local_conversation
+        and runtime.memory_authority is not None
+        and len(req.messages) == 1
+        and len(chat_messages) == 1
+        and chat_messages[0].get("role") == "user"
+    )
+    if continue_local_conversation and not req.approval_tokens:
+        chat_messages = [
+            *runtime.memory_authority.local_conversation_history(session_id),
+            *chat_messages,
+        ]
     # Routing signals the words cannot carry: an image is either attached or it
     # is not, and a 200k-character history is a long-context problem whatever
     # the last message asks for. Passing only `user_text` left `vision` and
@@ -257,8 +334,13 @@ def prepare_generate_state(context: TurnContext, runtime: RuntimeDeps) -> None:
     # picker and the interpreter -- before anything checked for a reflex.
     # An approval resume is not a fresh turn and keeps the full front door.
     reflex_match = None
-    reflex_checked = False
-    if user_text and not req.approval_tokens and runtime.cerebellum is not None:
+    reflex_checked = reply_only
+    if (
+        user_text
+        and not reply_only
+        and not req.approval_tokens
+        and runtime.cerebellum is not None
+    ):
         reflex_checked = True
         try:
             reflex_match = runtime.cerebellum.match(
@@ -267,31 +349,47 @@ def prepare_generate_state(context: TurnContext, runtime: RuntimeDeps) -> None:
         except Exception as exc:  # noqa: BLE001 - the reflex is advisory, never fatal
             logger.warning("Cerebellum match failed", exc_info=exc)
             reflex_match = None
-    chat_client, model = _select_chat_client(
-        req.model_id,
-        client,
-        runtime.bedrock,
-        gemini=runtime.gemini,
-        openai=runtime.openai_client,
-        anthropic=runtime.anthropic_client,
-        vertex_maas=runtime.vertex_maas_client,
-        task=task,
-        metrics=_route_metrics(runtime.development, req.model_id),
-        calibration_weight=config.ROUTER_CALIBRATION_WEIGHT,
-        data_classification=context.data_classification,
-        # The route picker's model call passes the gateway. The local-only
-        # compatibility entrance fits it: the pick prompt holds the task type
-        # and the allow-list, no user text and no principal authority.
-        picker_gate=lambda pick: complete_compatibility_intelligence_request(
-            request_id=f"{context.turn_id}:route-pick",
-            target="local",
-            model_call=pick,
-            emergency_stop=extra["emergency_stop"],
-        ),
-        # Passed only when it changes something, so a substituted selector
-        # (tests patch this binding) is called exactly as before otherwise.
-        **({"llm_picker": False} if reflex_match is not None else {}),
-    )
+    if local_only:
+        requested_model = req.model_id
+        model = config.LLM_MODEL
+        if requested_model and requested_model not in _AUTO_IDS:
+            if not requested_model.startswith("ollama."):
+                raise HTTPException(
+                    status_code=422,
+                    detail="Local-only Work cannot select a cloud model",
+                )
+            model = requested_model.removeprefix("ollama.")
+        if not model or not supports_tool_protocol(model):
+            raise HTTPException(
+                status_code=422,
+                detail="Local-only Work requires a tool-capable Ollama model",
+            )
+        try:
+            chat_client = client.for_local_work(model)
+            chat_client.require_local_model(model)
+        except LLMError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+    else:
+        chat_client, model = _select_chat_client(
+            req.model_id,
+            client,
+            runtime.bedrock,
+            gemini=runtime.gemini,
+            openai=runtime.openai_client,
+            anthropic=runtime.anthropic_client,
+            vertex_maas=runtime.vertex_maas_client,
+            task=task,
+            metrics=_route_metrics(runtime.development, req.model_id),
+            calibration_weight=config.ROUTER_CALIBRATION_WEIGHT,
+            data_classification=context.data_classification,
+            picker_gate=lambda pick: complete_compatibility_intelligence_request(
+                request_id=f"{context.turn_id}:route-pick",
+                target="local",
+                model_call=pick,
+                emergency_stop=extra["emergency_stop"],
+            ),
+            **({"llm_picker": False} if reflex_match is not None else {}),
+        )
     _, model = _active_route(
         chat_client,
         runtime.bedrock,
@@ -317,7 +415,8 @@ def prepare_generate_state(context: TurnContext, runtime: RuntimeDeps) -> None:
             "model": served_model,
             "privacy": "local" if provider == router.PROVIDER_OLLAMA else "cloud",
             "task": task,
-            "auto": req.model_id in _AUTO_IDS,
+            "auto": not local_only and req.model_id in _AUTO_IDS,
+            **({"localOnly": True} if local_only else {}),
             "turn_id": context.turn_id,
             "mode": context.mode.value,
         }
@@ -328,65 +427,86 @@ def prepare_generate_state(context: TurnContext, runtime: RuntimeDeps) -> None:
             status_code=400,
             detail="raw approved payloads are not accepted; use server-issued approvalTokens",
         )
-    capabilities = extra["capabilities"]
     broker = extra["broker"]
     approved_commands: list[str] = []
     approved_edits: list[dict[str, Any]] = []
     approved_creations: list[dict[str, Any]] = []
+    approval_requests = []
     try:
-        # Bind the grant chain to ONE turn.
-        #
-        # `grants()` returns every still-live consumed capability for this
-        # session+route, and each one is appended to `approved_commands` below.
-        # Clearing only when a request arrives with NO tokens left a window: a
-        # paused turn that was abandoned (client disconnect, or its stashed tail
-        # expiring) kept its grant live, and the NEXT request carrying any token
-        # inherited it -- an approval riding forward into a turn that never
-        # asked for it. Bounded by the 120s capability TTL, but real; measured
-        # live at t+60s and gone at t+121s.
-        #
-        # `turn_state.take()` is the continuation signal: a paused turn stashes
-        # (always, even an empty tail -- see the human_required branch), so a
-        # token-bearing request that finds NOTHING stashed is a NEW turn rather
-        # than a replay of a paused one, and must not inherit anything.
-        #
-        # Computed here rather than after the token loop because the decision
-        # has to precede `grants()`. `take()` is single-use, so it happens
-        # exactly once either way.
-        if req.approval_tokens:
-            resume_tail = turn_state.take(session_id)
-            if resume_tail is None:
-                capabilities.clear_grants(session_id, route="/api/generate")
-        else:
-            turn_state.clear(session_id)
-            resume_tail = None
-            capabilities.clear_grants(session_id, route="/api/generate")
-        for token in req.approval_tokens:
-            capability = capabilities.inspect(token)
+        for token, capability in approvals:
             payload = _validate_generate_action_payload(
                 capability.binding.action_type,
                 capability.action_payload,
+            )
+            binding_policy = (
+                {"local_only": True}
+                if capability.binding.contract_digest == LOCAL_WORK_CONTRACT
+                else {}
             )
             expected = _generate_capability_binding(
                 principal,
                 capability.binding.action_type,
                 payload,
+                **binding_policy,
             )
+            envelope = _generate_action_envelope(
+                principal,
+                request,
+                capability.binding.action_type,
+                payload,
+                **binding_policy,
+            )
+            # Preserve request-time validation while leaving the token available
+            # if a later advisory or governed-context gate prevents execution.
+            capabilities.validate_redemption(token, expected)
+            approval_requests.append((token, capability, expected, envelope))
+    except (CapabilityError, PolicyBrokerError, KeyError) as exc:
+        raise HTTPException(
+            status_code=400, detail=f"invalid approval token: {exc}"
+        ) from exc
+
+    def redeem_generate_approvals() -> tuple[
+        list[dict[str, Any]] | None, tuple[str, ...]
+    ]:
+        redeemed: list[Capability] = []
+        for token, capability, binding, envelope in approval_requests:
+            local_stop_checkpoint()
             decision = broker.submit(
-                _generate_action_envelope(
-                    principal,
-                    request,
-                    capability.binding.action_type,
-                    payload,
-                ),
-                capability_token=token,
-                capability_binding=expected,
+                envelope, capability_token=token, capability_binding=binding
             )
-            if not decision.allowed:
+            proof = decision.consumed_capability_proof
+            if (
+                not decision.allowed
+                or proof is None
+                or proof.capability_id != capability.capability_id
+            ):
                 raise PolicyBrokerError("generate capability was not authorised")
+            redeemed.append(capability)
             if capability.binding.action_type == "command":
                 runtime.executor.reset_sensitive_actions(session_id)
-        for capability in capabilities.grants(session_id, route="/api/generate"):
+        # A single redeemed approval can resume its own pause. A batch of
+        # explicit approvals applies only those decisions, with no shared tail.
+        continuation = (
+            turn_state.take(
+                session_id, approval_digest=credential_digest(approvals[0][0])
+            )
+            if len(redeemed) == 1
+            else None
+        )
+        resume_tail = continuation.tail if continuation is not None else None
+        carried = (
+            capabilities.continuation_grants(
+                continuation.grant_ids, session_id=session_id, route=approval_route
+            )
+            if continuation is not None and continuation.grant_ids
+            else []
+        )
+        constitution = principal.constitution_digest or None
+        grants = [
+            cap for cap in carried if cap.binding.constitution_digest == constitution
+        ]
+        grants.extend(redeemed)
+        for capability in grants:
             exact_payload = _validate_generate_action_payload(
                 capability.binding.action_type,
                 capability.action_payload,
@@ -397,20 +517,17 @@ def prepare_generate_state(context: TurnContext, runtime: RuntimeDeps) -> None:
                 approved_edits.append(exact_payload)
             elif capability.binding.action_type == "create":
                 approved_creations.append(exact_payload)
-    except (CapabilityError, PolicyBrokerError, KeyError) as exc:
-        raise HTTPException(
-            status_code=400, detail=f"invalid approval token: {exc}"
-        ) from exc
-
-    # `resume_tail` was decided above, before `grants()` was read: the same
-    # `take()` that pops the stashed tail is what tells us whether this request
-    # continues a paused turn or starts a new one. Popping it twice would return
-    # None the second time and silently drop the resumed conversation.
+        return resume_tail, tuple(capability.capability_id for capability in grants)
 
     def issue_generate_capability(action_type: str, payload: dict[str, Any]) -> str:
-        binding = _generate_capability_binding(principal, action_type, payload)
+        binding_policy = {"local_only": True} if local_only else {}
+        binding = _generate_capability_binding(
+            principal, action_type, payload, **binding_policy
+        )
         decision = broker.submit(
-            _generate_action_envelope(principal, request, action_type, payload),
+            _generate_action_envelope(
+                principal, request, action_type, payload, **binding_policy
+            ),
             capability_binding=binding,
             issue_capability=True,
         )
@@ -418,14 +535,14 @@ def prepare_generate_state(context: TurnContext, runtime: RuntimeDeps) -> None:
             raise PolicyBrokerError("generate capability issuance returned no token")
         return decision.approval_token
 
-    alignment_interpreter = runtime.alignment_interpreter
+    alignment_interpreter = None if reply_only else runtime.alignment_interpreter
     if (
         isinstance(alignment_interpreter, AlignmentInterpreter)
         and alignment_interpreter.llm is not None
     ):
         alignment_interpreter = AlignmentInterpreter(
             GovernedAdvisoryCompletionClient(
-                alignment_interpreter.llm,
+                chat_client if local_only else alignment_interpreter.llm,
                 request_id=f"{context.turn_id}:alignment",
                 operator_identity_digest=credential_digest(principal.principal_id),
                 constitution_digest=str(principal.constitution_digest or ""),
@@ -439,7 +556,7 @@ def prepare_generate_state(context: TurnContext, runtime: RuntimeDeps) -> None:
     if isinstance(reflector, ReflectionAgent) and reflector.llm is not None:
         reflector = ReflectionAgent(
             GovernedAdvisoryCompletionClient(
-                reflector.llm,
+                chat_client if local_only else reflector.llm,
                 request_id=f"{context.turn_id}:reflection",
                 operator_identity_digest=credential_digest(principal.principal_id),
                 constitution_digest=str(principal.constitution_digest or ""),
@@ -456,7 +573,7 @@ def prepare_generate_state(context: TurnContext, runtime: RuntimeDeps) -> None:
         reflector = reflector.bound_to(str(principal.principal_id))
 
     planner_llm = GovernedAdvisoryCompletionClient(
-        runtime.planner_llm,
+        chat_client if local_only else runtime.planner_llm,
         request_id=f"{context.turn_id}:planner",
         operator_identity_digest=credential_digest(principal.principal_id),
         constitution_digest=str(principal.constitution_digest or ""),
@@ -468,10 +585,12 @@ def prepare_generate_state(context: TurnContext, runtime: RuntimeDeps) -> None:
     crag_judge, crag_cloud_source = crag_model_calls(
         turn_id=context.turn_id,
         principal=principal,
-        local_provider=runtime.llm_client,
+        local_provider=chat_client if local_only else runtime.llm_client,
         # The registry's first configured cloud brain (2026-11-09: "gemini
         # or bedrock" here, a different pick in each side job).
-        cloud_provider=(_side_job_cloud(runtime) or (None, None))[1],
+        cloud_provider=None
+        if local_only
+        else (_side_job_cloud(runtime) or (None, None))[1],
         context_store=runtime.extra["representative_context_store"],
         emergency_stop=runtime.extra["emergency_stop"],
     )
@@ -487,15 +606,16 @@ def prepare_generate_state(context: TurnContext, runtime: RuntimeDeps) -> None:
         "approved_edits": approved_edits,
         "autonomy": runtime.autonomy,
         "bedrock": runtime.bedrock,
-        "capabilities": capabilities,
-        "cerebellum": runtime.cerebellum,
+        "redeem_generate_approvals": redeem_generate_approvals,
+        "cerebellum": None if reply_only else runtime.cerebellum,
         "reflex_match": reflex_match,
         "reflex_checked": reflex_checked,
         "chat_client": chat_client,
         "chat_messages": chat_messages,
+        "continue_local_conversation": continue_local_conversation,
         "consolidator": runtime.consolidator,
         "crag_cloud_source": crag_cloud_source,
-        "crag_judge": crag_judge,
+        "crag_judge": None if reply_only else crag_judge,
         "conversation_state": runtime.conversation_state,
         "curriculum": runtime.curriculum,
         "development": runtime.development,
@@ -505,12 +625,13 @@ def prepare_generate_state(context: TurnContext, runtime: RuntimeDeps) -> None:
         "indexer": runtime.indexer,
         "mistakes": runtime.mistakes,
         "model": model,
+        "local_only": local_only,
+        "reply_only": reply_only,
         "native_planner": runtime.native_planner,
         "openai_client": runtime.openai_client,
         "planner_llm": planner_llm,
         "reflector": reflector,
         "req": req,
-        "resume_tail": resume_tail,
         "session_id": session_id,
         "skills": runtime.skills,
         "snapshot": runtime.snapshot,
@@ -660,6 +781,31 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
     if not isinstance(state, dict):
         raise RuntimeError("generate handler runtime snapshot is missing")
 
+    source = _stream_generate(context, runtime, state)
+    if not state["local_only"]:
+        yield from source
+        return
+
+    # ASGI may advance successive frames on different threads. Keep the
+    # encoder policy active only while the generation code is running.
+    try:
+        while True:
+            with cached_embedding_loads():
+                try:
+                    frame = next(source)
+                except StopIteration:
+                    return
+            yield frame
+    finally:
+        with cached_embedding_loads():
+            source.close()
+
+
+def _stream_generate(
+    context: TurnContext,
+    runtime: RuntimeDeps,
+    state: dict[str, Any],
+) -> Iterator[str]:
     ctx = context
     _issue_generate_capability = state["_issue_generate_capability"]
     _route_meta = state["_route_meta"]
@@ -671,7 +817,7 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
     approved_edits = state["approved_edits"]
     autonomy = state["autonomy"]
     bedrock = state["bedrock"]
-    capabilities = state["capabilities"]
+    grant_ids: tuple[str, ...] = ()
     cerebellum = state["cerebellum"]
     chat_client = state["chat_client"]
     chat_messages = state["chat_messages"]
@@ -687,12 +833,14 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
     indexer = state["indexer"]
     mistakes = state["mistakes"]
     model = state["model"]
+    local_only = state["local_only"]
+    reply_only = state["reply_only"]
     native_planner = state["native_planner"]
     openai_client = state["openai_client"]
     planner_llm = state["planner_llm"]
     reflector = state["reflector"]
     req = state["req"]
-    resume_tail = state["resume_tail"]
+    resume_tail = None
     session_id = state["session_id"]
     skills = state["skills"]
     snapshot = state["snapshot"]
@@ -706,10 +854,28 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
     operator_identity_digest = state["operator_identity_digest"]
     representative_context_store = state["representative_context_store"]
     sse = _sse_writer(ctx.turn_id)
-    yield sse("turn.started", {"mode": ctx.mode.value})
+    yield sse(
+        "turn.started",
+        {
+            "mode": ctx.mode.value,
+            **({"localOnly": True} if local_only else {}),
+            **({"stopSupported": True} if runtime.extra.get("local_turn_stop") else {}),
+        },
+    )
     if not user_text:
         yield sse("error", {"text": "No user message provided."})
         return
+
+    def advisory_end() -> str:
+        if req.approval_tokens:
+            return sse(
+                "error",
+                {
+                    "code": "approval_deferred",
+                    "text": "Clarification is needed before the approved action can run.",
+                },
+            )
+        return sse("done", {})
 
     # Telemetry (Phase 1 lap-counter, roadmap SS1): observation-only, never
     # gates or blocks a turn (record_run fails open). `_dispatch_path` starts
@@ -787,7 +953,8 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
                 "model": m,
                 "privacy": "local" if p == router.PROVIDER_OLLAMA else "cloud",
                 "task": task,
-                "auto": req.model_id in _AUTO_IDS,
+                "auto": not local_only and req.model_id in _AUTO_IDS,
+                **({"localOnly": True} if local_only else {}),
                 "turn_id": ctx.turn_id,
                 "mode": ctx.mode.value,
             },
@@ -886,13 +1053,12 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
             _record_episode(
                 session_id, "assistant", question, authority=runtime.memory_authority
             )
-            capabilities.clear_grants(session_id, route="/api/generate")
             yield sse("text_chunk", {"text": question})
             # An advisory early exit is still a real turn -- count it
             # (aborted), or every clarification-asked turn silently
             # vanishes from telemetry.
             _record_telemetry(telemetry.OUTCOME_ABORTED)
-            yield sse("done", {})
+            yield advisory_end()
             return
 
     # ── Sovereignty S1: cerebellum pre-check ──────────────────
@@ -964,12 +1130,11 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
             _record_episode(
                 session_id, "assistant", question, authority=runtime.memory_authority
             )
-            capabilities.clear_grants(session_id, route="/api/generate")
             yield sse("confidence.gated", payload)
             yield sse("text_chunk", {"text": question})
             # A confidence-gated turn is still a real turn -- count it.
             _record_telemetry(telemetry.OUTCOME_ABORTED)
-            yield sse("done", {})
+            yield advisory_end()
             return
 
     # ── Mandatory plan stage (Product-Phase-1 close-out; AIOS_PLAN_STAGE) ──
@@ -993,6 +1158,7 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
         and user_text
         and not _cerebellum_matched
         and not req.approval_tokens
+        and not reply_only
     ):
         # Announce BEFORE the (blocking) planner consultation so the
         # stream is never silent for a full LLM completion — time-to-
@@ -1025,7 +1191,7 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
             yield sse("plan", serialize_plan(_stage_plan))
             guidance_parts.append(plan_to_prompt_block(_stage_plan))
 
-    if crag_judge is None and crag_cloud_source is None:
+    if crag_judge is None and crag_cloud_source is None and not local_only:
         semantic = _recall_memory(
             user_text, authority=runtime.memory_authority, principal=principal_id
         )
@@ -1036,6 +1202,7 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
             crag_judge=crag_judge,
             crag_cloud_source=crag_cloud_source,
             principal=principal_id,
+            **({"allow_network_sources": False} if local_only else {}),
         )
     if semantic:
         context_parts.append(semantic)
@@ -1169,6 +1336,13 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
             )
 
     memory_context = "\n\n".join(context_parts) or None
+    if local_only:
+        guidance_parts.append(
+            "Deliver a requested answer, explanation, list, or checklist directly in "
+            "the chat and follow its requested format. A text reply needs no workspace "
+            "inspection or file creation. Use tools when the operator asks for a "
+            "workspace action or the requested answer needs workspace data."
+        )
     guidance_context = "\n\n".join(guidance_parts) or None
 
     # Seed for the fail->confirm tracker (see _recall_pending_commands): this
@@ -1190,6 +1364,13 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
     def make_agent(**overrides: Any) -> ToolAgent:
         agent_memory_context = overrides.pop("memory_context", memory_context)
         agent_governance = overrides.pop("governance_context", guidance_context)
+        if reply_only:
+            overrides["allowed_tools"] = frozenset()
+            overrides["system_prompt"] = (
+                "You are the local GAGOS assistant. Answer directly in the user's "
+                "requested format. Use plain text or Markdown for ordinary text "
+                "and lists. Use fenced blocks only for requested source code."
+            )
         return ToolAgent(
             chat_client,
             executor,
@@ -1248,7 +1429,12 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
     cloud_client: Optional[Any] = None
     cloud_provider: Optional[str] = None
     cloud_model: Optional[str] = None
-    if req.swarm and profile_allows_cloud_burst():
+    if (
+        req.swarm
+        and not req.approval_tokens
+        and not local_only
+        and profile_allows_cloud_burst()
+    ):
         # Provider construction belongs to the API dependency composition.
         # Reusing the injected clients keeps swarm burst on the same governed
         # provider boundary as the primary turn and keeps tests able to replace
@@ -1304,6 +1490,23 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
 
     answer_parts: list[str] = []
     workflow_steps: list[str] = []
+    approved_file_writes: list[dict[str, str]] = []
+
+    def _turn_error(text: str, code: str | None = None) -> str:
+        # A later inference failure does not undo an applied, approved write.
+        return sse(
+            "error",
+            {
+                "text": text,
+                **({"code": code} if code else {}),
+                **(
+                    {"approved_file_writes": approved_file_writes}
+                    if approved_file_writes
+                    else {}
+                ),
+            },
+        )
+
     blocked_actions = 0
     #: Which control refused, per blocked action. Carried into the refusal
     #: record so a governance verdict can tell a RED refusal from an accident.
@@ -1314,6 +1517,7 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
     #: alignment notice. A turn that emits only that notice looks like it spoke
     #: and did not: the notice is ours, not the model's.
     model_produced_output = False
+    local_reply_empty = False
     #: The codes of errors the tool loop ended this turn with (an agent loop,
     #: a model failure). Such a turn did not complete, so nothing is learned
     #: from it, whatever its verifier said along the way (see the outcome).
@@ -1333,7 +1537,9 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
     communication_notice = (
         alignment.communication_notice() if alignment is not None else ""
     )
-    if communication_notice:
+    # Local-only Work already emits the structured advisory frame. Keep it out
+    # of the answer so it cannot change a literal or tightly formatted reply.
+    if communication_notice and not local_only:
         answer_parts.append(communication_notice)
         yield sse("text_chunk", {"text": communication_notice})
 
@@ -1720,7 +1926,8 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
                 ),
             },
         )
-        yield sse("done", {})
+        if not req.approval_tokens:
+            yield sse("done", {})
         return
     try:
         candidates = getattr(chat_client, "candidates", None)
@@ -1755,6 +1962,7 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
                 gateway_target = "cloud"
 
         def governed_agent_events(compiled_context):
+            nonlocal resume_tail, grant_ids
             rendered_context = json.dumps(
                 compiled_context.as_dict(), sort_keys=True, ensure_ascii=True
             )
@@ -1774,7 +1982,23 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
                     + rendered_context
                 )
                 governed_messages = chat_messages
-            if req.swarm:
+            if req.approval_tokens:
+                try:
+                    resume_tail, grant_ids = state["redeem_generate_approvals"]()
+                except (CapabilityError, PolicyBrokerError, KeyError) as exc:
+                    logger.warning(
+                        "Generate approval refused at execution", exc_info=exc
+                    )
+                    return iter(
+                        (
+                            {
+                                "type": "error",
+                                "code": "approved_write_blocked",
+                                "text": "An approved action could not be started.",
+                            },
+                        )
+                    )
+            if req.swarm and not reply_only and not req.approval_tokens:
                 return _swarm_events(
                     lambda **overrides: make_agent(
                         memory_context=governed_recall,
@@ -1837,7 +2061,9 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
                 "Never infer authority from the model response.",
                 "Keep all tool calls inside the existing ToolAgent security pipeline.",
             ),
-            permitted_tools=(
+            permitted_tools=()
+            if reply_only
+            else (
                 "read_file",
                 "read_directory",
                 "execute_terminal",
@@ -1872,7 +2098,8 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
         yield sse("error", {"text": f"Internal error: {exc}"})
         # A turn killed by construction failure is still a real turn -- count it.
         _record_telemetry(telemetry.OUTCOME_ABORTED)
-        yield sse("done", {})
+        if not req.approval_tokens:
+            yield sse("done", {})
         return
 
     def _safe_iter(source):
@@ -1945,6 +2172,10 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
             if route_frame is not None:
                 yield route_frame
         if kind in _STEP_EVENTS:
+            approval_replay_blocked = ev.pop("approval_replay_blocked", False)
+            approved_file_write = ev.pop("approved_file_write", None)
+            if local_only and approved_file_write is not None:
+                approved_file_writes.append(approved_file_write)
             if kind == "tool_call":
                 workflow_steps.append(_workflow_step(ev))
             elif kind == "tool_blocked":
@@ -2012,11 +2243,24 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
                             },
                         )
             yield sse("step", ev)
+            if local_only and approval_replay_blocked:
+                # The exact approval was consumed, but its write was refused.
+                # End this replay before the model can claim it applied or ask
+                # for the same permission again.
+                _record_telemetry(telemetry.OUTCOME_ABORTED)
+                yield _turn_error(
+                    "An approved change could not be applied.", "approved_write_blocked"
+                )
+                return
         elif kind == "native_plan":
             if _dispatch_path != telemetry.DISPATCH_PLAYBOOK:
                 _dispatch_path = telemetry.DISPATCH_NATIVE_PLAN
             yield sse("native_plan", ev)
         elif kind == "text":
+            if local_only and ev.get("placeholder"):
+                # The terminal error owns recovery from an empty Local-only reply.
+                local_reply_empty = True
+                continue
             answer_parts.append(ev["text"])
             yield sse("text_chunk", {"text": ev["text"]})
         elif kind == "code_chunk":
@@ -2031,13 +2275,7 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
             # The code, when the loop gave one, says WHO failed the turn
             # (aios/core/turn_failures.py); dropping it here is what made a
             # weak model read as a broken backend.
-            yield sse(
-                "error",
-                {
-                    "text": ev["text"],
-                    **({"code": ev["code"]} if ev.get("code") else {}),
-                },
-            )
+            yield _turn_error(ev["text"], ev.get("code"))
         elif kind == "injection_detected":
             # Without this branch the event is DROPPED here: the dispatcher is a
             # chain of `elif kind ==` arms and an unmatched kind simply falls
@@ -2097,26 +2335,8 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
             cmd = ev["command"]
             edit = ev.get("edit")
             creation = ev.get("creation")
-            # Approval-resume continuation (ratified option A, S2): pop the
-            # convo tail off the event BEFORE any payload is built below --
-            # it must never reach `payload`/the SSE wire. Stashed under this
-            # session id so a later resume (token redeemed above) can pop it
-            # back out and splice it into the next ToolAgent.run's convo.
-            # The token itself lives only in `payload` (issued just below),
-            # never in the tail -- the tail carries no authority.
+            # Keep the model context outside the public approval event.
             _convo_tail = ev.pop("_convo_tail", None)
-            # Stash UNCONDITIONALLY, even when the tail is empty. The stash is
-            # no longer only a convenience for splicing the conversation back
-            # together -- it is now the record that a turn is paused, and the
-            # signal `take()` gives the next request to distinguish a replay
-            # from a fresh turn (see the grant-chain comment above). Stashing
-            # only when a tail happened to exist would make a paused turn with
-            # no tail look like no pause at all, and its own replay would then
-            # clear the grants it is trying to redeem.
-            #
-            # An empty list is safe downstream: ToolAgent splices on
-            # `if self.resume_tail:`, so [] behaves exactly as None did.
-            turn_state.stash(session_id, _convo_tail or [])
             try:
                 if edit is not None:
                     token = _issue_generate_capability("edit", edit)
@@ -2178,9 +2398,16 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
                 logger.warning(
                     "Approval payload refused before token issue", exc_info=exc
                 )
-                capabilities.clear_grants(session_id, route="/api/generate")
                 yield sse("error", {"text": f"Approval request refused: {exc}"})
                 return
+            turn_state.stash(
+                session_id,
+                _convo_tail or [],
+                approval_digest=credential_digest(token),
+                grant_ids=grant_ids,
+            )
+            if local_only:
+                payload["localOnly"] = True
             if ev.get("control"):
                 # Plan Phase 4 (T15): a pause a control forced names it, and a
                 # proposal that came from recalled memory carries the recalled
@@ -2251,18 +2478,26 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
             # Naming it converts a silent no-op into a diagnosable one. The
             # stream still closes normally with `done` after -- this ADDS a
             # statement, it does not swallow the turn or retry it.
-            if not model_produced_output:
-                yield sse(
-                    "error",
-                    {
-                        "code": turn_failures.MODEL_NO_OUTPUT,
-                        "text": (
-                            "The model produced no output this turn -- no tool "
-                            "call, no answer, no code. Nothing was written and "
-                            "nothing was verified. This is a failed turn, not a "
-                            "completed one; retry the request."
-                        ),
-                    },
+            if (
+                local_reply_empty
+                and model_produced_output
+                and not verification_evidence
+            ):
+                loop_errors.append(turn_failures.MODEL_NO_OUTPUT)
+                yield _turn_error(
+                    "Local-only Work ended without a final reply after using tools.",
+                    turn_failures.MODEL_NO_OUTPUT,
+                )
+            elif not model_produced_output:
+                yield _turn_error(
+                    (
+                        "An approved file write was applied before the model returned an empty reply."
+                        if approved_file_writes
+                        else "The model produced no output this turn -- no tool call, no answer, "
+                        "no code. Nothing was written and nothing was verified. This is a failed "
+                        "turn, not a completed one; retry the request."
+                    ),
+                    turn_failures.MODEL_NO_OUTPUT,
                 )
             # 4. Persist the answer (L2) and consolidate the turn into L3.
             answer = "".join(answer_parts)
@@ -2284,6 +2519,11 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
             # 2026-06-11, refined the same day from global last-evidence-
             # wins) — but a final PASS on one target can no longer mask an
             # unresolved FAIL on another.
+            # A forced verification takes precedence over the model's verdicts.
+            authoritative = auto_verdicts or verify_verdicts
+            verification_failed = any(
+                verdict == "FAIL" for verdict in authoritative.values()
+            )
             if loop_errors:
                 # A turn the tool loop ended in an error did not complete.
                 # Found 2026-10-30 on the operator's daily backend: in 5 of 14
@@ -2300,10 +2540,7 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
                 record_outcome("unverified")
                 _record_telemetry(telemetry.OUTCOME_UNVERIFIED)
             else:
-                # The FORCED auto-verify is authoritative; fall back to the
-                # model's own verify only when nothing was auto-verified.
-                authoritative = auto_verdicts or verify_verdicts
-                if any(v == "FAIL" for v in authoritative.values()):
+                if verification_failed:
                     record_outcome("verified_failure")
                     _record_telemetry(telemetry.OUTCOME_FAIL)
                 else:
@@ -2323,6 +2560,25 @@ def stream_generate(context: TurnContext, runtime: RuntimeDeps) -> Iterator[str]
                         "source": "curriculum",
                     },
                 )
-            capabilities.clear_grants(session_id, route="/api/generate")
-            turn_state.clear(session_id)
-            yield sse("done", _done_payload(model_produced_output, _route_meta()))
+            done = _done_payload(model_produced_output, _route_meta())
+            if approved_file_writes:
+                done["approved_file_writes"] = approved_file_writes
+            if (
+                state["continue_local_conversation"]
+                and model_produced_output
+                and not loop_errors
+                and not verification_failed
+                and answer.strip()
+            ):
+                try:
+                    runtime.memory_authority.record_local_conversation(
+                        session_id, user_text, answer
+                    )
+                except Exception as exc:  # noqa: BLE001 - retention is optional after completion
+                    from aios.logging_config import get_logger
+
+                    get_logger(__name__).warning(
+                        "Completed Local-only exchange could not be retained",
+                        error=type(exc).__name__,
+                    )
+            yield sse("done", done)

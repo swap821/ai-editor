@@ -49,19 +49,21 @@ function CopyValue({ label, value }: { label: string; value: string }) {
   );
 }
 
-export default function SovereigntyPanel({ onClose }: { onClose: () => void }) {
+export default function SovereigntyPanel({ onClose, startAtSignIn = false }: { onClose: () => void; startAtSignIn?: boolean }) {
   const [status, setStatus] = useState<SovereignStatus>({
     sessionActive: false,
     operatorId: null,
     measured: 'unknown',
   });
-  const [mode, setMode] = useState<Mode | null>(null);
+  const [mode, setMode] = useState<Mode | null>(startAtSignIn ? 'present' : null);
   const [displayName, setDisplayName] = useState('');
   const [credential, setCredential] = useState('');
   const [material, setMaterial] = useState<EnrollmentMaterial | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const credentialField = useRef<HTMLInputElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const unsub = subscribeSovereignStatus(setStatus);
@@ -73,10 +75,15 @@ export default function SovereigntyPanel({ onClose }: { onClose: () => void }) {
   // override the reveal state — it outranks everything until sealed.
   useEffect(() => {
     if (mode === 'reveal') return;
+    if (startAtSignIn && mode === 'present') return;
     if (status.measured !== 'measured') return;
     if (status.operatorId) setMode('bonded');
-    else if (mode === null || mode === 'bonded') setMode('claim');
-  }, [status, mode]);
+    else if (mode === null || mode === 'bonded') setMode(startAtSignIn ? 'present' : 'claim');
+  }, [status, mode, startAtSignIn]);
+
+  useEffect(() => {
+    if (startAtSignIn && mode === 'bonded') credentialField.current?.focus({ preventScroll: true });
+  }, [startAtSignIn, mode]);
 
   const sealed = mode !== 'reveal';
 
@@ -149,24 +156,38 @@ export default function SovereigntyPanel({ onClose }: { onClose: () => void }) {
         setBusy(false);
         setCredential('');
         if (outcome.kind === 'authenticated') {
-          setNotice(reauth ? 'Session rotated. The bond holds.' : null);
+          if (reauth) {
+            setNotice('Session rotated. The bond holds.');
+            if (startAtSignIn) closeButton.current?.focus({ preventScroll: true });
+          } else if (startAtSignIn) {
+            setNotice('Signed in. Enter your credential again to rotate the session.');
+          }
           setMode('bonded');
         } else if (outcome.kind === 'invalid_credential') {
           setNotice('The credential was not recognized.');
         } else {
           setNotice(`Authentication did not complete: ${outcome.detail}`);
         }
+        if (startAtSignIn && outcome.kind !== 'authenticated') credentialField.current?.focus({ preventScroll: true });
       });
     },
-    [credential],
+    [credential, startAtSignIn],
   );
 
   const release = useCallback(() => {
     setBusy(true);
-    void releaseSovereignSession().then(() => {
+    setNotice('Releasing session…');
+    void releaseSovereignSession().then((outcome) => {
       setBusy(false);
-      setMode('claim');
-      setNotice('Session released. The bond itself persists — present your credential to return.');
+      if (outcome.kind === 'released') {
+        setMode('claim');
+        setNotice('Session released. Present your credential to return.');
+      } else if (outcome.kind === 'unconfirmed') {
+        setMode('present');
+        setNotice('The server accepted release. The session check is unavailable.');
+      } else {
+        setNotice(`Session release could not be confirmed (${outcome.detail}).`);
+      }
     });
   }, []);
 
@@ -175,7 +196,7 @@ export default function SovereigntyPanel({ onClose }: { onClose: () => void }) {
       <header className="bond-head">
         <span className="bond-eyebrow">SOVEREIGN BOND · ONE HUMAN</span>
         {sealed ? (
-          <button type="button" className="bond-close" onClick={onClose} aria-label="Close">
+          <button ref={closeButton} type="button" className="bond-close" onClick={onClose} aria-label="Close">
             ✕
           </button>
         ) : null}
@@ -234,11 +255,12 @@ export default function SovereigntyPanel({ onClose }: { onClose: () => void }) {
       ) : null}
 
       {mode === 'present' ? (
-        <div className="bond-body">
-          <p className="bond-lede">Present your credential to open the sovereign session.</p>
+        <form className="bond-body" onSubmit={(event) => { event.preventDefault(); if (!busy) present(false); }}>
+          <p className="bond-lede">{startAtSignIn ? 'Enter your credential to sign in again.' : 'Present your credential to open the sovereign session.'}</p>
           <label className="bond-field">
             <span>Credential</span>
             <input
+              ref={credentialField}
               type="password"
               value={credential}
               maxLength={512}
@@ -247,25 +269,27 @@ export default function SovereigntyPanel({ onClose }: { onClose: () => void }) {
             />
           </label>
           <div className="bond-actions">
-            <button type="button" className="bond-primary" onClick={() => present(false)} disabled={busy || !credential.trim()}>
-              {busy ? 'PRESENTING…' : 'PRESENT CREDENTIAL'}
+            <button type="submit" className="bond-primary" disabled={busy || !credential.trim()}>
+              {startAtSignIn ? (busy ? 'Signing in…' : 'Sign in') : (busy ? 'PRESENTING…' : 'PRESENT CREDENTIAL')}
             </button>
-            <button type="button" className="bond-secondary" onClick={() => { setNotice(null); setMode('claim'); }}>
+            {!startAtSignIn ? <button type="button" className="bond-secondary" onClick={() => { setNotice(null); setMode('claim'); }}>
               Back
-            </button>
+            </button> : null}
           </div>
-        </div>
+        </form>
       ) : null}
 
       {mode === 'bonded' ? (
-        <div className="bond-body">
+        <form className="bond-body" onSubmit={(event) => { event.preventDefault(); if (!busy) present(true); }}>
           <p className="bond-lede">
-            The bond holds. <strong>{status.operatorId}</strong> is the Human Sovereign of this
-            GAGOS.
+            {status.operatorId ? (
+              <>The bond holds. <strong>{status.operatorId}</strong> is the Human Sovereign of this GAGOS.</>
+            ) : 'Sovereign session status is unavailable.'}
           </p>
           <label className="bond-field">
             <span>Re-present credential (rotates the session)</span>
             <input
+              ref={credentialField}
               type="password"
               value={credential}
               maxLength={512}
@@ -274,14 +298,14 @@ export default function SovereigntyPanel({ onClose }: { onClose: () => void }) {
             />
           </label>
           <div className="bond-actions">
-            <button type="button" className="bond-secondary" onClick={() => present(true)} disabled={busy || !credential.trim()}>
+            <button type="submit" className="bond-secondary" disabled={busy || !credential.trim()}>
               {busy ? 'ROTATING…' : 'ROTATE SESSION'}
             </button>
             <button type="button" className="bond-release" onClick={release} disabled={busy}>
               RELEASE SESSION
             </button>
           </div>
-        </div>
+        </form>
       ) : null}
 
       {notice ? (

@@ -24,6 +24,23 @@ it('replay updates entity observations silently, including gaps in a filtered cu
   expect(useMirrorStore.getState().lastAnnouncement).toBeNull();
   expect(publishCognition).not.toHaveBeenCalled();
 });
+it('advances past ordinary reply chunks without recording them as operational events', () => {
+  dispatchLivingMirrorEvent(event(5));
+  const before = useMirrorStore.getState();
+  const chunk = {
+    id: 6, eventType: 'text_chunk', canonical: { schemaVersion: '1.0' },
+    payload: { text: 'A streamed fragment', summary: 'Response content stays in the chat.' },
+  };
+  expect(dispatchLivingMirrorEvent(chunk)).toBe(true);
+  const after = useMirrorStore.getState();
+  expect(after.lastEventId).toBe(6);
+  expect(after.compatibility).toBe(before.compatibility);
+  expect(after.recentEvents).toBe(before.recentEvents);
+  expect(after.lastAnnouncement).toBe(before.lastAnnouncement);
+  expect(publishCognition).toHaveBeenCalledTimes(1);
+  expect(dispatchLivingMirrorEvent({ ...chunk, id: 7, eventType: 'future.event' })).toBe(false);
+  expect(useMirrorStore.getState().compatibility).toBe('Unsupported event: future.event');
+});
 it('unsupported schemas neither mutate entities nor animate', () => {
   dispatchLivingMirrorEvent({ ...event(1), canonical: { schemaVersion: '99' } });
   expect(useMirrorStore.getState().lastEventId).toBeNull();

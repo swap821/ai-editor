@@ -192,6 +192,14 @@ class CapabilityStore:
             ).fetchone()
         return self._row_to_capability(row) if row is not None else None
 
+    def by_id(self, capability_id: str) -> Capability | None:
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT * FROM capabilities WHERE capability_id = ?",
+                (capability_id,),
+            ).fetchone()
+        return self._row_to_capability(row) if row is not None else None
+
     def pending(self, now: float) -> list[Capability]:
         """Every capability still awaiting consumption right now: issued,
         not yet consumed, not revoked, not expired. Real enumeration for a

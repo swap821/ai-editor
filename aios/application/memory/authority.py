@@ -476,6 +476,30 @@ class MemoryAuthority:
     def touch_working_session(self, session_id: str) -> None:
         self._adapter_operation("compaction", "touch_working_session", session_id)
 
+    def local_conversation_history(self, session_id: str) -> list[dict[str, str]]:
+        return list(self._adapter_operation("working", "local_history", session_id))
+
+    def record_local_conversation(
+        self, session_id: str, prompt: str, answer: str
+    ) -> None:
+        from aios.core.injection_scan import inspect_injection
+        from aios.security.secret_scanner import scan_and_redact
+
+        scrubbed_prompt = scan_and_redact(prompt).scrubbed
+        scrubbed_answer = scan_and_redact(answer).scrubbed
+        # The encoder may have become available since prompt admission.
+        for text in (scrubbed_prompt, scrubbed_answer):
+            detection, encoder_busy = inspect_injection(text)
+            if detection or encoder_busy:
+                return
+        self._adapter_operation(
+            "working",
+            "append_local_exchange",
+            session_id,
+            scrubbed_prompt,
+            scrubbed_answer,
+        )
+
     def record_council_deliberation(self, *args: Any, **kwargs: Any) -> int:
         """Persist advisory Council evidence through its scoped adapter."""
         return int(

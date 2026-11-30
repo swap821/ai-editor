@@ -37,7 +37,7 @@ interface MockUtterance {
   onerror: (() => void) | null;
 }
 
-function installSpeechMocks(voices: SpeechSynthesisVoice[] = []) {
+function installSpeechMocks(voices: SpeechSynthesisVoice[] = [voice('Local English', 'en-US')]) {
   let last: MockUtterance | null = null;
   const speak = vi.fn((u: MockUtterance) => {
     last = u;
@@ -162,6 +162,30 @@ describe('voice output opt-in', () => {
 });
 
 describe('voiceSpeak', () => {
+  it.each([
+    ['none', []],
+    ['only a remote voice', [{ ...voice('Remote English', 'en-US'), localService: false }]],
+  ] as const)('keeps the reply readable and avoids platform speech with %s', (_label, voices) => {
+    const mocks = installSpeechMocks([...voices]);
+    const stop = startOptedInVoiceSpeak();
+    publishCognition({ type: 'voice-speaking', source: 'gagos', data: { phase: 'reply', reply: 'Keep this local' } });
+    publishCognition({ type: 'voice-speaking', source: 'gagos', data: { phase: 'reply-complete' } });
+    expect(mocks.speak).not.toHaveBeenCalled();
+    expect(getVoiceSpeakState()).toMatchObject({ speaking: false, localVoiceUnavailable: true });
+    expect(getReplyVoice()).toMatchObject({ phase: 'complete', text: 'Keep this local' });
+    stop();
+  });
+
+  it('prefers a verified local voice even when a remote voice matches the preferred language', () => {
+    const local = voice('Local English', 'en-US');
+    const mocks = installSpeechMocks([{ ...voice('Remote Hindi', 'hi-IN'), localService: false }, local]);
+    const stop = startOptedInVoiceSpeak();
+    publishCognition({ type: 'voice-speaking', source: 'gagos', data: { phase: 'reply-complete', reply: 'Local playback' } });
+    expect(mocks.getLastUtterance()?.voice).toBe(local);
+    expect(getVoiceSpeakState().speaking).toBe(true);
+    stop();
+  });
+
   it('reports unsupported when speechSynthesis is absent', () => {
     const stop = startVoiceSpeak();
     expect(getVoiceSpeakState().supported).toBe(false);

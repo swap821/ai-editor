@@ -63,6 +63,31 @@ def test_working_memory_kv_and_history_isolated_per_session() -> None:
     assert wm.history("s1") == []
 
 
+def test_local_working_history_retains_only_bounded_complete_pairs() -> None:
+    wm = WorkingMemory()
+    for number in range(26):
+        wm.append_local_exchange("local", f"prompt {number}", f"reply {number}")
+
+    local = wm.local_history("local")
+    assert len(local) == 48
+    assert local[:2] == [
+        {"role": "user", "content": "prompt 2"},
+        {"role": "assistant", "content": "reply 2"},
+    ]
+    assert wm.history("local") == [] and wm.local_history("other") == []
+
+    wm.append_local_exchange("local", "old", "a" * 7_000)
+    wm.append_local_exchange("local", "new", "b" * 7_000)
+    wm.append_local_exchange("local", "oversized", "c" * 12_000)
+    assert wm.local_history("local") == [
+        {"role": "user", "content": "new"},
+        {"role": "assistant", "content": "b" * 7_000},
+    ]
+    assert wm.sessions() == ["local"]
+    wm.clear("local")
+    assert wm.local_history("local") == [] and wm.sessions() == []
+
+
 # --------------------------------------------------------------------------- #
 # L2 Episodic memory
 # --------------------------------------------------------------------------- #
@@ -408,6 +433,79 @@ def test_hybrid_search_expands_past_inactive_vector_candidates(db_path: Path) ->
     )
 
     assert results and results[0].id == active_id
+
+
+def test_semantic_add_can_consolidate_a_duplicate_without_initializing_encoder(
+    db_path: Path,
+    monkeypatch,
+) -> None:
+    class FakeEmbedder:
+        def encode(self, text):
+            return np.asarray([[0.0, 1.0]], dtype="float32")
+
+    index = VectorIndex(db_path.with_suffix(".faiss"), dim=2)
+    first = SemanticMemory(db_path, index=index, embedder=FakeEmbedder())
+    mem_id = first.add("An identical owned observation", principal_id="fixture-owner")
+
+    def unexpected_load():
+        pytest.fail("A duplicate must not require a cold encoder")
+
+    monkeypatch.setattr(EmbeddingModel, "instance", unexpected_load)
+    cold = SemanticMemory(db_path, index=index)
+    assert (
+        cold.add("An identical owned observation", principal_id="fixture-owner")
+        == mem_id
+    )
+    assert cold.get(mem_id)["occurrence_count"] == 2
+    assert index.size == 1
+
+
+def test_semantic_add_attests_actual_prior_when_another_writer_creates_it_during_load(
+    db_path: Path,
+    monkeypatch,
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from aios.application.memory.adapters import LegacySemanticMemoryAdapter
+    from aios.application.memory.provenance_policy import semantic_digest
+
+    initializing, release = threading.Event(), threading.Event()
+    attested = []
+
+    class FakeEmbedder:
+        def encode(self, text):
+            return np.asarray([[0.0, 1.0]], dtype="float32")
+
+    class RecordingProvenance:
+        def attest_new(self, *args, **kwargs):
+            attested.append(("new", None))
+
+        def attest_transition(self, *args, prior_digest, **kwargs):
+            attested.append(("repeat", prior_digest))
+
+    def blocked_load():
+        initializing.set()
+        assert release.wait(timeout=6)
+        return FakeEmbedder()
+
+    monkeypatch.setattr(EmbeddingModel, "instance", blocked_load)
+    index = VectorIndex(db_path.with_suffix(".faiss"), dim=2)
+    cold = SemanticMemory(db_path, index=index)
+    adapter = LegacySemanticMemoryAdapter(cold, provenance=RecordingProvenance())
+    other = SemanticMemory(db_path, index=index, embedder=FakeEmbedder())
+    content = "An observation written while another request is loading"
+    owner = "fixture-owner"
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(adapter.add, content, principal=owner)
+        try:
+            assert initializing.wait(timeout=3)
+            mem_id = other.add(content, principal_id=owner)
+            prior = semantic_digest(other.get(mem_id))
+        finally:
+            release.set()
+        assert pending.result(timeout=6) == mem_id
+    assert attested == [("repeat", prior)]
+    assert cold.get(mem_id)["occurrence_count"] == 2
+    assert index.size == 1
 
 
 def test_semantic_add_removes_db_row_when_embedding_fails(db_path: Path) -> None:

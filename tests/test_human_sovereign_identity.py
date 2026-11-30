@@ -11,6 +11,7 @@ from __future__ import annotations
 import sqlite3
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from aios.application.identity.service import (
@@ -19,7 +20,11 @@ from aios.application.identity.service import (
     IdentityService,
 )
 from aios.api.main import app
-from aios.api.deps import get_identity_service, get_session_manager
+from aios.api.deps import (
+    get_identity_service,
+    get_session_manager,
+    require_privileged_operator,
+)
 from aios.domain.identity.models import PrincipalType
 
 
@@ -132,6 +137,27 @@ def test_http_auth_never_echoes_session_material_and_rotates_cookie(
             status = client.get("/api/v1/auth/session")
             assert status.json()["operatorId"] == enrollment_body["operatorId"]
             assert "sessionId" not in status.json()
+
+            refusal = client.post(
+                "/api/generate/local",
+                json={
+                    "messages": [
+                        {"role": "user", "content": [{"text": "Reply with READY."}]}
+                    ],
+                },
+            )
+            assert refusal.status_code == 403
+            assert (
+                refusal.headers["x-aios-rejection-code"] == "reauthentication_required"
+            )
+            principal = service.get_authenticated_principal(old_cookie)
+            assert principal is not None
+            with pytest.raises(HTTPException) as rejected:
+                require_privileged_operator(principal)
+            assert rejected.value.status_code == refusal.status_code
+            assert rejected.value.headers == {
+                "X-AIOS-Rejection-Code": "reauthentication_required"
+            }
 
             reauth = client.post("/api/v1/auth/reauth", json={"credential": credential})
             assert reauth.status_code == 200

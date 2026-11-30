@@ -17,7 +17,7 @@
  * sendVoiceTurn) and publishes the same cognition events (directive /
  * voice-speaking) so the 3D being still reacts (posture, glow).
  */
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { CompactWorkingChrome } from '../livingMirror/CompactWorkingChrome';
 import { restoreCompactControlFocus } from '../livingMirror/compactChromeFocus';
@@ -27,6 +27,8 @@ import {
   fetchOnboardingState,
   fetchGagosBrief,
   BACKEND_REDACTION_MARKER_RE,
+  LOCAL_MODEL_INVENTORY_UNAVAILABLE,
+  OPERATOR_SESSION_REQUIRED,
   setSwarmMode,
   getSwarmMode,
 } from '../superbrain/lib/aiosAdapter';
@@ -41,6 +43,7 @@ import { subscribeSwarmHUD } from '../superbrain/lib/swarmHUDStore';
 import { triggerSpineFlash } from './spineFlashBridge';
 import { useVoiceSpeak, setVoiceSpeakMuted, interruptSpeech, speakAsGagos } from './voiceSpeak';
 import { deriveCommandDockState } from '../superbrain/lib/commandDockState';
+import { isWorkIntent } from '../superbrain/lib/intentRouting';
 import { useReducedMotion } from '../superbrain/lib/reducedMotion';
 import {
   useTabStore,
@@ -59,6 +62,7 @@ import './GagosChrome.css';
 
 import { useCognitionBus } from './hooks/useCognitionBus';
 import { useWorkMaterialization, extractStreamingCode } from './hooks/useWorkMaterialization';
+import { localWorkFailureMessage } from './hooks/turnOutcome';
 import { useVoiceInput } from './hooks/useVoiceInput';
 import { ExperienceModeSwitch } from '../livingMirror/ExperienceModeSwitch';
 import { isWorkspacePanelVisible } from '../livingMirror/experience/workspaceVisibility';
@@ -84,6 +88,85 @@ import { deriveReceipt } from '../livingMirror/experience/receipts';
 import { useBeingPresentation } from '../livingMirror/being/useBeingPresentation';
 import { beingStatusText } from '../livingMirror/being/presentationFromStores';
 import { useEmergencyStopPresentation } from '../livingMirror/emergencyStopPresentation';
+import { useResource } from '../livingMirror/resource';
+
+const localWorkReadinessAdvice = {
+  ready: '',
+  transport_unavailable: ' GAGOS could not verify a local Ollama connection.',
+  ollama_unreachable: ' GAGOS could not read the model list. Check that Ollama is running.',
+  model_unavailable: ' The configured local Work model is unavailable.',
+};
+const localWorkReadinessRequest = { cache: 'no-store', redirect: 'error' };
+
+function readLocalWorkReadiness(payload) {
+  const status = payload?.status;
+  if (!Object.hasOwn(localWorkReadinessAdvice, status)) {
+    throw new Error('Unsupported Local-only Work readiness response');
+  }
+  const model = typeof payload.model === 'string' ? payload.model.trim() : '';
+  if (status === 'ready' && !model) throw new Error('Local readiness did not identify an installed model');
+  return { status, model };
+}
+
+const readinessIsEmpty = () => false;
+
+function useLocalWorkReadiness(enabled = true) {
+  const readiness = useResource(
+    enabled ? '/api/v1/models/local/work-readiness' : null, readLocalWorkReadiness, readinessIsEmpty, localWorkReadinessRequest,
+  );
+  const checking = readiness.status === 'loading';
+  const result = readiness.status === 'available' ? readiness.data : null;
+  const advice = checking ? ' Checking Ollama…'
+    : !result ? ' Could not check Ollama readiness.'
+    : result.status === 'ready' && result.model ? ` ${result.model} is installed.`
+    : localWorkReadinessAdvice[result.status];
+  return { checking, result, advice, refresh: readiness.refresh };
+}
+
+function LocalWorkRouteStatus({ id }) {
+  const [requestedCheck, setRequestedCheck] = useState(false);
+  const { checking, result, advice, refresh } = useLocalWorkReadiness();
+  const canRecheck = requestedCheck || (!checking && result?.status !== 'ready');
+  return (
+    <div className="gagos-local-status">
+      <p id={id} role="status">Work requests Local-only inference.{advice}</p>
+      {canRecheck ? (
+        <button type="button" className="gagos-local-work" aria-disabled={checking}
+          onClick={() => {
+            if (checking) return;
+            setRequestedCheck(true);
+            refresh();
+          }}>Check again</button>
+      ) : null}
+    </div>
+  );
+}
+
+function LocalWorkSetupCheck() {
+  const id = useId();
+  const resultRef = useRef(null);
+  const [requestedCheck, setRequestedCheck] = useState(false);
+  const { checking, advice, refresh } = useLocalWorkReadiness(requestedCheck);
+  useLayoutEffect(() => {
+    if (!requestedCheck) return;
+    const result = resultRef.current;
+    const context = result?.closest('.gagos-chat__context');
+    if (!context?.clientHeight) return;
+    const overflow = result.getBoundingClientRect().bottom - context.getBoundingClientRect().bottom;
+    if (overflow > 0) context.scrollTop += overflow;
+  }, [requestedCheck, advice]);
+  return <>
+    <button type="button" className="gagos-retry" aria-disabled={requestedCheck && checking}
+      aria-describedby={requestedCheck ? id : undefined}
+      onClick={() => {
+        if (!requestedCheck) setRequestedCheck(true);
+        else if (!checking) refresh();
+      }}>{requestedCheck ? 'Check again' : 'Check local setup'}</button>
+    <span ref={resultRef} id={id} role="status" className={requestedCheck ? 'gagos-local-check-result' : 'gagos-sr-only'}>
+      {requestedCheck ? `Local setup.${advice}` : ''}
+    </span>
+  </>;
+}
 
 // These surfaces are Expert-only. Keep their modules out of Guided startup;
 // the same components remain available when the technical mode is selected.
@@ -273,7 +356,7 @@ function chatModelEntry(id) {
 
 /**
  * @param {{ integrated?: boolean, experienceMode?: string,
- *   onExperienceModeChange?: (mode: string) => void,
+ *   onExperienceModeChange?: (mode: import('../livingMirror/experienceMode').ExperienceMode) => void,
  *   onInputAttentionChange?: (active: boolean) => void,
  *   conversationInputRef?: import('react').RefObject<HTMLInputElement | null>,
  *   beingFocused?: boolean,
@@ -300,6 +383,9 @@ export default function GagosChrome({
     () => typeof window !== 'undefined' && !!(window.SpeechRecognition ?? window.webkitSpeechRecognition),
   );
   const [swarmOn, setSwarmOn] = useState(() => getSwarmMode());
+  const [localWork, setLocalWork] = useState(() => {
+    try { return localStorage.getItem('gagos-work-local-only') === 'true'; } catch { return false; }
+  });
   // A health link is unknown until the first measured response. Starting in
   // "connected" would turn boot latency into a false operational claim.
   const [online, setOnline] = useState(null);
@@ -310,6 +396,12 @@ export default function GagosChrome({
   const [receipt, setReceipt] = useState(null);
   const [receiptHost, setReceiptHost] = useState(null);
   const receiptInputRef = useRef(null);
+  const clearPreviousRecoveryReceipt = useCallback(() => {
+    const previous = receiptInputRef.current;
+    if (previous?.action !== 'reject' && !previous?.localRequestToEdit) return;
+    receiptInputRef.current = null;
+    setReceipt(null);
+  }, []);
   const approvalRunsRef = useRef(new Map());
   // Organ 30: which message's human-state correction picker is open (at most
   // one at a time -- a second tap on another message's affordance replaces it).
@@ -317,8 +409,9 @@ export default function GagosChrome({
 
   // Sovereign bond: measured identity state + the Bond ceremony panel.
   const [sovereign, setSovereign] = useState({ sessionActive: false, operatorId: null, measured: 'unknown' });
-  const [bondOpen, setBondOpen] = useState(false);
+  const [bondOpen, setBondOpen] = useState(null);
   const bondButtonRef = useRef(null);
+  const bondRecoveryTrigger = useRef(null);
   useEffect(() => {
     const unsub = subscribeSovereignStatus(setSovereign);
     refreshSovereignStatus();
@@ -379,48 +472,58 @@ export default function GagosChrome({
     pushMessage,
     correctMessageHumanState,
     busy,
+    stopStatus,
+    localWorkPending,
+    approvalReplayPending,
     draft,
     setDraft,
+    draftRequiresLocalWork,
+    setDraftLocalOnly,
+    restoreLocalDraft,
     stopTurn,
+    beginApprovalReplay,
+    finishApprovalReplay,
     submit,
     writingTabIdRef,
     workTabIdsRef,
     turnTokenRef,
-    getTurnSignal,
     ownsWorkSurface,
   } = useWorkMaterialization({
     setOnline,
     setMilestones,
     chatModelId,
+    onTurnAdmitted: clearPreviousRecoveryReceipt,
+    localWork,
     emergencyStopped,
   });
 
   useLayoutEffect(() => {
     // An observed global latch stops this local stream/output before paint.
     // This does not engage/clear the server latch or certify worker termination.
-    if (emergencyStopped) stopTurn();
+    if (emergencyStopped) stopTurn(true);
   }, [emergencyStopped, stopTurn]);
 
   const ownedInputRef = useRef(null);
   const inputRef = conversationInputRef ?? ownedInputRef;
-  const previousApprovalTokenRef = useRef(null);
+  const sendButtonRef = useRef(null);
+  const previousApprovalActiveRef = useRef(false);
   useEffect(() => {
-    const previous = previousApprovalTokenRef.current;
-    const current = pendingApproval?.token ?? null;
-    previousApprovalTokenRef.current = current;
+    const previous = previousApprovalActiveRef.current;
+    const current = Boolean(pendingApproval) || approvalReplayPending;
+    previousApprovalActiveRef.current = current;
     if (!previous || current || emergencyStopped) return;
-    // Dialog cleanup restores a still-usable origin first. An asynchronous
-    // hold can instead disable the old Stop/Send control; recover only page
-    // focus, never a reader, new decision or explicit typing handoff.
+    // Recover focus if the dialog or replay leaves it on the page or on the
+    // old Stop button when it becomes disabled Send. Keep any other focus.
     const active = document.activeElement;
-    if (active === document.body || active === document.documentElement) inputRef.current?.focus();
-  }, [pendingApproval?.token, emergencyStopped, inputRef]);
+    if (active === document.body || active === document.documentElement
+      || (active === sendButtonRef.current && sendButtonRef.current?.disabled)) inputRef.current?.focus();
+  }, [pendingApproval, approvalReplayPending, emergencyStopped, inputRef]);
   const chatContextRef = useRef(null);
   const followNewestRef = useRef(true);
   const newestUserIdRef = useRef(null);
   const onChatContextScroll = useCallback(() => {
     const el = chatContextRef.current;
-    if (!el) return;
+    if (!el || el.clientHeight === 0) return;
     followNewestRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 32;
   }, []);
   const busyRef = useRef(busy);
@@ -488,8 +591,8 @@ export default function GagosChrome({
   }, [liveTabs, recoverableTabs, receipt]);
 
   // Keep the newest message in view only while the reader is at the bottom;
-  // a reader who scrolled up is left in place, and their own new message
-  // always brings them back.
+  // a reader who scrolled up is left in place. Recheck when the conversation
+  // returns from the workspace, where compact mode can hide the scroller.
   useEffect(() => {
     const el = chatContextRef.current;
     if (!el || messages.length === 0) return;
@@ -505,7 +608,7 @@ export default function GagosChrome({
       followNewestRef.current = true;
     }
     if (followNewestRef.current) el.scrollTop = el.scrollHeight;
-  }, [messages]);
+  }, [messages, workspaceFocusId]);
 
   // Focus intake on desktop mount
   useEffect(() => {
@@ -615,15 +718,17 @@ export default function GagosChrome({
   }, []);
 
   // Backend intent preview
-  // A cleared draft resets the hint during render, not in an effect.
-  const draftIsBlank = !draft.trim();
-  const [draftWasBlank, setDraftWasBlank] = useState(draftIsBlank);
-  if (draftIsBlank !== draftWasBlank) {
-    setDraftWasBlank(draftIsBlank);
-    if (draftIsBlank) setIntentHint('neutral');
+  // A cleared draft resets the hint during render, not in an effect. Local-only
+  // drafts use the composer’s local routing rules and stay out of the advisory
+  // request, so they reset it too.
+  const draftIsNeutral = !draft.trim() || draftRequiresLocalWork;
+  const [draftWasNeutral, setDraftWasNeutral] = useState(draftIsNeutral);
+  if (draftIsNeutral !== draftWasNeutral) {
+    setDraftWasNeutral(draftIsNeutral);
+    if (draftIsNeutral) setIntentHint('neutral');
   }
   useEffect(() => {
-    if (!draft.trim()) return undefined;
+    if (draftIsNeutral) return undefined;
     let alive = true;
     const t = window.setTimeout(async () => {
       const result = await previewIntent(draft);
@@ -633,7 +738,7 @@ export default function GagosChrome({
       alive = false;
       window.clearTimeout(t);
     };
-  }, [draft]);
+  }, [draft, draftIsNeutral]);
 
   const finishOnboarding = useCallback(() => {
     try { window.localStorage.setItem('gagos-onboarded', '1'); } catch { /* storage blocked */ }
@@ -646,10 +751,31 @@ export default function GagosChrome({
   }, []);
 
   const canSend = draft.trim().length > 0 && !busy && !emergencyStopped;
+  const workIntent = isWorkIntent(draft);
+  const workDraft = canSend && (draftRequiresLocalWork || workIntent);
+  const draftRouteId = useId();
+  const localWorkDraft = workDraft && (draftRequiresLocalWork || localWork);
+  const draftRoute = canSend && !localWorkDraft
+    ? workDraft
+      ? 'Work uses Auto. Cloud use follows your routing rules.'
+      : `Chat uses ${chatModel.name}.`
+    : '';
+  const showDraftRoute = localWorkDraft || !!draftRoute;
+  const waitingForWork = stopStatus
+    ? (stopStatus === 'stopping' ? 'Stopping Local-only Work…' : 'Requesting stop…')
+    : approvalReplayPending
+    ? (localWorkPending ? 'Waiting for Local-only Work to resume.' : 'Waiting for work to resume.')
+    : (localWorkPending ? 'Waiting for Local-only Work.' : '');
 
   const closeBond = useCallback(() => {
-    setBondOpen(false);
+    setBondOpen(null);
+    const recoveryTrigger = bondRecoveryTrigger.current;
+    bondRecoveryTrigger.current = null;
     window.setTimeout(() => {
+      if (recoveryTrigger?.isConnected) {
+        recoveryTrigger.focus({ preventScroll: true });
+        return;
+      }
       const button = bondButtonRef.current;
       const root = button?.closest('.lm-app');
       if (root && button) restoreCompactControlFocus(root, { key: 'account', previous: button });
@@ -664,6 +790,8 @@ export default function GagosChrome({
 
   const statusAnnouncement = emergencyStopped
     ? 'Emergency stop is engaged. New requests are blocked.'
+    : waitingForWork
+    ? waitingForWork
     : online === null
     ? 'Checking the GAGOS connection'
     : !online
@@ -700,6 +828,7 @@ export default function GagosChrome({
   const voiceStatusNode = (
     <div className="gagos-voice-state" role="status">
       {voicePresentation.status}{voicePresentation.error ? ` · ${voicePresentation.error}` : ''}
+      {voice.localVoiceUnavailable ? <div>Speech needs a local voice. The reply is still readable.</div> : null}
     </div>
   );
   const voiceDetailsNode = !backendVoice.stt && browserVoiceAvailable ? (
@@ -718,8 +847,8 @@ export default function GagosChrome({
   // Streaming is already a reply in flight, not model-thought. Keep the
   // visible progress cue aligned with the same distinction used by the live
   // status announcement and the presentation kernel.
-  const showThinkingEcho = busy && !reflexActive && (convPhase === 'thinking' || convPhase === 'awakening');
-  const showReplyingEcho = busy && !reflexActive && convPhase === 'streaming';
+  const showThinkingEcho = busy && !waitingForWork && !reflexActive && (convPhase === 'thinking' || convPhase === 'awakening');
+  const showReplyingEcho = busy && !waitingForWork && !reflexActive && convPhase === 'streaming';
 
   // A receipt keeps its original artifact identity after visual retirement.
   // Use the same recovery owner as History; never resubmit to restore reading.
@@ -741,9 +870,13 @@ export default function GagosChrome({
   // Capture ownership at the operator's action, not during render. A late
   // decision promise may settle only the original generation and reader.
   const captureApprovalContext = (token) => {
+    const pending = getPendingApproval();
+    const localApproval = pending?.token === token && pending.localOnly ? pending : undefined;
     const context = {
       generation: turnTokenRef.current,
       writeId: writingTabIdRef.current,
+      localRequestToEdit: localApproval?.prompt,
+      approvedWriteTarget: localApproval && { kind: localApproval.kind, filepath: localApproval.filepath },
     };
     approvalRunsRef.current.set(token, context);
     return context;
@@ -779,12 +912,16 @@ export default function GagosChrome({
       && !content.verifyOutput && beginRetractingMaterializedTab(tab.id)) {
       workTabIdsRef.current = workTabIdsRef.current.filter((id) => id !== tab.id);
     }
+    return content;
   };
   const startApprovalReplay = (token) => {
     const context = captureApprovalContext(token);
-    settleApprovalContent(context, 'awaiting-replay');
+    const replay = beginApprovalReplay(context.localRequestToEdit, context.approvedWriteTarget);
+    context.replay = replay;
+    const { signal } = replay;
+    if (!signal.aborted) settleApprovalContent(context, 'awaiting-replay');
     const admitCode = (code, language, filepath) => {
-      if (!ownsApproval(context) || !code?.trim()) return;
+      if (signal.aborted || !ownsApproval(context) || !code?.trim()) return;
       const tab = approvalRecord(context.writeId);
       if (!tab?.content) return;
       updateMaterializedTab(tab.id, { content: retainObservedCheck({
@@ -794,9 +931,12 @@ export default function GagosChrome({
       setWorkResultOutcome(null);
     };
     return {
-      signal: getTurnSignal(),
+      signal,
+      ...replay.control,
       onCodeChunk: admitCode,
       onChunk: (answer) => {
+        if (signal.aborted || !ownsApproval(context)) return;
+        if (replay.localRequestToEdit) replay.partialAnswer = answer;
         const partial = extractStreamingCode(answer);
         admitCode(partial.code, partial.language);
       },
@@ -805,6 +945,7 @@ export default function GagosChrome({
   const handleApprovalSettled = (outcome, token) => {
     const context = approvalRunsRef.current.get(token);
     approvalRunsRef.current.delete(token);
+    if (context?.replay && !finishApprovalReplay(context.replay)) return;
     if (!context || !ownsApproval(context)) return;
     setPendingApproval(getPendingApproval());
     const writeId = context.writeId;
@@ -818,6 +959,7 @@ export default function GagosChrome({
     // that has not completed.
     if (outcome.action === 'authorize' && outcome.paused && getPendingApproval()) {
       settleApprovalContent(context, 'awaiting-approval', outcome.emittedCode);
+      if (outcome.localFailureCode === 'security_encoder_busy' || outcome.localFailureCode === 'conversation_rate_limited') setOnline(true);
       return;
     }
     const target = outcome.filepath
@@ -831,15 +973,22 @@ export default function GagosChrome({
         succeeded: outcome.succeeded,
         target,
         verification: 'unknown',
+        localRequestToEdit: context.localRequestToEdit,
       };
       setReceipt(deriveReceipt(receiptInputRef.current));
       pushMessage('gagos', outcome.succeeded
         ? 'Stood down — that action was declined.'
-        : 'Stood down — that action was declined (unconfirmed by the server).');
+        : 'No approval was sent. The decline is unconfirmed by the server.');
       return;
     }
     if (!outcome.succeeded) {
-      settleApprovalContent(context, 'incomplete', outcome.emittedCode);
+      const approvedWriteConfirmed = outcome.approvedWriteConfirmed === true;
+      const failureReason = context.localRequestToEdit
+        ? localWorkFailureMessage(outcome.localFailureCode)
+          || (approvedWriteConfirmed ? 'The local reply ended before completion.' : undefined)
+        : undefined;
+      const retained = settleApprovalContent(context, 'incomplete', outcome.emittedCode);
+      const hasPartialWork = Boolean(retained?.code.trim() || retained?.verifyOutput);
       writingTabIdRef.current = null;
       releaseWorkMaterialization();
       receiptInputRef.current = {
@@ -847,10 +996,23 @@ export default function GagosChrome({
         succeeded: false,
         target,
         verification: 'unknown',
-        targetTabId: writeId || undefined,
+        approvedWriteConfirmed,
+        targetTabId: failureReason && !hasPartialWork ? undefined : writeId || undefined,
+        ...(failureReason ? { failureReason, localRequestToEdit: context.localRequestToEdit } : {}),
       };
       setReceipt(deriveReceipt(receiptInputRef.current));
-      pushMessage('gagos', `↳ Failed to authorize ${target} — the request did not complete.`);
+      if (failureReason) setOnline(true);
+      const clarification = outcome.localFailureCode === 'approval_deferred' && outcome.answer?.trim();
+      const recovery = {};
+      if (outcome.localFailureCode === 'reauthentication_required') recovery.reauthenticationRequired = true;
+      if (outcome.localFailureCode === OPERATOR_SESSION_REQUIRED) recovery.operatorSessionRequired = true;
+      if (outcome.localFailureCode === LOCAL_MODEL_INVENTORY_UNAVAILABLE) recovery.checkLocalWorkSetup = true;
+      pushMessage('gagos', approvedWriteConfirmed
+        ? `File write confirmed for ${target}. ${failureReason || 'The reply ended before completion.'}`
+        : failureReason
+          ? clarification || 'Local-only Work did not complete after the permission request.'
+          : `↳ Failed to authorize ${target} — the request did not complete.`,
+        recovery);
       return;
     }
     if (writeId) {
@@ -876,7 +1038,12 @@ export default function GagosChrome({
           writingTabIdRef.current = null;
           receiptInputRef.current = null;
           setReceipt(null);
-          pushMessage('gagos', 'Replay ended without a generated artifact. Partial work stays available; the file outcome is unconfirmed.');
+          const message = outcome.approvedWriteConfirmed
+            ? `File write confirmed for ${target}. File preview unavailable.`
+            : 'Replay ended without a generated artifact. Partial work stays available; the file outcome is unconfirmed.';
+          const attribution = outcome.approvedWriteConfirmed && outcome.localModel
+            ? { localModel: outcome.localModel } : undefined;
+          pushMessage('gagos', message, attribution);
           return;
         }
       }
@@ -897,7 +1064,15 @@ export default function GagosChrome({
       : outcome.kind === 'command' ? 'Ran'
       : outcome.kind === 'browse' ? 'Fetched'
       : 'Approved';
-    pushMessage('gagos', `↳ ${verb} ${target}.`);
+    pushMessage('gagos', `↳ ${verb} ${target}.`,
+      outcome.localModel ? { localModel: outcome.localModel } : undefined);
+  };
+
+  const editLocalRequest = (text) => {
+    if (busy || draft) return;
+    restoreLocalDraft(text);
+    setTranscriptPending(false);
+    inputRef.current?.focus();
   };
 
   // The measured account owner and handlers never move. Only its single DOM
@@ -906,9 +1081,9 @@ export default function GagosChrome({
     ref={bondButtonRef}
     type="button"
     className={`gagos-pill gagos-pill--bond${sovereign.operatorId ? ' gagos-pill--bond-sovereign' : ''}`}
-    onClick={() => setBondOpen((open) => !open)}
+    onClick={() => setBondOpen((open) => open ? null : 'account')}
     aria-haspopup="dialog"
-    aria-expanded={bondOpen}
+    aria-expanded={Boolean(bondOpen)}
     aria-label={sovereign.measured === 'measured' && !sovereign.operatorId
       ? 'Sign in or claim the account. Open the account panel to sign in.'
       : sovereign.operatorId && !guided
@@ -976,7 +1151,7 @@ export default function GagosChrome({
       {accountControlsHost ? createPortal(accountControl, accountControlsHost) : null}
 
       {compactWorkingChrome ? <CompactWorkingChrome
-        onHost={onCompactControlsHost} blocked={!!pendingApproval || emergencyStopped || bondOpen}>
+        onHost={onCompactControlsHost} blocked={!!pendingApproval || emergencyStopped || Boolean(bondOpen)}>
         {experienceControls}
       </CompactWorkingChrome> : experienceControls}
 
@@ -1007,7 +1182,7 @@ export default function GagosChrome({
           onOpenExpert={openExpertAccount}
         />
       ) : (
-        <ExpertAccountDialog onClose={closeBond} />
+        <ExpertAccountDialog onClose={closeBond} startAtSignIn={bondOpen === 'sign-in'} />
       ) : null}
 
       {pendingApproval && emergencyStopped ? (
@@ -1084,6 +1259,7 @@ export default function GagosChrome({
             {messages.map((m, i) => {
               const depth = messages.length - 1 - i;
               const streaming = m.role === 'gagos' && Boolean(m.streaming);
+              const localRequestToEdit = m.localRequestToEdit || (m.retryLocalOnly ? m.retry : undefined);
               return (
                 <div
                   key={m.id}
@@ -1095,12 +1271,37 @@ export default function GagosChrome({
                   {m.role === 'gagos' && !m.text
                     ? <span className="gagos-typing"><i /><i /><i /></span>
                     : <span className="gagos-msg__text">
+                        {m.interruptedReply ? (
+                          <span className="gagos-msg__interrupted">
+                            <strong>Partial reply</strong>
+                            <span>{renderWithRedactionChips(sanitizeToText(m.interruptedReply))}</span>
+                          </span>
+                        ) : null}
                         {renderWithRedactionChips(sanitizeToText(m.text))}
                         {streaming ? <span className="gagos-caret" aria-hidden="true" /> : null}
-                        {m.retry ? (
-                          <button type="button" className="gagos-retry" onClick={() => submit(m.retry)} disabled={emergencyStopped || busy} aria-label={`Retry: ${(m.retry || '').slice(0, 40)}`}>
-                            Retry
-                          </button>
+                        {m.localModel ? <span className="gagos-msg__model">Local model used · {m.localModel}</span> : null}
+                        {m.retry || localRequestToEdit || m.checkLocalWorkSetup || m.reauthenticationRequired || m.operatorSessionRequired ? (
+                          <span className="gagos-retry-actions">
+                            {m.checkLocalWorkSetup ? <LocalWorkSetupCheck /> : null}
+                            {m.reauthenticationRequired || m.operatorSessionRequired ? (
+                              <button type="button" className="gagos-retry" aria-haspopup="dialog" onClick={(event) => {
+                                bondRecoveryTrigger.current = event.currentTarget;
+                                if (guided) onExperienceModeChange('expert');
+                                setBondOpen(m.operatorSessionRequired ? 'sign-in' : 'account');
+                              }}>{m.operatorSessionRequired ? 'Sign in again' : 'Open Sovereign Bond'}</button>
+                            ) : null}
+                            {m.retry ? (
+                              <button type="button" className="gagos-retry" onClick={() => submit(m.retry, { localOnly: m.retryLocalOnly })} disabled={emergencyStopped || busy} aria-label={`Retry: ${m.retry.slice(0, 40)}`}>
+                                Retry
+                              </button>
+                            ) : null}
+                            {localRequestToEdit ? (
+                              <button type="button" className="gagos-retry" disabled={busy || Boolean(draft)}
+                                title={draft ? 'Clear the composer before restoring this request.' : undefined}
+                                aria-label={`Edit ${m.retry ? 'failed' : 'original'} request: ${localRequestToEdit.slice(0, 40)}`}
+                                onClick={() => editLocalRequest(localRequestToEdit)}>Edit request</button>
+                            ) : null}
+                          </span>
                         ) : null}
                       </span>}
                   {m.role === 'user' && m.humanState ? (
@@ -1167,11 +1368,32 @@ export default function GagosChrome({
                   ? 'Closed this result. Reopen it from Recent activity. The receipt remains available; no project files were deleted.'
                   : 'Closed the work surface. No generated result was available to retain. The receipt remains available; no project files were deleted.');
               }}
-              onPrimary={() => inputRef.current?.focus()}
+              primaryDisabled={Boolean(receipt.localRequestToEdit) && (busy || Boolean(draft))}
+              onPrimary={() => {
+                if (receipt.localRequestToEdit) editLocalRequest(receipt.localRequestToEdit);
+                else inputRef.current?.focus();
+              }}
             />
           ) : null}
         </div>
 
+        <div className="gagos-draft-route" hidden={!showDraftRoute && !waitingForWork}>
+          {waitingForWork
+            ? <p id={draftRouteId}>{waitingForWork}</p>
+            : localWorkDraft
+            ? <LocalWorkRouteStatus id={draftRouteId} />
+            : <p id={draftRouteId} role="status">{draftRoute}</p>}
+          {workDraft ? (
+            <button type="button" className="gagos-local-work" aria-label="Local-only Work" aria-pressed={localWorkDraft}
+              onClick={() => {
+                const next = !localWorkDraft;
+                setDraftLocalOnly(next);
+                setLocalWork(next);
+                try { localStorage.setItem('gagos-work-local-only', String(next)); } catch { /* storage blocked */ }
+                if (!next && !workIntent) inputRef.current?.focus();
+              }}>Local only</button>
+          ) : null}
+        </div>
         <div
           className={`gagos-bar intent-${intentHint}${dock.active ? ' is-active' : ''}${dock.minimized ? ' is-minimized' : ''}`}
           style={{ '--dock-intensity': dock.intensity }}
@@ -1203,7 +1425,7 @@ export default function GagosChrome({
               }
             }}
             aria-label="Talk to GAGOS"
-            aria-describedby={emergencyStopped ? 'gagos-stop-request-hold' : undefined}
+            aria-describedby={emergencyStopped ? 'gagos-stop-request-hold' : showDraftRoute ? draftRouteId : undefined}
           />
           <div className="gagos-bar__accessories" onFocusCapture={revealAccessoryFocus}>
           {emergencyStopped ? (
@@ -1280,9 +1502,9 @@ export default function GagosChrome({
                 className="gagos-btn gagos-model gagos-expert-only"
                 onClick={cycleChatModel}
                 aria-label={`Chat model: ${chatModel.name}. Click to switch to ${nextChatModel.name}.`}
-                title={`Switch to ${nextChatModel.name}`}
+                title={`Switch chat to ${nextChatModel.name}.`}
               >
-                {chatModel.label}
+                Chat: {chatModel.label}
               </button>
               <button
                 type="button"
@@ -1309,12 +1531,14 @@ export default function GagosChrome({
           </div>
           <button
             type="button"
+            ref={sendButtonRef}
             className={`gagos-btn gagos-send ${busy ? 'is-busy' : ''}`}
             onClick={() => { if (busy) stopTurn(); else void submit(draft); }}
-            disabled={!canSend && !busy}
-            aria-disabled={!canSend && !busy}
+            disabled={Boolean(stopStatus) || (!canSend && !busy)}
+            aria-disabled={Boolean(stopStatus) || (!canSend && !busy)}
             aria-busy={busy}
-            aria-label={busy ? 'Stop' : 'Send'}
+            aria-label={stopStatus === 'stopping' ? 'Stopping' : (busy ? 'Stop' : 'Send')}
+            aria-describedby={showDraftRoute || waitingForWork ? draftRouteId : undefined}
           >
             {busy ? <StopIcon /> : <SendIcon />}
           </button>
