@@ -809,7 +809,7 @@ this region tracks current truth. If you moved an organ's status, run the
 script (then `build_release_manifest.py`) rather than editing here.
 
 - **Counts:** 57 green / 2 yellow / 59 total
-- **Source ledger sha256:** `9296116d4a6b6e46743f301aa275735fd1afa7cce9f5afe3268368a1b3bba1fa`
+- **Source ledger sha256:** `0ba353915c3d9da6c2a805c5c9a33bd554e5895185d0729e772f2b34477d02f8`
 
 Status, owner, evidence SHA and residuals below are copied mechanically
 from the ledger. This section asserts only that it faithfully reflects
@@ -826,58 +826,58 @@ re-audits recorded above.
 | 3 | Secret Scanner | `SecretScannerAuthority` | `591195a38520` | live |
 | 4 | Tamper-Evident Audit Logger | `AuditLoggerAuthority` | `8848c35fd512` | live |
 | 5 | Prompt Injection Shield | `InjectionShieldAuthority` | `8848c35fd512` | live |
-| 6 | Edge Trust Boundary | `EdgeTrustAuthority` | `bc03458da531` | live |
-| 7 | Policy Kernel | `PolicyKernelAuthority` | `bc03458da531` | live |
-| 8 | Action Broker | `ActionBrokerAuthority` | `bc03458da531` | live |
-| 9 | Exact Capability Authority | `CapabilityAuthority` | `bc03458da531` | live |
-| 10 | Mission Authority | `MissionAuthority` | `bc03458da531` | live |
-| 11 | Turn Coordinator | `TurnCoordinatorAuthority` | `bc03458da531` | live |
-| 12 | Worker Foundry | `WorkerFoundryAuthority` | `bc03458da531` | live |
-| 13 | Isolated Executor Service (construction) | `ExecutorServiceAuthority` | `bc03458da531` | live |
-| 14 | Staged Workspace Manager (construction) | `StagedWorkspaceAuthority` | `bc03458da531` | live |
-| 15 | Evidence and Verification Authority (construction) | `VerificationAuthority` | `bc03458da531` | live |
-| 16 | Promotion Authority (construction) | `PromotionAuthority` | `bc03458da531` | live |
-| 17 | Cortex Observation Bus | `CortexBusAuthority` | `bc03458da531` | live |
-| 18 | Memory Authority (construction) | `MemoryAuthority` | `bc03458da531` | live |
-| 19 | Emergency Stop Controller (construction) | `EmergencyStopController` | `bc03458da531` | live |
+| 6 | Edge Trust Boundary | `EdgeTrustAuthority` | `e7c331b7b1e3` | live |
+| 7 | Policy Kernel | `PolicyKernelAuthority` | `e7c331b7b1e3` | live |
+| 8 | Action Broker | `ActionBrokerAuthority` | `e7c331b7b1e3` | live |
+| 9 | Exact Capability Authority | `CapabilityAuthority` | `e7c331b7b1e3` | live |
+| 10 | Mission Authority | `MissionAuthority` | `e7c331b7b1e3` | live |
+| 11 | Turn Coordinator | `TurnCoordinatorAuthority` | `e7c331b7b1e3` | live |
+| 12 | Worker Foundry | `WorkerFoundryAuthority` | `e7c331b7b1e3` | live |
+| 13 | Isolated Executor Service (construction) | `ExecutorServiceAuthority` | `e7c331b7b1e3` | live |
+| 14 | Staged Workspace Manager (construction) | `StagedWorkspaceAuthority` | `e7c331b7b1e3` | live |
+| 15 | Evidence and Verification Authority (construction) | `VerificationAuthority` | `e7c331b7b1e3` | live |
+| 16 | Promotion Authority (construction) | `PromotionAuthority` | `e7c331b7b1e3` | live |
+| 17 | Cortex Observation Bus | `CortexBusAuthority` | `e7c331b7b1e3` | live |
+| 18 | Memory Authority (construction) | `MemoryAuthority` | `e7c331b7b1e3` | live |
+| 19 | Emergency Stop Controller (construction) | `EmergencyStopController` | `e7c331b7b1e3` | live |
 | 20 | Living Mirror Reaction Registry (construction) | `LivingMirrorAuthority` | `cea15a2791bc` | live |
-| 21 | Queen Council Orchestrator | `QueenCouncilAuthority` | `bc03458da531` | live |
-| 22 | V1 Release Declaration (gagos v1-check) | `ReleaseDeclarationAuthority` | `bc03458da531` | live |
+| 21 | Queen Council Orchestrator | `QueenCouncilAuthority` | `e7c331b7b1e3` | live |
+| 22 | V1 Release Declaration (gagos v1-check) | `ReleaseDeclarationAuthority` | `e7c331b7b1e3` | live |
 | 23 | Release Conformance Organ | `ReleaseConformanceAuthority` | `a696aa699e67` | live |
-| 24 | Human Sovereign Identity | `IdentityAuthority` | `bc03458da531` | live |
-| 25 | Constitutional Kernel | `ConstitutionalKernelAuthority` | `bc03458da531` | live |
-| 26 | Emergency Stop Organ (full boundary hard-wiring) | `EmergencyStopHardWiringAuthority` | `bc03458da531` | live |
-| 27 | Operator Taste Model | `OperatorTasteModelAuthority` | `bc03458da531` | live |
-| 28 | Project Understanding Organ | `ProjectUnderstandingAuthority` | `bc03458da531` | live |
-| 29 | Correction and Interpretation-Lineage Organ | `CorrectionLineageAuthority` | `bc03458da531` | live |
-| 30 | Communication and Human-State Interpreter | `HumanStateInterpreterAuthority` | `bc03458da531` | live |
-| 31 | Human Representative Context Compiler | `RepresentativeContextCompilerAuthority` | `bc03458da531` | live |
-| 32 | Universal Intelligence Gateway | `UniversalIntelligenceGatewayAuthority` | `bc03458da531` | live |
+| 24 | Human Sovereign Identity | `IdentityAuthority` | `e7c331b7b1e3` | live |
+| 25 | Constitutional Kernel | `ConstitutionalKernelAuthority` | `e7c331b7b1e3` | live |
+| 26 | Emergency Stop Organ (full boundary hard-wiring) | `EmergencyStopHardWiringAuthority` | `e7c331b7b1e3` | live |
+| 27 | Operator Taste Model | `OperatorTasteModelAuthority` | `e7c331b7b1e3` | live |
+| 28 | Project Understanding Organ | `ProjectUnderstandingAuthority` | `e7c331b7b1e3` | live |
+| 29 | Correction and Interpretation-Lineage Organ | `CorrectionLineageAuthority` | `e7c331b7b1e3` | live |
+| 30 | Communication and Human-State Interpreter | `HumanStateInterpreterAuthority` | `e7c331b7b1e3` | live |
+| 31 | Human Representative Context Compiler | `RepresentativeContextCompilerAuthority` | `e7c331b7b1e3` | live |
+| 32 | Universal Intelligence Gateway | `UniversalIntelligenceGatewayAuthority` | `e7c331b7b1e3` | live |
 | 33 | Model Registry and Capability Passport | `ModelPassportAuthority` | `c1cff3f3dcc4` | live |
-| 34 | Cloud Budget and Provider-Health Organ | `ProviderHealthBudgetAuthority` | `bc03458da531` | live |
+| 34 | Cloud Budget and Provider-Health Organ | `ProviderHealthBudgetAuthority` | `e7c331b7b1e3` | live |
 | 35 | Local Clerk Runtime | `LocalClerkRuntimeAuthority` | `59ce79b34e4e` | live |
-| 36 | Clerical Job Contract and Dispatcher | `ClerkDispatcherAuthority` | `bc03458da531` | live |
+| 36 | Clerical Job Contract and Dispatcher | `ClerkDispatcherAuthority` | `e7c331b7b1e3` | live |
 | 37 | Local Model Qualification and Health | `LocalModelQualificationAuthority` | `2e8bb4081dca` | live |
-| 38 | Durable Local-Clerk Provenance and Continuity Organ | `ClerkProvenanceAuthority` | `bc03458da531` | live |
-| 39 | Multi-Model Deliberation and Dissent Organ | `DeliberationCouncilAuthority` | `bc03458da531` | live |
+| 38 | Durable Local-Clerk Provenance and Continuity Organ | `ClerkProvenanceAuthority` | `e7c331b7b1e3` | live |
+| 39 | Multi-Model Deliberation and Dissent Organ | `DeliberationCouncilAuthority` | `e7c331b7b1e3` | live |
 | 40 | Isolated Workspace and Executor (live proof) | `IsolatedExecutorLiveAuthority` | `2b61047281c0` | live |
-| 41 | Promotion, Checkpoint and Rollback (live proof) | `PromotionRollbackLiveAuthority` | `bc03458da531` | live |
-| 42 | Recovery and Resumption | `RecoveryResumptionAuthority` | `bc03458da531` | live |
-| 43 | Local Skill Reuse, Confidence and Demotion | `SkillLifecycleAuthority` | `bc03458da531` | live |
+| 41 | Promotion, Checkpoint and Rollback (live proof) | `PromotionRollbackLiveAuthority` | `e7c331b7b1e3` | live |
+| 42 | Recovery and Resumption | `RecoveryResumptionAuthority` | `e7c331b7b1e3` | live |
+| 43 | Local Skill Reuse, Confidence and Demotion | `SkillLifecycleAuthority` | `e7c331b7b1e3` | live |
 | 44 | Golden Mission and Endurance Evaluation | `GoldenMissionEnduranceAuthority` | `090220364548` | live |
-| 45 | Constitutional Amendment Authority | `ConstitutionalAmendmentAuthority` | `bc03458da531` | live |
-| 47 | Read-Model and Projection Organ | `ReadModelProjectionAuthority` | `bc03458da531` | live |
+| 45 | Constitutional Amendment Authority | `ConstitutionalAmendmentAuthority` | `e7c331b7b1e3` | live |
+| 47 | Read-Model and Projection Organ | `ReadModelProjectionAuthority` | `e7c331b7b1e3` | live |
 | 48 | Truthful Living Mirror (full truthful UI) | `TruthfulMirrorAuthority` | `cea15a2791bc` | live |
 | 49 | Approval and Decision Surface | `ApprovalDecisionSurfaceAuthority` | `cea15a2791bc` | live |
-| 50 | Provenance and Explanation Surface | `ProvenanceExplanationSurfaceAuthority` | `bc03458da531` | live |
+| 50 | Provenance and Explanation Surface | `ProvenanceExplanationSurfaceAuthority` | `e7c331b7b1e3` | live |
 | 51 | Sovereign Control and Heartbeat Surface | `SovereignHeartbeatSurfaceAuthority` | `cea15a2791bc` | live |
-| 52 | Observability and Health Organ | `ObservabilityAuthority` | `bc03458da531` | live |
-| 53 | Installation, Configuration and Key Authority | `InstallationConfigurationAuthority` | `bc03458da531` | live |
-| 54 | Backup and Disaster-Recovery Organ | `BackupDisasterRecoveryAuthority` | `bc03458da531` | live |
-| 56 | Learning Integrity and Provenance | `ProvenanceWriter` | `bc03458da531` | live |
-| 57 | Reflex Authority | `Cerebellum` | `bc03458da531` | live |
-| 58 | Recall Isolation | `RecallGate` | `bc03458da531` | live |
-| 59 | Learning Freeze | `LearningFreezeAuthority` | `bc03458da531` | live |
+| 52 | Observability and Health Organ | `ObservabilityAuthority` | `e7c331b7b1e3` | live |
+| 53 | Installation, Configuration and Key Authority | `InstallationConfigurationAuthority` | `e7c331b7b1e3` | live |
+| 54 | Backup and Disaster-Recovery Organ | `BackupDisasterRecoveryAuthority` | `e7c331b7b1e3` | live |
+| 56 | Learning Integrity and Provenance | `ProvenanceWriter` | `e7c331b7b1e3` | live |
+| 57 | Reflex Authority | `Cerebellum` | `e7c331b7b1e3` | live |
+| 58 | Recall Isolation | `RecallGate` | `e7c331b7b1e3` | live |
+| 59 | Learning Freeze | `LearningFreezeAuthority` | `e7c331b7b1e3` | live |
 
 ### Yellow (2) — exact residual, from the ledger's own `known_blockers`
 
