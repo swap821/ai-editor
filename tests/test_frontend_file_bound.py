@@ -23,7 +23,8 @@ SOURCE = ROOT / "frontend" / "src"
 EXTENSIONS = {".js", ".jsx", ".ts", ".tsx", ".css"}
 
 #: Still over the bound, with their size (CRLF) on 2026-12-01.
-#: GagosChrome.jsx left the list that day (71,554 -> 37,646).
+#: Left the list that day: GagosChrome.jsx (71,554 -> 37,646),
+#: SuperbrainReactiveEffects.jsx (59,794 -> 33,997).
 OVER_THE_BOUND: dict[str, int] = {
     "frontend/src/livingMirror/being/FixtureJourneyPage.test.tsx": 74038,
     "frontend/src/livingMirror/being/focusPresenceFraming.test.tsx": 104081,
@@ -39,7 +40,6 @@ OVER_THE_BOUND: dict[str, int] = {
     "frontend/src/workbench/GagosChrome.css": 66886,
     "frontend/src/workbench/GagosChrome.voice.test.tsx": 51272,
     "frontend/src/workbench/SovereignStatePanel.jsx": 42448,
-    "frontend/src/workbench/SuperbrainReactiveEffects.jsx": 59794,
 }
 
 
