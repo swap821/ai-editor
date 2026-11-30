@@ -19,7 +19,18 @@ earlier sections keep the commit they were measured on). The whole story, from t
   - three backend tests read GagosChrome.jsx's text and now read the files the code moved to; what they check is unchanged;
   - the consistency register's three places followed the move: 65 of 65 facts guarded.
 - **The ratchet** (`tests/test_frontend_file_bound.py`, register row `frontend-file-bound`): it imports GAGOS's own constant and counts with Windows line endings. No new frontend file may cross the bound, the 15 still over it are listed at today's size and may only shrink, and one back under must leave the list.
-- **Still over the bound (15):** MaterializedTab.tsx, SuperbrainScene.tsx, livingMirror.css, GagosChrome.css, superbrain.css, aiosAdapter.ts, SuperbrainReactiveEffects.jsx, NodeLattice.tsx, SovereignStatePanel.jsx and six test files. They are F3's next PRs.
+- **Next files, same day, same method** (code moved verbatim; each sub-piece's inputs computed by the TypeScript checker):
+  - `SuperbrainReactiveEffects.jsx`, 59,794 to 33,997: helpers into `superbrainReactiveHelpers.js` and `SuperbrainReactiveParts.jsx`; the returned scene tree into `SuperbrainReactiveScene.jsx` (50 props).
+  - `aiosAdapter.ts`, 56,870 to 34,480, lab-first. Three new modules with no import cycle: `aiosHttp.ts` (base URL, credentials, headers); `pendingApprovalStore.ts` (the pending approval, its revision and subscribers; `setPendingApprovalState` was already its only writer, the adapter reads through live bindings, and an assignment would not compile); `aiosPolling.ts` (trails, telemetry, autonomy, the metrics feed, the poller). `lastEmittedCode`, which the turn stream writes, stays with it. The adapter re-exports everything it exported before. The tool refuses any move that would need a value back from the source.
+  - `NodeLattice.tsx`, 45,728 to 19,959, lab-first: the hubs and lattice geometry into `nodeLatticeData.ts`, the GLSL into `nodeLatticeShaders.ts`.
+  - **Checks:** each time tsc and lint were clean (warnings 47 to 44), and every frontend test file touching the moved code passed (66 + 737 + 164 tests). The backend tests that read their text pass, and the register holds at 65 of 65.
+  - **A slip, caught:** one port was refused ("lab and product both changed", after a redo) and my output filter hid it, so the first checks ran on the unchanged file. Found when the ratchet did not move; the lab's sync record was reset to the committed manifest, the port redone, and every check re-run on the real change.
+- **Still over the bound (11):**
+  - `MaterializedTab.tsx` (117k; its component alone is 83k) and `SuperbrainScene.tsx` (105k): decomposing their insides needs its own PR and the operator's visual sign-off.
+  - `SovereignStatePanel.jsx`: green organ 50 owns it, so it waits for the face organs' live re-capture.
+  - `livingMirror.css` and `GagosChrome.css`: splitting them means updating the tests that read their text.
+  - `superbrain.css`: the palette canon file; the operator's call.
+  - six test files.
 
 ## 2026-12-01, frontend plan F4 parts 1-2: no demo metrics; the face re-renders only for what it shows (branch `feat/f4-truth-and-frames`)
 
