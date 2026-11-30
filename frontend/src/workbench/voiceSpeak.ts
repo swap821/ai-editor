@@ -202,6 +202,11 @@ function speak(text: string): void {
   }
 }
 
+/** Speaks GAGOS's own words, such as its brief. */
+export function speakAsGagos(text: string): void {
+  speak(text);
+}
+
 function ingest(event: { type: string; source?: string; data?: { phase?: string; reply?: string; text?: string } }): void {
   if (event.type !== 'voice-speaking') return;
   if (event.source === 'voice-tts') return; // ignore our own feedback
