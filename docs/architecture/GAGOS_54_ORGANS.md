@@ -809,7 +809,7 @@ this region tracks current truth. If you moved an organ's status, run the
 script (then `build_release_manifest.py`) rather than editing here.
 
 - **Counts:** 57 green / 2 yellow / 59 total
-- **Source ledger sha256:** `efcd7994d0ba599e5101003311c35476f600c44851c1a6a4710a3fe35848170d`
+- **Source ledger sha256:** `159b3aca582882bb9fb9af89803e63ce6422ee48dc54396b09da417b3886d5ba`
 
 Status, owner, evidence SHA and residuals below are copied mechanically
 from the ledger. This section asserts only that it faithfully reflects
