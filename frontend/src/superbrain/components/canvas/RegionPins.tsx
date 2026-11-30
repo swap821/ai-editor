@@ -104,7 +104,7 @@ export function PinChip({ pin, label }: { pin: PinDef; label: THREE.Vector3 }) {
         role="button"
         tabIndex={0}
         aria-expanded={open}
-        title={`${pin.name} — click for real sample history`}
+        title={value === null ? `${pin.name} — no real reading yet` : `${pin.name} — click for real sample history`}
         onClick={() => setOpen((prev) => !prev)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
@@ -114,7 +114,7 @@ export function PinChip({ pin, label }: { pin: PinDef; label: THREE.Vector3 }) {
         }}
       >
         <span>{pin.name}</span>
-        <strong>{value}%</strong>
+        <strong>{value === null ? '—' : `${value}%`}</strong>
         {open ? (
           <span className="region-pin-graph">
             {path ? (

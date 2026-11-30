@@ -5,10 +5,14 @@
  * number for the same channel; two readouts disagreeing is the fastest way to
  * prove the numbers are painted on. Everything subscribes here.
  *
- * The store idles with a gentle drift around each base value and reacts to
- * cognitionBus 'knowledge-acquired' events with a bump that eases back.
+ * A channel is UNKNOWN (null) until the GAGOS adapter's first real poll sets
+ * it; it then holds the last real sample and reacts to cognitionBus
+ * 'knowledge-acquired' events with a bump that eases back. (2026-12-01,
+ * frontend plan F4: it used to start from demo numbers -- 93/89/78/83 -- and
+ * showed them as if measured until a poll arrived, or forever offline.)
+ * Listeners hear about a change only when a value actually changes.
  * SSR-safe: the ticker starts lazily in the browser; the server snapshot is
- * the static base values, so hydration always matches.
+ * all-unknown, so hydration always matches.
  */
 
 import { useSyncExternalStore } from 'react';
@@ -16,14 +20,17 @@ import { subscribeCognition } from './cognitionBus';
 
 export type MetricKey = 'research' | 'memory' | 'tools' | 'signals';
 
-export const METRIC_BASES: Record<MetricKey, number> = {
-  research: 93,
-  memory: 89,
-  tools: 78,
-  signals: 83,
-};
+/** A real sample (5-99), or null before the first real poll. */
+export type MetricValue = number | null;
 
-const METRIC_KEYS = Object.keys(METRIC_BASES) as MetricKey[];
+const METRIC_KEYS: readonly MetricKey[] = ['research', 'memory', 'tools', 'signals'];
+
+const UNKNOWN: Readonly<Record<MetricKey, MetricValue>> = Object.freeze({
+  research: null,
+  memory: null,
+  tools: null,
+  signals: null,
+});
 
 /** Semantic routing of a knowledge-acquired label to its metric channel, by what
  *  the event MEANS. (BUG-B: the old `label.includes(key)` over the metric KEYS
@@ -41,12 +48,10 @@ export function routeMetric(label: string): MetricKey | null {
   return null;
 }
 
-type Snapshot = Record<MetricKey, number>;
+type Snapshot = Record<MetricKey, MetricValue>;
 
-/** Live base values the ticker drifts around. Defaults to the demo lore
- *  numbers; the GAGOS adapter overwrites them with REAL series so the same
- *  drift/bump animation suddenly tells the truth. */
-const bases: Snapshot = { ...METRIC_BASES };
+/** The last REAL sample per channel; null until the adapter's first poll. */
+const bases: Snapshot = { ...UNKNOWN };
 
 /** True while the adapter's link is up.
  *
@@ -92,18 +97,18 @@ export function setMetricBases(next: Partial<Record<MetricKey, number>>): void {
   for (const key of METRIC_KEYS) {
     const value = next[key];
     if (typeof value === 'number' && Number.isFinite(value)) {
-      bases[key] = Math.round(Math.max(5, Math.min(99, value)));
-      nextHistory[key] = [...nextHistory[key], bases[key]].slice(-HISTORY_MAX);
+      const sample = Math.round(Math.max(5, Math.min(99, value)));
+      bases[key] = sample;
+      nextHistory[key] = [...nextHistory[key], sample].slice(-HISTORY_MAX);
       historyChanged = true;
     }
   }
-  if (historyChanged) {
-    history = nextHistory;
-    emit();
-  }
+  if (historyChanged) history = nextHistory;
+  // A real sample shows at once, not on the next tick.
+  if (recompute() || historyChanged) emit();
 }
 
-let current: Snapshot = { ...METRIC_BASES };
+let current: Snapshot = { ...UNKNOWN };
 /** Transient offsets from acquisition bumps; eased back toward 0 each tick. */
 const bumps: Record<MetricKey, number> = { research: 0, memory: 0, tools: 0, signals: 0 };
 const listeners = new Set<() => void>();
@@ -117,26 +122,38 @@ function emit() {
   for (const listener of listeners) listener();
 }
 
+/** Derive the displayed snapshot; true when any value changed. A channel with
+ *  no real sample stays null: there is nothing honest to bump or show. */
+function recompute(): boolean {
+  let changed = false;
+  const next: Snapshot = { ...current };
+  for (const key of METRIC_KEYS) {
+    const base = bases[key];
+    const value = base === null ? null : Math.round(Math.max(1, Math.min(99, base + bumps[key])));
+    if (value !== current[key]) changed = true;
+    next[key] = value;
+  }
+  if (changed) current = next;
+  return changed;
+}
+
 function startTicker() {
   if (tickerStarted || typeof window === 'undefined') return;
   tickerStarted = true;
 
   tickerInterval = window.setInterval(() => {
-    const next: Snapshot = { ...current };
-    for (const key of METRIC_KEYS) {
-      bumps[key] *= 0.82; // acquisition bumps ease back to baseline
-      // The number moves only on real polls and real acquisition bumps.
-      //
-      // Offline it used to keep a `(Math.random() - 0.5) * 1.6` wander, labelled
-      // "the demo imagination". A number that invents motion while the backend
-      // is down is a readout that lies exactly when it matters most — the one
-      // moment the operator is trying to tell whether anything is alive. Held
-      // still instead: a frozen gauge is honestly stale, a drifting one is not.
-      const target = bases[key] + bumps[key];
-      next[key] = Math.round(Math.max(1, Math.min(99, target)));
-    }
-    current = next;
-    emit();
+    for (const key of METRIC_KEYS) bumps[key] *= 0.82; // acquisition bumps ease back
+    // The number moves only on real polls and real acquisition bumps.
+    //
+    // Offline it used to keep a `(Math.random() - 0.5) * 1.6` wander, labelled
+    // "the demo imagination". A number that invents motion while the backend
+    // is down is a readout that lies exactly when it matters most -- the one
+    // moment the operator is trying to tell whether anything is alive. Held
+    // still instead: a frozen gauge is honestly stale, a drifting one is not.
+    //
+    // Listeners hear only a REAL change (2026-12-01): every subscriber used to
+    // re-render every 1.8 s whether or not a number had moved.
+    if (recompute()) emit();
   }, 1800);
 
   cognitionUnsubscribe = subscribeCognition((event) => {
@@ -144,6 +161,7 @@ function startTicker() {
     // Route the bump to the channel the event MEANS; rotate only as a genuine
     // fallback for an unrecognized label (BUG-B fix — see routeMetric).
     const key = routeMetric(event.label ?? '') ?? METRIC_KEYS[rotation++ % METRIC_KEYS.length];
+    if (bases[key] === null) return; // no real sample yet: nothing to bump
     bumps[key] += 2.5 + (event.intensity ?? 0.5) * 1.5;
   });
 }
@@ -175,19 +193,27 @@ export function getMetricsSnapshot(): Snapshot {
 }
 
 function getServerSnapshot(): Snapshot {
-  return METRIC_BASES;
+  return UNKNOWN;
 }
 
-/** React hook — one live value, identical everywhere it is displayed. */
-export function useMetric(key: MetricKey): number {
+/** React hook — one live value, identical everywhere it is displayed; null
+ *  until the first real sample, so a consumer shows nothing rather than a
+ *  number nobody measured. */
+export function useMetric(key: MetricKey): MetricValue {
   const snapshot = useSyncExternalStore(subscribeMetrics, getMetricsSnapshot, getServerSnapshot);
   return snapshot[key];
 }
 
 const EMPTY_HISTORY: number[] = [];
+const SERVER_HISTORY: Record<MetricKey, number[]> = Object.freeze({
+  research: EMPTY_HISTORY,
+  memory: EMPTY_HISTORY,
+  tools: EMPTY_HISTORY,
+  signals: EMPTY_HISTORY,
+});
 
 function getServerHistory(): Record<MetricKey, number[]> {
-  return { research: EMPTY_HISTORY, memory: EMPTY_HISTORY, tools: EMPTY_HISTORY, signals: EMPTY_HISTORY };
+  return SERVER_HISTORY;
 }
 
 /** React hook — the channel's REAL sample history (one point per poll). */

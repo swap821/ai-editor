@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
-  METRIC_BASES,
   getMetricsSnapshot,
   isMetricLinkUp,
   routeMetric,
@@ -10,6 +9,9 @@ import {
 } from './metricsStore';
 
 type Snapshot = ReturnType<typeof getMetricsSnapshot>;
+
+/** Real samples, as an adapter poll would deliver them. */
+const REAL_SAMPLE = { research: 60, memory: 55, tools: 70, signals: 65 };
 
 /**
  * The store used to keep an idle `(Math.random() - 0.5) * 1.6` wander that ran
@@ -27,7 +29,7 @@ describe('metricsStore holds still when nothing real happened', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     setMetricLink(false);
-    setMetricBases({ ...METRIC_BASES });
+    setMetricBases({ ...REAL_SAMPLE });
     // Subscribing is what starts the ticker; the store is lazy by design.
     unsubscribe = subscribeMetrics(() => {});
   });
@@ -78,7 +80,7 @@ describe('metricsStore holds still when nothing real happened', () => {
     for (const sample of samplesOver(5)) {
       expect(sample.research).toBe(41);
       // Untouched channels stay exactly where they were, every tick.
-      expect(sample.memory).toBe(METRIC_BASES.memory);
+      expect(sample.memory).toBe(REAL_SAMPLE.memory);
     }
   });
 
@@ -104,5 +106,69 @@ describe('routeMetric sends an event to the channel it means', () => {
     // The caller rotates as a fallback; conflating "no match" with a match is
     // how every bump silently round-robined before.
     expect(routeMetric('zzzz')).toBeNull();
+  });
+});
+
+/**
+ * 2026-12-01 (frontend plan F4): the store started from demo numbers
+ * (93/89/78/83) and showed them as if measured until a poll arrived, or for
+ * ever offline. Each test imports a FRESH store: its state is module-level.
+ */
+describe('a channel is unknown until its first real sample', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const UNKNOWN = { research: null, memory: null, tools: null, signals: null };
+
+  it('starts with every channel unknown, never a demo number', async () => {
+    const store = await import('./metricsStore');
+    const stop = store.subscribeMetrics(() => {});
+    vi.advanceTimersByTime(1800 * 3);
+    expect(store.getMetricsSnapshot()).toEqual(UNKNOWN);
+    stop();
+  });
+
+  it('shows a real sample at once, and only on its channel', async () => {
+    const store = await import('./metricsStore');
+    const stop = store.subscribeMetrics(() => {});
+    store.setMetricBases({ tools: 47 });
+    expect(store.getMetricsSnapshot()).toEqual({ ...UNKNOWN, tools: 47 });
+    stop();
+  });
+
+  it('tells listeners only when a value really changes', async () => {
+    const store = await import('./metricsStore');
+    let heard = 0;
+    const stop = store.subscribeMetrics(() => {
+      heard += 1;
+    });
+    vi.advanceTimersByTime(1800 * 5);
+    expect(heard).toBe(0); // nothing real happened: no re-render
+    store.setMetricBases({ memory: 52 });
+    expect(heard).toBe(1);
+    vi.advanceTimersByTime(1800 * 5);
+    expect(heard).toBe(1); // the same value again is not news
+    stop();
+  });
+
+  it('does not bump a channel that has no real sample', async () => {
+    const store = await import('./metricsStore');
+    const bus = await import('./cognitionBus');
+    const stop = store.subscribeMetrics(() => {});
+    bus.publishCognition({ type: 'knowledge-acquired', label: 'VERIFICATION GREEN', intensity: 1 });
+    vi.advanceTimersByTime(1800);
+    expect(store.getMetricsSnapshot().tools).toBeNull();
+
+    store.setMetricBases({ tools: 40 });
+    bus.publishCognition({ type: 'knowledge-acquired', label: 'VERIFICATION GREEN', intensity: 1 });
+    vi.advanceTimersByTime(1800);
+    expect(store.getMetricsSnapshot().tools).toBeGreaterThan(40); // a real channel still reacts
+    stop();
   });
 });

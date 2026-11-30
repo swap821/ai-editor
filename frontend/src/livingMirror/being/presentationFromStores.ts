@@ -15,6 +15,34 @@ import {
   type WorkerPresentationState,
 } from './semanticKernel';
 
+/**
+ * Exactly the store fields the being's presentation reads (2026-12-01, frontend
+ * plan F4). `useBeingPresentation` subscribes to these and nothing else, so a
+ * write that changes none of them -- a poll repeating the same status -- does
+ * not re-render the face. The functions below take these Picks, so reading a
+ * new field without adding it here is a type error, not a silent stale view.
+ */
+export const PRESENTATION_MIRROR_FIELDS = [
+  'activeWorkers',
+  'approvalRequired',
+  'connection',
+  'lastTurnStartedEventId',
+  'lastVerification',
+  'lastVerificationEventId',
+  'observations',
+  'phase',
+  'projection',
+  'recentEvents',
+  'snapshotReceivedAt',
+  'status',
+  'turnAttributionInvalidated',
+  'workers',
+] as const;
+export type PresentationMirror = Pick<CortexMirrorState, (typeof PRESENTATION_MIRROR_FIELDS)[number]>;
+
+export const PRESENTATION_TAB_FIELDS = ['focusId', 'recoverableTabs', 'tabs', 'workResultOutcome'] as const;
+export type PresentationTabs = Pick<TabSnapshot, (typeof PRESENTATION_TAB_FIELDS)[number]>;
+
 const WORKER_STATES = new Set<WorkerPresentationState>([
   'requested', 'admitted', 'active', 'awaiting-capability', 'returned', 'dissolved', 'failed', 'killed',
 ]);
@@ -32,14 +60,14 @@ function eventPayload(event: Record<string, unknown>): Record<string, unknown> {
 }
 
 function lastEventOf(
-  mirror: CortexMirrorState,
+  mirror: PresentationMirror,
   predicate: (type: string) => boolean,
 ): CortexMirrorState['recentEvents'][number] | null {
   const event = [...mirror.recentEvents].reverse().find((candidate) => predicate(candidate.type));
   return event ?? null;
 }
 
-function mirrorVerification(mirror: CortexMirrorState): VerificationState {
+function mirrorVerification(mirror: PresentationMirror): VerificationState {
   const envelope = mirror.lastVerification;
   const payload = envelope ? eventPayload(envelope) : null;
   const verdict = payload && typeof payload.verdict === 'string' ? payload.verdict.toLowerCase() : '';
@@ -51,8 +79,8 @@ function mirrorVerification(mirror: CortexMirrorState): VerificationState {
 }
 
 function verificationFromStores(
-  mirror: CortexMirrorState,
-  tabs: TabSnapshot,
+  mirror: PresentationMirror,
+  tabs: PresentationTabs,
   currentTurnStarted: boolean,
   currentTurnHasVerification: boolean,
 ): VerificationState {
@@ -101,7 +129,7 @@ function verificationFromStores(
   return mirrorVerification(mirror);
 }
 
-function workerStates(mirror: CortexMirrorState): WorkerPresentationRecord[] {
+function workerStates(mirror: PresentationMirror): WorkerPresentationRecord[] {
   if (mirror.projection === 'stale' || mirror.projection === 'unavailable') return [];
 
   const eventWorkers = Object.entries(mirror.workers)
@@ -157,15 +185,15 @@ function routeClass(events: CortexMirrorState['recentEvents']): RouteClass {
   return 'unknown';
 }
 
-function stopState(mirror: CortexMirrorState): BeingFacts['stop'] {
+function stopState(mirror: PresentationMirror): BeingFacts['stop'] {
   const event = lastEventOf(mirror, (type) => type.includes('emergency_stop'));
   if (!event) return 'unknown';
   return event.type.includes('engaged') ? 'engaged' : 'clear';
 }
 
 export function beingFactsFromStores(
-  mirror: CortexMirrorState,
-  tabs: TabSnapshot,
+  mirror: PresentationMirror,
+  tabs: PresentationTabs,
   conversation: ConversationPhase = getConversationPhase(),
 ): BeingFacts {
   const materializingSurface = tabs.tabs.some((tab) => tab.kind === 'content' && (tab.lifecycle === 'reaching' || tab.lifecycle === 'unfurling'));
@@ -276,8 +304,8 @@ export function beingFactsFromStores(
 }
 
 export function beingPresentationFromStores(
-  mirror: CortexMirrorState,
-  tabs: TabSnapshot,
+  mirror: PresentationMirror,
+  tabs: PresentationTabs,
   conversation: ConversationPhase = getConversationPhase(),
 ): BeingPresentation {
   return deriveBeingPresentation(beingFactsFromStores(mirror, tabs, conversation));
