@@ -429,7 +429,9 @@ def test_concurrent_approval_replays_keep_their_own_writes(
             assert "approved_file_writes" not in error
             assert done is None
             continue
-        assert done is not None
+        # Name the stream when it ends without done: one CI run (2026-11-30,
+        # ubuntu, 1 of 6 jobs) failed here, and the bare assert hid why.
+        assert done is not None, (name, events)
         assert not any(event in {"error", "human_required"} for event, _ in events)
         prepared = [
             data["input"]["filepath"]
