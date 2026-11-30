@@ -39,7 +39,7 @@ import {
 } from '../superbrain/lib/sovereignIdentity';
 import { subscribeSwarmHUD } from '../superbrain/lib/swarmHUDStore';
 import { triggerSpineFlash } from './spineFlashBridge';
-import { useVoiceSpeak, setVoiceSpeakMuted, interruptSpeech } from './voiceSpeak';
+import { useVoiceSpeak, setVoiceSpeakMuted, interruptSpeech, speakAsGagos } from './voiceSpeak';
 import { deriveCommandDockState } from '../superbrain/lib/commandDockState';
 import { useReducedMotion } from '../superbrain/lib/reducedMotion';
 import {
@@ -556,13 +556,21 @@ export default function GagosChrome({
   }, [pushMessage]);
   useEffect(() => {
     let alive = true;
+    let spoken = '';
+    let dropListeners = () => {};
+    const sayBrief = () => {
+      dropListeners();
+      speakAsGagos(spoken);
+    };
     const loadBrief = async () => {
       try {
         let seen = null;
         try { seen = window.localStorage.getItem('gagos-brief-seen'); } catch { seen = null; }
         const brief = await fetchGagosBrief(seen);
         if (!alive || !brief || brief.quiet) return;
-        const lines = ['Since you last looked:', ...brief.did.map((item) => `- ${item}`)];
+        const lines = brief.did.length > 0
+          ? ['Since you last looked:', ...brief.did.map((item) => `- ${item}`)]
+          : [];
         if (brief.waiting.length > 0) {
           lines.push('Waiting on you:', ...brief.waiting.map((item) => `- ${item}`));
         }
@@ -570,13 +578,20 @@ export default function GagosChrome({
           lines.push('Broken:', ...brief.broke.map((item) => `- ${item}`));
         }
         pushMessageRef.current('gagos', lines.join('\n'));
+        spoken = lines.map((line) => line.replace(/^- /, '')).join(' ');
+        window.addEventListener('pointerdown', sayBrief);
+        window.addEventListener('keydown', sayBrief);
+        dropListeners = () => {
+          window.removeEventListener('pointerdown', sayBrief);
+          window.removeEventListener('keydown', sayBrief);
+        };
         try { window.localStorage.setItem('gagos-brief-seen', brief.now); } catch { /* storage blocked */ }
       } catch {
         /* the brief is best-effort; never throw from the effect */
       }
     };
     void loadBrief();
-    return () => { alive = false; };
+    return () => { alive = false; dropListeners(); };
   }, []);
 
   // Swarm cognition bridge

@@ -54,6 +54,23 @@ vi.mock('../superbrain/lib/aiosAdapter', async () => {
   return { ...actual, sendDirective, getLastEmittedCode, previewIntent, fetchOnboardingState, fetchGagosBrief };
 });
 
+const speakAsGagos = vi.fn();
+
+vi.mock('./voiceSpeak', async () => {
+  const actual = await vi.importActual<typeof import('./voiceSpeak')>('./voiceSpeak');
+  return { ...actual, speakAsGagos };
+});
+
+function briefOnce(waiting: string[]) {
+  fetchGagosBrief.mockResolvedValue({
+    since: '2026-11-23T09:00:00Z',
+    now: '2026-11-24T09:00:00Z',
+    did: [],
+    waiting,
+    broke: [],
+  });
+}
+
 describe('GagosChrome W3 status chrome', () => {
   afterEach(() => {
     window.localStorage.removeItem('gagos-pause-motion-v1');
@@ -65,6 +82,7 @@ describe('GagosChrome W3 status chrome', () => {
     __resetTabStoreForTests();
     __resetConversationPhaseForTests();
     sendDirective.mockClear();
+    speakAsGagos.mockReset();
     fetchGagosBrief.mockReset().mockResolvedValue(null);
     getLastEmittedCode.mockReset().mockReturnValue(null);
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
@@ -387,5 +405,33 @@ describe('GagosChrome W3 status chrome', () => {
     const log = await screen.findByRole('log', { name: 'Conversation with GAGOS' });
     expect(log).not.toHaveTextContent('Since you last looked:');
     expect(log).not.toHaveTextContent('Waiting on you:');
+  });
+
+  it('a waiting-only brief shows no empty "Since you last looked:" heading', async () => {
+    briefOnce(['Organ 44 waits on you.']);
+    const { default: GagosChrome } = await import('./GagosChrome');
+    render(<GagosChrome />);
+
+    const log = await screen.findByRole('log', { name: 'Conversation with GAGOS' });
+    await waitFor(() => expect(log).toHaveTextContent('Waiting on you:'));
+    expect(log).toHaveTextContent('Organ 44 waits on you.');
+    expect(log).not.toHaveTextContent('Since you last looked:');
+  });
+
+  it('GAGOS speaks the brief once, at the first click or typing', async () => {
+    briefOnce(['Organ 44 waits on you.']);
+    const { default: GagosChrome } = await import('./GagosChrome');
+    render(<GagosChrome />);
+
+    const log = await screen.findByRole('log', { name: 'Conversation with GAGOS' });
+    await waitFor(() => expect(log).toHaveTextContent('Organ 44 waits on you.'));
+    expect(speakAsGagos).not.toHaveBeenCalled();
+
+    await act(async () => { fireEvent.pointerDown(window); });
+    expect(speakAsGagos).toHaveBeenCalledTimes(1);
+    expect(speakAsGagos.mock.calls[0][0]).toContain('Organ 44 waits on you.');
+
+    await act(async () => { fireEvent.keyDown(window); });
+    expect(speakAsGagos).toHaveBeenCalledTimes(1);
   });
 });
