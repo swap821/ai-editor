@@ -832,6 +832,14 @@ def test_local_work_finishes_while_auto_initializes_its_encoder(
     init_memory_db(db)
     index = VectorIndex(client._sandbox / "contended-index.faiss")
     memory = SemanticMemory(db_path=db, index=index)
+    # Recall searches an empty store, as in a fresh install. Earlier tests in a
+    # full run leave vectors in the default index, and recalling over them
+    # built the encoder during the proposal, before the race this test is
+    # about (CI, 2026-11-30: loads were [True, False]).
+    from aios.memory import retrieval
+
+    empty_recall = client._sandbox / "empty-recall.faiss"
+    monkeypatch.setattr(retrieval, "VectorIndex", lambda: VectorIndex(empty_recall))
 
     def send(route, prompt, approvals=()):
         return client.post(

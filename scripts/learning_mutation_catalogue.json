@@ -876,8 +876,8 @@
   {
    "id": "4c:P24 the live indexer is written to as a store",
    "file": "aios/application/memory/adapters.py",
-   "old": "            if isinstance(target, LegacySemanticMemoryAdapter):\n",
-   "new": "            if False:\n",
+   "old": "        if isinstance(target, LegacySemanticMemoryAdapter):\n",
+   "new": "        if False:\n",
    "tests": [
     "tests/test_phase4c_principal_scope.py::test_a_turn_indexed_through_the_live_indexer_is_its_principals"
    ],
@@ -1814,7 +1814,7 @@
   {
    "id": "6b:W2 the window never rolls",
    "file": "aios/application/memory/write_budget.py",
-   "old": "            while spent and now - spent[0] >= WINDOW_SECONDS:\n                spent.popleft()",
+   "old": "            while spent and now - spent[0][0] >= WINDOW_SECONDS:\n                spent.popleft()",
    "new": "            while False:\n                spent.popleft()",
    "tests": [
     "tests/test_phase6b_write_cap.py::test_the_window_rolls"
@@ -5540,8 +5540,8 @@
   {
    "id": "gen:tool_agent:ToolAgent._dispatch_approved:2168:always",
    "file": "aios/agents/tool_agent.py",
-   "old": "        RED is refused exactly as before; nothing here approves it.\n        \"\"\"\n        if self.allowed_tools is not None and name not in self.allowed_tools:\n",
-   "new": "        RED is refused exactly as before; nothing here approves it.\n        \"\"\"\n        if (True):\n",
+   "old": "        RED is refused exactly as before; nothing here approves it.\n        \"\"\"\n        local_stop_checkpoint()\n        if self.allowed_tools is not None and name not in self.allowed_tools:\n",
+   "new": "        RED is refused exactly as before; nothing here approves it.\n        \"\"\"\n        local_stop_checkpoint()\n        if (True):\n",
    "tests": [
     "tests/test_agents_pkg_gaps.py",
     "tests/test_phase5c_composition_cap.py",
@@ -5556,8 +5556,8 @@
   {
    "id": "gen:tool_agent:ToolAgent._dispatch_approved:2168:never",
    "file": "aios/agents/tool_agent.py",
-   "old": "        RED is refused exactly as before; nothing here approves it.\n        \"\"\"\n        if self.allowed_tools is not None and name not in self.allowed_tools:\n",
-   "new": "        RED is refused exactly as before; nothing here approves it.\n        \"\"\"\n        if (False):\n",
+   "old": "        RED is refused exactly as before; nothing here approves it.\n        \"\"\"\n        local_stop_checkpoint()\n        if self.allowed_tools is not None and name not in self.allowed_tools:\n",
+   "new": "        RED is refused exactly as before; nothing here approves it.\n        \"\"\"\n        local_stop_checkpoint()\n        if (False):\n",
    "tests": [
     "tests/test_agents_pkg_gaps.py",
     "tests/test_phase4a_recall_envelope.py",
