@@ -32,6 +32,7 @@ def test_every_secret_shape_is_still_caught(text: str, label: str) -> None:
     assert label in scan_and_redact(text).findings
 
 
-def test_a_name_with_a_secret_keyword_inside_is_still_caught() -> None:
-    """Pass 3 reads the name itself ("auth" in Authority); the rule does not change that."""
-    assert scan_and_redact("x = EmergencyStopHardWiringAuthority;").findings
+def test_a_name_with_a_secret_keyword_inside_is_not_a_secret_either() -> None:
+    """Until 2026-11-30 Pass 3 read the name itself ("auth" in Authority) and
+    redacted it; since its code-names rule, a name is not a secret in any pass."""
+    assert scan_and_redact("x = EmergencyStopHardWiringAuthority;").findings == ()
