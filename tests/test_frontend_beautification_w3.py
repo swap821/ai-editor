@@ -4,6 +4,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GAGOS_CSS = ROOT / "frontend" / "src" / "workbench" / "GagosChrome.css"
 GAGOS_JSX = ROOT / "frontend" / "src" / "workbench" / "GagosChrome.jsx"
+GAGOS_CONVERSATION_JSX = (
+    ROOT / "frontend" / "src" / "workbench" / "GagosConversation.jsx"
+)
 AIOS_ADAPTER = ROOT / "frontend" / "src" / "superbrain" / "lib" / "aiosAdapter.ts"
 
 
@@ -43,7 +46,9 @@ def test_w3_status_chips_are_materialized_state_tokens() -> None:
 
 
 def test_w3_thinking_echo_is_visible_above_dock_and_reuses_typing_dots() -> None:
-    jsx = GAGOS_JSX.read_text(encoding="utf-8")
+    # The conversation section moved out of GagosChrome.jsx into
+    # GagosConversation.jsx on 2026-12-01 (frontend plan F3), verbatim.
+    jsx = GAGOS_CONVERSATION_JSX.read_text(encoding="utf-8")
     css = GAGOS_CSS.read_text(encoding="utf-8")
 
     assert "gagos-thinking-echo" in jsx
