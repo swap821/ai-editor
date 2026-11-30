@@ -1,7 +1,7 @@
 {
   "schema_version": "1",
-  "created_at": "2026-11-30T19:51:45.971008+00:00",
-  "source_commit_sha": "9dfc0ea07f2231c24863a66c1a545985d4d896b3",
+  "created_at": "2026-12-01T02:59:59.203572+00:00",
+  "source_commit_sha": "cd19c93860f1070c02f9ca760614d3fcf85a5463",
   "ledger_path": ".aios/state/ORGAN_GREEN_LEDGER.json",
   "ledger_sha256": "227fd70868c6b5eeb3e5bb1efb9c80adbbddc90b82e919b2083c1e70c4410673",
   "organ_summary": {
