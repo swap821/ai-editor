@@ -2,7 +2,7 @@
 // "convert reduced-motion to a useSyncExternalStore"). The 3D scene used to read
 // the setting ONCE at mount (useMemo([]) / useRef), so toggling the OS setting
 // mid-session did nothing — a real vestibular/a11y defect. This mirrors the
-// matchMedia-as-external-store pattern already used by CyberCursor, so the whole
+// matchMedia-as-external-store pattern, so the whole
 // being responds the instant the operator flips reduced-motion.
 //
 // The snapshot delegates to shouldReduceMotion() so there is ONE source of truth.

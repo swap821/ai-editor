@@ -17,7 +17,7 @@ vi.mock('@/components/canvas/WorkspaceCanvas', () => ({
   ),
 }));
 
-vi.mock('@/components/canvas/SuperbrainScene.LEGACY', () => ({
+vi.mock('@/components/canvas/SuperbrainScene', () => ({
   SCENE_UNIFORMS: { uBreath: {} },
 }));
 

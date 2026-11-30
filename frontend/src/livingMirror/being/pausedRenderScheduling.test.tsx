@@ -7,7 +7,7 @@ import WorkspaceCanvas from '../../superbrain/components/canvas/WorkspaceCanvas'
 import { setAmbientMotionPaused } from '../../superbrain/lib/reducedMotion';
 import { publishCognition } from '../../superbrain/lib/cognitionBus';
 import { DPR_WARMUP_MS } from '../../superbrain/lib/perfBudget';
-import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene.LEGACY';
+import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene';
 import { installKeyboardViewportTracking } from '../keyboardViewport';
 import { WorkspaceThumbnailTargets } from './WorkspaceThumbnailTargets';
 import { __resetTabStoreForTests, focusWorkspace, getTabStoreSnapshot, setMaterializedTabLifecycle, showContentSurface } from '../../superbrain/lib/tabStore';

@@ -1,6 +1,6 @@
 /** Lab authoring -> product mirror. All validation precedes writes; assets and shell are excluded. */
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -188,6 +188,17 @@ function restoreAcceptedSource(root) {
     }
     throw new Error('Lab source conflict: ' + path + '; existing bytes differ. No files were restored.');
   }
+  // Deleted in the product since the last sync: the lab copy goes too, unless the lab edited it.
+  const removed = [];
+  for (const [path, syncedDigest] of Object.entries(lastSync)) {
+    if (path in manifest.files) continue;
+    const destination = inspectUnderRoot(root, [...destinationRoot, ...path.split('/')], 'Lab destination', 'file');
+    if (!destination.exists) continue;
+    if (digestFor(readFileSync(destination.path), manifest.version) !== syncedDigest) {
+      throw new Error('Lab source conflict: ' + path + ' was deleted in the product but edited in the lab. No files were restored.');
+    }
+    removed.push({ path, destination: destination.path });
+  }
 
   for (const path of restored) {
     const pathSegments = [...destinationRoot, ...path.split('/')];
@@ -201,9 +212,11 @@ function restoreAcceptedSource(root) {
     }
   }
   for (const { path, destination } of updated) writeFileSync(destination, productBytes.get(path));
+  for (const { destination } of removed) rmSync(destination);
   writeLabState(root, { ...manifest.files });
   return {
-    mode: 'restore', files: paths.length, restored, unchanged, updated: updated.map((u) => u.path), changed: [],
+    mode: 'restore', files: paths.length, restored, unchanged, updated: updated.map((u) => u.path),
+    removed: removed.map((r) => r.path), changed: [],
   };
 }
 
@@ -241,6 +254,7 @@ export function syncSuperbrain(root, mode) {
   const synced = Object.keys(lastSync).length > 0;
   const productBytes = new Map();
   const addedInProduct = [];
+  const deletedInLab = [];
   for (const [path, digest] of Object.entries(manifest.files)) {
     const source = inspectUnderRoot(root, ['frontend', 'src', 'superbrain', ...path.split('/')], 'Product source', 'file');
     const bytes = source.exists ? readFileSync(source.path) : null;
@@ -255,11 +269,32 @@ export function syncSuperbrain(root, mode) {
         addedInProduct.push(path);
         continue;
       }
+      // Deleted in the lab while the product kept it as of the last sync: the deletion ports.
+      if (synced && lastSync[path] === digest) {
+        deletedInLab.push(path);
+        continue;
+      }
+      if (synced) {
+        throw new Error('Lab deleted ' + path + ' but the product changed it since the last sync; reconcile it in the lab before porting.');
+      }
       throw new Error('Lab source missing: ' + path + '; deletion requires explicit migration.');
     }
   }
-  const paths = [...new Set([...list(lab), ...addedInProduct])].sort();
-  const contents = new Map(list(lab).map((path) => [path, readFileSync(join(lab, path))]));
+  // Deleted in the product since the last sync (synced then, gone from the manifest now): the lab
+  // copy goes too, unless the lab edited it since; then both moved and nothing is written.
+  const deletedInProduct = [];
+  for (const [path, syncedDigest] of Object.entries(lastSync)) {
+    if (path in manifest.files) continue;
+    const labFile = inspectUnderRoot(root, ['GAG demo', 'gag-orchestrator', 'src', ...path.split('/')], 'Lab source', 'file');
+    if (!labFile.exists) continue;
+    if (digestForManifest(readFileSync(labFile.path)) !== syncedDigest) {
+      throw new Error('Product deleted ' + path + ' but the lab changed it since the last sync; reconcile it in the lab before porting.');
+    }
+    deletedInProduct.push(path);
+  }
+  const labPaths = list(lab).filter((path) => !deletedInProduct.includes(path));
+  const paths = [...new Set([...labPaths, ...addedInProduct])].sort();
+  const contents = new Map(labPaths.map((path) => [path, readFileSync(join(lab, path))]));
   // Each managed file against the last sync: behind (pulled), ahead (pushed), or both moved (refused).
   const behind = [...addedInProduct];
   for (const [path, accepted] of Object.entries(manifest.files)) {
@@ -310,13 +345,15 @@ export function syncSuperbrain(root, mode) {
       mkdirSync(dirname(join(product, path)), { recursive: true });
       writeFileSync(join(product, path), contents.get(path));
     }
+    for (const path of deletedInLab) rmSync(join(product, path));
+    for (const path of deletedInProduct) rmSync(join(lab, path));
     manifest.version = 2;
     manifest.baseline = 'accepted product; source SHA-256 normalizes CRLF to LF';
     manifest.files = Object.fromEntries(paths.map((path) => [path, hash(contents.get(path))]));
     writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
     writeLabState(root, { ...manifest.files });
   }
-  return { mode, files: paths.length, changed, behind };
+  return { mode, files: paths.length, changed, behind, deletedInLab, deletedInProduct };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

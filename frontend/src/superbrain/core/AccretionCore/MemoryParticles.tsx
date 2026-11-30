@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { subscribeCognition } from '@/lib/cognitionBus';
-import type { BurstRef, CognitionUniforms } from '../../components/canvas/SuperbrainScene.LEGACY';
+import type { BurstRef, CognitionUniforms } from '../../components/canvas/SuperbrainScene';
 import { createDiskData, BASE_TILT_X, BASE_TILT_Z, PULSE_GAIN, PULSE_DECAY_RATE } from './CoreGeometry';
 import './DecayAura'; // ensures DecayAuraMaterial is registered
 

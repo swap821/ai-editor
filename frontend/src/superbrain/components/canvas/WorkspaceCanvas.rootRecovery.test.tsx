@@ -38,7 +38,7 @@ vi.mock('../../../workbench/SuperbrainReactiveEffects', () => ({ default: () => 
 vi.mock('../../../livingMirror/being/WorkspaceConnectionProjection', () => ({ WorkspaceConnectionProjection: () => null }));
 vi.mock('../../../livingMirror/being/WorkspaceThumbnailTargets', () => ({ WorkspaceThumbnailTargets: () => null }));
 // The graphics-fault harness does not load the GLB or mount the real scene.
-vi.mock('@/components/canvas/SuperbrainScene.LEGACY', () => ({ SCENE_UNIFORMS: { uBreath: { value: 0.5 } } }));
+vi.mock('@/components/canvas/SuperbrainScene', () => ({ SCENE_UNIFORMS: { uBreath: { value: 0.5 } } }));
 vi.mock('@/components/ui/BootSequence', () => ({ default: () => null }));
 vi.mock('../../lib/aiosAdapter', async importOriginal => ({
   ...await importOriginal<typeof import('../../lib/aiosAdapter')>(),

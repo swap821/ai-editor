@@ -3,7 +3,7 @@ import { _roots, advance, createRoot, extend, useFrame, type RootState } from '@
 import * as THREE from 'three';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import BrainPointField from '../../superbrain/components/canvas/BrainPointField';
-import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene.LEGACY';
+import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene';
 import { __resetSpineFusionForTests, getSpineFusion, setBrainDockScale } from '../../superbrain/lib/spineFusionBus';
 import { useBodyWorldFrame } from '../../superbrain/lib/useBodyWorldFrame';
 import { __resetTabStoreForTests, showContentSurface, beginRetractingMaterializedTab } from '../../superbrain/lib/tabStore';

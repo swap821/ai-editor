@@ -3,7 +3,7 @@ import { _roots, advance, createRoot, extend, useFrame, type RootState } from '@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CortexEngine from '../../superbrain/core/CortexEngine';
-import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene.LEGACY';
+import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene';
 import { __resetSpineFusionForTests, setBodyGroupWorldMatrix, setSpineFusion } from '../../superbrain/lib/spineFusionBus';
 import { __resetStemAnchorForTests, getStemAnchor } from '../../superbrain/lib/stemAnchorBus';
 import { __resetFunnelAnchorForTests, getFunnelAnchor } from '../../superbrain/lib/funnelAnchorBus';

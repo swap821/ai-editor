@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { QualityTier } from '@/components/QualityTierProvider';
-import type { CognitionUniforms } from '@/components/canvas/SuperbrainScene.LEGACY';
+import type { CognitionUniforms } from '@/components/canvas/SuperbrainScene';
 
 // ============================================================================
 // SHARED BRAIN MATERIAL FACTORY

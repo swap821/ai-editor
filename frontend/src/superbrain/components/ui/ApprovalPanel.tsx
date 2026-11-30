@@ -101,7 +101,7 @@ export default function ApprovalPanel({
   pending: PendingApproval;
   /** Called after AUTHORIZE/REJECT completes (the replay may pause again —
    *  the HUD re-reads the adapter's pending state). The outcome is optional so
-   *  callers that only need to refresh (e.g. SuperbrainHUD) can ignore it. */
+   *  callers that only need to refresh can ignore it. */
   onSettled: (outcome?: ApprovalOutcome) => void;
   onReplayStarted?: () => DirectiveReplayOptions;
   onRejectStarted?: () => void;

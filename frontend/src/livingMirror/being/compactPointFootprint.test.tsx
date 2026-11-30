@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import BrainPointField from '../../superbrain/components/canvas/BrainPointField';
 import CosmicBackground from '../../superbrain/components/canvas/CosmicBackground';
-import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene.LEGACY';
+import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene';
 
 // The scene module preloads its GLB as an import side effect. This fixture
 // supplies a real mesh directly; do not issue that unrelated asset request.

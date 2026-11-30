@@ -9,8 +9,8 @@ import { WebGLErrorBoundary, WebGLFallback } from './WebGLErrorBoundary';
 import CortexEngine from '../../core/CortexEngine';
 import type { PhysicalBodyProjection } from '../../lib/bodyPosture';
 import type { WorkPlaneAttentionTarget } from '../../lib/brainAttentionPosture';
-import { type BrainSurface, type SkyMode } from './SuperbrainScene.LEGACY';
-import type { CognitiveMode } from '@/components/ui/SuperbrainHUD';
+import { type BrainSurface, type SkyMode } from './SuperbrainScene';
+import type { CognitiveMode } from '@/lib/cognitiveMode';
 import {
   QualityTierBoundary,
   useQualityTier,

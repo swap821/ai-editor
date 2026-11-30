@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { OrbitControls } from 'three-stdlib';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import CortexEngine from '../../superbrain/core/CortexEngine';
-import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene.LEGACY';
+import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene';
 import { __resetTabStoreForTests, closeWorkspace, focusWorkspace, getTabStoreSnapshot,
   openWorkspacePanel, setMaterializedTabLifecycle, showContentSurface } from '../../superbrain/lib/tabStore';
 import { __resetSpineFusionForTests } from '../../superbrain/lib/spineFusionBus';

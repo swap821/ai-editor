@@ -371,3 +371,96 @@ test('a lab with no record of its last sync fails closed on a differing file', (
   assert.throws(() => syncSuperbrain(f.root, 'port'), /No record of the last sync for value\.ts/);
   assert.equal(readFileSync(join(f.product, 'value.ts'), 'utf8'), 'export const value = 1;\r\n');
 });
+
+// Deletions, three ways (2026-11-30, plan F2). A deletion used to be refused
+// outright ("requires explicit migration"), and a file deleted in the product
+// stayed in the lab, where the next port would have written it back.
+
+function dropFromProduct(f, path) {
+  // What a reviewed product-side deletion does: the file and its manifest entry together.
+  rmSync(join(f.product, path));
+  const manifestPath = join(f.root, 'frontend/superbrain-source.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  delete manifest.files[path];
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+}
+
+test('a file deleted in the lab is deleted from the product and the manifest', () => {
+  const f = fixture();
+  writeFileSync(join(f.product, 'unused.ts'), 'export const unused = 0;\n');
+  syncSuperbrain(f.root, 'bootstrap');
+  rmSync(join(f.lab, 'unused.ts'));
+
+  assert.deepEqual(syncSuperbrain(f.root, 'check').deletedInLab, ['unused.ts']);
+  assert.ok(existsSync(join(f.product, 'unused.ts')), 'check writes nothing');
+  assert.deepEqual(syncSuperbrain(f.root, 'port').deletedInLab, ['unused.ts']);
+  assert.ok(!existsSync(join(f.product, 'unused.ts')));
+  const manifest = JSON.parse(readFileSync(join(f.root, 'frontend/superbrain-source.json'), 'utf8'));
+  assert.ok(!('unused.ts' in manifest.files));
+  assert.deepEqual(syncSuperbrain(f.root, 'check').deletedInLab, []);
+});
+
+test('a lab deletion of a file the product changed since the last sync is refused before any write', () => {
+  const f = fixture();
+  writeFileSync(join(f.product, 'unused.ts'), 'export const unused = 0;\n');
+  syncSuperbrain(f.root, 'bootstrap');
+  deliver(f, 'unused.ts', 'export const unused = 1;\n');
+  rmSync(join(f.lab, 'unused.ts'));
+  assert.throws(() => syncSuperbrain(f.root, 'port'), /Lab deleted unused\.ts but the product changed it/);
+  assert.equal(readFileSync(join(f.product, 'unused.ts'), 'utf8'), 'export const unused = 1;\n');
+});
+
+test('a lab deletion that leaves an import dangling is refused before any write', () => {
+  const f = fixture();
+  syncSuperbrain(f.root, 'bootstrap');
+  rmSync(join(f.lab, 'value.ts'));
+  assert.throws(() => syncSuperbrain(f.root, 'port'), /Unresolved import: index\.ts -> \.\/value/);
+  assert.ok(existsSync(join(f.product, 'value.ts')));
+});
+
+test('a file deleted in the product leaves the lab on port, and is never written back', () => {
+  const f = fixture();
+  writeFileSync(join(f.product, 'unused.ts'), 'export const unused = 0;\n');
+  syncSuperbrain(f.root, 'bootstrap');
+  dropFromProduct(f, 'unused.ts');
+
+  assert.deepEqual(syncSuperbrain(f.root, 'check').deletedInProduct, ['unused.ts']);
+  assert.ok(existsSync(join(f.lab, 'unused.ts')), 'check writes nothing');
+  const ported = syncSuperbrain(f.root, 'port');
+  assert.deepEqual(ported.deletedInProduct, ['unused.ts']);
+  assert.deepEqual(ported.changed, []);
+  assert.ok(!existsSync(join(f.lab, 'unused.ts')));
+  assert.ok(!existsSync(join(f.product, 'unused.ts')));
+});
+
+test('restore removes a file the product deleted, but refuses one the lab edited', () => {
+  const f = fixture();
+  writeFileSync(join(f.product, 'unused.ts'), 'export const unused = 0;\n');
+  writeFileSync(join(f.product, 'kept.ts'), 'export const kept = 0;\n');
+  syncSuperbrain(f.root, 'bootstrap');
+  dropFromProduct(f, 'unused.ts');
+  assert.deepEqual(syncSuperbrain(f.root, 'restore').removed, ['unused.ts']);
+  assert.ok(!existsSync(join(f.lab, 'unused.ts')));
+
+  writeFileSync(join(f.lab, 'kept.ts'), 'export const kept = 9;\n');
+  dropFromProduct(f, 'kept.ts');
+  assert.throws(() => syncSuperbrain(f.root, 'restore'), /kept\.ts was deleted in the product but edited in the lab/);
+  assert.equal(readFileSync(join(f.lab, 'kept.ts'), 'utf8'), 'export const kept = 9;\n');
+  assert.throws(() => syncSuperbrain(f.root, 'port'), /Product deleted kept\.ts but the lab changed it/);
+});
+
+test('a rename in the lab ports as the new file, and the old name goes', () => {
+  const f = fixture();
+  syncSuperbrain(f.root, 'bootstrap');
+  writeFileSync(join(f.lab, 'renamed.ts'), readFileSync(join(f.lab, 'value.ts')));
+  rmSync(join(f.lab, 'value.ts'));
+  writeFileSync(join(f.lab, 'index.ts'), "import './renamed';\nexport const live = true;\n");
+
+  const ported = syncSuperbrain(f.root, 'port');
+  assert.deepEqual(ported.deletedInLab, ['value.ts']);
+  assert.deepEqual(ported.changed.sort(), ['index.ts', 'renamed.ts']);
+  assert.ok(!existsSync(join(f.product, 'value.ts')));
+  assert.equal(readFileSync(join(f.product, 'renamed.ts'), 'utf8'), 'export const value = 1;\r\n');
+  const manifest = JSON.parse(readFileSync(join(f.root, 'frontend/superbrain-source.json'), 'utf8'));
+  assert.deepEqual(Object.keys(manifest.files).sort(), ['index.ts', 'renamed.ts']);
+});

@@ -1,7 +1,7 @@
 import './initializeVisualText';
 import BootSequence from '@/components/ui/BootSequence';
 import WorkspaceCanvas from '@/components/canvas/WorkspaceCanvas';
-import { SCENE_UNIFORMS } from '@/components/canvas/SuperbrainScene.LEGACY';
+import { SCENE_UNIFORMS } from '@/components/canvas/SuperbrainScene';
 import SuperbrainReactiveEffects from './SuperbrainReactiveEffects';
 import { WorkspaceConnectionProjection } from '../livingMirror/being/WorkspaceConnectionProjection';
 import { WorkspaceThumbnailTargets } from '../livingMirror/being/WorkspaceThumbnailTargets';

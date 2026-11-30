@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import BrainPointField from '../../superbrain/components/canvas/BrainPointField';
 import BodyIntakeAnchors from '../../superbrain/components/canvas/BodyIntakeAnchors';
 import CommandNerve3D from '../../superbrain/components/canvas/CommandNerve3D';
-import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene.LEGACY';
+import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene';
 import { __resetSpineFusionForTests, setBodyGroupWorldMatrix } from '../../superbrain/lib/spineFusionBus';
 import { __resetFunnelAnchorForTests, getFunnelAnchor } from '../../superbrain/lib/funnelAnchorBus';
 import { __resetTabStoreForTests, beginRetractingMaterializedTab, showContentSurface, upsertInputSurface } from '../../superbrain/lib/tabStore';

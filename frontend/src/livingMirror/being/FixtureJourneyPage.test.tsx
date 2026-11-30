@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs';
 vi.mock('@/components/canvas/WorkspaceCanvas', () => ({ default: () => <div className="scene-layer"><canvas aria-hidden="true" /></div> }));
 // This test substitutes the whole GPU root, so provide its breathing input
 // without evaluating the scene module's real GLB preload in jsdom.
-vi.mock('../../superbrain/components/canvas/SuperbrainScene.LEGACY', () => ({ SCENE_UNIFORMS: { uBreath: { value: .5 } } }));
+vi.mock('../../superbrain/components/canvas/SuperbrainScene', () => ({ SCENE_UNIFORMS: { uBreath: { value: .5 } } }));
 let fixture: ReturnType<typeof createFixtureJourneyTransport>;
 const previousMode = localStorage.getItem(EXPERIENCE_MODE_STORAGE_KEY);
 const previousUrl = window.location.href;

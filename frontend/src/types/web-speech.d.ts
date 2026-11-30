@@ -6,7 +6,9 @@
  * etc. This file declares the minimal surface actually used by:
  *   - frontend/src/App.jsx (window.SpeechRecognition / webkitSpeechRecognition,
  *     SpeechSynthesisUtterance, window.speechSynthesis)
- *   - frontend/src/superbrain/components/ui/SuperbrainHUD.tsx (same surface)
+ *   - the face's voice: frontend/src/workbench/voiceSpeak.ts and
+ *     hooks/useVoiceInput.js (same surface; the SuperbrainHUD that also used it
+ *     was removed as dead code on 2026-11-30)
  *
  * It lives in the PRODUCT tree (src/types/) — NOT in the generated src/superbrain/**
  * tree — so it survives `npm run port` and fixes the errors without editing any

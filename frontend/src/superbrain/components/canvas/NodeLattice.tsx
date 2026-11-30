@@ -48,7 +48,7 @@ import { createSeededRandom } from '@/lib/seededRandom';
 import { subscribeCognition } from '@/lib/cognitionBus';
 import { fetchFactGraph, getKnownTrails, subscribeTelemetry } from '@/lib/aiosAdapter';
 import type { FactEdge, TrailRow } from '@/lib/aiosAdapter';
-import type { CognitionUniforms } from './SuperbrainScene.LEGACY';
+import type { CognitionUniforms } from './SuperbrainScene';
 import type { QualityTier } from '@/components/QualityTierProvider';
 import { lifecyclePhaseForPhysicalProjection, type PhysicalBodyProjection } from '@/lib/bodyPosture';
 

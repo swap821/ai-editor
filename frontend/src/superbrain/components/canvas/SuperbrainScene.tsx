@@ -6,7 +6,7 @@ import { PerspectiveCamera, OrbitControls } from '@react-three/drei';
 import { useBrainScene, preloadBrainScene } from '@/lib/brainScene';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { CognitiveMode } from '@/components/ui/SuperbrainHUD';
+import type { CognitiveMode } from '@/lib/cognitiveMode';
 import AccretionCore from '../../core/AccretionCore';
 import CognitiveGrasp from './CognitiveGrasp';
 import CorticalSignals, { THOUGHT_WAVE_GLSL } from '../../core/AttentionField';
