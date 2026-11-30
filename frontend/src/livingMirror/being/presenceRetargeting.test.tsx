@@ -5,7 +5,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import PresenceViewport from '../../superbrain/components/canvas/PresenceViewport';
 import CosmicBackground from '../../superbrain/components/canvas/CosmicBackground';
-import { OrganismFraming } from '../../superbrain/components/canvas/SuperbrainScene.LEGACY';
+import { OrganismFraming } from '../../superbrain/components/canvas/SuperbrainScene';
 import { setAmbientMotionPaused } from '../../superbrain/lib/reducedMotion';
 
 // Framing needs no anatomy. Replace only the legacy module's unrelated asset

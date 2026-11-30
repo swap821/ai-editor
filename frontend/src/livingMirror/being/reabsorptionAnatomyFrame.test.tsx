@@ -2,7 +2,7 @@ import { act } from 'react';
 import { _roots, advance, createRoot, extend, useFrame, type RootState } from '@react-three/fiber';
 import * as THREE from 'three';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { BrainModel, SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene.LEGACY';
+import { BrainModel, SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene';
 import { __resetSpineFusionForTests } from '../../superbrain/lib/spineFusionBus';
 import { __resetTabStoreForTests, closeWorkspace, getTabStoreSnapshot, reopenMaterializedTab,
   setMaterializedTabLifecycle, showContentSurface } from '../../superbrain/lib/tabStore';

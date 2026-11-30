@@ -18,7 +18,7 @@ import { getTabStoreSnapshot } from '@/lib/tabStore';
 import { easeOutBack, easeOutExpo, easeOutQuint, flashBell, clamp01 } from '@/lib/motionEasing';
 import { ATTENTION_BRIGHTEN, deriveCursorAttention } from '@/lib/cursorAttention';
 import { useReducedMotion } from '@/lib/reducedMotion';
-import type { CognitionUniforms } from './SuperbrainScene.LEGACY';
+import type { CognitionUniforms } from './SuperbrainScene';
 
 /** Concatenate two point-field datasets into one (brain first, then spine). */
 function mergeData(a: PointFieldData, b: PointFieldData): PointFieldData {

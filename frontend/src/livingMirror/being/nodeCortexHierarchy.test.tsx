@@ -3,7 +3,7 @@ import { _roots, advance, createRoot, extend, type RootState } from '@react-thre
 import * as THREE from 'three';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import NodeLattice from '../../superbrain/components/canvas/NodeLattice';
-import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene.LEGACY';
+import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene';
 import { publishCognition } from '../../superbrain/lib/cognitionBus';
 import * as adapter from '../../superbrain/lib/aiosAdapter';
 import type { QualityTier } from '../../superbrain/components/QualityTierProvider';

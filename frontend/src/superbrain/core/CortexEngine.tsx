@@ -54,7 +54,7 @@ import {
   HOLD_TINT,
   MODE_EMISSIVE,
   POSTURE_SCRATCH
-} from '../components/canvas/SuperbrainScene.LEGACY';
+} from '../components/canvas/SuperbrainScene';
 
 
 const TAU = Math.PI * 2;

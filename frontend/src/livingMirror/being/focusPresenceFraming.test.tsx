@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { afterEach, beforeAll, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import CortexEngine from '../../superbrain/core/CortexEngine';
 import PresenceViewport from '../../superbrain/components/canvas/PresenceViewport';
-import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene.LEGACY';
+import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene';
 import { __resetTabStoreForTests, focusWorkspace, getTabStoreSnapshot, openWorkspacePanel, setMaterializedTabLifecycle, showApprovalSurface, showContentSurface } from '../../superbrain/lib/tabStore';
 import { __resetSpineFusionForTests, getCortexAnchor } from '../../superbrain/lib/spineFusionBus';
 import type { PhysicalBodyProjection } from '../../superbrain/lib/bodyPosture';

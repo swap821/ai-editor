@@ -3,7 +3,7 @@ import { _roots, advance, createRoot, extend, type RootState } from '@react-thre
 import * as THREE from 'three';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import BrainPointField from '../../superbrain/components/canvas/BrainPointField';
-import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene.LEGACY';
+import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene';
 import { deriveBodyPosture } from '../../superbrain/lib/bodyPosture';
 import { __resetConversationPhaseForTests } from '../../superbrain/lib/conversationPhaseBus';
 import { setOrganismPhase } from '../../superbrain/lib/organismPhaseBus';

@@ -3,7 +3,7 @@ import { _roots, advance, createRoot, extend, type RootState } from '@react-thre
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CortexEngine from '../../superbrain/core/CortexEngine';
-import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene.LEGACY';
+import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene';
 import { setAmbientMotionPaused } from '../../superbrain/lib/reducedMotion';
 import { publishCognition } from '../../superbrain/lib/cognitionBus';
 import type { PhysicalBodyProjection } from '../../superbrain/lib/bodyPosture';
@@ -17,8 +17,8 @@ const fixture = vi.hoisted(() => ({ body: null as THREE.Group | null,
 // The engine, preference store, floating parent, sky frame callback and R3F
 // mounting/scheduler are real. No WebGL/shader execution is claimed.
 vi.mock('../../superbrain/lib/brainScene', () => ({ preloadBrainScene() {} }));
-vi.mock('../../superbrain/components/canvas/SuperbrainScene.LEGACY', async (original) => ({
-  ...await original<typeof import('../../superbrain/components/canvas/SuperbrainScene.LEGACY')>(),
+vi.mock('../../superbrain/components/canvas/SuperbrainScene', async (original) => ({
+  ...await original<typeof import('../../superbrain/components/canvas/SuperbrainScene')>(),
   BrainModel: ({ burst }: { burst: { current: { intensity: number } } }) => {
     fixture.burst = burst;
     return <group ref={(body) => { fixture.body = body; }} />;

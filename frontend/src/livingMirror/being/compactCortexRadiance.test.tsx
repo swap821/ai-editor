@@ -3,7 +3,7 @@ import { _roots, advance, createRoot, extend, useFrame, type RootState } from '@
 import * as THREE from 'three';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import BrainPointField from '../../superbrain/components/canvas/BrainPointField';
-import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene.LEGACY';
+import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene';
 import type { PhysicalBodyProjection } from '../../superbrain/lib/bodyPosture';
 
 vi.mock('../../superbrain/lib/brainScene', () => ({ preloadBrainScene() {} }));
