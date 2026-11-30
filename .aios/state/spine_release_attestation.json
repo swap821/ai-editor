@@ -6,9 +6,9 @@
     4,
     5
   ],
-  "commit_sha": "591195a38520c1fd5e01dd562c62d8007b044643",
-  "evidence_digest": "9cb46a2332a0d896adb8673ff9d7ab1097a5f9a8914dc52505d28860084278d2",
-  "signature": "268149c9fa7b1d4bbbd0192d139844bed01945e2b2a0c216637b1e1042419e05f0d9c683c7cb1e5b6416664a31b6249cbb25f33d86b73c9f1002c296ec31c500",
-  "pubkey": "4bbd28a7ef3ccd0bb1480898be0394111cc91f7d108911e1311dbf94ff15664a",
-  "note": "organ 3 after the camelCase rule; signed under 4bbd28a7 at master 591195a3"
+  "commit_sha": "5269e87b8c852a2b45ab753e228b6d7d98bcded5",
+  "evidence_digest": "1f702b7b98d0cfec3629fbcdc4e3c3017e203c39c44d82c5b822eb09ccf579fa",
+  "signature": "2f344fddc9132dbfddff62c074d47533dfc8a5dbd34606738bfe5c33527829c6dc668f0b6c63b81d0a4ec7ab311dde7c94fcb3de2ee95f55b954194b17829008",
+  "pubkey": "ad4ebc7894dc20dd1bd4f2c3d29d215f6d88cf72e17760866c8ba73bf5f1f0c0",
+  "note": "organ 3 after the Pass 3 rule (#776); signed under ad4ebc78 at master 5269e87b"
 }
