@@ -246,7 +246,9 @@ it.each(['beginner', 'expert'] as const)('%s recovers the original Local-only dr
   fireEvent.click(within(dialog).getByRole('button', { name: 'Sign in' }));
   const rotation = await within(dialog).findByLabelText('Re-present credential (rotates the session)');
   expect(rotation).toHaveValue('');
-  expect(rotation).toHaveFocus();
+  // The panel moves focus in an effect after the bonded form commits, so the
+  // field can be found a moment before it has focus (CI, 2026-11-30).
+  await waitFor(() => expect(rotation).toHaveFocus());
   fireEvent.change(rotation, { target: { value: 'synthetic-test-credential' } });
   fireEvent.click(within(dialog).getByRole('button', { name: /rotate session/i }));
   expect(await within(dialog).findByText('Session rotated. The bond holds.')).toBeVisible();

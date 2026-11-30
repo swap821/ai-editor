@@ -131,6 +131,7 @@ def test_controlled_local_chat_uses_the_admission_tls_trust(
     )
     monkeypatch.setenv("SSL_CERT_FILE", str(cert_file))
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(cert_file, key_file)
 
     class LocalOllamaHTTPS(BaseHTTPRequestHandler):
