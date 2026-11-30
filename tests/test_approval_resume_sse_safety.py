@@ -429,9 +429,14 @@ def test_concurrent_approval_replays_keep_their_own_writes(
             assert "approved_file_writes" not in error
             assert done is None
             continue
-        # Name the stream when it ends without done: one CI run (2026-11-30,
-        # ubuntu, 1 of 6 jobs) failed here, and the bare assert hid why.
-        assert done is not None, (name, events)
+        # Name the stream when it ends without done: CI runs (2026-11-30, both
+        # routes, about 1 job in 5) failed here. The replay asked for approval
+        # again. The stream is printed as plain text because a tuple message is
+        # shortened by pytest, which hid the events in between.
+        assert done is not None, f"{name}: " + " | ".join(
+            f"{event} {json.dumps(data, sort_keys=True, default=str)}"
+            for event, data in events
+        )
         assert not any(event in {"error", "human_required"} for event, _ in events)
         prepared = [
             data["input"]["filepath"]
