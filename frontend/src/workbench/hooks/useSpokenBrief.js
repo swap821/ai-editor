@@ -1,0 +1,56 @@
+import { useEffect, useRef } from 'react';
+import { fetchGagosBrief } from '../../superbrain/lib/aiosAdapter';
+import { speakAsGagos } from '../voiceSpeak';
+
+/**
+ * GAGOS speaks first: the brief since the operator last looked, shown in the
+ * thread and spoken at the operator's first click or key.
+ *
+ * Moved verbatim out of GagosChrome.jsx on 2026-12-01 (frontend plan F3).
+ */
+export function useSpokenBrief(pushMessage) {
+const pushMessageRef = useRef(pushMessage);
+useEffect(() => {
+  pushMessageRef.current = pushMessage;
+}, [pushMessage]);
+useEffect(() => {
+  let alive = true;
+  let spoken = '';
+  let dropListeners = () => {};
+  const sayBrief = () => {
+    dropListeners();
+    speakAsGagos(spoken);
+  };
+  const loadBrief = async () => {
+    try {
+      let seen = null;
+      try { seen = window.localStorage.getItem('gagos-brief-seen'); } catch { seen = null; }
+      const brief = await fetchGagosBrief(seen);
+      if (!alive || !brief || brief.quiet) return;
+      const lines = brief.did.length > 0
+        ? ['Since you last looked:', ...brief.did.map((item) => `- ${item}`)]
+        : [];
+      if (brief.waiting.length > 0) {
+        lines.push('Waiting on you:', ...brief.waiting.map((item) => `- ${item}`));
+      }
+      if (brief.broke.length > 0) {
+        lines.push('Broken:', ...brief.broke.map((item) => `- ${item}`));
+      }
+      pushMessageRef.current('gagos', lines.join('\n'));
+      spoken = lines.map((line) => line.replace(/^- /, '')).join(' ');
+      window.addEventListener('pointerdown', sayBrief);
+      window.addEventListener('keydown', sayBrief);
+      dropListeners = () => {
+        window.removeEventListener('pointerdown', sayBrief);
+        window.removeEventListener('keydown', sayBrief);
+      };
+      try { window.localStorage.setItem('gagos-brief-seen', brief.now); } catch { /* storage blocked */ }
+    } catch {
+      /* the brief is best-effort; never throw from the effect */
+    }
+  };
+  void loadBrief();
+  return () => { alive = false; dropListeners(); };
+}, []);
+
+}
