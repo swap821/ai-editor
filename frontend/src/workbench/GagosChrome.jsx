@@ -17,7 +17,16 @@
  * sendVoiceTurn) and publishes the same cognition events (directive /
  * voice-speaking) so the 3D being still reacts (posture, glow).
  */
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import './GagosChrome.css';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { CompactWorkingChrome } from '../livingMirror/CompactWorkingChrome';
 import { restoreCompactControlFocus } from '../livingMirror/compactChromeFocus';
@@ -26,7 +35,6 @@ import {
   previewIntent,
   fetchOnboardingState,
   fetchGagosBrief,
-  BACKEND_REDACTION_MARKER_RE,
   LOCAL_MODEL_INVENTORY_UNAVAILABLE,
   OPERATOR_SESSION_REQUIRED,
   setSwarmMode,
@@ -35,13 +43,15 @@ import {
 import { initSwarmCognitionBridge } from './swarmCognitionBridge';
 import ApprovalPanel from '../superbrain/components/ui/ApprovalPanel';
 import { ExpertAccountDialog } from '../livingMirror/ExpertAccountDialog';
-import {
-  refreshSovereignStatus,
-  subscribeSovereignStatus,
-} from '../superbrain/lib/sovereignIdentity';
+import { refreshSovereignStatus, subscribeSovereignStatus } from '../superbrain/lib/sovereignIdentity';
 import { subscribeSwarmHUD } from '../superbrain/lib/swarmHUDStore';
 import { triggerSpineFlash } from './spineFlashBridge';
-import { useVoiceSpeak, setVoiceSpeakMuted, interruptSpeech, speakAsGagos } from './voiceSpeak';
+import {
+  useVoiceSpeak,
+  setVoiceSpeakMuted,
+  interruptSpeech,
+  speakAsGagos,
+} from './voiceSpeak';
 import { deriveCommandDockState } from '../superbrain/lib/commandDockState';
 import { isWorkIntent } from '../superbrain/lib/intentRouting';
 import { useReducedMotion } from '../superbrain/lib/reducedMotion';
@@ -58,8 +68,6 @@ import {
 } from '../superbrain/lib/tabStore';
 import { API_BASE } from '../config';
 import { sanitizeToText } from '../utils/sanitizeHtml';
-import './GagosChrome.css';
-
 import { useCognitionBus } from './hooks/useCognitionBus';
 import { useWorkMaterialization, extractStreamingCode } from './hooks/useWorkMaterialization';
 import { localWorkFailureMessage } from './hooks/turnOutcome';
@@ -69,18 +77,6 @@ import { isWorkspacePanelVisible } from '../livingMirror/experience/workspaceVis
 import { BootstrapReadiness } from '../livingMirror/BootstrapReadiness';
 import { StarterPaths } from '../livingMirror/StarterPaths';
 import GuidedApprovalPanel from '../livingMirror/GuidedApprovalPanel';
-
-// Keyboard focus must reveal a whole accessory, not just its clipped centre.
-// Scroll this row only; scrollIntoView can move the app/Stop/held decision.
-function revealAccessoryFocus(event) {
-  const row = event.currentTarget;
-  const target = event.target;
-  if (!(target instanceof HTMLElement) || row.clientWidth <= 0 || row.scrollWidth <= row.clientWidth) return;
-  const left = row.getBoundingClientRect().left + row.clientLeft;
-  const bounds = target.getBoundingClientRect();
-  if (bounds.left < left) row.scrollLeft += bounds.left - left;
-  else if (bounds.right > left + row.clientWidth) row.scrollLeft += bounds.right - left - row.clientWidth;
-}
 import { GuidedAccountPanel } from '../livingMirror/GuidedAccountPanel';
 import { presentVoiceStatus, voiceStatusNeedsAttention } from '../livingMirror/voicePresentation';
 import { ReceiptCard } from '../livingMirror/experience/ReceiptCard';
@@ -88,271 +84,28 @@ import { deriveReceipt } from '../livingMirror/experience/receipts';
 import { useBeingPresentation } from '../livingMirror/being/useBeingPresentation';
 import { beingStatusText } from '../livingMirror/being/presentationFromStores';
 import { useEmergencyStopPresentation } from '../livingMirror/emergencyStopPresentation';
-import { useResource } from '../livingMirror/resource';
-
-const localWorkReadinessAdvice = {
-  ready: '',
-  transport_unavailable: ' GAGOS could not verify a local Ollama connection.',
-  ollama_unreachable: ' GAGOS could not read the model list. Check that Ollama is running.',
-  model_unavailable: ' The configured local Work model is unavailable.',
-};
-const localWorkReadinessRequest = { cache: 'no-store', redirect: 'error' };
-
-function readLocalWorkReadiness(payload) {
-  const status = payload?.status;
-  if (!Object.hasOwn(localWorkReadinessAdvice, status)) {
-    throw new Error('Unsupported Local-only Work readiness response');
-  }
-  const model = typeof payload.model === 'string' ? payload.model.trim() : '';
-  if (status === 'ready' && !model) throw new Error('Local readiness did not identify an installed model');
-  return { status, model };
-}
-
-const readinessIsEmpty = () => false;
-
-function useLocalWorkReadiness(enabled = true) {
-  const readiness = useResource(
-    enabled ? '/api/v1/models/local/work-readiness' : null, readLocalWorkReadiness, readinessIsEmpty, localWorkReadinessRequest,
-  );
-  const checking = readiness.status === 'loading';
-  const result = readiness.status === 'available' ? readiness.data : null;
-  const advice = checking ? ' Checking Ollama…'
-    : !result ? ' Could not check Ollama readiness.'
-    : result.status === 'ready' && result.model ? ` ${result.model} is installed.`
-    : localWorkReadinessAdvice[result.status];
-  return { checking, result, advice, refresh: readiness.refresh };
-}
-
-function LocalWorkRouteStatus({ id }) {
-  const [requestedCheck, setRequestedCheck] = useState(false);
-  const { checking, result, advice, refresh } = useLocalWorkReadiness();
-  const canRecheck = requestedCheck || (!checking && result?.status !== 'ready');
-  return (
-    <div className="gagos-local-status">
-      <p id={id} role="status">Work requests Local-only inference.{advice}</p>
-      {canRecheck ? (
-        <button type="button" className="gagos-local-work" aria-disabled={checking}
-          onClick={() => {
-            if (checking) return;
-            setRequestedCheck(true);
-            refresh();
-          }}>Check again</button>
-      ) : null}
-    </div>
-  );
-}
-
-function LocalWorkSetupCheck() {
-  const id = useId();
-  const resultRef = useRef(null);
-  const [requestedCheck, setRequestedCheck] = useState(false);
-  const { checking, advice, refresh } = useLocalWorkReadiness(requestedCheck);
-  useLayoutEffect(() => {
-    if (!requestedCheck) return;
-    const result = resultRef.current;
-    const context = result?.closest('.gagos-chat__context');
-    if (!context?.clientHeight) return;
-    const overflow = result.getBoundingClientRect().bottom - context.getBoundingClientRect().bottom;
-    if (overflow > 0) context.scrollTop += overflow;
-  }, [requestedCheck, advice]);
-  return <>
-    <button type="button" className="gagos-retry" aria-disabled={requestedCheck && checking}
-      aria-describedby={requestedCheck ? id : undefined}
-      onClick={() => {
-        if (!requestedCheck) setRequestedCheck(true);
-        else if (!checking) refresh();
-      }}>{requestedCheck ? 'Check again' : 'Check local setup'}</button>
-    <span ref={resultRef} id={id} role="status" className={requestedCheck ? 'gagos-local-check-result' : 'gagos-sr-only'}>
-      {requestedCheck ? `Local setup.${advice}` : ''}
-    </span>
-  </>;
-}
-
-// These surfaces are Expert-only. Keep their modules out of Guided startup;
-// the same components remain available when the technical mode is selected.
-const ExpertSwarmHUD = lazy(() => import('../superbrain/components/ui/SwarmHUD'));
-const ExpertCouncilDashboard = lazy(() => import('./CouncilDashboard'));
-const ExpertOperatorProfileCard = lazy(() => import('./OperatorProfileCard'));
-const ExpertTrustHalo = lazy(() => import('./TrustHalo'));
-
-const EXAMPLE_DIRECTIVE = "Try: 'scaffold a FastAPI /health endpoint'";
-const HINT_DISMISSED_KEY = 'gagos-onboarding-hint-dismissed';
-
-function deriveCoachCards(state, guided = false) {
-  if (!state) return [];
-  if (!state.firstDirective)
-    return [
-      guided
-        ? 'GAGOS explains first and asks before it acts.'
-        : 'GAGOS — a local-first AI that acts only with your approval.',
-      'Type a goal and press Enter.',
-    ];
-  if (!state.firstApproval) {
-    return [guided
-      ? 'I pause before I change files, run commands, or fetch pages.'
-      : 'I pause for your approval on writes, commands, and fetches.'];
-  }
-  if (!state.firstVerify) {
-    return [guided
-      ? 'I check important work before I call it done.'
-      : 'Watch for the green verify badge when a tool passes.'];
-  }
-  if (!state.firstCloudRoute) {
-    return [guided
-      ? 'Some work may be handled away from this device when your settings allow it.'
-      : 'Some subtasks burst to the cloud factory — see the spine flash.'];
-  }
-  if (!state.firstAutonomy) {
-    return [guided
-      ? 'Trusted routines can become quicker after repeated verified success.'
-      : 'Earned autonomy lets trusted actions run automatically.'];
-  }
-  return ["You're fully underway. Keep building."];
-}
-
-function renderWithRedactionChips(text) {
-  const value = String(text ?? '');
-  // BACKEND_REDACTION_MARKER_RE has no capturing group, so String.split()
-  // would silently drop any text after the last match rather than
-  // interleaving it -- walk matches explicitly instead. Clone the shared
-  // /g regex per aiosAdapter.ts's own documented convention: exec() is
-  // stateful via lastIndex, and the module-level constant is reused
-  // elsewhere.
-  const re = new RegExp(BACKEND_REDACTION_MARKER_RE.source, 'g');
-  const out = [];
-  let lastIndex = 0;
-  let match;
-  let key = 0;
-  while ((match = re.exec(value)) !== null) {
-    if (match.index > lastIndex) out.push(value.slice(lastIndex, match.index));
-    out.push(
-      <span key={key++} className="gagos-redaction" title="Withheld by privacy policy">
-        restricted
-      </span>,
-    );
-    lastIndex = match.index + match[0].length;
-  }
-  if (out.length === 0) return value;
-  if (lastIndex < value.length) out.push(value.slice(lastIndex));
-  return out;
-}
-
-function SendIcon() {
-  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <line x1="22" y1="2" x2="11" y2="13" />
-      <polygon points="22 2 15 22 11 13 2 9 22 2" />
-    </svg>
-  );
-}
-
-function StopIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <rect x="4" y="4" width="16" height="16" rx="2" />
-    </svg>
-  );
-}
-
-function MicIcon() {
-  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-      <line x1="12" y1="19" x2="12" y2="23" />
-      <line x1="8" y1="23" x2="16" y2="23" />
-    </svg>
-  );
-}
-
-function SpeakerIcon({ muted }) {
-  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-      {muted ? (
-        <>
-          <line x1="22" y1="9" x2="16" y2="15" />
-          <line x1="16" y1="9" x2="22" y2="15" />
-        </>
-      ) : (
-        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-      )}
-    </svg>
-  );
-}
-
-/** Organ 30: the deterministic classify_human_state() guess, always visible
- *  and always correctable -- never gates or authorizes anything (the backend
- *  pins grants_authority: false on every hypothesis). A quiet, closable hint
- *  under the operator's own message, not a modal or an interruption. */
-const HUMAN_STATE_LABELS = {
-  frustrated: 'frustrated',
-  rushed: 'in a hurry',
-  decisive: 'decisive',
-  uncertain: 'unsure',
-  exploratory: 'exploring',
-  neutral: 'neutral',
-};
-
-function HumanStateHint({ humanState, open, onToggle, onCorrect }) {
-  if (!humanState) return null;
-  if (humanState.corrected) {
-    return (
-      <span className="gagos-humanstate gagos-humanstate--noted" aria-live="polite">
-        noted
-      </span>
-    );
-  }
-  return (
-    <span className="gagos-humanstate">
-      <button
-        type="button"
-        className="gagos-humanstate__toggle"
-        onClick={onToggle}
-        aria-expanded={open}
-        aria-label={`Sensed: ${HUMAN_STATE_LABELS[humanState.state] || humanState.state}. Correct this.`}
-      >
-        sensed: {HUMAN_STATE_LABELS[humanState.state] || humanState.state}
-        <span className="gagos-humanstate__edit" aria-hidden="true">
-          {' '}
-          · not quite?
-        </span>
-      </button>
-      {open ? (
-        <span className="gagos-humanstate__picker" role="group" aria-label="Correct the sensed state">
-          {Object.keys(HUMAN_STATE_LABELS).map((state) => (
-            <button
-              key={state}
-              type="button"
-              className="gagos-humanstate__option"
-              disabled={state === humanState.state}
-              onClick={() => onCorrect(state)}
-            >
-              {HUMAN_STATE_LABELS[state]}
-            </button>
-          ))}
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-/**
- * The chat brain the expert toggle cycles through (2026-11-03: the operator's
- * own plans at the counter). Local is the laptop's model; Auto lets GAGOS route
- * by his cloud tasks (reasoning and coding may use his plans); Sonnet and GPT
- * are his plans, chosen outright. Gemini left the cycle: no Gemini key is held.
- */
-const CHAT_MODELS = [
-  { id: undefined, label: 'LOCAL', name: 'Local (Ollama)' },
-  { id: 'auto', label: 'AUTO', name: 'Auto (your routing rules)' },
-  { id: 'plan.claude-sonnet-5-5', label: 'SONNET', name: 'Claude Sonnet (your plan)' },
-  { id: 'plan.gpt-6.1-sol', label: 'GPT', name: 'GPT-6.1 sol (your plan)' },
-];
-
-function chatModelEntry(id) {
-  return CHAT_MODELS.find((m) => m.id === id) || CHAT_MODELS[0];
-}
+import {
+  revealAccessoryFocus,
+  EXAMPLE_DIRECTIVE,
+  HINT_DISMISSED_KEY,
+  deriveCoachCards,
+  renderWithRedactionChips,
+  CHAT_MODELS,
+  chatModelEntry,
+} from './gagosChromeHelpers';
+import {
+  LocalWorkRouteStatus,
+  LocalWorkSetupCheck,
+  ExpertSwarmHUD,
+  ExpertCouncilDashboard,
+  ExpertOperatorProfileCard,
+  ExpertTrustHalo,
+  SendIcon,
+  StopIcon,
+  MicIcon,
+  SpeakerIcon,
+  HumanStateHint,
+} from './GagosChromeParts';
 
 /**
  * @param {{ integrated?: boolean, experienceMode?: string,
