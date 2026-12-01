@@ -18,6 +18,7 @@
  * voice-speaking) so the 3D being still reacts (posture, glow).
  */
 import './GagosChrome.css';
+import './GagosChrome.conversation.css';
 import {
   Suspense,
   useCallback,

@@ -8,10 +8,11 @@ leaving-state timing, key-remount) lives in the *.test.tsx vitest files.
 
 from __future__ import annotations
 
+from tests.frontend_stylesheets import gagos_chrome_css
+
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GAGOS_CSS = ROOT / "frontend" / "src" / "workbench" / "GagosChrome.css"
 GAGOS_JSX = ROOT / "frontend" / "src" / "workbench" / "GagosChrome.jsx"
 GAGOS_HELPERS_JSX = ROOT / "frontend" / "src" / "workbench" / "gagosChromeHelpers.jsx"
 COUNCIL_CSS = ROOT / "frontend" / "src" / "workbench" / "CouncilDashboard.css"
@@ -45,7 +46,7 @@ def _balanced_block(css: str, needle: str) -> str:
 
 
 def test_w4_1_verify_toast_has_authored_exit_with_reduced_motion_skip() -> None:
-    css = GAGOS_CSS.read_text(encoding="utf-8")
+    css = gagos_chrome_css()
     cog_bus = (
         ROOT / "frontend" / "src" / "workbench" / "hooks" / "useCognitionBus.js"
     ).read_text(encoding="utf-8")

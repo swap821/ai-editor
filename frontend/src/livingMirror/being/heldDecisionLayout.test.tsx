@@ -1,3 +1,4 @@
+import { readGagosChromeStylesheet } from '../../test/gagosChromeStylesheet';
 import { readFileSync } from 'node:fs';
 import type { CSSProperties } from 'react';
 import { cleanup, render } from '@testing-library/react';
@@ -11,7 +12,7 @@ afterEach(() => { cleanup(); document.querySelectorAll('[data-held-layout-style]
 it.each(['(min-width: 768px)', '(max-width: 767px)'])(
   'keeps an actionless resting Stop notice in the conversation decision allocation at %s', media => {
     const sheet = document.createElement('style'); sheet.dataset.heldLayoutStyle = '';
-    sheet.textContent = readFileSync('src/workbench/GagosChrome.css', 'utf8')
+    sheet.textContent = readGagosChromeStylesheet()
       + readFileSync('src/livingMirror/livingMirror.css', 'utf8'); document.head.append(sheet);
     const matching = document.createElement('style'); matching.dataset.heldLayoutStyle = '';
     matching.textContent = [...(sheet.sheet?.cssRules ?? [])]

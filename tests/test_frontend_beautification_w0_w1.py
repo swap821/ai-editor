@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from tests.frontend_stylesheets import gagos_chrome_css
+
 import importlib.util
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKENS_CSS = ROOT / "frontend" / "src" / "styles" / "tokens.css"
-GAGOS_CHROME_CSS = ROOT / "frontend" / "src" / "workbench" / "GagosChrome.css"
 COUNCIL_DASHBOARD_CSS = ROOT / "frontend" / "src" / "workbench" / "CouncilDashboard.css"
 # The divergent cyan W1.2 removed lived in ui/CyberCursor.module.css. That file
 # was deleted as dead code on 2026-11-30 (frontend plan F2), so the check now
@@ -41,7 +42,7 @@ def test_wave0_defines_poster_tetrad_tokens() -> None:
 
 
 def test_wave0_reduced_motion_disables_mic_pseudo_pulse() -> None:
-    css = GAGOS_CHROME_CSS.read_text(encoding="utf-8")
+    css = gagos_chrome_css()
 
     assert (
         ".gagos-mic.is-listening, .gagos-mic.is-listening::after { animation: none; }"
@@ -50,9 +51,9 @@ def test_wave0_reduced_motion_disables_mic_pseudo_pulse() -> None:
 
 
 def test_wave1_removes_off_tetrad_chrome_literals() -> None:
-    workbench_css = GAGOS_CHROME_CSS.read_text(
+    workbench_css = gagos_chrome_css() + COUNCIL_DASHBOARD_CSS.read_text(
         encoding="utf-8"
-    ) + COUNCIL_DASHBOARD_CSS.read_text(encoding="utf-8")
+    )
     component_css = "".join(
         path.read_text(encoding="utf-8")
         for path in sorted(SUPERBRAIN_COMPONENT_CSS.rglob("*.css"))
