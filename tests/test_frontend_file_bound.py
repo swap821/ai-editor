@@ -36,9 +36,10 @@ EXTENSIONS = {".js", ".jsx", ".ts", ".tsx", ".css"}
 #: GagosChrome.approvalReplay.test.tsx (73,346 -> 30,976, with .recovery and .stop),
 #: GagosChrome.voice.test.tsx (51,272 -> 28,053, with .stream),
 #: SuperbrainScene.tsx (104,714 -> 36,888, whole functions into BrainModel, PointerBrainClone,
-#:   brainRegionColors, cognitionUniforms, sceneCamera and sceneMarks).
+#:   brainRegionColors, cognitionUniforms, sceneCamera and sceneMarks),
+#: MaterializedTab.tsx (117,141 -> 19,778; its frame, orientation and JSX as typed functions,
+#:   its skins, shape helpers and constants as modules).
 OVER_THE_BOUND: dict[str, int] = {
-    "frontend/src/superbrain/components/canvas/MaterializedTab.tsx": 117141,
     "frontend/src/workbench/SovereignStatePanel.jsx": 42448,
 }
 
