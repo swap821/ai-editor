@@ -1,3 +1,4 @@
+import { readLivingMirrorStylesheet } from '../../test/livingMirrorStylesheet';
 import { readGagosChromeStylesheet } from '../../test/gagosChromeStylesheet';
 import { StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -72,7 +73,7 @@ async function mount(reduced = false, isolate = false, narrow = false, responsiv
   const style = document.createElement('style'); style.dataset.fixtureJourneyTest = 'true';
   // Read the real styles rather than Vitest's disabled CSS-import stub.
   style.textContent = readGagosChromeStylesheet()
-    + readFileSync('src/livingMirror/livingMirror.css', 'utf8')
+    + readLivingMirrorStylesheet()
     + readFileSync('src/livingMirror/compactWorkingChrome.css', 'utf8'); document.head.append(style);
   // jsdom does not apply viewport media queries, but30.1.2 correctly refuses
   // focus on display:none ancestors. Apply the ACTUAL compact CSS rules for

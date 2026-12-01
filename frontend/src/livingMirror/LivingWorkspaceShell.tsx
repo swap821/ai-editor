@@ -19,6 +19,8 @@ import GuidedTaskPanel from './GuidedTaskPanel';
 import { detectSystemReducedMotion } from './motionPreference';
 import { useRendererFallbackPresentation } from './rendererFallbackPresentation';
 import './livingMirror.css';
+import './livingMirror.phone.css';
+import './livingMirror.wide.css';
 
 const Council = lazy(() => import('../workbench/CouncilDashboard'));
 const Missions = lazy(() => import('../workbench/MissionControlPanel'));

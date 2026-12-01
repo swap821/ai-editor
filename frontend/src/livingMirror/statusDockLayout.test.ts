@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readLivingMirrorStylesheet } from '../test/livingMirrorStylesheet';
 import { expect, it } from 'vitest';
 
 // JSDOM has no layout, so the painted result was measured in Chrome on the
@@ -6,7 +6,7 @@ import { expect, it } from 'vitest';
 // the status pills wrapped to a second row and ran 30px under the rest dock's
 // mic, mute, language and Send. This pins the rule that ends the dock above
 // the status band's real top, and its fallback guard.
-const sheet = readFileSync('src/livingMirror/livingMirror.css', 'utf8').replace(/\r\n/g, '\n');
+const sheet = readLivingMirrorStylesheet().replace(/\r\n/g, '\n');
 
 it('ends the rest dock above the status band where anchor positioning exists', () => {
   const block = sheet.slice(sheet.indexOf('@supports (anchor-name: --lm-status-band)'));
