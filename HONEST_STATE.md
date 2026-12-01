@@ -25,12 +25,15 @@ earlier sections keep the commit they were measured on). The whole story, from t
   - `NodeLattice.tsx`, 45,728 to 19,959, lab-first: the hubs and lattice geometry into `nodeLatticeData.ts`, the GLSL into `nodeLatticeShaders.ts`.
   - **Checks:** each time tsc and lint were clean (warnings 47 to 44), and every frontend test file touching the moved code passed (66 + 737 + 164 tests). The backend tests that read their text pass, and the register holds at 65 of 65.
   - **A slip, caught:** one port was refused ("lab and product both changed", after a redo) and my output filter hid it, so the first checks ran on the unchanged file. Found when the ratchet did not move; the lab's sync record was reset to the committed manifest, the port redone, and every check re-run on the real change.
-- **Still over the bound (11):**
+- **Then the first stylesheet and test file:**
+  - `GagosChrome.css`, 66,886 to 33,387: cut at a top-level rule boundary. The second half (the conversation surfaces) is `GagosChrome.conversation.css`, imported right after it from the only file that imports it, so the cascade is unchanged. Every test that read the file reads both parts in import order (`tests/frontend_stylesheets.py`, `src/test/gagosChromeStylesheet.js`), and the palette canon scans the new file: 13 files clean.
+  - `FixtureJourneyPage.test.tsx`, 74,038 to 31,954: split three ways (workspace, decisions, phone) by a TypeScript-parsed splitter. Every non-test top-level statement, helpers defined between tests included, goes into each file, and unused helpers are dropped after. 76 tests before, 76 after. A first, line-based attempt saw 18 of the 40 top-level tests and lost a helper defined between them; it was thrown away before any commit.
+- **Still over the bound (9):**
   - `MaterializedTab.tsx` (117k; its component alone is 83k) and `SuperbrainScene.tsx` (105k): decomposing their insides needs its own PR and the operator's visual sign-off.
   - `SovereignStatePanel.jsx`: green organ 50 owns it, so it waits for the face organs' live re-capture.
-  - `livingMirror.css` and `GagosChrome.css`: splitting them means updating the tests that read their text.
+  - `livingMirror.css`: its text-reading test helper needs the same treatment.
   - `superbrain.css`: the palette canon file; the operator's call.
-  - six test files.
+  - four test files.
 
 ## 2026-12-01, frontend plan F4 parts 1-2: no demo metrics; the face re-renders only for what it shows (branch `feat/f4-truth-and-frames`)
 
