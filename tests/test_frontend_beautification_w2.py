@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
+from tests.frontend_stylesheets import gagos_chrome_css
+
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 COUNCIL_DASHBOARD_CSS = ROOT / "frontend" / "src" / "workbench" / "CouncilDashboard.css"
-GAGOS_CHROME_CSS = ROOT / "frontend" / "src" / "workbench" / "GagosChrome.css"
 SUPERBRAIN_CSS = ROOT / "frontend" / "src" / "superbrain" / "superbrain.css"
 
 
 def test_wave2_materializes_council_panel_shell_without_redefining_hud_enter() -> None:
     council_css = COUNCIL_DASHBOARD_CSS.read_text(encoding="utf-8")
-    chrome_css = GAGOS_CHROME_CSS.read_text(encoding="utf-8")
+    chrome_css = gagos_chrome_css()
     superbrain_css = SUPERBRAIN_CSS.read_text(encoding="utf-8")
 
     assert "@keyframes hud-enter" in superbrain_css
@@ -59,7 +60,7 @@ def test_wave2_mission_cards_empty_state_and_danger_glow() -> None:
 
 def test_wave2_swarm_entrance_and_reduced_motion_paths() -> None:
     council_css = COUNCIL_DASHBOARD_CSS.read_text(encoding="utf-8")
-    chrome_css = GAGOS_CHROME_CSS.read_text(encoding="utf-8")
+    chrome_css = gagos_chrome_css()
 
     assert ".gagos-send.is-busy svg { animation: none; }" not in chrome_css
     assert "animation: hud-enter 400ms var(--ease-out-expo) 0ms both;" in chrome_css

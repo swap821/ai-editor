@@ -25,9 +25,10 @@ EXTENSIONS = {".js", ".jsx", ".ts", ".tsx", ".css"}
 #: Still over the bound, with their size (CRLF) on 2026-12-01.
 #: Left the list that day: GagosChrome.jsx (71,554 -> 37,646),
 #: SuperbrainReactiveEffects.jsx (59,794 -> 33,997), aiosAdapter.ts (56,870 -> 34,480),
-#: NodeLattice.tsx (45,728 -> 19,959).
+#: NodeLattice.tsx (45,728 -> 19,959),
+#: GagosChrome.css (66,886 -> 33,387, with GagosChrome.conversation.css),
+#: FixtureJourneyPage.test.tsx (74,038 -> 31,954, with .decisions and .phone).
 OVER_THE_BOUND: dict[str, int] = {
-    "frontend/src/livingMirror/being/FixtureJourneyPage.test.tsx": 74038,
     "frontend/src/livingMirror/being/focusPresenceFraming.test.tsx": 104081,
     "frontend/src/livingMirror/being/materializedWorkPlaneOwnership.test.tsx": 88081,
     "frontend/src/livingMirror/being/workspaceConnectionOverlay.integration.test.tsx": 58707,
@@ -36,7 +37,6 @@ OVER_THE_BOUND: dict[str, int] = {
     "frontend/src/superbrain/components/canvas/SuperbrainScene.tsx": 104714,
     "frontend/src/superbrain/superbrain.css": 53962,
     "frontend/src/workbench/GagosChrome.approvalReplay.test.tsx": 73346,
-    "frontend/src/workbench/GagosChrome.css": 66886,
     "frontend/src/workbench/GagosChrome.voice.test.tsx": 51272,
     "frontend/src/workbench/SovereignStatePanel.jsx": 42448,
 }
