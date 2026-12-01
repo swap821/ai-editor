@@ -27,12 +27,12 @@ EXTENSIONS = {".js", ".jsx", ".ts", ".tsx", ".css"}
 #: SuperbrainReactiveEffects.jsx (59,794 -> 33,997), aiosAdapter.ts (56,870 -> 34,480),
 #: NodeLattice.tsx (45,728 -> 19,959),
 #: GagosChrome.css (66,886 -> 33,387, with GagosChrome.conversation.css),
-#: FixtureJourneyPage.test.tsx (74,038 -> 31,954, with .decisions and .phone).
+#: FixtureJourneyPage.test.tsx (74,038 -> 31,954, with .decisions and .phone),
+#: livingMirror.css (96,124 -> 32,484, with .phone.css and .wide.css).
 OVER_THE_BOUND: dict[str, int] = {
     "frontend/src/livingMirror/being/focusPresenceFraming.test.tsx": 104081,
     "frontend/src/livingMirror/being/materializedWorkPlaneOwnership.test.tsx": 88081,
     "frontend/src/livingMirror/being/workspaceConnectionOverlay.integration.test.tsx": 58707,
-    "frontend/src/livingMirror/livingMirror.css": 96124,
     "frontend/src/superbrain/components/canvas/MaterializedTab.tsx": 117141,
     "frontend/src/superbrain/components/canvas/SuperbrainScene.tsx": 104714,
     "frontend/src/superbrain/superbrain.css": 53962,
