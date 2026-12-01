@@ -29,15 +29,15 @@ EXTENSIONS = {".js", ".jsx", ".ts", ".tsx", ".css"}
 #: GagosChrome.css (66,886 -> 33,387, with GagosChrome.conversation.css),
 #: FixtureJourneyPage.test.tsx (74,038 -> 31,954, with .decisions and .phone),
 #: livingMirror.css (96,124 -> 32,484, with .phone.css and .wide.css),
-#: superbrain.css (53,962 -> 27,002, with superbrain.panels.css; the palette canon, by the operator's go).
+#: superbrain.css (53,962 -> 27,002, with superbrain.panels.css; the palette canon, by the operator's go),
+#: focusPresenceFraming.test.tsx (104,081 -> 31,886, with .attention, .presenceRegion and .resting),
+#: materializedWorkPlaneOwnership.test.tsx (88,081 -> 33,866, with .handoff and .release),
+#: workspaceConnectionOverlay.integration.test.tsx (58,707 -> 31,910, with .integration.return),
+#: GagosChrome.approvalReplay.test.tsx (73,346 -> 30,976, with .recovery and .stop),
+#: GagosChrome.voice.test.tsx (51,272 -> 28,053, with .stream).
 OVER_THE_BOUND: dict[str, int] = {
-    "frontend/src/livingMirror/being/focusPresenceFraming.test.tsx": 104081,
-    "frontend/src/livingMirror/being/materializedWorkPlaneOwnership.test.tsx": 88081,
-    "frontend/src/livingMirror/being/workspaceConnectionOverlay.integration.test.tsx": 58707,
     "frontend/src/superbrain/components/canvas/MaterializedTab.tsx": 117141,
     "frontend/src/superbrain/components/canvas/SuperbrainScene.tsx": 104714,
-    "frontend/src/workbench/GagosChrome.approvalReplay.test.tsx": 73346,
-    "frontend/src/workbench/GagosChrome.voice.test.tsx": 51272,
     "frontend/src/workbench/SovereignStatePanel.jsx": 42448,
 }
 
