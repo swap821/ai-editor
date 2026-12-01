@@ -34,10 +34,11 @@ EXTENSIONS = {".js", ".jsx", ".ts", ".tsx", ".css"}
 #: materializedWorkPlaneOwnership.test.tsx (88,081 -> 33,866, with .handoff and .release),
 #: workspaceConnectionOverlay.integration.test.tsx (58,707 -> 31,910, with .integration.return),
 #: GagosChrome.approvalReplay.test.tsx (73,346 -> 30,976, with .recovery and .stop),
-#: GagosChrome.voice.test.tsx (51,272 -> 28,053, with .stream).
+#: GagosChrome.voice.test.tsx (51,272 -> 28,053, with .stream),
+#: SuperbrainScene.tsx (104,714 -> 36,888, whole functions into BrainModel, PointerBrainClone,
+#:   brainRegionColors, cognitionUniforms, sceneCamera and sceneMarks).
 OVER_THE_BOUND: dict[str, int] = {
     "frontend/src/superbrain/components/canvas/MaterializedTab.tsx": 117141,
-    "frontend/src/superbrain/components/canvas/SuperbrainScene.tsx": 104714,
     "frontend/src/workbench/SovereignStatePanel.jsx": 42448,
 }
 
