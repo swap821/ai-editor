@@ -28,12 +28,14 @@ earlier sections keep the commit they were measured on). The whole story, from t
 - **Then the first stylesheet and test file:**
   - `GagosChrome.css`, 66,886 to 33,387: cut at a top-level rule boundary. The second half (the conversation surfaces) is `GagosChrome.conversation.css`, imported right after it from the only file that imports it, so the cascade is unchanged. Every test that read the file reads both parts in import order (`tests/frontend_stylesheets.py`, `src/test/gagosChromeStylesheet.js`), and the palette canon scans the new file: 13 files clean.
   - `FixtureJourneyPage.test.tsx`, 74,038 to 31,954: split three ways (workspace, decisions, phone) by a TypeScript-parsed splitter. Every non-test top-level statement, helpers defined between tests included, goes into each file, and unused helpers are dropped after. 76 tests before, 76 after. A first, line-based attempt saw 18 of the 40 top-level tests and lost a helper defined between them; it was thrown away before any commit.
-- **Still over the bound (9):**
+- **Then the rest that this PR can carry (the operator: "livingMirror.css: next"; superbrain.css, "your call", taken as a go):**
+  - `livingMirror.css`, 96,124 to 32,484: three parts cut at top-level rule boundaries (the base shell; `livingMirror.phone.css`; `livingMirror.wide.css`), imported in that order right where the one stylesheet was. Five tests that read the file directly now read every part, in order, through `src/test/livingMirrorStylesheet.js`. 434 tests in the 25 files that read it or render the shell pass.
+  - `superbrain.css` (the palette canon), 53,962 to 27,002, lab-first, then ported (the port output read in full this time: both files changed). Most of it is one `@layer components` block, so the cut is inside it: the first part closes the layer and `superbrain.panels.css` re-opens the same named layer, imported right after it. CSS appends a re-opened layer's rules to that layer in order, so the cascade is unchanged; the built CSS carries both blocks in order. The `:root` canon tokens stay in `superbrain.css`, and css-canon is clean.
+  - The five over-bound test files, by the same parser-based splitter (a `for...of` that only generates tests now counts as a test, so its tests run once; two files were split inside their one `describe`): 383 tests before, 383 after, all passing. A test-generating loop and an unused computed constant were found by the counts and by lint, not assumed.
+  - **Checks:** tsc clean; lint budget unchanged at 44 warnings; the production build, with no chunk import cycle; the backend tests that read these files pass.
+- **Still over the bound (3), each by the operator's word:**
   - `MaterializedTab.tsx` (117k; its component alone is 83k) and `SuperbrainScene.tsx` (105k): decomposing their insides needs its own PR and the operator's visual sign-off.
-  - `SovereignStatePanel.jsx`: green organ 50 owns it, so it waits for the face organs' live re-capture.
-  - `livingMirror.css`: its text-reading test helper needs the same treatment.
-  - `superbrain.css`: the palette canon file; the operator's call.
-  - four test files.
+  - `SovereignStatePanel.jsx` (42k): green organ 50 owns it, so it goes with the face organs' live re-capture.
 
 ## 2026-12-01, frontend plan F4 parts 1-2: no demo metrics; the face re-renders only for what it shows (branch `feat/f4-truth-and-frames`)
 
