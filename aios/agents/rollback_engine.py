@@ -22,6 +22,7 @@ in-tree, since a temp directory is already isolated.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -44,8 +45,19 @@ _AUTHOR = Actor("GAGOS Rollback", "rollback@aios.local")
 #: database, never the work-tree). A rollback's ``git clean`` leaves them too.
 _TRANSIENT_SIDECARS = ("*-wal", "*-shm", "*-journal")
 
-#: Bounded retries of ``git add -A`` when any other file vanishes mid-scan.
+#: Bounded retries of ``git add -A`` when another writer races the scan: a file
+#: vanishes between listing and reading it, or (2026-12-01, CI on master
+#: c0761c63, two concurrent approval replays) changes while git hashes it,
+#: "fatal: confused by unstable object source data". Both are a moment in a
+#: shared sandbox, not a broken tree; any other git failure still fails closed.
 _ADD_ATTEMPTS = 3
+_RACE_SIGNATURES = (
+    "No such file or directory",
+    "unable to index file",
+    "unstable object source data",
+)
+#: Pause before a retry, growing per attempt, so a writer mid-file can finish.
+_RETRY_PAUSE_S = 0.05
 
 
 class RollbackError(RuntimeError):
@@ -222,17 +234,16 @@ class RollbackEngine:
             repo.git.rm("--cached", "--quiet", "--", *tracked)
 
     def _stage_everything(self) -> None:
-        """``git add -A``, retried when a file vanishes between listing and reading."""
+        """``git add -A``, retried when another writer races the scan (see _ADD_ATTEMPTS)."""
         for attempt in range(_ADD_ATTEMPTS):
             try:
                 self.repo.git.add(A=True)
                 return
             except GitCommandError as exc:
-                vanished = "No such file or directory" in str(exc) or (
-                    "unable to index file" in str(exc)
-                )
-                if not vanished or attempt == _ADD_ATTEMPTS - 1:
+                raced = any(sig in str(exc) for sig in _RACE_SIGNATURES)
+                if not raced or attempt == _ADD_ATTEMPTS - 1:
                     raise
+                time.sleep(_RETRY_PAUSE_S * (attempt + 1))
 
     def create_snapshot(self, message: str = "pre-action snapshot") -> Snapshot:
         """Stage everything and commit a snapshot. Returns the snapshot.
