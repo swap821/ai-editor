@@ -225,6 +225,53 @@ def test_a_file_vanishing_mid_scan_is_retried(tmp_path, monkeypatch) -> None:
     assert "work.txt" in engine.repo.git.ls_tree("-r", "--name-only", snap.sha)
 
 
+def test_a_file_changing_while_hashed_is_retried(tmp_path, monkeypatch) -> None:
+    # CI on master c0761c63: the other replay was writing its file while this
+    # snapshot hashed it, git died with "unstable object source data", and the
+    # approved write was refused.
+    from git import Git, GitCommandError
+
+    engine = RollbackEngine(repo_dir=tmp_path)
+    (tmp_path / "work.txt").write_text("content", encoding="utf-8")
+    calls = []
+
+    def add_once_racing(self, *args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise GitCommandError(
+                ["git", "add", "-A"],
+                128,
+                stderr="fatal: confused by unstable object source data for d4ab00c7",
+            )
+        return self._call_process("add", *args, **kwargs)
+
+    monkeypatch.setattr(Git, "add", add_once_racing, raising=False)
+    snap = engine.create_snapshot("after one file changed mid-hash")
+
+    assert len(calls) == 2
+    assert "work.txt" in engine.repo.git.ls_tree("-r", "--name-only", snap.sha)
+
+
+def test_a_race_that_never_settles_still_fails_closed(tmp_path, monkeypatch) -> None:
+    from git import Git, GitCommandError
+
+    engine = RollbackEngine(repo_dir=tmp_path)
+    calls = []
+
+    def add_always_racing(self, *args, **kwargs):
+        calls.append(1)
+        raise GitCommandError(
+            ["git", "add", "-A"],
+            128,
+            stderr="fatal: confused by unstable object source data",
+        )
+
+    monkeypatch.setattr(Git, "add", add_always_racing, raising=False)
+    with pytest.raises(RollbackError, match="unstable object source data"):
+        engine.create_snapshot("never settles")
+    assert len(calls) == 3
+
+
 def test_any_other_git_failure_is_not_retried(tmp_path, monkeypatch) -> None:
     from git import Git, GitCommandError
 
