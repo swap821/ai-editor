@@ -27,6 +27,7 @@ import { useMirrorStore } from './lib/mirrorStore';
 import { subscribeSovereignStatus } from './lib/sovereignIdentity';
 import { QualityTierProvider } from './components/QualityTierProvider';
 import './superbrain.css';
+import './superbrain.panels.css';
 import '../livingMirror/compactWorkingChrome.css';
 
 function createOrganismScene() {

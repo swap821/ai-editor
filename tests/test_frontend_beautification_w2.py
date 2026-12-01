@@ -3,18 +3,18 @@
 from __future__ import annotations
 
 from tests.frontend_stylesheets import gagos_chrome_css
+from tests.frontend_stylesheets import superbrain_css as read_superbrain_css
 
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 COUNCIL_DASHBOARD_CSS = ROOT / "frontend" / "src" / "workbench" / "CouncilDashboard.css"
-SUPERBRAIN_CSS = ROOT / "frontend" / "src" / "superbrain" / "superbrain.css"
 
 
 def test_wave2_materializes_council_panel_shell_without_redefining_hud_enter() -> None:
     council_css = COUNCIL_DASHBOARD_CSS.read_text(encoding="utf-8")
     chrome_css = gagos_chrome_css()
-    superbrain_css = SUPERBRAIN_CSS.read_text(encoding="utf-8")
+    superbrain_css = read_superbrain_css()
 
     assert "@keyframes hud-enter" in superbrain_css
     assert "@keyframes hud-enter" not in council_css

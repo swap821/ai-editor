@@ -1,0 +1,1134 @@
+/* The superbrain's panels: agent lists, live feeds, wire glow, directive
+ * focus, and the approval and fidelity panels. The second half of
+ * superbrain.css (the palette canon), moved verbatim on 2026-12-01 (frontend
+ * plan F3) so each file fits GAGOS's 40,000-character bound. It re-opens
+ * the same named layer and is imported right after superbrain.css, so the
+ * layer, its order and the cascade are unchanged. Canon, like its first half:
+ * the palette's tokens live in superbrain.css :root. */
+@layer components {
+
+.agent-heading strong {
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-list {
+  margin-top: 10px;
+  display: grid;
+  gap: 6px;
+}
+
+.agent-card {
+  padding: 9px 10px;
+  display: grid;
+  grid-template-columns: 38px 1fr 22px;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.02);
+  transition: transform 200ms var(--ease-out-quart), border-color 200ms var(--ease-out-quart);
+}
+
+.agent-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.agent-avatar {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--hairline);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.03);
+  /* Specular: one light direction everywhere. */
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.agent-avatar svg {
+  width: 16px;
+  fill: none;
+  stroke: var(--text-1);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.agent-info strong,
+.agent-info small {
+  display: block;
+}
+
+.agent-info strong {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--text-1);
+  font-size: 13px;
+  font-weight: 510;
+}
+
+.agent-info small {
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+/* Semantic 6px dot + quiet label: green=active, amber=processing, neutral=standby. */
+.agent-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 450;
+}
+
+.agent-state::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-2);
+}
+
+.agent-state--active::before {
+  background: var(--state-ok);
+}
+
+.agent-state--processing::before {
+  background: var(--state-busy);
+  animation: breathe 1.6s var(--ease-loop) infinite;
+}
+
+.agent-state--standby {
+  opacity: 0.8;
+}
+
+/* ---------- Terminal log ---------- */
+
+.terminal-log {
+  position: absolute;
+  left: calc(50% - 372px);
+  bottom: 114px;
+  display: grid;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.terminal-log span {
+  margin-bottom: 3px;
+  color: var(--text-3);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 510;
+  letter-spacing: 0.12em;
+}
+
+.terminal-log p {
+  margin: 0;
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.terminal-log p.is-bright {
+  color: var(--text-1);
+}
+
+/* Mono timestamps stay quiet while the line text flashes and dims. */
+.terminal-log p em {
+  font-style: normal;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Live feed lines mount bright, then settle into the archive tone. */
+.terminal-log p.term-fresh {
+  animation: term-dim 2s var(--ease-in-soft) forwards;
+}
+
+@keyframes term-dim {
+  from {
+    color: var(--text-1);
+  }
+  to {
+    color: var(--text-2);
+  }
+}
+
+/* ---------- Command bar ---------- */
+
+.command-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%);
+  width: min(880px, calc(100vw - 56px));
+  height: 70px;
+  padding: 0 13px;
+  display: grid;
+  grid-template-columns: 38px 1fr auto auto;
+  align-items: center;
+  column-gap: 13px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: rgba(6, 9, 22, 0.74);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -14px 28px -18px rgba(0, 0, 0, 0.5),
+    0 24px 70px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(14px) saturate(140%) brightness(1.08);
+  -webkit-backdrop-filter: blur(14px) saturate(140%) brightness(1.08);
+  pointer-events: auto;
+}
+
+/* Multi-colored light surging DOWN into the top of the command bar from the wires */
+/* Wire-glow lives on ::after so ::before is free for the edge-lit rim above
+ * (both were ::before; the later one silently killed the rim + focus toggle). */
+.command-bar::after {
+  content: '';
+  position: absolute;
+  top: -5px; /* Stay inside bounds */
+  left: 20%;
+  right: 20%;
+  height: 60px;
+  background: linear-gradient(90deg, rgba(25,212,240,0.8), rgba(155,59,255,0.8), rgba(54,240,122,0.8));
+  filter: blur(30px);
+  z-index: -1;
+  animation: wireGlowSurge 3s var(--ease-loop) infinite reverse;
+  pointer-events: none;
+}
+
+/* Directive focus: the rim's TOP stop brightens via variable toggle on a
+ * static gradient — never a paint-property animation on a blurred element. */
+.command-bar:focus-within {
+  --rim-top: 0.24;
+}
+
+.command-chip {
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-1);
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: -0.04em;
+}
+
+.command-field {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.command-field label {
+  color: var(--text-1);
+  font-size: 11px;
+  font-weight: 510;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.command-field input {
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-1);
+  font-size: 13px;
+}
+
+.command-field input::placeholder {
+  color: var(--text-2);
+}
+
+.command-search svg {
+  width: 17px;
+  fill: none;
+  stroke: var(--text-2);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+/* Execute: one of the three accent elements on screen.
+ * The wrapper carries the magnetic-pull transform (written straight to the
+ * ref each rAF); the button itself keeps press scale + hover sweep. */
+.execute-wrap {
+  display: inline-block;
+  will-change: transform;
+}
+
+.command-bar .execute-button {
+  position: relative;
+  overflow: hidden;
+  height: 42px;
+  padding: 0 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #04181a;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 6px 22px rgba(92, 225, 230, 0.22);
+  transition: box-shadow 200ms var(--ease-out-quart);
+}
+
+/* Hover fill sweep: a transform-only scaleX wash — NOT a background
+ * animation (the bar beneath is backdrop-filtered). */
+.command-bar .execute-button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.06));
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 300ms var(--ease-out-quart);
+  pointer-events: none;
+}
+
+.command-bar .execute-button:hover::before {
+  transform: scaleX(1);
+}
+
+.command-bar .execute-button:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 24px rgba(92, 225, 230, 0.38),
+    0 6px 26px rgba(92, 225, 230, 0.28);
+}
+
+/* Dim return-key affordance inside Execute. */
+.execute-return {
+  opacity: 0.4;
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* ---------- Footer: one quiet line ---------- */
+
+.hud-footer {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  color: var(--text-3);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---------- Shared animation ---------- */
+
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes fade-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Panel border idle-breathe was removed deliberately: animating border-color
+ * on a backdrop-filtered element forces a full re-blur repaint every frame
+ * (~9 FPS on the probe machine) for a barely perceptible effect. */
+
+/* ---------- Boot entrance choreography ----------
+ * Keys off the WorkspaceCanvas boot contract: <main class="superbrain-experience">
+ * gets .is-booting during the boot overlay, then .is-booted once it finishes.
+ * Default state (no boot classes) keeps every element visible, so the HUD
+ * still renders if the boot overlay is ever absent. The keyframes only
+ * declare a `from` state, so each element animates back to its OWN natural
+ * opacity/transform (centered translateX elements included). */
+
+.superbrain-experience.is-booting .topbar,
+.superbrain-experience.is-booting .core-readout,
+.superbrain-experience.is-booting .left-console,
+.superbrain-experience.is-booting .right-console,
+.superbrain-experience.is-booting .command-bar,
+.superbrain-experience.is-booting .terminal-log,
+.superbrain-experience.is-booting .hud-footer,
+.superbrain-experience.is-booting .region-pin {
+  opacity: 0;
+}
+
+@keyframes hud-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes hud-enter-centered {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(14px);
+  }
+}
+
+.superbrain-experience.is-booted .topbar {
+  animation: hud-enter 650ms var(--ease-out-expo) 0ms both;
+}
+
+.superbrain-experience.is-booted .core-readout {
+  animation: hud-enter-centered 650ms var(--ease-out-expo) 0ms both;
+}
+
+.superbrain-experience.is-booted .left-console {
+  animation: hud-enter 650ms var(--ease-out-expo) 120ms both;
+}
+
+.superbrain-experience.is-booted .right-console {
+  animation: hud-enter 650ms var(--ease-out-expo) 260ms both;
+}
+
+.superbrain-experience.is-booted .command-bar {
+  animation: hud-enter-centered 650ms var(--ease-out-expo) 420ms both;
+}
+
+.superbrain-experience.is-booted .hud-footer {
+  animation: hud-enter-centered 650ms var(--ease-out-expo) 560ms both;
+}
+
+.superbrain-experience.is-booted .terminal-log {
+  animation: hud-enter 650ms var(--ease-out-expo) 560ms both;
+}
+
+.superbrain-experience.is-booted .region-pin {
+  animation: fade-enter 650ms var(--ease-out-expo) 560ms both;
+}
+
+/* One-time diagonal light sweep across the title once the OS is booted.
+ * The clip/gradient properties live INSIDE the keyframes so the title
+ * reverts to its normal solid color the instant the sweep completes. */
+.superbrain-experience.is-booted .core-readout h2 {
+  animation: title-shimmer 1.2s var(--ease-loop) 760ms 1;
+}
+
+@keyframes title-shimmer {
+  from {
+    color: transparent;
+    background-image: linear-gradient(
+      118deg,
+      #f7fbff 42%,
+      #ffffff 48%,
+      #d9f4ff 50%,
+      #ffffff 52%,
+      #f7fbff 58%
+    );
+    background-size: 240% 100%;
+    background-position: 130% 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+  to {
+    color: transparent;
+    background-image: linear-gradient(
+      118deg,
+      #f7fbff 42%,
+      #ffffff 48%,
+      #d9f4ff 50%,
+      #ffffff 52%,
+      #f7fbff 58%
+    );
+    background-size: 240% 100%;
+    background-position: -130% 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1280px) {
+  .left-console,
+  .right-console {
+    width: 300px;
+  }
+
+  .core-readout h2 {
+    font-size: 28px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .terminal-log,
+  .hud-footer {
+    display: none;
+  }
+
+  .system-summary span:nth-last-child(-n + 2) {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .topbar {
+    padding: 0 16px;
+    grid-template-columns: 1fr auto;
+  }
+
+  .system-summary,
+  .right-console,
+  .console-surge--reverse {
+    display: none;
+  }
+
+  .left-console {
+    top: auto;
+    bottom: 120px;
+    left: 14px;
+    width: 250px;
+    padding: 15px;
+  }
+
+  /* Mirror the left console's relative nudge above — the overlay is a
+   * sibling, so it must follow by transform (width tracks automatically:
+   * the wrapper shrink-wraps the narrowed aside). */
+  .console-surge {
+    transform: translate(14px, -120px);
+  }
+
+  .left-console h1 {
+    font-size: 19px;
+  }
+
+  .cognition-detail,
+  .objective-card {
+    display: none;
+  }
+
+  .mode-rail {
+    margin-top: 12px;
+  }
+
+  .command-bar {
+    bottom: 14px;
+    width: calc(100vw - 28px);
+  }
+
+  .core-readout {
+    top: 80px;
+  }
+
+  .core-readout h2 {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 620px) {
+  .build-tag,
+  .secure-button,
+  .left-console,
+  .command-search {
+    display: none;
+  }
+
+  .topbar {
+    height: 54px;
+  }
+
+  .core-readout {
+    top: 66px;
+    width: 100%;
+  }
+
+  .core-readout h2 {
+    font-size: 20px;
+  }
+
+  .command-bar {
+    grid-template-columns: 38px 1fr auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  /* Entrance transforms and shimmer fully off; elements appear instantly
+   * at their natural styles (no staggered delays). */
+  .left-console,
+  .right-console,
+  .console-surge,
+  .console-surge--reverse,
+  .region-pin,
+  .approval-panel,
+  .superbrain-experience.is-booted .topbar,
+  .superbrain-experience.is-booted .core-readout,
+  .superbrain-experience.is-booted .left-console,
+  .superbrain-experience.is-booted .right-console,
+  .superbrain-experience.is-booted .command-bar,
+  .superbrain-experience.is-booted .terminal-log,
+  .superbrain-experience.is-booted .hud-footer,
+  .superbrain-experience.is-booted .region-pin,
+  .superbrain-experience.is-booted .core-readout h2 {
+    animation: none;
+  }
+
+  .mode-button:hover,
+  .agent-card:hover,
+  .source-block:hover {
+    transform: none;
+  }
+
+  /* New motion collapses to instant end states: the hover sweep appears
+   * fully drawn, the magnetic wrapper never displaces (its JS hook also
+   * bails on reduced motion — this is the belt to that suspender). */
+  .command-bar .execute-button::before {
+    transition: none;
+  }
+
+  .execute-wrap {
+    transform: none !important;
+  }
+}
+}
+
+/* -------------------------------------------------------------------------- */
+/* Approval hold - the command bar wears YELLOW-zone amber while the mind     */
+/* defers to its operator. Static class swap only: never animated paint on a  */
+/* backdrop-filtered panel (see the rule at the top of this file).            */
+/* -------------------------------------------------------------------------- */
+.command-bar.is-approval-hold {
+  border-color: rgba(255, 180, 84, 0.65);
+  box-shadow: 0 0 22px rgba(255, 180, 84, 0.16);
+}
+
+.command-bar.is-approval-hold .command-field label {
+  color: #ffb454;
+}
+
+.command-bar.is-approval-hold .command-chip {
+  color: #ffb454;
+}
+
+/* Fidelity readout - degradation is never a mystery. Inherits the topbar
+   stat styling; the strong tints by tier state via currentColor only. */
+.fidelity-button {
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  padding: 0;
+  transition: opacity 160ms var(--ease-out-quart);
+}
+
+.fidelity-button:active {
+  opacity: 0.78;
+}
+
+.fidelity-button strong {
+  color: #9ff0ff;
+  transition: color 200ms var(--ease-out-quart);
+}
+
+.fidelity-button:hover strong {
+  color: #ffffff;
+}
+
+/* Keyboard focus: a restrained white-alpha ring (per this file's hover law —
+   brighten toward white-alpha, never a hue), so Tab users get the canon
+   language instead of the clashing UA default ring. */
+.fidelity-button:focus-visible,
+.secure-button:focus-visible,
+.mode-button:focus-visible,
+.ghost-plus:focus-visible,
+.region-pin:focus-visible,
+.approval-actions button:focus-visible,
+.command-bar .execute-button:focus-visible {
+  outline: 1px solid rgba(255, 255, 255, 0.45);
+  outline-offset: 2px;
+}
+
+.fidelity-thinking {
+  font-style: normal;
+  opacity: 0.65;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Approval panel - the operator's decision surface. Amber-framed glass       */
+/* above the command bar; the diff IS the content. Static paint only.         */
+/* -------------------------------------------------------------------------- */
+.approval-panel {
+  pointer-events: auto;
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: 104px;
+  margin: 0 auto 10px;
+  max-width: 720px;
+  max-height: 42vh;
+  display: flex;
+  flex-direction: column;
+  background: rgba(14, 11, 6, 0.78);
+  border: 1px solid rgba(255, 180, 84, 0.55);
+  border-radius: 14px;
+  box-shadow: 0 0 26px rgba(255, 180, 84, 0.14);
+  backdrop-filter: blur(14px) saturate(140%) brightness(1.08);
+  -webkit-backdrop-filter: blur(14px) saturate(140%) brightness(1.08);
+  overflow: hidden;
+  animation: hud-enter 450ms var(--ease-out-expo) both;
+}
+
+.approval-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px 6px;
+}
+
+.approval-title {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #ffb454;
+}
+
+.approval-summary {
+  font-size: 13px;
+  color: var(--text-1);
+}
+
+.approval-explanation {
+  margin: 0;
+  padding: 0 14px 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: rgba(232, 238, 250, 0.6);
+}
+
+.approval-diff {
+  margin: 0 14px 8px;
+  padding: 8px 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.55;
+  background: rgba(2, 4, 8, 0.6);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  white-space: pre;
+}
+
+.approval-diff .diff-add { color: #7fe2a8; }
+.approval-diff .diff-del { color: #ff8d7e; }
+.approval-diff .diff-hunk { color: rgba(232, 238, 250, 0.45); }
+.approval-diff .diff-file { color: rgba(232, 238, 250, 0.55); }
+.approval-command { color: #ffd9a0; }
+
+.approval-browse {
+  margin: 0 14px 8px;
+  padding: 10px 12px;
+  border: 1px dashed rgba(255, 180, 84, 0.4);
+  border-radius: 6px;
+  background: rgba(255, 180, 84, 0.06);
+}
+
+.approval-browse-domain {
+  font-family: var(--display);
+  font-size: 14px;
+  color: var(--text-1);
+}
+
+.approval-browse-url {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-2);
+  word-break: break-all;
+}
+
+.approval-browse-note {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.approval-browse-shield {
+  margin: 8px 0 0;
+  font-size: 10px;
+  color: rgba(232, 238, 250, 0.45);
+}
+
+.approval-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  padding: 0 14px 12px;
+}
+
+.approval-actions button {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  padding: 7px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: opacity 200ms var(--ease-out-quart), transform 120ms var(--ease-out-quart),
+    background 200ms var(--ease-out-quart), border-color 200ms var(--ease-out-quart),
+    color 200ms var(--ease-out-quart);
+}
+
+.approval-actions button:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+
+.approval-authorize {
+  background: rgba(255, 180, 84, 0.16);
+  border: 1px solid rgba(255, 180, 84, 0.7);
+  color: #ffcf8a;
+}
+
+.approval-authorize:hover:not(:disabled) {
+  background: rgba(255, 180, 84, 0.28);
+}
+
+.approval-reject {
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: rgba(232, 238, 250, 0.7);
+}
+
+.approval-reject:hover:not(:disabled) {
+  border-color: rgba(255, 141, 126, 0.6);
+  color: #ff8d7e;
+}
+
+.approval-actions button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sovereign Bond — the one-human identity ceremony                           */
+/* Recognition register (accent cyan / champagne gold), NOT the amber caution */
+/* register: approvals warn, the bond recognizes.                             */
+/* -------------------------------------------------------------------------- */
+.bond-panel {
+  pointer-events: auto;
+  position: absolute;
+  top: 72px;
+  right: 28px;
+  width: min(420px, calc(100vw - 56px));
+  max-height: 70vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  background: rgba(6, 10, 16, 0.82);
+  border: 1px solid rgba(123, 245, 251, 0.35);
+  border-radius: 14px;
+  box-shadow: 0 0 26px rgba(92, 225, 230, 0.12);
+  backdrop-filter: blur(14px) saturate(140%) brightness(1.06);
+  -webkit-backdrop-filter: blur(14px) saturate(140%) brightness(1.06);
+  animation: hud-enter 450ms var(--ease-out-expo) both;
+  z-index: 30;
+}
+
+.bond-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 6px;
+}
+
+.bond-eyebrow {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+
+.bond-close {
+  background: none;
+  border: none;
+  color: var(--text-2);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+.bond-close:hover { color: var(--text-1); }
+
+.bond-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 14px 14px;
+}
+
+.bond-lede {
+  margin: 0;
+  padding: 0 14px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-1);
+}
+.bond-body .bond-lede { padding: 0; }
+.bond-lede--grave {
+  color: #ffd98a;
+  border-left: 2px solid rgba(255, 200, 100, 0.55);
+  padding-left: 10px;
+}
+
+.bond-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+}
+.bond-field input {
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 8px 10px;
+  color: var(--text-1);
+  background: rgba(2, 4, 8, 0.6);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  outline: none;
+}
+.bond-field input:focus { border-color: rgba(123, 245, 251, 0.45); }
+
+/* The one-time material: mono spine-block, same family as the approval diff. */
+.bond-material {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'label copy' 'value copy';
+  align-items: center;
+  gap: 3px 10px;
+  padding: 8px 10px;
+  background: rgba(2, 4, 8, 0.65);
+  border: 1px solid rgba(255, 200, 100, 0.35);
+  border-radius: 6px;
+}
+.bond-material__label {
+  grid-area: label;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: rgba(255, 217, 138, 0.75);
+}
+.bond-material__value {
+  grid-area: value;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text-1);
+  word-break: break-all;
+  user-select: all;
+}
+.bond-material__copy {
+  grid-area: copy;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  padding: 5px 10px;
+  color: var(--accent);
+  background: rgba(92, 225, 230, 0.08);
+  border: 1px solid rgba(92, 225, 230, 0.35);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.bond-material__copy:hover { background: rgba(92, 225, 230, 0.16); }
+
+.bond-ack {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-1);
+  cursor: pointer;
+}
+.bond-ack input { margin-top: 2px; accent-color: #ffc864; }
+
+.bond-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.bond-actions button {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: opacity 200ms var(--ease-out-quart), background 200ms var(--ease-out-quart),
+    border-color 200ms var(--ease-out-quart);
+}
+.bond-actions button:disabled { opacity: 0.45; cursor: not-allowed; }
+.bond-primary {
+  background: rgba(92, 225, 230, 0.14);
+  border: 1px solid rgba(92, 225, 230, 0.65);
+  color: var(--accent);
+}
+.bond-primary:hover:not(:disabled) { background: rgba(92, 225, 230, 0.24); }
+.bond-secondary {
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: rgba(232, 238, 250, 0.72);
+}
+.bond-secondary:hover:not(:disabled) { border-color: rgba(232, 238, 250, 0.45); }
+.bond-release {
+  background: none;
+  border: 1px solid rgba(255, 141, 126, 0.4);
+  color: #ff8d7e;
+}
+.bond-release:hover:not(:disabled) { background: rgba(255, 141, 126, 0.1); }
+
+.bond-notice {
+  margin: 0;
+  padding: 8px 14px 12px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: rgba(255, 217, 138, 0.9);
+}
+
+@media (max-width: 780px) {
+  .bond-panel { right: 14px; left: 14px; width: auto; top: 64px; }
+}
+
+/* -------------------------------------------------------------------------- */
+/* SwarmHUD — ant-colony plan + caste status overlay                          */
+/* -------------------------------------------------------------------------- */
+.swarm-hud {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  max-width: 320px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(11, 14, 20, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(12px) saturate(130%);
+  color: var(--text-1);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.swarm-hud__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.swarm-hud__title {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: #ffb454;
+}
+
+.swarm-hud__counts {
+  font-size: 10px;
+  color: var(--text-2);
+}
+
+.swarm-hud__plan {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.swarm-hud__pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: opacity 200ms var(--ease-out-quart), border-color 200ms var(--ease-out-quart);
+}
+
+.swarm-hud__pill.is-active {
+  border-color: rgba(255, 180, 84, 0.55);
+  background: rgba(255, 180, 84, 0.08);
+}
+
+.swarm-hud__pill.is-done {
+  opacity: 0.55;
+}
+
+.swarm-hud__pill.is-cloud {
+  border-right: 2px solid rgba(160, 170, 190, 0.5);
+}
+
+.swarm-hud__index {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 180, 84, 0.15);
+  color: #ffcf8a;
+  font-family: var(--mono);
+  font-size: 9px;
+}
+
+.swarm-hud__label {
+  flex: 1 1 auto;
+  font-size: 11px;
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.swarm-hud__cloud {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(160, 170, 190, 0.8);
+}
+
+.swarm-hud__caste {
+  margin-top: 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #ffcf8a;
+  text-align: right;
+}

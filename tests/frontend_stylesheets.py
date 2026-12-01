@@ -21,3 +21,17 @@ GAGOS_CHROME_CSS_PARTS = (
 
 def gagos_chrome_css() -> str:
     return "".join(part.read_text(encoding="utf-8") for part in GAGOS_CHROME_CSS_PARTS)
+
+
+SUPERBRAIN = ROOT / "frontend" / "src" / "superbrain"
+
+#: SuperbrainApp.jsx imports these, in this order (the palette canon; its
+#: :root tokens stay in superbrain.css).
+SUPERBRAIN_CSS_PARTS = (
+    SUPERBRAIN / "superbrain.css",
+    SUPERBRAIN / "superbrain.panels.css",
+)
+
+
+def superbrain_css() -> str:
+    return "".join(part.read_text(encoding="utf-8") for part in SUPERBRAIN_CSS_PARTS)
