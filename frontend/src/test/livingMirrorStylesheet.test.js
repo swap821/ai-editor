@@ -16,12 +16,15 @@ describe('readLivingMirrorStylesheet', () => {
     readFileSyncMock.mockReset();
   });
 
-  it('returns the stylesheet text read from disk', () => {
-    const css = '.living-mirror { color: red; }';
-    readFileSyncMock.mockReturnValue(css);
+  it('returns every part of the stylesheet, in import order, joined', () => {
+    readFileSyncMock.mockImplementation((path) => `/* ${path} */`);
 
-    expect(readLivingMirrorStylesheet()).toBe(css);
-    expect(readFileSyncMock).toHaveBeenCalledTimes(1);
+    expect(readLivingMirrorStylesheet()).toBe(
+      '/* src/livingMirror/livingMirror.css */'
+        + '/* src/livingMirror/livingMirror.phone.css */'
+        + '/* src/livingMirror/livingMirror.wide.css */',
+    );
+    expect(readFileSyncMock).toHaveBeenCalledTimes(3);
   });
 
   it('reads a src-relative path as utf8 text', () => {
