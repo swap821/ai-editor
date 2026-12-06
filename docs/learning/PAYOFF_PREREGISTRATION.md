@@ -1249,3 +1249,30 @@ reported as such.
 
 **Unchanged.** Treatment, randomisation, outcome, population, hypotheses and the
 stopping rule.
+
+### D18 — 2026-12-06 — D15's stop went unseen for five days; its one analysis, at the stopping point
+
+**Applies to** D15, recorded after its stopping rule was reached and in the PR
+that records its result (`PAYOFF_D15_RESULT.md`).
+
+**What happened.** The 240th decided proposal entered D15's population on
+2026-12-01 at 17:34 UTC. The code compared no count with 240. The daily PR body
+showed only the counts, and the watch read them without checking them against
+the rule. GAGOS's reviewers were also out from 2026-12-01 to 12-06. GAGOS went
+on assigning arms and showing playbooks, and 34 more proposals were decided
+(ON 20, OFF 14). `d15 --final` took the whole population, so run as written it
+would have analysed 274 proposals, not the 240 of the stopping rule.
+
+**Done, 2026-12-06.** The one analysis was run once, with `d15_analysis` and
+`outcome_of` unchanged since #615. It ran on the population as it stood at the
+stop: in the order decided (a proposal's last review, or the proposal itself
+when no reviewer saw it), those decided within 30 days of the first, then the
+first 240. The 34 later proposals are outside it, and no rate is computed for
+them. `d15 --final` now takes that population (`d15_at_stop`).
+
+**Result.** Not met; harm not seen (`PAYOFF_D15_RESULT.md`). As pre-registered,
+the playbook is off by default from the same PR (`D15_PLAYBOOK_ON`).
+
+**Unchanged.** Treatment, randomisation, outcome, population, hypotheses, the
+analysis and the stopping rule.
+

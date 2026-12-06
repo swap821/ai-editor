@@ -1509,8 +1509,9 @@ def cmd_propose(args: argparse.Namespace) -> int:
             for f in candidates
             if f.rel not in busy
             and led.may_attempt(f.rel, f.rule, digest(base_of(f)))
-            # D16: an attempt is not spent before its rule's playbook exists.
-            and not led.awaits_first_reflection(f.rule)
+            # D16: an attempt is not spent before its rule's playbook exists
+            # (while D15's playbook is on; it ended 2026-12-01).
+            and not (D15_PLAYBOOK_ON and led.awaits_first_reflection(f.rule))
         ]
     )
     if busy:
@@ -1570,7 +1571,8 @@ def cmd_propose(args: argparse.Namespace) -> int:
         common = dict(base_text=text, base_commit=head, facts=known)
         # D15: the finding's arm is fixed by its path, rule and base; the ON
         # arm's writer is shown the rule's playbook, the OFF arm's is not.
-        arm = d15_arm(f.rel, f.rule, digest(text))
+        # Off since D15 ended (D15_PLAYBOOK_ON): no arm, nothing shown.
+        arm = d15_arm(f.rel, f.rule, digest(text)) if D15_PLAYBOOK_ON else None
         active = led.playbook(f.rule)
         shown = active if arm == ARM_ON else []
         if len(text) > MAX_FILE_CHARS:
@@ -4847,9 +4849,14 @@ def report(
         f"- batches blocked (days until 2026-11-02, hours since): {len(blocked)}",
         "- merged and reverted are not tracked automatically yet; read them from master.",
         "",
-        "**D15** (a playbook per rule; counts only until the stopping rule): "
-        + ", ".join(f"{arm.upper()} {n}" for arm, n in d15_counts(led).items())
-        + " decided in the population",
+        (
+            "**D15** (a playbook per rule; counts only until the stopping rule): "
+            + ", ".join(f"{arm.upper()} {n}" for arm, n in d15_counts(led).items())
+            + " decided in the population"
+            if D15_PLAYBOOK_ON
+            else "**D15** ended at its stopping rule (240 decided, 2026-12-01) and "
+            "was not met; the playbook is off, as pre-registered."
+        ),
         "",
         "**Completion** (GAGOS's own measures each hour on master; `score` prints "
         "them):",
@@ -5033,13 +5040,28 @@ def reflect(led: DailyLedger, rule: str, complete) -> str:
     )
 
 
+#: D15 ended at its stopping rule (the 240th decided proposal, 2026-12-01
+#: 17:34 UTC) and was NOT met: ON 61 of 126 accepted, OFF 55 of 114, the
+#: difference +0.2 points (95% interval -12.3 to +12.6), H1 and H1c Holm p 1.0,
+#: no harm (p 0.56); analysed 2026-12-06. As pre-registered ("Not met: ... the
+#: playbook stays off by default after the run"), no writer is shown a
+#: playbook, no finding is given an arm, none waits for a reflection, and the
+#: reflector is not called. The playbooks and their credit stay in the ledger.
+#: Turning it back on is the operator's decision, by a change here.
+D15_PLAYBOOK_ON = False
+
+
 def cmd_reflect(args: argparse.Namespace) -> int:
     """D15's reflections for this batch: at most :data:`REFLECTIONS_PER_BATCH`
-    rules, the longest waiting first; then the credit is settled."""
+    rules, the longest waiting first; then the credit is settled. While the
+    playbook is off (:data:`D15_PLAYBOOK_ON`), only the credit is settled."""
     led = ledger()
     credited = led.settle_playbook_credit()
     if credited:
         print(f"  D15: {credited} proposal(s) credited to the entries they were shown")
+    if not D15_PLAYBOOK_ON:
+        print("  D15 ended at its stopping rule, not met: the playbook is off")
+        return 0
     waiting = led.rules_awaiting_reflection()[
         : getattr(args, "limit", None) or REFLECTIONS_PER_BATCH
     ]
@@ -5070,6 +5092,21 @@ def d15_counts(led: DailyLedger) -> dict[str, int]:
 #: many days after the first batch.
 D15_STOP_N = 240
 D15_STOP_DAYS = 30
+
+
+def d15_at_stop(population: list[dict]) -> list[dict]:
+    """The population as it stood when the stopping rule was reached: in the
+    order decided, those decided within :data:`D15_STOP_DAYS` of the first,
+    then at most the first :data:`D15_STOP_N`. GAGOS went on deciding
+    proposals after the stop (2026-12-01 to 12-06, unseen); those are not in
+    the one analysis."""
+    rows = sorted(population, key=lambda r: (r["decided_at"], r["proposal_id"]))
+    if not rows:
+        return []
+    first = datetime.fromisoformat(rows[0]["decided_at"])
+    until = first + timedelta(days=D15_STOP_DAYS)
+    inside = [r for r in rows if datetime.fromisoformat(r["decided_at"]) <= until]
+    return inside[:D15_STOP_N]
 
 
 def d15_analysis(population: list[dict]) -> dict:
@@ -5122,7 +5159,12 @@ def cmd_d15(args: argparse.Namespace) -> int:
     if not args.final:
         print("  (rates and tests are computed once, at the stopping rule: --final)")
         return 0
-    print(json.dumps(d15_analysis(led.d15_population()), indent=2))
+    registered = d15_at_stop(led.d15_population())
+    print(
+        f"  the one analysis: {len(registered)} decided, the last at "
+        f"{registered[-1]['decided_at'] if registered else '-'}"
+    )
+    print(json.dumps(d15_analysis(registered), indent=2, default=lambda o: o.item()))
     return 0
 
 

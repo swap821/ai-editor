@@ -3585,14 +3585,30 @@ class DailyLedger:
 
     def d15_population(self) -> list[dict]:
         """D15's analysis population: decided proposals with an arm (not tasks),
-        whose rule had at least one active entry when they were assigned."""
-        return [
-            {**p, "outcome": outcome_of(p)}
+        whose rule had at least one active entry when they were assigned, in
+        the order they were decided. ``decided_at`` is the time of a proposal's
+        last review, or of the proposal itself when no reviewer saw it (a
+        refusal), so the stopping rule can be found from the ledger alone."""
+        with self._db() as db:
+            reviewed = {
+                r[0]: r[1]
+                for r in db.execute(
+                    "SELECT proposal_id, MAX(created_at) FROM reviews"
+                    " GROUP BY proposal_id"
+                )
+            }
+        rows = [
+            {
+                **p,
+                "outcome": outcome_of(p),
+                "decided_at": reviewed.get(p["proposal_id"]) or p["created_at"],
+            }
             for p in self.proposals()
             if p.get("arm") in (ARM_ON, ARM_OFF)
             and (p.get("playbook_active") or 0) >= 1
             and outcome_of(p) is not None
         ]
+        return sorted(rows, key=lambda r: (r["decided_at"], r["proposal_id"]))
 
 
 __all__ = [
