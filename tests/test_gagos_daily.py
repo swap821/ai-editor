@@ -2043,3 +2043,15 @@ def test_stderr_still_speaks_when_stdout_is_empty(monkeypatch) -> None:
     )
     with pytest.raises(tool.ReviewUnavailable, match="exited 1: not logged in"):
         tool.run_claude("p", model=None, timeout_s=5)
+
+
+def test_a_ledger_write_outwaits_the_backups_read(tmp_path) -> None:
+    # 2026-12-06: the daily backup, run late on wake, read the whole ledger in
+    # one step during GAGOS's hour; the hour's write gave up after SQLite's
+    # default 5 s ("database is locked") and the hour was lost. The ledger
+    # waits at least as long as the backup itself waits for a lock (30 s).
+    led = dw.DailyLedger(tmp_path / "ledger.db")
+    with led._db() as db:
+        waits_ms = db.execute("PRAGMA busy_timeout").fetchone()[0]
+    assert waits_ms == int(dw.LEDGER_BUSY_TIMEOUT_S * 1000)
+    assert waits_ms >= 30_000
