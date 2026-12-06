@@ -2166,6 +2166,16 @@ def ledger_path() -> Path:
     return Path(config.DATA_DIR) / "gagos_daily" / "ledger.db"
 
 
+#: How long a ledger write waits for another connection's lock before failing.
+#: The ledger uses SQLite's rollback journal, so a reader blocks a writer until
+#: its read ends, and the daily backup reads the whole ledger in one step
+#: (`aios.operations.recovery._snapshot_sqlite`, itself patient for 30 s).
+#: On 2026-12-06 the backup ran late, on wake, during GAGOS's hour, and the
+#: hour's write failed after SQLite's default 5 s with "database is locked",
+#: so the hour was lost. A minute costs the hour nothing.
+LEDGER_BUSY_TIMEOUT_S = 60.0
+
+
 class DailyLedger:
     """Every proposal and what happened to it. SQLite, one file."""
 
@@ -2216,7 +2226,7 @@ class DailyLedger:
             )
 
     def _db(self) -> sqlite3.Connection:
-        db = sqlite3.connect(self.path)
+        db = sqlite3.connect(self.path, timeout=LEDGER_BUSY_TIMEOUT_S)
         db.row_factory = sqlite3.Row
         return db
 
