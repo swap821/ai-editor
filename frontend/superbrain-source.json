@@ -292,6 +292,7 @@
     "lib/websocketAdapter.js": "5821f95e3d845d891e9db0f9348e7ee75b539b88ba1c3420f5cb8f25f5c04e5e",
     "lib/websocketAdapter.test.js": "6864ae45e4bcdf7eb0299caae975c1aa1886d30c0ceeef51f3d9ec5a7db0fd73",
     "superbrain.css": "8796c74585d416b45bbaf692b3dfbf3afa9d64609f03619c383b3f6fd1d0b63b",
-    "superbrain.panels.css": "dba8d9bc0b20313f746879553a2b19846b1936941c755ba02c44d984b9092962"
+    "superbrain.panels.css": "dba8d9bc0b20313f746879553a2b19846b1936941c755ba02c44d984b9092962",
+    "components/canvas/nodeLatticeData.test.ts": "335d1b2b0d548f23a299f62d400cf368d42409561b3f4e5550c10242cc2599fb"
   }
 }
