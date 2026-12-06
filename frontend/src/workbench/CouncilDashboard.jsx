@@ -314,7 +314,7 @@ export default function CouncilDashboard() {
       setOriginFiles('');
       setOriginVerification('');
       void loadMissions();
-    } catch (err) {
+    } catch {
       setOriginError('Could not originate mission (origination may be disabled)');
     } finally {
       setOriginBusy(false);
