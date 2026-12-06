@@ -31,6 +31,7 @@ def _cycle(tmp_path: Path, told):
         ollama_check=lambda: ({"available": True}, []),
         ci_runs=lambda: [],
         brief=read,
+        sandbox=lambda seen: ({}, [], seen),
     )
     return report, shown
 

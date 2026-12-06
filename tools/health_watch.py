@@ -24,6 +24,15 @@ One run (``--once``; a scheduled task runs it every 30 minutes):
   each thing that BROKE and once when something NEW starts waiting on him; a
   wait that stands never rings twice, and one that ends and comes back rings
   again.
+* **GAGOS's sandbox** (2026-12-06). The images master's sandbox needs
+  (``aios/maintenance/sandbox_tests.py``: the Python one from
+  ``requirements.txt``, the frontend one from ``package-lock.json`` and its
+  runner), named from master's files as this machine checks them out, and
+  asked of Docker. From 2026-12-04 to 12-06 a lockfile fix left the frontend
+  image unbuilt; GAGOS's first mission through its path ran, its writers'
+  change was never judged, and only the hour's log said so. A missing image
+  rings once a day while it lasts, with the command that builds it; Docker
+  not answering rings the same way.
 * **Notify.** A Windows notification for anything that needs him, and one
   JSON line per run in the log either way -- the log is the record, the
   notification is only the doorbell.
@@ -78,7 +87,7 @@ def _default_data_dir() -> Path:
 class Finding:
     """One thing the operator should know about."""
 
-    kind: str  # "ollama" | "ci" | "brief"
+    kind: str  # "ollama" | "ci" | "brief" | "sandbox"
     title: str
     detail: str
 
@@ -89,6 +98,7 @@ class RunReport:
     ollama: dict = field(default_factory=dict)
     ci: dict = field(default_factory=dict)
     brief: dict = field(default_factory=dict)
+    sandbox: dict = field(default_factory=dict)
     findings: list[Finding] = field(default_factory=list)
 
 
@@ -424,6 +434,108 @@ def check_brief(
     return state, findings, now_seen
 
 
+# --------------------------------------------------------------------------- #
+# GAGOS's sandbox images
+# --------------------------------------------------------------------------- #
+def _master_file(rel: str) -> bytes:
+    """*rel* on origin/master (the tip GAGOS's hour last fetched: its checkout
+    shares this repository), with this checkout's filters: line endings change
+    the images' names, so they are named from the bytes a checkout here has."""
+    return subprocess.run(  # noqa: S603, S607 - fixed argv, no shell
+        ["git", "-C", str(REPO_ROOT), "cat-file", "--filters", f"origin/master:{rel}"],
+        capture_output=True,
+        check=True,
+        timeout=30,
+    ).stdout
+
+
+def master_sandbox_images(
+    read: Callable[[str], bytes] = _master_file,
+) -> list[tuple[str, str, str]]:
+    """(which, image, the command that builds it) for each image master's
+    sandbox needs, by the sandbox's own formula."""
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    from aios.maintenance import sandbox_tests as sb
+
+    requirements = read("requirements.txt")
+    lock = read("frontend/package-lock.json")
+    runner = read("tools/verify_web_run.sh")
+    return [
+        ("Python", sb.verify_image(requirements), sb.build_hint(requirements)),
+        ("frontend", sb.web_image(lock, runner), sb.web_build_hint(lock, runner)),
+    ]
+
+
+def docker_image_present(image: str) -> Optional[bool]:
+    """Whether Docker has *image*; None when Docker cannot be asked."""
+    try:
+        result = subprocess.run(  # noqa: S603, S607 - fixed argv, no shell
+            ["docker", "image", "inspect", image],
+            capture_output=True,
+            timeout=30,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode == 0:
+        return True
+    said = (result.stderr or b"").decode("utf-8", "replace").lower()
+    return False if "no such image" in said else None
+
+
+def check_sandbox(
+    seen: dict,
+    *,
+    images: Callable[[], list[tuple[str, str, str]]] = master_sandbox_images,
+    present: Callable[[str], Optional[bool]] = docker_image_present,
+    now: Optional[datetime] = None,
+) -> tuple[dict, list[Finding], dict]:
+    """(state, findings, seen now). Rings for each image master's sandbox needs
+    and Docker lacks, and for Docker not answering: once a day while it lasts,
+    again when it comes back after being fixed. Master's files that cannot be
+    read are logged, not rung (as CI that cannot be looked at)."""
+    day = (now or datetime.now(timezone.utc)).date().isoformat()
+    try:
+        wanted = images()
+    except Exception as exc:  # noqa: BLE001 - logged, never hidden
+        return {"read": False, "error": f"{type(exc).__name__}: {exc}"[:300]}, [], seen
+    rang = set(seen.get("rang") or ())
+    state: dict = {"read": True, "images": {}}
+    lines: list[tuple[str, str]] = []  # (what it is, the line)
+    for which, image, hint in wanted:
+        got = present(image)
+        if got is None:
+            state["docker"] = False
+            lines = [
+                (
+                    "docker",
+                    "Docker is not answering, so GAGOS's sandbox cannot run: its "
+                    "missions and the tests its changes need are not judged "
+                    "until Docker is started.",
+                )
+            ]
+            break
+        state["images"][image] = got
+        if not got:
+            lines.append(
+                (
+                    image,
+                    f"The {which} sandbox image {image} that master needs is not "
+                    "built, so GAGOS's missions and the tests its changes need are "
+                    f"not judged. Build it: {hint}",
+                )
+            )
+    now_rang = [f"{what}@{day}" for what, _line in lines]
+    new = [line for (what, line) in lines if f"{what}@{day}" not in rang]
+    findings = (
+        [Finding("sandbox", "GAGOS's sandbox cannot run", "\n".join(new))]
+        if new
+        else []
+    )
+    return state, findings, {"rang": now_rang}
+
+
 def load_seen(path: Path) -> dict:
     try:
         seen = json.loads(path.read_text(encoding="utf-8"))
@@ -461,6 +573,7 @@ def run_once(
     ollama_check: Callable[[], tuple[dict, list[Finding]]] = check_ollama,
     ci_runs: Callable[[], list[dict]] = gh_master_runs,
     brief: Callable[[], dict] = gagos_brief,
+    sandbox: Callable[[dict], tuple[dict, list[Finding], dict]] = check_sandbox,
 ) -> RunReport:
     """One watch cycle. Returns what it saw; writes the log and state."""
     state_path = data_dir / "state.json"
@@ -475,7 +588,9 @@ def run_once(
     report.brief, brief_findings, brief_seen = check_brief(
         load_seen(brief_path), read=brief
     )
-    report.findings = ollama_findings + ci_findings + brief_findings
+    sandbox_path = data_dir / "sandbox_seen.json"
+    report.sandbox, sandbox_findings, sandbox_seen = sandbox(load_seen(sandbox_path))
+    report.findings = ollama_findings + ci_findings + brief_findings + sandbox_findings
 
     notified = []
     if not quiet:
@@ -485,6 +600,7 @@ def run_once(
     # rather than silently swallowing a failure it never showed anyone.
     save_reported(state_path, reported)
     save_seen(brief_path, brief_seen)
+    save_seen(sandbox_path, sandbox_seen)
 
     data_dir.mkdir(parents=True, exist_ok=True)
     with (data_dir / "health_watch.jsonl").open("a", encoding="utf-8") as log:
@@ -495,6 +611,7 @@ def run_once(
                     "ollama": report.ollama,
                     "ci": report.ci,
                     "brief": report.brief,
+                    "sandbox": report.sandbox,
                     "findings": [f.__dict__ for f in report.findings],
                     "notified": notified,
                 }
@@ -564,6 +681,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 "ollama": report.ollama,
                 "ci": report.ci,
                 "brief": report.brief,
+                "sandbox": report.sandbox,
                 "findings": [f.title for f in report.findings],
             },
             indent=2,
