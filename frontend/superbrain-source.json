@@ -310,6 +310,7 @@
     "lib/pendingApprovalStore.test.ts": "046718d77d530ef7b7a5667ffabea304fe3f572b417fea576852bc81be478c78",
     "core/CortexEngine.test.tsx": "7aabef767b79ee55c1ca6dfe5da7aa9a1cd844302d258eaeb1472091fc701f2f",
     "components/canvas/cognitionUniforms.test.ts": "5999088e314fa2457dd98b8082d284200b92319f8e413d8902aeba9ce9e19cc1",
-    "components/canvas/materializedTabConstants.test.ts": "422058c93d26ae3af0c2a6ea7faad8820cd9a148f53307c91e8db4e27722fb98"
+    "components/canvas/materializedTabConstants.test.ts": "422058c93d26ae3af0c2a6ea7faad8820cd9a148f53307c91e8db4e27722fb98",
+    "components/canvas/sceneMarks.test.tsx": "f6434cfaa73114a06b888be5d567cac354ee40cd408e0917f6af679a54f537eb"
   }
 }
