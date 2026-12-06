@@ -34,6 +34,11 @@ from typing import Any
 SILENT_AFTER = timedelta(hours=3)
 #: A change of GAGOS's still unjudged this long is a stall, said as broken.
 UNJUDGED_AFTER = timedelta(hours=6)
+#: Each plan CLI's name and what signs it in again (only the operator can).
+_SIGN_IN_CLI = {
+    "claude": ("Claude Code", "run /login in Claude Code"),
+    "codex": ("Codex", "run codex login"),
+}
 #: At most this many lines in a list; the rest are counted, never dropped silently.
 MAX_LINES = 6
 _PR_NUMBER = re.compile(r"/pull/(\d+)$")
@@ -105,6 +110,10 @@ class Facts:
     #: Its changes not yet judged (``proposed``): ``rel``, ``created_at``,
     #: oldest first.
     unjudged: tuple[Mapping[str, Any], ...] = ()
+    #: The plan CLIs that cannot sign in since their last answer: ``family``,
+    #: ``failing_since``, ``failures``, ``detail`` (the ledger's
+    #: ``plan_sign_in``).
+    sign_in: tuple[Mapping[str, Any], ...] = ()
 
 
 def _when(value: Any) -> datetime | None:
@@ -173,6 +182,23 @@ def compose(facts: Facts) -> Brief:
         )
 
     broke: list[str] = []
+    # 2026-12-01 to 12-06 every Claude call of GAGOS's hours failed with "OAuth
+    # session expired"; the brief said only that changes waited to be judged,
+    # once. Said with its cause and what brings it back, again each day.
+    for row in facts.sign_in:
+        since = _when(row.get("failing_since"))
+        if since is None:
+            continue
+        cli = _SIGN_IN_CLI.get(str(row.get("family")), str(row.get("family")))
+        days = (facts.now - since).days
+        broke.append(
+            f"GAGOS cannot sign in to {cli[0]} since "
+            f"{since.strftime('%Y-%m-%d %H:%M')} UTC"
+            + (f", {_plural(days, 'day')}" if days >= 1 else "")
+            + f" ({_plural(int(row.get('failures') or 0), 'call')} refused"
+            + (f": {_cause(str(row['detail']))}" if row.get("detail") else "")
+            + f"); its writers and reviewer wait until you {cli[1]}."
+        )
     if facts.stop_engaged:
         broke.append(
             "The emergency stop is engaged; GAGOS does nothing until you clear it."
@@ -274,6 +300,16 @@ def ledger_facts(ledger_db: Path, since: datetime) -> dict[str, Any]:
                 "ORDER BY created_at LIMIT 20"
             )
         )
+        try:
+            sign_in = tuple(
+                dict(r)
+                for r in conn.execute(
+                    "SELECT family, failing_since, failures, detail FROM plan_sign_in "
+                    "WHERE failing_since IS NOT NULL ORDER BY family"
+                )
+            )
+        except sqlite3.OperationalError:  # a ledger from before the record
+            sign_in = ()
     finally:
         conn.close()
     return {
@@ -283,6 +319,7 @@ def ledger_facts(ledger_db: Path, since: datetime) -> dict[str, Any]:
         "goals_taken": int(taken),
         "hours": hours,
         "unjudged": unjudged,
+        "sign_in": sign_in,
     }
 
 
@@ -322,6 +359,16 @@ def organs_waiting_on_operator(
         for o in organs
         if o.get("status") != "green" and organ_owner(organ_reason(o)) == OWNER_OPERATOR
     )
+
+
+_EXITED = re.compile(r"^.*?exited -?\d+:\s*")
+
+
+def _cause(detail: str, limit: int = 90) -> str:
+    """What a plan CLI said, without its exit code: "Failed to authenticate:
+    OAuth session expired and could not be refreshed"."""
+    said = _EXITED.sub("", detail.strip()).strip().rstrip(".")
+    return said if len(said) <= limit else said[: limit - 1].rstrip() + "…"
 
 
 def _first_clause(text: str, limit: int = 110) -> str:
