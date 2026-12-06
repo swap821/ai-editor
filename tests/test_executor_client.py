@@ -63,6 +63,10 @@ def _result(job_id: str = "job-1", **changes: object) -> dict[str, object]:
 def test_structured_client_submits_job_with_private_auth_and_validates_isolation() -> (
     None
 ):
+    # One job, built once: its created_at is "now" to the second, so a second
+    # _job() for the expected body differed whenever the two calls straddled a
+    # second (macOS CI, 2026-12-06: 12:01:10 against 12:01:09).
+    job = _job()
     seen: dict[str, object] = {}
 
     def transport(request, timeout):
@@ -77,7 +81,7 @@ def test_structured_client_submits_job_with_private_auth_and_validates_isolation
         token="private-token",
         timeout_s=7,
         transport=transport,
-    ).execute(_job())
+    ).execute(job)
 
     assert result.job_id == "job-1"
     assert result.isolation_verified is True
@@ -85,7 +89,7 @@ def test_structured_client_submits_job_with_private_auth_and_validates_isolation
         "url": "http://executor:8081/v1/jobs",
         "authorization": "Bearer private-token",
         "timeout": 7,
-        "body": _job().model_dump(mode="json"),
+        "body": job.model_dump(mode="json"),
     }
 
 
