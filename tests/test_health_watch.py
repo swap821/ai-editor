@@ -179,6 +179,7 @@ def _cycle(tmp_path: Path, runs, *, quiet=False, ollama=(True,)):
         ollama_check=lambda: _check(Ollama(*ollama))[0],
         ci_runs=lambda: runs,
         brief=lambda: {},
+        sandbox=lambda seen: ({}, [], seen),
     )
     return report, shown
 
