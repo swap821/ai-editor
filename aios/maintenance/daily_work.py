@@ -258,6 +258,68 @@ def _middle(line: str, redacted: str) -> tuple[int, int]:
     return start, len(line) - end
 
 
+#: Unchanged text between two redacted spans of one line stays visible when it
+#: holds at least this many characters that are not a letter, digit or
+#: underscore: `', 'src` between two paths, `, ` between two arguments. Less
+#: may be chance: one letter or one space of a private span lined up with one
+#: in the scrubbers' marker. No line marker (`[PATH REDACTED]`,
+#: `[CREDENTIAL REDACTED]`, `<REDACTED:NAME:hash>`) holds two such characters
+#: in a row, so a chance match cannot reach this.
+KEEP_NONWORD_MIN = 2
+_NONWORD = re.compile(r"\W")
+
+
+def _hidden_spans(
+    body: str, redacted: str, protect: Sequence[tuple[int, int]] = ()
+) -> list[tuple[int, int]]:
+    """The spans of *body* to hide, given the scrubbers' *redacted* line: one
+    span per redacted stretch, with the text the scrubbers left unchanged
+    between two stretches kept visible (see :data:`KEEP_NONWORD_MIN`).
+
+    2026-12-06: one placeholder from the first redacted character to the last
+    showed the reviewer ``['src/a.css', 'src/b.css']`` as ``['srcGAGOSMASKQ_0000']``,
+    a one-item list, and it rejected a correct test twice for "only one path".
+    The scrubbers themselves let ``', 'src`` out between the two paths.
+
+    Falls back to the whole changed span (as before) when a span would hide
+    nothing the scrubbers changed (their redaction only inserted text there)
+    or when a boundary would cut through a placeholder in *protect*."""
+    start, stop = _middle(body, redacted)
+    if start == stop:  # pure insertion: hide the whole line
+        return [(0, len(body))]
+    whole = [(start, stop)]
+    mid = body[start:stop]
+    other = redacted[start : len(redacted) - (len(body) - stop)]
+    blocks = difflib.SequenceMatcher(
+        None, mid, other, autojunk=False
+    ).get_matching_blocks()
+    unchanged = [False] * len(mid)
+    for a, _b, size in blocks:
+        for k in range(a, a + size):
+            unchanged[k] = True
+    kept = [
+        (a, a + size)
+        for a, _b, size in blocks
+        if len(_NONWORD.findall(mid[a : a + size])) >= KEEP_NONWORD_MIN
+    ]
+    if not kept:
+        return whole
+    spans, at = [], 0
+    for a, b in kept:
+        spans.append((at, a))
+        at = b
+    spans.append((at, len(mid)))
+    for s, e in spans:
+        if s >= e or all(unchanged[s:e]):
+            return whole
+    spans = [(start + s, start + e) for s, e in spans]
+    for s, e in spans:
+        for p, q in protect:
+            if p < s < q or p < e < q:
+                return whole
+    return spans
+
+
 def mask_lines(
     text: str, redact: Callable[[str], str], *, rounds: int = 4, min_width: int = 1
 ) -> tuple[str, dict[str, str]]:
@@ -266,13 +328,14 @@ def mask_lines(
 
     *redact* is the scrubbers themselves (the oracle), never a copy of their
     patterns. The whole text is redacted (so every exemption sees its real
-    context) and compared line by line; on each line that changed, the span
-    between the longest common prefix and suffix becomes one placeholder, so
-    the model still sees the code around it. Repeated until the scrubbers
-    change nothing, at most *rounds* times; a later placeholder may wrap an
-    earlier one, and :func:`unmask` restores them in reverse. Line count never
-    changes, so warning line numbers hold. The caller re-checks the whole
-    prompt before sending anything.
+    context) and compared line by line; on each line that changed, each
+    stretch the scrubbers redacted becomes one placeholder, and the text they
+    left unchanged between two stretches stays visible (:func:`_hidden_spans`),
+    so the model still sees the code around and between them. Repeated until
+    the scrubbers change nothing, at most *rounds* times; a later placeholder
+    may wrap an earlier one, and :func:`unmask` restores them in reverse.
+    Line count never changes, so warning line numbers hold. The caller
+    re-checks the whole prompt before sending anything.
 
     *min_width* starts the placeholder prefix at that many ``Q``s: a task over
     several files masks each file under a prefix of its own, so a placeholder
@@ -301,12 +364,15 @@ def mask_lines(
             if other == body:
                 out.append(line)
                 continue
-            start, stop = _middle(body, other)
-            if start == stop:  # pure insertion: hide the whole line
-                start, stop = 0, len(body)
-            token = f"{prefix}{len(mapping):04d}"
-            mapping[token] = body[start:stop]
-            out.append(body[:start] + token + body[stop:] + ending)
+            # An earlier round's placeholders: no span may cut through one.
+            placed = [m.span() for m in re.finditer(re.escape(prefix) + r"\d{4}", body)]
+            pieces, at = [], 0
+            for start, stop in _hidden_spans(body, other, placed):
+                token = f"{prefix}{len(mapping):04d}"
+                mapping[token] = body[start:stop]
+                pieces.append(body[at:start] + token)
+                at = stop
+            out.append("".join(pieces) + body[at:] + ending)
         current = "".join(out)
     if mapping and unmask(current, mapping, masked=current) != text:
         raise MaskingFailed("masking does not restore the file exactly")
