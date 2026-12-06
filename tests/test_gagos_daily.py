@@ -1573,6 +1573,7 @@ def test_a_failed_reflection_changes_nothing_and_is_tried_again(tmp_path) -> Non
 
 
 def test_only_the_on_arms_writer_is_shown_the_playbook(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(tool, "D15_PLAYBOOK_ON", True)  # D15 ran with it on
     asked: list[str] = []
     led, args = _propose_setup(tmp_path, monkeypatch, asked)
     [eid], _ = led.add_playbook_entries(
@@ -1597,7 +1598,8 @@ def test_only_the_on_arms_writer_is_shown_the_playbook(tmp_path, monkeypatch) ->
     assert json.loads(p["playbook_seen"]) == ([eid] if arm == dw.ARM_ON else [])
 
 
-def test_the_analysis_is_the_pre_registered_one(tmp_path) -> None:
+def test_the_analysis_is_the_pre_registered_one(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(tool, "D15_PLAYBOOK_ON", True)  # D15 ran with it on
     rows = [
         {
             "arm": dw.ARM_ON,
@@ -1631,6 +1633,7 @@ def test_the_analysis_is_the_pre_registered_one(tmp_path) -> None:
 
 
 def test_the_off_arms_writer_is_not_shown_the_playbook(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(tool, "D15_PLAYBOOK_ON", True)  # D15 ran with it on
     asked: list[str] = []
     led, args = _propose_setup(tmp_path, monkeypatch, asked)
     led.add_playbook_entries(
@@ -1694,6 +1697,7 @@ def test_each_reflection_has_its_own_request_id(tmp_path) -> None:
 def test_a_finding_waits_until_its_rule_has_been_reflected_on(
     tmp_path, monkeypatch
 ) -> None:
+    monkeypatch.setattr(tool, "D15_PLAYBOOK_ON", True)  # D15 ran with it on
     asked: list[str] = []
     led, args = _propose_setup(tmp_path, monkeypatch, asked)
     _decided(led, "other.js", outcome=0)  # the rule has a verdict, no reflection
