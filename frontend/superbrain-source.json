@@ -308,6 +308,7 @@
     "components/canvas/nodeLatticeData.test.ts": "335d1b2b0d548f23a299f62d400cf368d42409561b3f4e5550c10242cc2599fb",
     "lib/aiosPolling.test.ts": "5e31f8334d32bea6f31637b16624e1d90dc2f238536d66bf274edb6fbac52d6f",
     "lib/pendingApprovalStore.test.ts": "046718d77d530ef7b7a5667ffabea304fe3f572b417fea576852bc81be478c78",
-    "core/CortexEngine.test.tsx": "7aabef767b79ee55c1ca6dfe5da7aa9a1cd844302d258eaeb1472091fc701f2f"
+    "core/CortexEngine.test.tsx": "7aabef767b79ee55c1ca6dfe5da7aa9a1cd844302d258eaeb1472091fc701f2f",
+    "components/canvas/cognitionUniforms.test.ts": "5999088e314fa2457dd98b8082d284200b92319f8e413d8902aeba9ce9e19cc1"
   }
 }
