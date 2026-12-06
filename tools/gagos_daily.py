@@ -82,6 +82,7 @@ if str(REPO) not in sys.path:
 
 from aios import config  # noqa: E402
 from aios.core import cloud_spend  # noqa: E402
+from aios.core.model_availability import needs_sign_in  # noqa: E402
 from aios.domain.reviews import queen_review  # noqa: E402
 from aios.maintenance import goal_intake  # noqa: E402
 from aios.maintenance.daily_work import (  # noqa: E402
@@ -653,11 +654,36 @@ def governed_completer(model: str, region: str):
             ),
             model=model,
         )
-    return _governed(
+    complete = _governed(
         provider,
         "one proposed fix of lint warnings in one file of GAGOS's own code, for "
         "review before the operator merges",
     )
+    if model not in PLAN_WRITERS:
+        return complete
+    from aios.core.plan_cli import family
+
+    which = family(model)
+
+    def recorded(prompt: str, system: str, request_id: str) -> str:
+        try:
+            answer = complete(prompt, system, request_id)
+        except Exception as exc:
+            note_plan_call(which, exc)
+            raise
+        note_plan_call(which, None)
+        return answer
+
+    return recorded
+
+
+def note_plan_call(family: str, error: BaseException | str | None) -> None:
+    """Record how one call to the operator's plans ended, for the brief
+    (:meth:`DailyLedger.record_plan_call`). Never fails the call it records."""
+    try:
+        ledger().record_plan_call(family, error)
+    except Exception as exc:  # noqa: BLE001 - a record must not break the work
+        print(f"  (the plan call was not recorded: {type(exc).__name__}: {exc})")
 
 
 def _governed(provider, desired_outcome: str):
@@ -2276,12 +2302,21 @@ def cmd_review(args: argparse.Namespace) -> int:
             )
         except (ReviewUnavailable, ValueError) as exc:
             unavailable += 1
+            note_plan_call(args.reviewer, exc)
             print(f"  {ids}: {args.reviewer} gave no verdict: {exc}")
             if "at a usage limit" in str(exc):
                 # Every review after it would hit the same limit this hour.
                 print(f"  the other reviews wait: {args.reviewer} is at a usage limit")
                 break
+            if needs_sign_in(exc):
+                # Every review after it would fail the same way, until he signs in.
+                print(
+                    f"  the other reviews wait: {args.reviewer} must be signed in "
+                    "again by the operator"
+                )
+                break
             continue
+        note_plan_call(args.reviewer, None)
         # One verdict for the whole task, recorded on every file of it.
         for m in unit:
             status = led.record_review(

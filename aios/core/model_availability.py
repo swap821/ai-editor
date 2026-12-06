@@ -73,6 +73,21 @@ _USAGE_LIMIT = tuple(
     )
 )
 
+#: A plan CLI that is no longer signed in (2026-12-06): it does NOT lift by
+#: itself; only the operator signing in again (``/login`` in Claude Code, or
+#: ``codex login``) brings it back. 2026-12-01 to 12-06 every Claude call of
+#: GAGOS's hours failed with "Failed to authenticate: OAuth session expired and
+#: could not be refreshed" and nothing told him why.
+_SIGN_IN = tuple(
+    re.compile(pattern, re.IGNORECASE)
+    for pattern in (
+        r"failed to authenticate",
+        r"oauth (?:session|token) (?:has )?expired",
+        r"not logged in",
+        r"please run /login",
+    )
+)
+
 _unavailable: dict[tuple[str, str], float] = {}
 _lock = threading.Lock()
 
@@ -81,6 +96,12 @@ def is_usage_limit_error(error: BaseException | str) -> bool:
     """Is *error* a usage limit that lifts by itself (a plan's session limit)?"""
     text = str(error)
     return any(p.search(text) for p in _USAGE_LIMIT)
+
+
+def needs_sign_in(error: BaseException | str) -> bool:
+    """Is *error* a plan CLI that must be signed in again by the operator?"""
+    text = str(error)
+    return any(p.search(text) for p in _SIGN_IN)
 
 
 def is_model_unavailable_error(error: BaseException | str) -> bool:
@@ -125,5 +146,6 @@ __all__ = [
     "is_model_unavailable_error",
     "is_unavailable",
     "mark_unavailable",
+    "needs_sign_in",
     "unavailable_models",
 ]

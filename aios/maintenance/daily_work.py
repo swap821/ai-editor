@@ -48,7 +48,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from aios import config
-from aios.core.model_availability import is_usage_limit_error
+from aios.core.model_availability import is_usage_limit_error, needs_sign_in
 from aios.domain.reviews import REVIEW_SCHEMA as _REVIEW_SCHEMA
 from aios.domain.reviews import parse_review as _parse_review
 from aios.maintenance.frontend_static import Comment, StaticResult
@@ -1953,6 +1953,14 @@ CREATE TABLE IF NOT EXISTS measures (
     measured_at TEXT NOT NULL,
     data TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS plan_sign_in (
+    family TEXT PRIMARY KEY,
+    last_ok_at TEXT,
+    failing_since TEXT,
+    last_failed_at TEXT,
+    failures INTEGER NOT NULL DEFAULT 0,
+    detail TEXT
+);
 """
 
 #: A task the operator wrote (2026-11-03, asked for "bigger work" in GAGOS's
@@ -2807,6 +2815,44 @@ class DailyLedger:
                 "INSERT OR REPLACE INTO measures VALUES (?,?,?,?)",
                 (slot, head, _now(), json.dumps(dict(values), sort_keys=True)),
             )
+
+    def record_plan_call(self, family: str, error: BaseException | str | None) -> None:
+        """One call of GAGOS's hours to a plan CLI (*family*: ``claude`` for
+        Claude Code, ``codex`` for Codex) and how it ended: *error* None for an
+        answer, else what the CLI said. Only an answer and a failure to sign in
+        are kept, one row per family, so the brief can say since when GAGOS
+        cannot sign in and why (2026-12-06: five days of "OAuth session
+        expired" reached only the hourly log). Other failures are not this
+        record's business."""
+        now = _now()
+        with self._db() as db:
+            if error is None:
+                db.execute(
+                    "INSERT INTO plan_sign_in (family, last_ok_at, failures) "
+                    "VALUES (?, ?, 0) ON CONFLICT(family) DO UPDATE SET "
+                    "last_ok_at = excluded.last_ok_at, failing_since = NULL, "
+                    "last_failed_at = NULL, failures = 0, detail = NULL",
+                    (family, now),
+                )
+            elif needs_sign_in(error):
+                db.execute(
+                    "INSERT INTO plan_sign_in (family, failing_since, last_failed_at, "
+                    "failures, detail) VALUES (?, ?, ?, 1, ?) "
+                    "ON CONFLICT(family) DO UPDATE SET "
+                    "failing_since = COALESCE(failing_since, excluded.failing_since), "
+                    "last_failed_at = excluded.last_failed_at, "
+                    "failures = failures + 1, detail = excluded.detail",
+                    (family, now, now, str(error)[-200:]),
+                )
+
+    def plan_sign_in(self) -> dict[str, dict]:
+        """Each plan CLI family's sign-in record: ``last_ok_at``,
+        ``failing_since`` (None while it answers), ``last_failed_at``,
+        ``failures`` and ``detail``."""
+        with self._db() as db:
+            return {
+                r["family"]: dict(r) for r in db.execute("SELECT * FROM plan_sign_in")
+            }
 
     def measures(self) -> list[dict]:
         """Every hour's measures, oldest first: ``slot``, ``head``,
