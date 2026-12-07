@@ -224,6 +224,19 @@ export default function GagosChrome({
     if (emergencyStopped) stopTurn(true);
   }, [emergencyStopped, stopTurn]);
 
+  useEffect(() => {
+    if (!busy || stopStatus) return undefined;
+    const stopOnEscape = (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing
+        || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey
+        || event.target?.closest?.('[role="dialog"], [role="alertdialog"], dialog')) return;
+      event.preventDefault();
+      stopTurn();
+    };
+    window.addEventListener('keydown', stopOnEscape);
+    return () => window.removeEventListener('keydown', stopOnEscape);
+  }, [busy, stopStatus, stopTurn]);
+
   const ownedInputRef = useRef(null);
   const inputRef = conversationInputRef ?? ownedInputRef;
   const sendButtonRef = useRef(null);
