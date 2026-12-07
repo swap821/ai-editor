@@ -16,14 +16,16 @@ import { useState, useEffect } from 'react';
 export default function VoiceCommandHandler({ onCommand, isListening, language = 'en-US' }) {
   const [error, setError] = useState(null);
 
+  // Adjusted during render (not in the effect); the error stays set once recorded.
+  if (error === null && isListening && !(window.SpeechRecognition || window.webkitSpeechRecognition)) {
+    setError('Web Speech API is not supported in this browser.');
+  }
+
   useEffect(() => {
     if (!isListening) return;
 
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setError('Web Speech API is not supported in this browser.');
-      return;
-    }
+    if (!SpeechRecognition) return;
 
     const recognition = new SpeechRecognition();
     recognition.continuous = true;
