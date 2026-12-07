@@ -312,6 +312,7 @@
     "components/canvas/cognitionUniforms.test.ts": "5999088e314fa2457dd98b8082d284200b92319f8e413d8902aeba9ce9e19cc1",
     "components/canvas/materializedTabConstants.test.ts": "422058c93d26ae3af0c2a6ea7faad8820cd9a148f53307c91e8db4e27722fb98",
     "components/canvas/sceneMarks.test.tsx": "f6434cfaa73114a06b888be5d567cac354ee40cd408e0917f6af679a54f537eb",
-    "components/canvas/nodeLatticeShaders.test.ts": "636aec49decf9dbf283dc2e13ac1b0bcda59212b0e58ab3fd8865065af3cab56"
+    "components/canvas/nodeLatticeShaders.test.ts": "636aec49decf9dbf283dc2e13ac1b0bcda59212b0e58ab3fd8865065af3cab56",
+    "components/canvas/PointerBrainClone.test.tsx": "831b76161348b7acd88c599f8bd6a1bf7523870c7016fba9d0f6caa7e72829c2"
   }
 }
