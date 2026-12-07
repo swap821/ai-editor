@@ -469,7 +469,6 @@ from tools.gagos_daily_parts.agents import (  # noqa: E402
     AGENT_MB,
     AGENT_MODEL,
     AGENT_SUFFIX,
-    AGENT_RAMP_S,
     AGENTS_MAX,
     agent_admitted,
     agent_in_seat,
