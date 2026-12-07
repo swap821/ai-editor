@@ -164,6 +164,30 @@ class Finding:
     warnings: tuple[tuple[int, int, str], ...]  # (line, column, message)
 
 
+#: The advice under a code frame's caret: ``  |     ^^^^ Avoid calling ...``.
+_CARET_NOTE = re.compile(r"^\s*\|\s*\^+\s*(\S.*)$")
+
+
+def warning_text(message: str) -> str:
+    """What a writer and its reviewers are told of one lint message.
+
+    ESLint's messages are one line, kept as they are. The React Compiler's
+    (``react-hooks/set-state-in-effect`` and its kin) are a page: a summary,
+    a general explanation with a react.dev link, the file's absolute local
+    path with line and column, and a code frame whose caret carries the
+    specific advice. The privacy filter redacts the path and the link, so
+    every such finding was refused unsent, "the privacy filter would redact
+    this file", whatever its file (2026-12-07: voiceSpeak.ts, CouncilDashboard
+    .jsx, SovereigntyPanel.tsx and MaterializedTab.tsx, 11 times in 7 days).
+    The summary and the caret's advice stay; the line and column are the
+    warning's own, and the code is in the file the writer is shown."""
+    lines = message.strip().splitlines()
+    if len(lines) <= 1:
+        return message
+    notes = [m.group(1).strip() for m in map(_CARET_NOTE.match, lines[1:]) if m]
+    return "; ".join([lines[0].strip(), *notes])
+
+
 def findings(
     results: Mapping[str, StaticResult], *, rules: Sequence[str] = FIRST_RULES
 ) -> list[Finding]:
@@ -178,7 +202,9 @@ def findings(
                     Finding(
                         rel=rel,
                         rule=rule,
-                        warnings=tuple((m.line, m.column, m.message) for m in hits),
+                        warnings=tuple(
+                            (m.line, m.column, warning_text(m.message)) for m in hits
+                        ),
                     )
                 )
     order = {rule: i for i, rule in enumerate(rules)}
@@ -633,11 +659,14 @@ def _around(text: str, mark: re.Match[str]) -> str:
 #: The envelope's words when every mission slot is used
 #: (aios/application/capabilities/envelope.py).
 SLOTS_USED = "missions are used"
+#: A prompt the privacy filter would change is not sent
+#: (tools/gagos_daily.py, ``_altered``); its refusal starts with these words.
+_UNSENT_PRIVACY = "the privacy filter would redact this file"
 #: The refusals that say a file could not reach a writer, or an answer come
 #: back, as written; each with the kind the operator reads.
 _WITHHOLDINGS = (
     ("the secret policy would scrub this file", "withheld: the secret policy"),
-    ("the privacy filter would redact this file", "withheld: the privacy filter"),
+    (_UNSENT_PRIVACY, "withheld: the privacy filter"),
 )
 _SCRUBBED_BACK = re.compile(
     r"the answer was scrubbed on its way back from the writer \(([^)]*)\)"
@@ -2719,14 +2748,22 @@ class DailyLedger:
         the same work is never asked of the model twice. A call the provider
         refused asked nothing of a model, so it is not an attempt (2026-11-02,
         20:50 UTC: Bedrock refused the account, and each failed hour would
-        otherwise have used up ten findings no model ever saw)."""
+        otherwise have used up ten findings no model ever saw).
+
+        Nor is a refusal unsent whose warnings were a React Compiler page
+        (stored with a line break; :func:`warning_text` keeps one line since
+        2026-12-07): the page's local path and link were refused, not the
+        file. Each such finding is tried once more, its warnings as they are
+        sent now."""
         with self._db() as db:
             return (
                 db.execute(
                     "SELECT 1 FROM proposals WHERE rel = ? AND rule = ? AND "
                     "base_digest = ? AND NOT (status = 'refused' AND "
-                    "refusal LIKE 'model call failed%')",
-                    (rel, rule, base_digest),
+                    "refusal LIKE 'model call failed%') AND NOT ("
+                    "status = 'refused' AND refusal LIKE ? AND "
+                    "instr(warnings, ?) > 0)",
+                    (rel, rule, base_digest, f"{_UNSENT_PRIVACY}%", "\\n"),
                 ).fetchone()
                 is not None
             )
@@ -3723,4 +3760,5 @@ __all__ = [
     "first_test_verdict",
     "unified_diff",
     "unmask",
+    "warning_text",
 ]
