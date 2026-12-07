@@ -314,6 +314,7 @@
     "components/canvas/sceneMarks.test.tsx": "f6434cfaa73114a06b888be5d567cac354ee40cd408e0917f6af679a54f537eb",
     "components/canvas/nodeLatticeShaders.test.ts": "636aec49decf9dbf283dc2e13ac1b0bcda59212b0e58ab3fd8865065af3cab56",
     "components/canvas/PointerBrainClone.test.tsx": "831b76161348b7acd88c599f8bd6a1bf7523870c7016fba9d0f6caa7e72829c2",
-    "components/canvas/brainRegionColors.test.ts": "a33cacacb580d1b526bd607c7fd9db078a0ce917994739dd0ba8e8bc1fc7a968"
+    "components/canvas/brainRegionColors.test.ts": "a33cacacb580d1b526bd607c7fd9db078a0ce917994739dd0ba8e8bc1fc7a968",
+    "components/canvas/materializedTabFrame.test.ts": "86e7bc646d0f3caa59f0515df63ba1c78f420b591ee8e454267e1050fc032151"
   }
 }
