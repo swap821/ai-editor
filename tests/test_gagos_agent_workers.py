@@ -3,7 +3,8 @@ as per GAGOS"). #624's crew ran Claude Code agents with file tools and GAGOS's
 sandboxed run_tests beside GAGOS's organs. Here they are a mission's workers.
 Pinned, with a stand-in agent and no model:
 
-* off by default: ``AIOS_GAGOS_AGENT_WORKERS=1`` switches them on;
+* on by default since 2026-12-07 (step 2), ``AIOS_GAGOS_AGENT_WORKERS=0``
+  switches them off;
 * an agent works in a masked copy of the base, never the project; the one MCP
   server it may use is GAGOS's run_tests, whose state lives outside the copy;
 * what it changed comes back restored and is recorded as the task's group of
@@ -57,6 +58,7 @@ def project(tmp_path, monkeypatch):
     _git(root, "commit", "-qm", "base")
     led = dw.DailyLedger(tmp_path / "l.db")
     monkeypatch.setenv("AIOS_GAGOS_AGENT_WORKERS", "1")
+    monkeypatch.setattr(tool, "agent_admitted", lambda free_mb=None: True)
     monkeypatch.setattr(tool, "colony_on", lambda: False)
     monkeypatch.setattr(tool, "goals_through_clerk", lambda: False)
     monkeypatch.setattr(tool, "project_facts", lambda root: ())
@@ -104,8 +106,10 @@ def _agent(edits, seen=None):
     return agent
 
 
-def test_agent_workers_are_off_until_switched_on(monkeypatch) -> None:
+def test_agent_workers_are_on_until_switched_off(monkeypatch) -> None:
     monkeypatch.delenv("AIOS_GAGOS_AGENT_WORKERS", raising=False)
+    assert tool.agent_workers_on()
+    monkeypatch.setenv("AIOS_GAGOS_AGENT_WORKERS", "0")
     assert not tool.agent_workers_on()
     monkeypatch.setenv("AIOS_GAGOS_AGENT_WORKERS", "1")
     assert tool.agent_workers_on()
@@ -131,8 +135,15 @@ def test_an_agent_edits_its_copy_and_its_change_is_the_tasks(project) -> None:
     assert server["args"][0].endswith("gagos_crew_mcp.py")
     state = Path(server["args"][server["args"].index("--state") + 1])
     assert seen["workdir"] not in state.parents
-    # The prompt names its files and the test tool; the rules are the agent's.
-    assert REL in seen["prompt"] and NEW in seen["prompt"]
+    # The prompt names its files as the egress law leaves them (2026-12-07: a
+    # live agent was told "frontend[PATH REDACTED]"), and the test tool; the
+    # rules are the agent's.
+    assert (
+        "these files (create one if it does not exist yet): Panel.jsx, Fresh.jsx"
+        in (seen["prompt"])
+    )
+    assert REL not in seen["prompt"]
+    assert "PATH REDACTED" not in tool.plan_egress_redact(seen["prompt"])
     assert "run_tests" in seen["prompt"] and GOAL in seen["prompt"]
     assert seen["system"] == tool.AGENT_RULES
     assert seen["request_id"].startswith("gagos:mission-0123456789ab:agent:")

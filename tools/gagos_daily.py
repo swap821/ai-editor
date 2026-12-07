@@ -438,6 +438,28 @@ from tools.gagos_daily_parts.day import (  # noqa: E402
     in_flight,
     unsettled_prs,
 )
+from tools.gagos_daily_parts.agents import (  # noqa: E402
+    AGENT_FIRST_TESTS,
+    AGENT_LANE_S,
+    FIRST_TEST_PURPOSE,
+    FIRST_TEST_TIMEOUT_S,
+    AGENT_MB,
+    AGENT_MODEL,
+    AGENT_SUFFIX,
+    AGENTS_AT_ONCE,
+    agent_admitted,
+    agent_changes,
+    agent_copy,
+    agent_file_names,
+    agent_first_test,
+    agent_first_tests,
+    agent_request_id,
+    agent_session,
+    first_test_goal,
+    _COPIES,
+    _COPIES_LOCK,
+    _SESSIONS,
+)
 
 
 # --------------------------------------------------------------------- main

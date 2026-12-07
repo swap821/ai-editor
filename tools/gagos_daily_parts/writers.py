@@ -582,11 +582,12 @@ AGENT_RULES = (
 
 
 def agent_workers_on() -> bool:
-    """Whether a mission's writers are agents: ``AIOS_GAGOS_AGENT_WORKERS=1``.
-    Off until a complete live run has proven them on GAGOS's own code; each
-    agent holds a Claude Code process and a masked copy (about 1-2 GB), so the
-    operator says when the laptop runs one."""
-    return os.environ.get("AIOS_GAGOS_AGENT_WORKERS", "0").strip() == "1"
+    """Whether GAGOS's agents work: a mission's writers, and a batch's first
+    tests (tools/gagos_daily_parts/agents.py). On since 2026-12-07, when a live
+    agent proved the posture on GAGOS's own code (step 2 of the colony order),
+    one session at a time and each only when the memory for it is free;
+    ``AIOS_GAGOS_AGENT_WORKERS=0`` switches them off."""
+    return os.environ.get("AIOS_GAGOS_AGENT_WORKERS", "1").strip() != "0"
 
 
 def agent_scopes(files: Sequence[str]) -> list[str]:
@@ -633,7 +634,9 @@ def agent_prompt(
     lines += [
         "",
         "You may change ONLY these files (create one if it does not exist yet): "
-        + ", ".join(files),
+        + ", ".join(files)
+        + ". Each is named by its file name, or folder/name when another file "
+        "shares its name: find it with Glob.",
         "Change nothing else. Read whatever you need. When you think your change "
         "works, call the run_tests tool; fix what it reports and call it again, "
         "until it answers PASSED or you can say exactly why not. Finish with a "
@@ -669,7 +672,18 @@ def agent_mcp_config(project: Path, state: Path, dest: Path) -> Path:
     return dest
 
 
-def agent_completer(model: str, *, workdir: Path, mcp_config: Path):
+def agent_completer(
+    model: str,
+    *,
+    workdir: Path,
+    mcp_config: Path,
+    timeout_s: int = AGENT_TIMEOUT_S,
+    purpose: str = (
+        "one mission worker's change to GAGOS's own code, made with file tools "
+        "in a masked copy and tested in the sandbox, for review before the "
+        "operator merges"
+    ),
+):
     """``complete(prompt, system, request_id) -> str``: one agent worker's whole
     session through organ 32's gateway, as one governed call."""
     from aios.core.plan_cli import PlanAgentClient
@@ -680,11 +694,9 @@ def agent_completer(model: str, *, workdir: Path, mcp_config: Path):
             workdir=workdir,
             mcp_config=mcp_config,
             max_turns=AGENT_MAX_TURNS,
-            timeout_s=AGENT_TIMEOUT_S,
+            timeout_s=timeout_s,
         ),
-        "one mission worker's change to GAGOS's own code, made with file tools "
-        "in a masked copy and tested in the sandbox, for review before the "
-        "operator merges",
+        purpose,
     )
 
 

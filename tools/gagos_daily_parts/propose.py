@@ -145,6 +145,14 @@ def cmd_propose(args: argparse.Namespace) -> int:
         for job in jobs
         for rel in ([part[0] for part in job[8]] if job[8] else [job[0].rel])
     }
+    # Step 2 of the colony order (2026-12-07): a few first tests go to agents,
+    # which run the tests and the type check before they answer; the rest go
+    # to the one-shot writers, as before.
+    if not args.model:
+        by_agents = _g.agent_first_tests(
+            led, root, head, [f for f in work if f.rel not in tasked], base_of
+        )
+        work = [f for f in work if f.rel not in by_agents]
     for f in work:
         if len(jobs) >= args.budget:
             break
