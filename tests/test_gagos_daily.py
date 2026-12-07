@@ -123,6 +123,48 @@ def test_the_days_work_is_one_file_and_one_allowed_rule() -> None:
     ], "react-hooks rules change behaviour: not in the first rules"
 
 
+#: A React Compiler message as ESLint gave it for voiceSpeak.ts (2026-12-02,
+#: gd-48b106c8b5), its local path moved to a neutral one.
+COMPILER_SAID = (
+    "Error: Calling setState synchronously within an effect can trigger "
+    "cascading renders\n\nEffects are intended to synchronize state between "
+    "React and external systems such as manually updating the DOM, state "
+    "management libraries, or other platform APIs. In general, the body of an "
+    "effect should do one or both of the following:\n* Update external systems "
+    "with the latest state from React.\n* Subscribe for updates from some "
+    "external system, calling setState in a callback function when external "
+    "state changes.\n\nCalling setState synchronously within an effect body "
+    "causes cascading renders that can hurt performance, and is not "
+    "recommended. (https://react.dev/learn/you-might-not-need-an-effect).\n\n"
+    "C:\\work\\frontend\\src\\workbench\\voiceSpeak.ts:309:5\n"
+    "  307 |     const unsub = subscribeVoiceSpeak(setS);\n"
+    "  308 |     const stop = startVoiceSpeak();\n"
+    "> 309 |     setS(getVoiceSpeakState());\n"
+    "      |     ^^^^ Avoid calling setState() directly within an effect\n"
+    "  310 |     return () => {\n"
+)
+
+
+def test_a_compiler_warning_reaches_the_writer_without_its_path_or_link() -> None:
+    rule = "react-hooks/set-state-in-effect"
+    results = {REL: _result(_warn(rule, line=309, message=COMPILER_SAID))}
+    [finding] = dw.findings(results, rules=(rule,))
+    said = (
+        "Error: Calling setState synchronously within an effect can trigger "
+        "cascading renders; Avoid calling setState() directly within an effect"
+    )
+    assert finding.warnings == ((309, 9, said),)
+    prompt = tool.proposal_prompt(finding, BEFORE)
+    assert tool.plan_would_be_altered(prompt, "") is None
+    assert tool.would_be_altered(prompt, "") is None
+    raw = dw.Finding(REL, rule, ((309, 9, COMPILER_SAID),))
+    assert tool.plan_would_be_altered(tool.proposal_prompt(raw, BEFORE), ""), (
+        "the cause: the whole message, path and link, was refused unsent"
+    )
+    one_line = "'unused' is assigned a value but never used."
+    assert dw.warning_text(one_line) == one_line
+
+
 # --------------------------------------------------------------------- the answer
 
 
@@ -373,6 +415,32 @@ def test_a_call_the_provider_refused_does_not_use_up_its_finding(tmp_path) -> No
         refusal="expected exactly one fenced code block",
     )
     assert led.attempted(FINDING.rel, FINDING.rule, dw.digest(BEFORE))
+
+
+def test_a_finding_refused_unsent_for_a_compiler_page_is_tried_once_more(
+    tmp_path,
+) -> None:
+    """2026-12-07: every react-hooks/set-state-in-effect finding was refused
+    unsent for its message's local path and link; it was never asked again of
+    an unchanged file."""
+    led = dw.DailyLedger(tmp_path / "ledger.db")
+    rule = "react-hooks/set-state-in-effect"
+    common = dict(
+        base_text=BEFORE,
+        base_commit="c" * 40,
+        model="none",
+        new_text=None,
+        verdict=None,
+        refusal="the privacy filter would redact this file, so it is not sent",
+    )
+    paged = dw.Finding(REL, rule, ((309, 5, COMPILER_SAID),))
+    led.record_proposal(paged, **common)
+    assert not led.attempted(REL, rule, dw.digest(BEFORE))
+    sent_now = dw.Finding(REL, rule, ((309, 5, dw.warning_text(COMPILER_SAID)),))
+    led.record_proposal(sent_now, **common)
+    assert led.attempted(REL, rule, dw.digest(BEFORE)), (
+        "refused again as it is sent now: the file's own, tried once"
+    )
 
 
 def test_only_a_proposal_refused_for_how_it_was_shown_is_reopened(tmp_path) -> None:
