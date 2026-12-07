@@ -383,15 +383,21 @@ def test_a_verification_command_is_judged_one_way() -> None:
     assert verification_strength.parse_test_counts("3 passed, 1 failed") == (3, 1)
 
 
+def _workshop(rel: str) -> str:
+    """The workshop is ``tools/gagos_daily.py`` and its parts (2026-12-07: split
+    under GAGOS's own file bound, so GAGOS can change it)."""
+    return "tools/gagos_daily.py" if rel.startswith("tools/gagos_daily_parts/") else rel
+
+
 def test_did_a_change_break_a_test_is_asked_one_way() -> None:
     """ "Did this change break a test that passed before?" is the workshop's
     question, judged against the base by the sandbox alone: no other module
     calls it, and the workshop asks nothing else."""
-    found = []
+    found = set()
     for top in ("aios", "tools"):
         for path in (ROOT / top).rglob("*.py"):
             if "run_change_tests(" in path.read_text(encoding="utf-8"):
-                found.append(path.relative_to(ROOT).as_posix())
+                found.add(_workshop(path.relative_to(ROOT).as_posix()))
     assert sorted(found) == [
         "aios/maintenance/sandbox_tests.py",
         "tools/gagos_daily.py",

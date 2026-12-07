@@ -179,7 +179,7 @@
         "aios/application/workers/workshop_foundry.py::WorkshopFoundry",
         "aios/council/council_orchestrator.py::WorkerFoundry",
         "aios/application/turns/generate_pipeline.py::make_agent",
-        "tools/gagos_daily.py::writers_foundry"
+        "tools/gagos_daily_parts/task_jobs.py::writers_foundry"
       ],
       "guards": [
         "tests/test_swarm_foundry.py::test_an_acting_agent_is_built_only_by_the_turns_two_factories",
@@ -200,7 +200,7 @@
         "aios/domain/reviews.py::queen_review",
         "aios/maintenance/daily_work.py::REVIEW_SCHEMA",
         "aios/maintenance/daily_work.py::parse_review",
-        "tools/gagos_daily.py::council_prescreen"
+        "tools/gagos_daily_parts/review.py::council_prescreen"
       ],
       "guards": [
         "tests/test_review_vocabulary.py::test_the_workshop_reads_the_one_schema_and_parser",
@@ -509,9 +509,9 @@
         "tools/daily_backend.py::PLAN_CLAUDE",
         "tools/daily_backend.py::PLAN_CODEX",
         "aios/config.py::PLAN_CLAUDE_MODELS",
-        "tools/gagos_daily.py::CLAUDE_WRITERS",
-        "tools/gagos_daily.py::CODEX_WRITERS",
-        "tools/gagos_daily.py::MODEL_NAMES",
+        "tools/gagos_daily_parts/writers.py::CLAUDE_WRITERS",
+        "tools/gagos_daily_parts/writers.py::CODEX_WRITERS",
+        "tools/gagos_daily_parts/deliver.py::MODEL_NAMES",
         "frontend/src/workbench/gagosChromeHelpers.jsx::CHAT_MODELS"
       ],
       "guards": [
@@ -648,8 +648,8 @@
         "aios/core/cloud_spend.py::PRICE_PER_MTOK",
         "aios/config.py::CLOUD_MONTHLY_USD",
         "aios/core/model_calls.py::ensure_under_ceiling",
-        "tools/gagos_daily.py::MONTHLY_AWS_USD",
-        "tools/gagos_daily.py::PRICE_PER_MTOK"
+        "tools/gagos_daily_parts/writers.py::MONTHLY_AWS_USD",
+        "tools/gagos_daily_parts/writers.py::PRICE_PER_MTOK"
       ],
       "guards": [
         "tests/test_cloud_spend.py::test_at_the_ceiling_a_metered_call_is_refused_before_it_leaves",
@@ -846,11 +846,11 @@
       "id": "writer-masking-oracle",
       "fact": "What GAGOS's writers may be shown: masking asks the egress scrubbers themselves (the secret policy, the privacy filter), on each route, never a copy of their patterns.",
       "state": "single",
-      "source": "tools/gagos_daily.py::_aligned_redact",
+      "source": "tools/gagos_daily_parts/writers.py::_aligned_redact",
       "places": [
-        "tools/gagos_daily.py::_aligned_redact",
-        "tools/gagos_daily.py::mask_redact",
-        "tools/gagos_daily.py::plan_mask_redact"
+        "tools/gagos_daily_parts/writers.py::_aligned_redact",
+        "tools/gagos_daily_parts/writers.py::mask_redact",
+        "tools/gagos_daily_parts/writers.py::plan_mask_redact"
       ],
       "guards": [
         "tests/test_gagos_mask_alignment.py::test_every_masking_call_asks_the_alignment_aware_oracle"
@@ -904,11 +904,11 @@
       "id": "goal-text-egress",
       "fact": "What a goal's words look like to its writer: the filter GAGOS checks a goal it sets on itself with, and the filter the batch sends every goal's text through.",
       "state": "single",
-      "source": "tools/gagos_daily.py::egress_redact",
+      "source": "tools/gagos_daily_parts/writers.py::egress_redact",
       "places": [
-        "tools/gagos_daily.py::egress_redact",
-        "tools/gagos_daily.py::self_goals_hour",
-        "tools/gagos_daily.py::task_jobs"
+        "tools/gagos_daily_parts/writers.py::egress_redact",
+        "tools/gagos_daily_parts/learning.py::self_goals_hour",
+        "tools/gagos_daily_parts/task_jobs.py::task_jobs"
       ],
       "guards": [
         "tests/test_gagos_self_goals.py::test_a_goal_whose_words_a_writer_would_not_see_is_not_set"
@@ -951,7 +951,7 @@
       "source": "scripts/consistency_audit.py::audit",
       "places": [
         "scripts/consistency_audit.py::audit",
-        "tools/gagos_daily.py::consistency_summary",
+        "tools/gagos_daily_parts/learning.py::consistency_summary",
         "aios/operations/self_model.py::consistency_gaps"
       ],
       "guards": [
@@ -965,7 +965,7 @@
       "state": "agreed",
       "source": null,
       "places": [
-        "tools/gagos_daily.py::SKILL_KEYS",
+        "tools/gagos_daily_parts/goals.py::SKILL_KEYS",
         "tools/daily_backend.py::KEYS"
       ],
       "guards": [
@@ -1072,6 +1072,22 @@
         "tests/test_frontend_file_bound.py::test_a_file_back_under_the_bound_leaves_the_list"
       ],
       "note": "2026-12-01: the frontend's bound is GAGOS's own constant, imported, never a second number. Files still over it are a shrinking list in the guard test (CRLF-counted, as GAGOS's Windows checkout sees them)."
+    },
+    {
+      "id": "pipeline-file-bound",
+      "fact": "The largest file GAGOS may rewrite whole, and so the size every file of its own daily pipeline is held under: GAGOS can change itself.",
+      "state": "single",
+      "source": "tools/gagos_daily.py::MAX_FILE_CHARS",
+      "places": [
+        "tools/gagos_daily.py::MAX_FILE_CHARS",
+        "tests/test_gagos_pipeline_bound.py::MAX_FILE_CHARS"
+      ],
+      "guards": [
+        "tests/test_gagos_pipeline_bound.py::test_every_file_of_the_pipeline_fits_gagoss_bound",
+        "tests/test_gagos_pipeline_bound.py::test_the_switchboard_holds_every_name_of_its_parts",
+        "tests/test_gagos_pipeline_bound.py::test_every_name_a_part_reaches_through_the_switchboard_is_there"
+      ],
+      "note": "2026-12-07 (step 1 of the colony order he agreed): tools/gagos_daily.py was 245,572 characters, six times the bound, so every fix to GAGOS's own pipeline came from outside it. It is now a switchboard and ten parts in tools/gagos_daily_parts/, each under the bound (CRLF-counted). Moved verbatim; a part reaches a name tests replace, or one defined in another part, through the switchboard at call time."
     }
   ]
 }

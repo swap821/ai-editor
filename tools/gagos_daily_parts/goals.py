@@ -1,0 +1,445 @@
+"""The hour's goals: credits, the clerk's goals, the missions' keys and skills."""
+
+from __future__ import annotations
+
+import os
+from collections import Counter
+from pathlib import Path
+from aios import config
+from aios.maintenance import goal_intake
+from aios.maintenance.daily_work import NO_MODEL, DailyLedger
+from aios.maintenance.sandbox_tests import BROKE_PREFIX, NEW_TESTS_FAIL_PREFIX
+from tools.gagos_daily_parts.writers import CLAUDE_WRITERS
+from tools import gagos_daily as _g
+
+
+# --------------------------------------------------------------------- report
+
+
+def _fence(text: str, lang: str = "") -> str:
+    return f"```{lang}\n{text.rstrip()}\n```"
+
+
+def credits(led: DailyLedger, ids: list[str]) -> list[str]:
+    """Who did the work in these proposals, by name: the frontier models that
+    wrote and judged it, and GAGOS's clerk where it summarised."""
+    writers: Counter = Counter()
+    judges: dict[str, set] = {r: set() for r in _g.REVIEW_ORDER}
+    clerks: set = set()
+    for pid in ids:
+        [p] = [x for x in led.proposals() if x["proposal_id"] == pid]
+        writers[_g.model_name(p["model"])] += 1
+        for r, review in led.reviews(pid).items():
+            judges[r].add(_g.model_name(review["model"]))
+        job = led.clerk_job(pid)
+        if job and job["status"] == "completed":
+            clerks.add(job["model"])
+    lines = ["**Credits**"]
+    lines += [f"- written by {name} ({n} change(s))" for name, n in writers.items()]
+    lines += [
+        f"- reviewed by {_g.REVIEWER_LABELS[r]}: {', '.join(sorted(judges[r]))}"
+        for r in _g.REVIEW_ORDER
+        if judges[r]
+    ]
+    if clerks:
+        lines.append(
+            f"- disagreements summarised by GAGOS's clerk: {', '.join(sorted(clerks))}"
+        )
+    lines.append("- orchestrated, checked and delivered by GAGOS")
+    return lines
+
+
+#: Where a proposal can be lost, in the order the work meets them.
+LOSSES = (
+    "not sent (privacy filter or size)",
+    "the model call failed",
+    "the answer's form",
+    "the static checks",
+    "the sandbox tests",
+    "the reviewer",
+)
+
+
+def lost_at(p: dict) -> str | None:
+    """Where *p* was lost, one of :data:`LOSSES`, or None while it lives."""
+    if p["status"] == "rejected":
+        return "the reviewer"
+    if p["status"] != "refused":
+        return None
+    why = p["refusal"] or ""
+    if why.startswith((BROKE_PREFIX, NEW_TESTS_FAIL_PREFIX)):
+        return "the sandbox tests"
+    if why.startswith("model call failed"):
+        return "the model call failed"
+    if p["model"] == NO_MODEL or "cannot be shown to a reviewer" in why:
+        return "not sent (privacy filter or size)"
+    if any(
+        k in why
+        for k in ("fenced code block", "file is empty", "placeholder", "duplicates")
+    ):
+        return "the answer's form"
+    return "the static checks"
+
+
+def efficiency(every: list[dict], spent: float) -> list[str]:
+    """What GAGOS's work costs per change that survives review, and where the
+    rest is lost: the numbers its efficiency is judged by (the operator,
+    2026-11-02: "cross-system efficiency"). Descriptive, from the ledger."""
+    kept = [
+        p
+        for p in every
+        if p["status"] in ("accepted", "committed", "delivered", "stale", "failed")
+    ]
+    lost = Counter(lost_at(p) for p in every)
+    per = f"${spent / len(kept):.3f}" if kept else "none yet"
+    return [
+        "**Efficiency** (this month's estimated spend; every proposal in the ledger):",
+        f"- accepted by review: {len(kept)} of {len(every)} proposals; "
+        f"cost per accepted change: {per}",
+        "- lost at: "
+        + "; ".join(f"{where} {lost[where]}" for where in LOSSES)
+        + f"; awaiting review {lost[None] - len(kept)}",
+        "",
+    ]
+
+
+#: Goals the clerk takes in, at most, in one hour (each is three local jobs).
+GOALS_PER_HOUR = 3
+
+
+def goals_through_clerk() -> bool:
+    """Whether open tasks go to the clerk first (the one-system plan, phase 1):
+    on unless ``AIOS_GAGOS_GOALS_THROUGH_CLERK=0``."""
+    return os.environ.get("AIOS_GAGOS_GOALS_THROUGH_CLERK", "1").strip() != "0"
+
+
+def goals_hour(led: DailyLedger, root: Path, *, service=None) -> None:
+    """The clerk's part of the hour: up to GOALS_PER_HOUR open tasks not yet
+    briefed go through the clerk's context check, triage and briefing
+    (aios.maintenance.goal_intake). Each job is recorded in the clerk's own
+    provenance by its service; the outcome is recorded here. A clerk that
+    cannot answer leaves the goal waiting, saying why."""
+    if not _g.goals_through_clerk():
+        return
+    todo = goal_intake.pending(led.tasks(status="open"), led.intakes())[:GOALS_PER_HOUR]
+    if not todo:
+        return
+    if service is None:
+        from aios.operations.clerk_admin import default_service
+
+        service = default_service()
+    for task in todo:
+        try:
+            outcome = goal_intake.intake(
+                task, service, project_root=str(root), redact=goal_intake.clerk_redact
+            )
+        except Exception as exc:  # said, never hidden; the goal waits
+            outcome = {
+                "state": goal_intake.AWAITING_CLERK,
+                "clerk": {},
+                "reason": f"the clerk could not be asked: {type(exc).__name__}: {exc}"[
+                    :400
+                ],
+                "mission_request": None,
+            }
+        led.record_intake(task["task_id"], outcome)
+        print(
+            f"  goal {task['task_id']}: {outcome['state']}"
+            + (f" -- {outcome['reason']}" if outcome.get("reason") else "")
+        )
+
+
+#: Goals originated as council missions per hour: each convenes the council
+#: (its King and Planner on the local model).
+MISSIONS_PER_HOUR = 2
+#: Origination outcomes that spent an envelope slot: never tried again.
+SLOT_SPENT = ("awaiting_approval", "blocked", "failed")
+#: What became of a mission GAGOS ran (move A3): its worker's change was
+#: promoted, the run failed, or the envelope no longer approved it.
+RUN_STATES = ("completed", "run_failed", "run_refused")
+#: A run that judged nothing: its sandbox could not run (2026-11-15) or a model
+#: it needed could not be reached (2026-11-24). The goal goes back to open,
+#: once, for a later slot. Its slot stays spent: a consumed envelope slot is
+#: never granted again.
+RETURNED = "run_unavailable"
+
+
+def council_goals(led: DailyLedger) -> set[str]:
+    """The goals the council has: originated as missions (a slot spent) or run
+    as one, or given back to wait for a later slot. The workshop's writers
+    leave them to the mission's worker."""
+    return {
+        tid
+        for tid, o in led.originations().items()
+        if o.get("state") in (*SLOT_SPENT, *RUN_STATES, RETURNED)
+    }
+
+
+def missions_hour(
+    led: DailyLedger, root: Path, *, envelope=None, originate=None
+) -> None:
+    """The council's part of the hour (move A2b, 2026-11-12): up to
+    MISSIONS_PER_HOUR goals the clerk briefed are originated as council
+    missions inside the operator's daily envelope
+    (aios.operations.council_origination). Without a live envelope nothing is
+    asked, and the hour says why. Nothing here approves or runs a mission."""
+    if not _g.goals_through_clerk():
+        return
+    _g.give_back_stranded(led)
+    from aios.operations import council_origination
+
+    if envelope is None:
+        envelope = _g._envelope_authority()
+    intakes, done = led.intakes(), led.originations()
+    # Only a goal still open: a taken one already has the workshop's writer's
+    # proposal, delivered or refused (TASK_STATUSES has no "delivered"), and a
+    # mission for it would spend a slot of the operator's envelope on finished
+    # work. Found before the first envelope was signed (2026-11-13): every
+    # briefed goal in his ledger was taken, PERF-04 and UX-05 delivered.
+    todo = [
+        t
+        for t in led.tasks(status="open")
+        if intakes.get(t["task_id"], {}).get("state") == goal_intake.BRIEFED
+        and done.get(t["task_id"], {}).get("state") not in (*SLOT_SPENT, *RUN_STATES)
+    ]
+    # The goals queued for the council alone first, each group oldest first:
+    # the writers would take any other goal, the council's would wait a day.
+    theirs = led.held_for_council()
+    todo = sorted(todo, key=lambda t: t["task_id"] not in theirs)[:MISSIONS_PER_HOUR]
+    if not todo:
+        return
+    status = envelope.status()
+    if not status.get("live"):
+        print(f"  missions: none originated -- {status.get('reason')}")
+        return
+    if originate is None:
+        # The council's deliberation builds its verification authority, which
+        # signs with a key: loaded here, before any slot is taken (2026-11-13:
+        # the first envelope's two slots were spent on deliberations that
+        # failed at once for want of AIOS_VERIFICATION_AUTHORITY_KEY, loaded
+        # only for the runs, one step later).
+        missing = _g.mission_keys_missing()
+        if missing:
+            print(
+                "  missions: none originated -- the council signs its "
+                "verification with keys not in the operator's keystore: "
+                f"{', '.join(missing)}"
+            )
+            return
+        workspace = council_origination.gagos_workspace(config.COUNCIL_WORKSPACE_ROOT)
+        config.COUNCIL_RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+
+        def originate(task, seen):
+            return council_origination.originate_goal(
+                task,
+                seen,
+                envelope=envelope,
+                workspace_root=workspace,
+                runtime_root=config.COUNCIL_RUNTIME_DIR,
+                bus=_g.cortex_bus(),
+            )
+
+    for task in todo:
+        try:
+            outcome = originate(task, intakes[task["task_id"]])
+        except Exception as exc:  # said, never hidden; tried again next hour
+            outcome = {
+                "state": "refused",
+                "reason": f"origination failed: {type(exc).__name__}: {exc}"[:400],
+            }
+        led.record_origination(task["task_id"], outcome)
+        print(
+            f"  mission for {task['task_id']}: {outcome['state']}"
+            + (f" {outcome['mission_id']}" if outcome.get("mission_id") else "")
+            + (f" -- {outcome['reason']}" if outcome.get("reason") else "")
+        )
+        for skill in outcome.get("skills") or []:
+            print(
+                f"    skills: guided by {skill['skill_id']}@{skill['version']}, "
+                "which the clerk admitted"
+            )
+        for note in outcome.get("skill_notes") or []:
+            print(f"    skills: {note}")
+
+
+#: The writer of a GAGOS mission: the workshop's own, on the operator's plan.
+MISSION_WRITER = CLAUDE_WRITERS[0]
+#: How long the mission's reviewer may take, as the hour's reviews.
+MISSION_REVIEW_TIMEOUT_S = 900
+#: How long one colony leg (the decomposer, or one writer) may take before the
+#: Foundry frees its slot: a writer's call on a long file, with room.
+COLONY_LEG_TIMEOUT_S = 900
+
+
+def colony_on() -> bool:
+    """Whether a council goal over several files is worked by the ant colony
+    (2026-11-14): on, unless ``AIOS_GAGOS_COLONY=0``."""
+    return os.environ.get("AIOS_GAGOS_COLONY", "1").strip() != "0"
+
+
+def _colony_admission(mission_id: str):
+    """Each colony leg admitted as a worker of the mission by the swarm's
+    Foundry: the emergency stop checked at admission, the scheduler's bound,
+    and the leg's lifecycle on the cortex bus, as every swarm leg's."""
+    from aios.api.deps import get_swarm_foundry
+
+    foundry = get_swarm_foundry()
+    return lambda caste, run: foundry.admit(
+        mission_id, caste, run, timeout_seconds=COLONY_LEG_TIMEOUT_S
+    )
+
+
+#: The keys a mission's run signs with: its verification (organ 15) and its
+#: promotion (organ 16). The daily backend loads the same two from the
+#: operator's keystore (tools/daily_backend.py KEYS); the hour has no others.
+MISSION_KEYS = ("AIOS_VERIFICATION_AUTHORITY_KEY", "AIOS_PROMOTION_AUTHORITY_KEY")
+#: The key what the hour learns is signed with (Plan Phase 3b): a mission's
+#: memory, its trajectory and the skill it drafts, and a skill's activation.
+#: The memory authority reads it once, when the hour first builds it, and a
+#: mission builds it: loaded only at the skills' part, it came too late
+#: (2026-11-29: the first skill activated in the operator's skill envelope was
+#: left inert, and no mission since 2026-11-14 left a signed row).
+LEARNING_KEY = "AIOS_LEARNING_KEY_LIVE"
+
+
+def _keys_missing(names: tuple[str, ...], store=None) -> list[str]:
+    """Load into this process, and no further, the keys among *names* it lacks,
+    from the operator's keystore (each by its name, nothing else read); return
+    the names still missing. A value is never printed, logged or recorded."""
+    lacking = [name for name in names if not os.environ.get(name)]
+    if lacking:
+        try:
+            if store is None:
+                from aios.operations.keystore import default_keystore
+
+                store = default_keystore()
+            for name in lacking:
+                value = store.get(name)
+                if value:
+                    os.environ[name] = value
+        except Exception:  # noqa: BLE001 - no keystore: said as missing below
+            pass
+    return [name for name in names if not os.environ.get(name)]
+
+
+def mission_keys_missing(store=None) -> list[str]:
+    """The mission keys still missing once loaded (:func:`_keys_missing`).
+    The learning key is loaded with them, before a mission builds the memory
+    authority, but not required: a mission without it runs, and what it
+    learns is unsigned, as the skills' part says."""
+    _keys_missing((LEARNING_KEY,), store)
+    return _keys_missing(MISSION_KEYS, store)
+
+
+#: The keys a skill's activation needs. The learning service is built with
+#: organ 15's verification and organ 16's promotion authorities, which refuse
+#: to exist without their keys -- the very keys a mission's run signs with
+#: (2026-11-21: the first hour under the operator's envelope failed there, as
+#: missions once did) -- and the activation is signed with
+#: AIOS_LEARNING_KEY_LIVE (Plan Phase 4c-2); an unsigned skill is active and
+#: inert. The daily backend loads all three from the same keystore
+#: (tools/daily_backend.py KEYS); without any of them the hour activates none.
+SKILL_KEYS = (LEARNING_KEY, *MISSION_KEYS)
+#: Who originates an activation inside the skill envelope: never the operator
+#: who signed it (INVARIANT III).
+SKILL_ORIGINATOR = "GAGOS (its hour)"
+
+
+def skill_keys_missing(store=None) -> list[str]:
+    """The skill keys still missing once loaded (:func:`_keys_missing`)."""
+    return _keys_missing(SKILL_KEYS, store)
+
+
+def _skill_envelope_authority():
+    """The skill envelope authority over the capabilities store, under the
+    operator's emergency stop, beside the mission envelope's."""
+    from aios.api.deps import get_emergency_stop
+    from aios.application.capabilities.skill_envelope import SkillEnvelopeAuthority
+
+    return SkillEnvelopeAuthority(
+        db_path=config.CAPABILITY_DB_PATH, emergency_stop=get_emergency_stop()
+    )
+
+
+def _skill_attest():
+    """The memory authority's signing of an activation, as the activation
+    route signs it (``attest_activation``); None when it has none."""
+    from aios.api.deps import get_memory_authority
+
+    adapter = getattr(get_memory_authority(), "adapters", {}).get("skills")
+    return getattr(adapter, "attest_activation", None)
+
+
+def skills_hour(*, authority=None, service=None, attest=None, store=None) -> list[str]:
+    """GAGOS activates its review-ready candidate skills inside the operator's
+    standing skill envelope (2026-11-18, the operator: "only once, not again
+    and again"). Without a live skill envelope, or without the keys an
+    activation needs, nothing is activated and the hour says why. Each skill's own
+    rules are the learning service's (only a review-ready candidate, never a
+    suspended skill); the envelope's are its authority's. Returns the lines
+    said."""
+    from aios.application.learning.service import SkillActivationDenied
+    from aios.application.memory.institutional_skills import is_review_ready
+
+    said: list[str] = []
+
+    def say(line: str) -> None:
+        print(f"  skills: {line}")
+        said.append(line)
+
+    authority = authority or _skill_envelope_authority()
+    status = authority.status()
+    if not status.get("live"):
+        say(f"none activated -- {status.get('reason')}")
+        return said
+    # Before the learning service is built: building it needs a key too.
+    missing = skill_keys_missing(store)
+    if missing:
+        say(
+            "none activated -- keys an activation needs are not in the "
+            f"operator's keystore ({', '.join(missing)}); without them no skill "
+            "is activated, and an unsigned skill is inert"
+        )
+        return said
+    if service is None:
+        from aios.api.deps import get_learning_service
+
+        service = get_learning_service()
+    ready = [
+        r
+        for r in service.skill_repository.list_skills()
+        if r.state == "candidate" and is_review_ready(r)
+    ]
+    if not ready:
+        say("no review-ready skill awaits activation")
+        return said
+    attest = attest if attest is not None else _skill_attest()
+    if not callable(attest):
+        say("none activated -- the memory authority cannot sign an activation")
+        return said
+    for record in ready:
+        label = f"{record.skill_id}@{record.version}"
+        try:
+            skill, admission = service.activate_skill_within_envelope(
+                record.skill_id,
+                record.version,
+                envelope=authority,
+                originator=SKILL_ORIGINATOR,
+            )
+        except (SkillActivationDenied, KeyError) as exc:
+            say(f"{label} not activated -- {exc}")
+            if not authority.status().get("live") or "activations are used" in str(exc):
+                break
+            continue
+        try:
+            signed = bool(
+                attest(skill.skill_id, skill.version, approver=admission.operator_id)
+            )
+        except Exception as exc:  # noqa: BLE001 - said; the skill stays active and inert
+            signed = False
+            say(f"{label} signing failed -- {type(exc).__name__}: {exc}"[:300])
+        say(
+            f"{label} activated -- {admission.reason()}; "
+            + ("signed" if signed else "NOT signed, so inert until signed")
+        )
+    return said
