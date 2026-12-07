@@ -439,6 +439,7 @@ from tools.gagos_daily_parts.day import (  # noqa: E402
     unsettled_prs,
 )
 from tools.gagos_daily_parts.agents import (  # noqa: E402
+    AGENT_ATTEMPTS,
     AGENT_FIRST_TESTS,
     AGENT_LANE_S,
     FIRST_TEST_PURPOSE,
@@ -453,6 +454,7 @@ from tools.gagos_daily_parts.agents import (  # noqa: E402
     agent_file_names,
     agent_first_test,
     agent_first_tests,
+    agent_may_attempt,
     agent_request_id,
     agent_session,
     first_test_goal,

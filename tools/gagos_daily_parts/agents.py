@@ -28,6 +28,7 @@ import tempfile
 import threading
 import time
 import uuid
+from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -38,7 +39,9 @@ from aios.maintenance.daily_work import (
     DailyLedger,
     Finding,
     ProposalRefused,
+    digest,
     first_test_verdict,
+    outcome_of,
     subject_of,
 )
 from aios.maintenance.frontend_static import StaticCheckUnavailable
@@ -73,6 +76,14 @@ AGENT_MODEL = "claude-sonnet-5-5"
 #: How the ledger names an agent's proposals, so what agents land is measured
 #: apart from what the same model lands one-shot.
 AGENT_SUFFIX = "+agent"
+#: An agent's own attempts at one first test on one base of its module; a
+#: changed module opens it again. The one-shot writers' MAX_ATTEMPTS does not
+#: close a test to the agents: the tests they could not write are the agents'
+#: work. Measured 2026-12-07 on a copy of the live ledger: all 30 missing tests
+#: at master were closed to the one-shot writers, 23 after three or more
+#: attempts (seven for spineFlashBridge.test.ts, by six models) and 7 within
+#: their day's wait. Without this the agents would have had no work.
+AGENT_ATTEMPTS = 1
 
 _COPIES: dict[tuple[str, str, tuple[str, ...]], Any] = {}
 _COPIES_LOCK = threading.Lock()
@@ -279,6 +290,27 @@ def agent_first_test(
     return pid
 
 
+def agent_may_attempt(rows: Sequence[Mapping[str, Any]]) -> bool:
+    """Whether an agent may write the first test whose proposals on this base
+    are *rows*: none accepted or still awaiting a decision, and fewer than
+    AGENT_ATTEMPTS answered by an agent (a failed call answers nothing)."""
+    if any(
+        outcome_of(r) == 1 or r["status"] in ("proposed", "accepted", "committed")
+        for r in rows
+    ):
+        return False
+    tried = [
+        r
+        for r in rows
+        if (r["model"] or "").endswith(AGENT_SUFFIX)
+        and not (
+            r["status"] == "refused"
+            and (r["refusal"] or "").startswith("model call failed")
+        )
+    ]
+    return len(tried) < AGENT_ATTEMPTS
+
+
 def agent_first_tests(
     led: DailyLedger,
     root: Path,
@@ -292,13 +324,28 @@ def agent_first_tests(
 ) -> set[str]:
     """The batch's first tests given to agents, at most AGENT_FIRST_TESTS, one
     at a time, each only when the memory for it is free and none after
-    AGENT_LANE_S; the files they took. The rest of *work* goes to the one-shot
-    writers."""
+    AGENT_LANE_S; the files they took. *work* is every missing test the batch
+    may touch, closed to the one-shot writers or not: an agent takes those
+    :func:`agent_may_attempt` allows, the most attempted first, and the rest
+    go to the one-shot writers as their own attempts allow."""
     taken: set[str] = set()
     if not _g.agent_workers_on():
         return taken
+    wanted = [f for f in work if f.rule == MISSING_TEST]
+    if not wanted:
+        return taken
+    on_base: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for p in led.proposals():
+        if p["rule"] == MISSING_TEST:
+            on_base[(p["rel"], p["base_digest"])].append(p)
+    ready = []
+    for f in wanted:
+        rows = on_base[(f.rel, digest(module_text(f)))]
+        if agent_may_attempt(rows):
+            ready.append((len(rows), f))
+    ready.sort(key=lambda pair: -pair[0])  # the hardest first, stable otherwise
     started = clock()
-    for finding in [f for f in work if f.rule == MISSING_TEST][:AGENT_FIRST_TESTS]:
+    for _tries, finding in ready[: _g.AGENT_FIRST_TESTS]:
         if not _g.agent_admitted(free_mb()):
             print("  the agents wait: not enough free memory for one")
             break
