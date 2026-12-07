@@ -223,8 +223,10 @@ class MissionWork:
             return local
         if _g.colony_on() and len(self.task["files"]) > 1:
             return self._colony_write(contract, context)
-        if _g.agent_workers_on() and _g.agent_admitted():
-            self._agent_part(contract, context, self.task["files"])
+        seat = _g.agent_take_seat() if _g.agent_workers_on() else None
+        if seat is not None:
+            with _g.agent_in_seat(seat):
+                self._agent_part(contract, context, self.task["files"])
             return self._edits()
         job = self._job(self.task, context)
         raw, started = self._ask(contract, job[4], job[5], "the writer")
@@ -301,13 +303,17 @@ class MissionWork:
             )[0]
 
         def write_part(part) -> None:
-            if _g.agent_workers_on() and _g.agent_admitted():
-                # The part's agent: its files, and the decomposer's words for
-                # its share of the goal (2026-11-15).
+            # The part's agent, in a seat the memory admits now (step 4, the
+            # swarm's width): its files, and the decomposer's words for its
+            # share of the goal (2026-11-15). A part with no seat goes to its
+            # one-shot writer, as before.
+            seat = _g.agent_take_seat() if _g.agent_workers_on() else None
+            if seat is not None:
                 one = list(part.files) == list(self.task["files"])
-                self._agent_part(
-                    contract, context, part.files, "" if one else part.work
-                )
+                with _g.agent_in_seat(seat):
+                    self._agent_part(
+                        contract, context, part.files, "" if one else part.work
+                    )
                 return
             if list(part.files) == list(self.task["files"]):
                 task = self.task  # one part over every file: the goal as it is

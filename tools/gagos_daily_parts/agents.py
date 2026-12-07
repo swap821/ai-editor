@@ -29,6 +29,8 @@ import threading
 import time
 import uuid
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -52,10 +54,24 @@ from tools import gagos_daily as _g
 #: 2026-12-07: free memory fell from 3.6 GB to 3.1 GB during one agent, with
 #: the sandbox up), with the margin the writers keep (``SPARE_MB``).
 AGENT_MB = 1500
-#: Agent sessions at once, in this process: one. Each holds 1-2 GB; the laptop
-#: has 16 GB and the hour's other writers.
-AGENTS_AT_ONCE = 1
-_SESSIONS = threading.BoundedSemaphore(AGENTS_AT_ONCE)
+#: The most agent sessions at once, in this process (step 4 of the colony
+#: order, 2026-12-07: the swarm's width). A ceiling, never a target: free
+#: memory decides the width below it, at the moment each session takes its
+#: seat (:func:`agent_take_seat`). Each holds AGENT_MB beside the backend,
+#: Docker's VM and the hour's writers on a 16 GB laptop; on 2026-12-07 its
+#: free memory allowed one agent in most hours and none at 16:50 and 17:50.
+AGENTS_MAX = 3
+#: A seat younger than this has not yet taken its memory (its Claude Code
+#: process, its copy, the sandbox its run_tests starts): it counts as AGENT_MB
+#: still to come, so seats taken together never overcommit the laptop.
+AGENT_RAMP_S = 180
+#: The seats held now: each its start (monotonic).
+_SEATS: list[float] = []
+_SEATS_CHANGED = threading.Condition()
+#: The seat this thread's session runs in (:func:`agent_in_seat`).
+_HELD = threading.local()
+#: The most seats held at once in this process: the swarm's width, measured.
+_PEAK = [0]
 #: The agent time one run of GAGOS's hour may spend, in seconds, first tests
 #: and mission parts together. Once spent, no session starts: a mission's part
 #: goes to its one-shot writer, as before agents. The last session may still
@@ -63,10 +79,11 @@ _SESSIONS = threading.BoundedSemaphore(AGENTS_AT_ONCE)
 AGENT_HOUR_S = 1800
 #: Agent seconds spent in this process (one run of the hour).
 _SPENT = [0.0]
-#: The most first tests an hour's batch gives to agents. Each is a session on
-#: the operator's plan and up to AGENT_TIMEOUT_S long; the rest of the batch's
-#: first tests go to the one-shot writers as before.
-AGENT_FIRST_TESTS = 2
+#: The most first tests an hour's batch gives to agents, as many at once as
+#: the memory seats (:func:`agent_take_seat`). Each is a session on the
+#: operator's plan, all within AGENT_HOUR_S; the rest of the batch's first
+#: tests go to the one-shot writers as before.
+AGENT_FIRST_TESTS = 3
 #: How long one first test's session may take: a test is one file, and the
 #: first live one took 67 seconds. A mission's part has AGENT_TIMEOUT_S.
 FIRST_TEST_TIMEOUT_S = 900
@@ -96,10 +113,11 @@ _COPIES: dict[tuple[str, str, tuple[str, ...]], Any] = {}
 _COPIES_LOCK = threading.Lock()
 
 
-def agent_admitted(free_mb: float | None = None) -> bool:
+def agent_admitted(free_mb: float | None = None, *, starting: int = 0) -> bool:
     """Whether one more agent session may start now: the run's agent time is
-    not spent, and the laptop has the memory for it."""
-    if _SPENT[0] >= AGENT_HOUR_S:
+    not spent, a seat is free under AGENTS_MAX, and the laptop has the memory
+    for it beside the *starting* sessions that have not yet taken theirs."""
+    if _SPENT[0] >= AGENT_HOUR_S or len(_SEATS) >= AGENTS_MAX:
         return False
     if free_mb is None:
         try:
@@ -108,7 +126,57 @@ def agent_admitted(free_mb: float | None = None) -> bool:
             free_mb = psutil.virtual_memory().available / 2**20
         except Exception:  # unknown: no agent, the one-shot writers go on
             return False
-    return free_mb >= AGENT_MB + _g.SPARE_MB
+    return free_mb - starting * AGENT_MB >= AGENT_MB + _g.SPARE_MB
+
+
+def _seat(now: float) -> float:
+    """Take a seat (under ``_SEATS_CHANGED``); the seat."""
+    _SEATS.append(now)
+    _PEAK[0] = max(_PEAK[0], len(_SEATS))
+    return now
+
+
+def agent_take_seat(free_mb: float | None = None) -> float | None:
+    """One of the agents' seats, or None: taken at once with the decision, so
+    sessions starting together are each counted against the free memory (a
+    seat younger than AGENT_RAMP_S as AGENT_MB still to come). The width is
+    whatever the memory admits, up to AGENTS_MAX."""
+    with _SEATS_CHANGED:
+        if len(_SEATS) >= AGENTS_MAX:
+            return None
+        now = time.monotonic()
+        ramping = sum(1 for since in _SEATS if now - since < AGENT_RAMP_S)
+        if not _g.agent_admitted(free_mb, starting=ramping):
+            return None
+        return _seat(now)
+
+
+def agent_leave_seat(seat: float) -> None:
+    with _SEATS_CHANGED:
+        if seat in _SEATS:
+            _SEATS.remove(seat)
+        _SEATS_CHANGED.notify_all()
+
+
+def agent_seats_held() -> int:
+    return len(_SEATS)
+
+
+def agent_wait_for_seat(timeout_s: float) -> None:
+    """Wait, at most *timeout_s*, for a seat to be left."""
+    with _SEATS_CHANGED:
+        _SEATS_CHANGED.wait(timeout_s)
+
+
+@contextmanager
+def agent_in_seat(seat: float):
+    """Run this thread's agent session in *seat*, and leave it after."""
+    _HELD.seat = seat
+    try:
+        yield
+    finally:
+        _HELD.seat = None
+        agent_leave_seat(seat)
 
 
 def agent_file_names(
@@ -155,14 +223,22 @@ def agent_request_id(scope: str, rel: str) -> str:
 
 
 def agent_session(complete: Callable[[str, str, str], str], *args: str) -> str:
-    """Run one agent session, one at a time in this process, its time
-    counted against AGENT_HOUR_S."""
-    with _SESSIONS:
-        started = time.monotonic()
-        try:
-            return complete(*args)
-        finally:
+    """Run one agent session in this thread's seat, its time counted against
+    AGENT_HOUR_S. A caller that took no seat waits for one under AGENTS_MAX,
+    as every session waited its turn before the swarm had width."""
+    taken = None
+    if getattr(_HELD, "seat", None) is None:
+        with _SEATS_CHANGED:
+            _SEATS_CHANGED.wait_for(lambda: len(_SEATS) < AGENTS_MAX)
+            taken = _seat(time.monotonic())
+    started = time.monotonic()
+    try:
+        return complete(*args)
+    finally:
+        with _SEATS_CHANGED:
             _SPENT[0] += time.monotonic() - started
+        if taken is not None:
+            agent_leave_seat(taken)
 
 
 def agent_changes(
@@ -337,9 +413,10 @@ def agent_first_tests(
     free_mb: Callable[[], float | None] = lambda: None,
     clock: Callable[[], float] = time.monotonic,
 ) -> set[str]:
-    """The batch's first tests given to agents, at most AGENT_FIRST_TESTS, one
-    at a time, each only when the memory for it is free and none after
-    AGENT_LANE_S; the files they took. *work* is every missing test the batch
+    """The batch's first tests given to agents, at most AGENT_FIRST_TESTS, as
+    many at once as the memory seats (:func:`agent_take_seat`), the rest each
+    waiting for a seat to be left, and none started after AGENT_LANE_S; the
+    files they took. *work* is every missing test the batch
     may touch, closed to the one-shot writers or not: an agent takes those
     :func:`agent_may_attempt` allows, the most attempted first, and the rest
     go to the one-shot writers as their own attempts allow."""
@@ -360,15 +437,36 @@ def agent_first_tests(
             ready.append((len(rows), f))
     ready.sort(key=lambda pair: -pair[0])  # the hardest first, stable otherwise
     started = clock()
-    for _tries, finding in ready[: _g.AGENT_FIRST_TESTS]:
-        if not _g.agent_admitted(free_mb()):
-            print("  the agents wait: not enough free memory for one")
-            break
-        if clock() - started > AGENT_LANE_S:
-            print(f"  the agents stop: {AGENT_LANE_S}s of this batch spent")
-            break
-        if _g.agent_first_test(
-            led, root, head, finding, module_text(finding), agent=agent
-        ):
-            taken.add(finding.rel)
+    peak_before, _PEAK[0] = _PEAK[0], len(_SEATS)
+
+    def one(seat: float, finding: Finding) -> None:
+        with _g.agent_in_seat(seat):
+            if _g.agent_first_test(
+                led, root, head, finding, module_text(finding), agent=agent
+            ):
+                taken.add(finding.rel)
+
+    # As many at once as the memory seats; the rest wait for a seat to be
+    # left, until the lane's time is spent.
+    with ThreadPoolExecutor(max_workers=AGENTS_MAX, thread_name_prefix="agent") as pool:
+        for _tries, finding in ready[: _g.AGENT_FIRST_TESTS]:
+            seat = None
+            while seat is None:
+                if clock() - started > AGENT_LANE_S:
+                    print(f"  the agents stop: {AGENT_LANE_S}s of this batch spent")
+                    break
+                seat = _g.agent_take_seat(free_mb())
+                if seat is None and not _g.agent_seats_held():
+                    print("  the agents wait: not enough free memory for one")
+                    break
+                if seat is None:
+                    _g.agent_wait_for_seat(5.0)
+            if seat is None:
+                break
+            pool.submit(one, seat, finding)
+    if taken:
+        print(
+            f"  the agents wrote {len(taken)} first test(s), at most {_PEAK[0]} at once"
+        )
+    _PEAK[0] = max(_PEAK[0], peak_before)
     return taken
