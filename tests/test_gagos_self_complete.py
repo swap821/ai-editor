@@ -115,6 +115,48 @@ def test_a_behaviour_fix_waits_when_the_sandbox_cannot_run(
     assert tool.awaits_tests(p), "and no reviewer reads it"
 
 
+def test_a_first_test_waits_when_the_sandbox_cannot_run(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    """2026-12-07: gd-ab6c400fe7, a first test, went to review and became
+    #809 though no sandbox had run it (the frontend image was not yet built
+    for the new lockfile); delivery runs no tests."""
+    led, p, _pid = _tested(
+        tmp_path,
+        monkeypatch,
+        st.SandboxVerdict(st.UNAVAILABLE, "image not built"),
+        rule=dw.MISSING_TEST,
+    )
+    assert p["status"] == "proposed" and p["sandbox"] is None, "nothing recorded"
+    assert "waits" in capsys.readouterr().out
+    assert [x["proposal_id"] for x in led.awaiting_tests()] == [p["proposal_id"]]
+    assert tool.awaits_tests(p), "and no reviewer reads it"
+
+
+def test_a_first_test_the_sandbox_ran_goes_to_review(tmp_path, monkeypatch) -> None:
+    _led, p, _pid = _tested(
+        tmp_path,
+        monkeypatch,
+        st.SandboxVerdict(st.PASSED, "7 tests in 1 file pass"),
+        rule=dw.MISSING_TEST,
+    )
+    assert p["status"] == "proposed" and not tool.awaits_tests(p)
+
+
+def test_a_lint_fix_still_goes_to_review_when_the_sandbox_cannot_run(
+    tmp_path, monkeypatch
+) -> None:
+    """Only first tests and fixes that can change behaviour wait: a lint fix
+    is judged by its static checks."""
+    _led, p, _pid = _tested(
+        tmp_path,
+        monkeypatch,
+        st.SandboxVerdict(st.UNAVAILABLE, "image not built"),
+        rule="no-unused-vars",
+    )
+    assert p["status"] == "proposed" and not tool.awaits_tests(p)
+
+
 def test_only_a_passed_behaviour_fix_reaches_a_reviewer(tmp_path, monkeypatch) -> None:
     _led, p, _pid = _tested(
         tmp_path, monkeypatch, st.SandboxVerdict(st.PASSED, "8 tests in 2 files pass")
