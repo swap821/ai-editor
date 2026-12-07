@@ -224,6 +224,14 @@ def cmd_daily(args: argparse.Namespace) -> int:
             _g.self_goals_hour(led, root, busy=in_flight(led, open_prs))
         except Exception as exc:  # the hour's other work goes on; said
             print(f"  self-goals: none this hour: {type(exc).__name__}: {exc}"[:400])
+        # GAGOS's self-critic (step 3 of the colony order, 2026-12-07): once a
+        # day its own evidence, read by a model that is neither a writer nor
+        # the reviewer, at most two goals, set before the clerk briefs the
+        # hour's goals so they go the way every goal goes.
+        try:
+            _g.critic_hour(led, root, busy=in_flight(led, open_prs))
+        except Exception as exc:  # the hour's other work goes on; said
+            print(f"  self-critic: none this hour: {type(exc).__name__}: {exc}"[:400])
         # Goals first through the clerk (the one-system plan, phase 1).
         try:
             _g.goals_hour(led, root)
