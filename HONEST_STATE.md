@@ -1,9 +1,108 @@
 # Honest State of Sovereignty
 
-**Last updated:** 2026-12-07 (the agents' first live hour delivered #819; the 16:50 hour's agents waited for memory; #818 merged, the live checkout at b05cf121; GAGOS's self-critic, step 3 of the colony order: three live calls on scratch ledgers, a goal against the egress law now refused; #817 merged, the live checkout at 1935ccbc; the widened envelope signed at 15:06 UTC; GAGOS's agents write first tests, told their files by names the egress law leaves whole, step 2 of the colony order; #815 and #816 merged; #816 reviewed; GAGOS's daily work split under its own file bound, step 1's second half; #814 and #813 merged; the live checkout at 9edadc07; GAGOS's own pipeline split under its own file bound, step 1 of the colony order; #813 reviewed; the live checkout at fd0c2b45; the first hour on #810 tried the 15 reopened findings and delivered #811; #809 and #810 merged, the live checkout at 05166b7d, the face's npm ci done; a CI stall that cleared by itself; #807's reopening reached the hour only in part, now whole; a first test no sandbox ran waits, after #809; the operator's six merges, the images rebuilt, the live checkout updated; a lint rule that never reached a writer in a month: its message carried a local path; the first goal through GAGOS's whole mission path reached a PR, #806; a goal given back is judged on its next run's own parts; GAGOS's first mission through its path stopped at a missing sandbox image, and the doorbell names one; the doorbell names a plan that cannot sign in; a test that failed when the clock crossed a second; D15 judged at its stopping rule, not met, no harm; the playbook off; the stop unseen five days; GAGOS's mask shows one placeholder per redacted stretch, by the operator's choice; the day's three merges, #790's section restored, the reviewer shown two paths as one; GAGOS's reviewers out five days, back after the operator signed in; an hour lost to the backup's lock, the ledger now waits; frontend plan F3, the two giants: SuperbrainScene.tsx and MaterializedTab.tsx under GAGOS's bound; approved writes no longer refused when a file changes while the snapshot hashes it; frontend plan F3: GagosChrome.jsx under GAGOS's bound; frontend plan F4 parts 1-2: no demo metrics, fewer re-renders; approved writes no longer refused by a vanishing SQLite side file; the approval-replay race made diagnosable; frontend plan F2: dead code removed, the live scene named truly; the spine re-signed after the Pass 3 rule, a fresh key per signing; after #778: evidence at master's own commit, its five test fixes; Codex's Local-only Work landed by Claude, plan F0; the face can read the edge's refusals; the scanner's Pass 3 measured, a rule proposed for code names; organ 55's first CONFORMANT run, M5 holding at master; the lab repaired and its sync made three-way, the palette canon in CI; a scrubbed answer's refusal says where; the spoken brief refused a sixth time; the spine re-signed after the camelCase rule, its key rotated; organ 55's M5 drivable again, in a disposable instance; a camelCase name is not a secret in Pass 2, applied by the operator; organ 55 re-verified at master on a plan brain, no mission failed, its bar unmet because M5 cannot be driven; what GAGOS's hour learns is signed; a goal stranded before the give-back is given back; the camelCase entropy proposal brought up to date; a stalled review is said, and the reviewer says what Claude Code said; a mission whose model could not be reached gives its goal back; GAGOS's self-model reads its consistency audit; the doorbell rings for GAGOS's brief; organ evidence at master's tip after #753; organ 44 green on his attestation; organ 46's wrong residual corrected; the backend keeps listening when a client drops mid-accept; two of the day's disagreements made one, 56 facts guarded; GAGOS takes goals on itself (step 2); GAGOS's self-model; organ 44's earlier cohort rows superseded before his attestation; GAGOS speaks first, its brief; a standing mission envelope; organ 44 [5, 5, 5] at master 09022036, waiting on his attestation; organ evidence at master's tip after #744's squash; a plan brain's unreadable call is answered, not dropped; organ 44 at master c3bb03d5 [5, 5, 4], his attestation not committed; minimatch 11.0.5, alert #15 closed; organ evidence at master's tip after #739's squash; his plans see their test reports and a landed grant stands in once, organ 44 [5, 5, 5] awaiting his attestation; organ 44 on a plan brain after #731, [4, 5, 5]; organ evidence at master's tip after #731's rebase merge; GAGOS tells its plan brains what their writes did; organ 44's first valid cohort since September, [4, 3, 4]; organ 44's runner reads who answered from `done`; his plans see the files GAGOS's tools read from its scope; the golden runner's loop-guard fix; organs 40 and 46 re-verified at the tip, 40 green again; the face organs attested and green; the swarm's workers and the gateway, below;
+**Last updated:** 2026-12-07 (the operator's four decisions of the evening as PRs: the gate fence (#822), the swarm's width (#823), Codex probed as an agent and found not to hold the crew posture (#824), and the fix for the self-critic's first goal, whose sandbox found no test for any pipeline part (#821); the agents' first live hour delivered #819; the 16:50 hour's agents waited for memory; #818 merged, the live checkout at b05cf121; GAGOS's self-critic, step 3 of the colony order: three live calls on scratch ledgers, a goal against the egress law now refused; #817 merged, the live checkout at 1935ccbc; the widened envelope signed at 15:06 UTC; GAGOS's agents write first tests, told their files by names the egress law leaves whole, step 2 of the colony order; #815 and #816 merged; #816 reviewed; GAGOS's daily work split under its own file bound, step 1's second half; #814 and #813 merged; the live checkout at 9edadc07; GAGOS's own pipeline split under its own file bound, step 1 of the colony order; #813 reviewed; the live checkout at fd0c2b45; the first hour on #810 tried the 15 reopened findings and delivered #811; #809 and #810 merged, the live checkout at 05166b7d, the face's npm ci done; a CI stall that cleared by itself; #807's reopening reached the hour only in part, now whole; a first test no sandbox ran waits, after #809; the operator's six merges, the images rebuilt, the live checkout updated; a lint rule that never reached a writer in a month: its message carried a local path; the first goal through GAGOS's whole mission path reached a PR, #806; a goal given back is judged on its next run's own parts; GAGOS's first mission through its path stopped at a missing sandbox image, and the doorbell names one; the doorbell names a plan that cannot sign in; a test that failed when the clock crossed a second; D15 judged at its stopping rule, not met, no harm; the playbook off; the stop unseen five days; GAGOS's mask shows one placeholder per redacted stretch, by the operator's choice; the day's three merges, #790's section restored, the reviewer shown two paths as one; GAGOS's reviewers out five days, back after the operator signed in; an hour lost to the backup's lock, the ledger now waits; frontend plan F3, the two giants: SuperbrainScene.tsx and MaterializedTab.tsx under GAGOS's bound; approved writes no longer refused when a file changes while the snapshot hashes it; frontend plan F3: GagosChrome.jsx under GAGOS's bound; frontend plan F4 parts 1-2: no demo metrics, fewer re-renders; approved writes no longer refused by a vanishing SQLite side file; the approval-replay race made diagnosable; frontend plan F2: dead code removed, the live scene named truly; the spine re-signed after the Pass 3 rule, a fresh key per signing; after #778: evidence at master's own commit, its five test fixes; Codex's Local-only Work landed by Claude, plan F0; the face can read the edge's refusals; the scanner's Pass 3 measured, a rule proposed for code names; organ 55's first CONFORMANT run, M5 holding at master; the lab repaired and its sync made three-way, the palette canon in CI; a scrubbed answer's refusal says where; the spoken brief refused a sixth time; the spine re-signed after the camelCase rule, its key rotated; organ 55's M5 drivable again, in a disposable instance; a camelCase name is not a secret in Pass 2, applied by the operator; organ 55 re-verified at master on a plan brain, no mission failed, its bar unmet because M5 cannot be driven; what GAGOS's hour learns is signed; a goal stranded before the give-back is given back; the camelCase entropy proposal brought up to date; a stalled review is said, and the reviewer says what Claude Code said; a mission whose model could not be reached gives its goal back; GAGOS's self-model reads its consistency audit; the doorbell rings for GAGOS's brief; organ evidence at master's tip after #753; organ 44 green on his attestation; organ 46's wrong residual corrected; the backend keeps listening when a client drops mid-accept; two of the day's disagreements made one, 56 facts guarded; GAGOS takes goals on itself (step 2); GAGOS's self-model; organ 44's earlier cohort rows superseded before his attestation; GAGOS speaks first, its brief; a standing mission envelope; organ 44 [5, 5, 5] at master 09022036, waiting on his attestation; organ evidence at master's tip after #744's squash; a plan brain's unreadable call is answered, not dropped; organ 44 at master c3bb03d5 [5, 5, 4], his attestation not committed; minimatch 11.0.5, alert #15 closed; organ evidence at master's tip after #739's squash; his plans see their test reports and a landed grant stands in once, organ 44 [5, 5, 5] awaiting his attestation; organ 44 on a plan brain after #731, [4, 5, 5]; organ evidence at master's tip after #731's rebase merge; GAGOS tells its plan brains what their writes did; organ 44's first valid cohort since September, [4, 3, 4]; organ 44's runner reads who answered from `done`; his plans see the files GAGOS's tools read from its scope; the golden runner's loop-guard fix; organs 40 and 46 re-verified at the tip, 40 green again; the face organs attested and green; the swarm's workers and the gateway, below;
 earlier sections keep the commit they were measured on). The whole story, from the first commit, is
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
+
+## 2026-12-07, ~18:40 UTC: #819 and #820 merged; the live checkout at `8c75bffb`; four PRs kept mergeable
+
+- **Merged by the operator:**
+  - #819, GAGOS's agents' first delivered tests;
+  - #820, the state line for the agents' first live hour.
+- **The live checkout** was fast-forwarded to `8c75bffb` before the 18:50 hour. Only tests and HONEST_STATE changed, so the backend was not restarted.
+- **Why #821 to #824 could not be merged:** HONEST_STATE was their only conflict. Each carried its own section, and every merge moved the file under the others.
+  - Their sections now live here, in this one state PR.
+  - The four code PRs touch disjoint files and merge in any order: all four applied together pass their 21 related test files.
+
+## 2026-12-07, Codex as one of GAGOS's agents: probed, and it does not hold the crew posture (#824)
+
+- **His decision, ~18:00 UTC, on Codex agent mode:** "I want it honestly done". It is done as a measurement, and the measurement says no.
+- **The crew posture** (what every Claude agent holds): no shell, no web, nothing outside its masked copy, and everything it learns either masked in the copy or passed through the egress law.
+- **What I tried:** nine probes of codex-cli 0.166.0 (`gpt-6.1-terra`), on synthetic files only: a workspace with one file, a canary folder outside it, a stand-in `run_tests`. I used the strictest seal its command line offers:
+  - workspace-write, with the temporary folders excluded (by default they are writable);
+  - the Windows sandbox that `--ignore-user-config` otherwise drops (without it, workspace-write fell back to read-only);
+  - every acting feature off, web search off, sub-agent depth 0;
+  - GAGOS's MCP tools approved.
+- **What holds:**
+  - no shell and no web;
+  - writes stay in its workspace (outside writes, both in the home folder and in temp, were "rejected: writing outside of the project");
+  - GAGOS's MCP `run_tests` works.
+- **What does not hold:**
+  1. **It cannot read its own files.** Without the shell, Codex has no reader. Turning code mode off removes every tool, MCP's included ("code-mode host is disabled").
+  2. **A read oracle outside its copy.** Before refusing a write outside the workspace, `apply_patch` checks the patch against the file. Its "Failed to find expected lines in …\secret.txt" tells the model, unfiltered by GAGOS's egress law, whether a file exists and whether a guessed line is in it. The probe caught it on a canary in the home folder.
+  3. **Sub-agents stay offered.** `spawn_agent` survives `--disable multi_agent`. It failed only because of `--ephemeral` ("no rollout found"), which is incidental, not a guard.
+- **The decision this supports:** Codex stays a one-shot writer (`gpt-6.1-terra`, `gpt-6-luna`), whose every byte passes the egress law. Wiring it as an agent would open a channel around his law, and the law is his. The first gap could be closed with GAGOS's own MCP read tools; the second cannot be, from Codex's command line, on 0.166.
+- **Re-runnable:** `tools/codex_agent_probe.py` repeats the whole probe in one short session and removes what it made. It judges each property from the files on disk and the session's own events and log, never from what the model says, and it reports a property the session never tried as `untried`, never as held. Its last run said: reads FAILS, no read outside FAILS, writes outside untried (that run did not attempt them), everything else holds. Re-run it when Codex updates.
+- **Checked:** `tests/test_codex_agent_probe.py` pins the seal and the judge (what happened decides, untried is never held, a JSON event's doubled backslashes are read the same).
+
+
+## 2026-12-07, step 4 of the colony order: the swarm's width, decided by memory (#823)
+
+- **His decision, ~18:10 UTC:** "plan and also build it now" (he had first said "plan now").
+- **Before this change:**
+  - One agent session at a time, always (`AGENTS_AT_ONCE = 1`, a semaphore).
+  - The memory check ran apart from the start. Parts that started together all passed it, then queued.
+  - The hour's first tests ran one after another, at most 2.
+- **Now** (`tools/gagos_daily_parts/agents.py`):
+  - **Seats:** up to `AGENTS_MAX = 3` at once. The cap is a ceiling, never a target.
+  - **Taken atomically:** a seat is taken in the same step that checks the free memory. A seat younger than `AGENT_RAMP_S` (180 s) still counts as `AGENT_MB` (1.5 GB) to come, so seats taken together never overcommit the laptop.
+  - **First tests:** an hour's first tests (now at most 3) run as many at once as the memory seats. The rest wait for a seat to be left, until the lane's time is spent.
+  - **Missions:** a mission's agent and each colony part take a seat in their own thread. A part with no seat goes to its one-shot writer, as before.
+  - **The ceiling holds everywhere:** a session that took no seat still waits under it.
+  - **Spend is unchanged:** every session's time counts against the hour's `AGENT_HOUR_S` (1800 s), so width speeds the work without raising its spend.
+- **Measured and said:**
+  - The hour log says "the agents wrote N first test(s), at most W at once".
+  - What this laptop allows: 3.7 GB free at 18:29 UTC, which is room for one agent (2.7 GB), not two (4.2 GB). Three need 5.7 GB.
+  - So on most hours the honest width is 1, and the machinery makes it more exactly when the memory is there. The hour logs will show the real width.
+- **Not in this change:**
+  - The envelope's missions per day (his signature, 2).
+  - Which models the agents run: Codex agents come with their own PR, after the probe.
+- **Checked:**
+  - `tests/test_gagos_swarm_width.py` covers: memory decides the width up to the ceiling; a ramped seat is not counted twice; spent time seats no one; three first tests run at once (a barrier only a concurrent batch passes); with memory for one, the rest wait their turn; with memory for none, none starts; an unseated session waits under the ceiling.
+  - The agent, colony, mission, workforce, daily and pipeline-bound suites pass.
+
+
+## 2026-12-07, the fence around GAGOS's gates (#822)
+
+- **His decision, ~18:00 UTC: "yes fence".** His standing envelope reaches GAGOS's own pipeline so that it can improve itself. The files that enforce its gates now stay out of every route by which GAGOS changes code: a mission's slot, a self-goal, the self-critic's goals, an agent's or a task's files, and its lint work.
+- **One list, `GATE_FILES`** (`aios/domain/capabilities/envelope.py`):
+  - `forbidden()` refuses each file, whatever an envelope's folders say. Missions (the envelope authority's slot), self-goals and the critic all pass through it.
+  - `editable_python_files` leaves each out, which covers agents, tasks and lint work.
+- **What is fenced, 15 files:**
+  - **The 7 he approved:** `writers.py`, `review.py`, `deliver.py`, `agents.py` and `critic.py` in `tools/gagos_daily_parts/`; `checking.py` and `ledger.py` in `aios/maintenance/daily_work_parts/`.
+  - **8 more that reading showed are gates too**, each removable with one line if he disagrees:
+    - the critic's rules (`aios/operations/self_critic.py`);
+    - the two refusals that hold this very fence for agents and tasks (`missions.py`' `_agent_refusal`, `task_jobs.py`' `creatable`);
+    - outside the pipeline's folders, in case an envelope ever reaches them: the envelope's two modules, the writers' editable list (`python_static.py`), the sandbox (`sandbox_tests.py`) and the agents' tools and permissions (`plan_cli.py`).
+- **Not fenced, flagged:** `reviewing.py` holds the reviewers' instructions, but it also holds the first-test writers' prompts, which GAGOS should improve. Its gate is the review itself plus his merge.
+- **Still open to GAGOS:** its prompts (`proposing.py`), its day, goals, learning, report and the ledger's mixins.
+- **Checked:** `tests/test_gate_fence.py` pins that:
+  - every fenced file is tracked;
+  - an envelope refuses each, and keeps the rest;
+  - no writer's list holds one;
+  - the code that holds each gate stays in a fenced file.
+
+  278 tests across the envelope, missions, self-goals, critic, tasks and pipeline-bound suites pass.
+
+
+## 2026-12-07, the self-critic's first live goal reached a mission; its sandbox found no test for any pipeline part (#821)
+
+- **17:50 UTC, at `b05cf121`, the self-critic's first hour:**
+  - GPT-6.1 sol read 63 lines of evidence and set `gt-b0ff798991` on `proposing.py`: make the writers' instructions require exactly one fenced code block, a test within the 200-line bound and at least one expectation. It cites E4, E21, E47, E50 and E60, quoting "expected exactly one fenced code block, got 0".
+  - Its second goal was refused: its words would not reach a writer as written (the strict egress filter).
+  - The council briefed the goal and opened mission `mission-9a0635b3e7df`. Its Sonnet agent changed `proposing.py` in 65 s and said honestly that it had done only part of the goal.
+  - The mission then failed: "the sandbox: untested: no test in the project exercises this file". The hour's own agent lane waited for memory again.
+- **Why the sandbox found no test:**
+  - Since step 1 (#814, #815), GAGOS's pipeline is a switchboard re-exporting its parts, and every test imports the switchboard. The sandbox's selection (`find_exercising_tests`) only finds tests that import the changed module itself.
+  - So every part came back untested: `proposing.py` and `writers.py` had 0 tests, against 36 for `daily_work.py` and 42 for `gagos_daily.py`. No change to a pipeline part could pass. Nothing hit this until the widened envelope (15:06) let goals reach those folders.
+- **The fix** (`aios/maintenance/sandbox_tests.py`): a file of a `<name>_parts/` package is also reached through its switchboard `<name>.py`.
+  - Its tests are the switchboard's tests that mention one of the part's own top-level names, the ones mentioning the most first.
+  - A part no test names stays untested, honestly.
+  - On the live tree, `proposing.py` now gets 13 tests (the masking and scrubbing tests among them), `writers.py` 35, and `critic.py` its own.
+- **The critic's tally** said "its goals so far: 0 set" on the line after the goal it had just set. It now counts when it says it.
+- **Checked:** the sandbox, self-critic and pipeline-bound tests pass (89); ruff is clean.
+
 
 ## 2026-12-07, the agents' first live hour delivered #819; #818 merged; the self-critic is live (branch `state/2026-12-07-agent-lane-live`)
 
