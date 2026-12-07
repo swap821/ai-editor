@@ -265,6 +265,12 @@ atexit.register(
 # the authority classes will refuse an unset or short key (Blocker 13 fix).
 os.environ.setdefault("AIOS_TEST_SIGNING_KEYS_ALLOWED", "1")
 
+# GAGOS's self-critic is on by default since 2026-12-07 (step 3 of the
+# colony order) and asks a cloud model once a day. No test may: it is off
+# here, and its own tests switch it on with a stand-in model
+# (tests/test_gagos_self_critic.py).
+os.environ["AIOS_GAGOS_SELF_CRITIC"] = "0"
+
 # The bounded-learning-writes cap (plan Phase 6b) is a per-minute burst limit
 # on the ONE process-wide memory authority, and the suite drives hundreds of
 # turns through that authority in minutes. Pinned out of the way here, so no
