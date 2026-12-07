@@ -267,11 +267,17 @@ def critic_hour(
     now = now or datetime.now(timezone.utc)
     today = now.strftime("%Y-%m-%d")
     state = state or critic_state_path()
-    tally = sc.outcomes(led.task_progress(), led.merged_prs())
-    so_far = (
-        f"its goals so far: {tally['set']} set, {tally['delivered']} delivered, "
-        f"{tally['merged']} merged"
-    )
+
+    def tally_now() -> str:
+        # Counted when said: the first live hour (2026-12-07 17:50) printed
+        # "0 set" on the line after the goal it had just set.
+        tally = sc.outcomes(led.task_progress(), led.merged_prs())
+        return (
+            f"its goals so far: {tally['set']} set, {tally['delivered']} "
+            f"delivered, {tally['merged']} merged"
+        )
+
+    so_far = tally_now()
     try:
         last = json.loads(state.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -373,6 +379,6 @@ def critic_hour(
         f"  self-critic ({CRITIC_MODEL}): read {len(evidence)} line(s) of evidence; "
         f"{len(taken)} goal(s) set, {len(refused)} not taken"
         + (f" ({'; '.join(refused)})" if refused else "")
-        + f"; {so_far}"
+        + f"; {tally_now()}"
     )
     return taken

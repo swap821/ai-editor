@@ -29,7 +29,12 @@ the host's environment. What the container sees:
 
 Which tests run: the test files that import the file (the promotion smoke's own
 index, :func:`find_exercising_tests`), plus the file itself when it is a test.
-At most :data:`MAX_TEST_FILES` run, those named for the module first.
+At most :data:`MAX_TEST_FILES` run, those named for the module first. A
+file of a ``<name>_parts/`` package is reached through its switchboard
+``<name>.py``, which re-exports it, and no test imports the part itself: its
+tests are those of the switchboard that mention one of the part's own names,
+the most first (2026-12-07: every change to GAGOS's split pipeline was
+"untested" until then; see :func:`_through_switchboard`).
 
 A proposal is judged against its base, never alone. When tests fail with the
 proposal, the same tests run on the base. Only a test that passes without the
@@ -54,6 +59,7 @@ set with both combines the two verdicts (:func:`_combine`).
 
 from __future__ import annotations
 
+import ast
 import hashlib
 from collections import Counter
 import io
@@ -622,14 +628,65 @@ def _type_gate(
     )
 
 
+def _switchboard(tree: Path, rel: str) -> str | None:
+    """The switchboard a pipeline part answers to: ``<name>.py`` beside the
+    ``<name>_parts/`` package that holds *rel*, when it exists."""
+    own = PurePosixPath(rel)
+    if own.suffix != ".py" or not own.parent.name.endswith("_parts"):
+        return None
+    board = own.parent.parent / f"{own.parent.name.removesuffix('_parts')}.py"
+    return board.as_posix() if (tree / board).is_file() else None
+
+
+def _own_names(path: Path) -> set[str]:
+    """The top-level names *path* defines (four characters or more), as a test
+    reaching them through a switchboard would write them."""
+    try:
+        body = ast.parse(path.read_text(encoding="utf-8")).body
+    except (OSError, SyntaxError, UnicodeDecodeError, ValueError):
+        return set()
+    names: set[str] = set()
+    for node in body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(node.name)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            names.update(x.id for x in targets if isinstance(x, ast.Name))
+    return {n for n in names if len(n) >= 4}
+
+
+def _through_switchboard(tree: Path, rel: str) -> list[str]:
+    """The tests that exercise the part *rel* through its switchboard: those
+    that import the switchboard and mention one of the part's own names, the
+    ones mentioning the most first. None when *rel* is no part, or when no
+    test names anything of it: such a part is untested, honestly."""
+    board = _switchboard(tree, rel)
+    names = _own_names(tree / rel) if board else set()
+    if not names:
+        return []
+    word = re.compile(r"\b(?:" + "|".join(map(re.escape, sorted(names))) + r")\b")
+    scored: list[tuple[int, str]] = []
+    for path in find_exercising_tests(tree, [tree / str(board)]):
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        hits = len(set(word.findall(text)))
+        if hits:
+            scored.append((hits, path.relative_to(tree).as_posix()))
+    return [t for _, t in sorted(scored, key=lambda s: (-s[0], s[1]))]
+
+
 def _ordered_tests(tree: Path, rel: str) -> list[str]:
-    """Every test file that exercises *rel* (or is it), those named for it first."""
+    """Every test file that exercises *rel* (or is it), those named for it
+    first; a pipeline part's are reached through its switchboard."""
     tree = tree.resolve()
     found = [
         p.relative_to(tree).as_posix()
         for p in find_exercising_tests(tree, [tree / rel])
         if p.is_file()
     ]
+    found += [t for t in _through_switchboard(tree, rel) if t not in found]
     own = PurePosixPath(rel)
     if own.name.startswith("test_") and "tests" in own.parts:
         found = [rel, *(t for t in found if t != rel)]

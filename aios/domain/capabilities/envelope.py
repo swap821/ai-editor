@@ -55,6 +55,43 @@ FORBIDDEN_PREFIXES = (
     ".aios/",
     "data/",
 )
+#: The files that enforce GAGOS's gates (the operator, 2026-12-07: "yes
+#: fence"): never inside an envelope, whatever its folders say, and never a
+#: file GAGOS's writers may change (:func:`aios.maintenance.python_static.
+#: editable_python_files`). His envelope widened GAGOS's reach to its own
+#: pipeline (``tools/gagos_daily_parts/``, ``aios/maintenance/daily_work_parts/``)
+#: so that it can improve itself; never so that it can loosen what judges it.
+#: Each is a gate: who writes and under what egress (``writers.py``), the
+#: agents' posture (``agents.py``), the review and the sandbox (``review.py``),
+#: the static checks and refusals (``checking.py``), the reviewers and refusal
+#: rules (``ledger.py``), the one delivery PR (``deliver.py``), the self-critic
+#: and its rules (``critic.py``, ``self_critic.py``), and the two refusals that
+#: hold this fence for agents and tasks (``missions.py``' agent refusal,
+#: ``task_jobs.py``' editable-file refusal). Outside the pipeline's folders,
+#: and fenced too in case an envelope ever reaches them: this module and the
+#: envelope's authority, the writers' editable list
+#: (``python_static.py``), the sandbox (``sandbox_tests.py``) and the agents'
+#: tools and permissions (``plan_cli.py``). His merge changes them; GAGOS
+#: never does.
+GATE_FILES = frozenset(
+    {
+        "aios/application/capabilities/envelope.py",
+        "aios/core/plan_cli.py",
+        "aios/domain/capabilities/envelope.py",
+        "aios/maintenance/python_static.py",
+        "aios/maintenance/sandbox_tests.py",
+        "aios/maintenance/daily_work_parts/checking.py",
+        "aios/maintenance/daily_work_parts/ledger.py",
+        "aios/operations/self_critic.py",
+        "tools/gagos_daily_parts/agents.py",
+        "tools/gagos_daily_parts/critic.py",
+        "tools/gagos_daily_parts/deliver.py",
+        "tools/gagos_daily_parts/missions.py",
+        "tools/gagos_daily_parts/review.py",
+        "tools/gagos_daily_parts/task_jobs.py",
+        "tools/gagos_daily_parts/writers.py",
+    }
+)
 _TEST_FILE = re.compile(r"(\.test\.(ts|tsx|js|jsx|mjs)$)|(^test_.*\.py$)")
 #: Wildcards, control characters, and what Windows reads specially: ``:``
 #: (drive letters, alternate data streams), ``<>"|``, and 8.3 short names
@@ -88,10 +125,13 @@ def normalise_path(path: str) -> str:
 
 def forbidden(path: str) -> bool:
     """True when *path* (normalised) is never inside an envelope: the frozen
-    security core, the repository's own control files, GAGOS's data, and any
-    ``.env`` file."""
+    security core, the repository's own control files, GAGOS's data, the
+    files that enforce its gates (:data:`GATE_FILES`), and any ``.env``
+    file."""
     lowered = path.lower()
     if any(lowered.startswith(prefix) for prefix in FORBIDDEN_PREFIXES):
+        return True
+    if lowered in GATE_FILES:
         return True
     return any(part.startswith(".env") for part in lowered.split("/"))
 
@@ -246,6 +286,7 @@ __all__ = [
     "EnvelopeError",
     "EnvelopeTerms",
     "FORBIDDEN_PREFIXES",
+    "GATE_FILES",
     "KINDS",
     "DAY_SECONDS",
     "MAX_DAYS",
