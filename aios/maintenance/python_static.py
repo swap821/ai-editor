@@ -10,7 +10,9 @@ executes nothing a model wrote:
   under ``aios/`` and ``tools/`` (its backend, and its own worker), never the
   frozen security core (``aios/security/``: never agent-applied, and its bytes
   are the spine hash) and never an organ's production entrypoint (a change
-  there makes that organ's evidence stale until it is gathered again);
+  there makes that organ's evidence stale until it is gathered again), and
+  never a file that enforces its gates (2026-12-07, the operator: "yes fence";
+  :data:`aios.domain.capabilities.envelope.GATE_FILES`);
 * :func:`check_python_texts` -- ruff's messages, with ``# noqa`` honoured and
   ignored (so what a silencer hides can be compared), every comment, and
   whether the text parses;
@@ -32,6 +34,7 @@ from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from aios.domain.capabilities.envelope import GATE_FILES
 from aios.maintenance.frontend_static import (
     Comment,
     LintMessage,
@@ -111,6 +114,7 @@ def editable_python_files(project_root: Path) -> list[str]:
         for rel in tracked
         if rel.endswith(".py")
         and not rel.startswith(FROZEN)
+        and rel not in GATE_FILES
         and rel not in evidence
         and (project_root / rel).is_file()
     )
