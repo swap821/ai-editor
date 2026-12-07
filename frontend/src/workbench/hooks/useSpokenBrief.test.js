@@ -1,0 +1,113 @@
+import { act, cleanup, fireEvent, renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fetchGagosBrief } from '../../superbrain/lib/aiosAdapter';
+import { speakAsGagos } from '../voiceSpeak';
+import { useSpokenBrief } from './useSpokenBrief';
+
+vi.mock('../../superbrain/lib/aiosAdapter', () => ({
+  fetchGagosBrief: vi.fn(),
+}));
+
+vi.mock('../voiceSpeak', () => ({
+  speakAsGagos: vi.fn(),
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
+
+describe('useSpokenBrief', () => {
+  it('posts the brief, records it, and speaks once on the first interaction', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockReturnValue('previous');
+    const store = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
+    fetchGagosBrief.mockResolvedValue({
+      did: ['Built the page'],
+      waiting: ['Review it'],
+      broke: ['A check'],
+      now: 'current',
+    });
+    const pushMessage = vi.fn();
+
+    await act(async () => {
+      renderHook(() => useSpokenBrief(pushMessage));
+    });
+
+    expect(fetchGagosBrief).toHaveBeenCalledWith('previous');
+    expect(pushMessage).toHaveBeenCalledWith(
+      'gagos',
+      'Since you last looked:\n- Built the page\nWaiting on you:\n- Review it\nBroken:\n- A check',
+    );
+    expect(store).toHaveBeenCalledWith('gagos-brief-seen', 'current');
+    expect(speakAsGagos).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(window, { key: 'Enter' });
+    fireEvent.pointerDown(window);
+
+    expect(speakAsGagos).toHaveBeenCalledTimes(1);
+    expect(speakAsGagos).toHaveBeenCalledWith(
+      'Since you last looked: Built the page Waiting on you: Review it Broken: A check',
+    );
+  });
+
+  it('uses the latest message callback when the brief arrives', async () => {
+    let resolveBrief;
+    fetchGagosBrief.mockReturnValue(new Promise((resolve) => {
+      resolveBrief = resolve;
+    }));
+    vi.spyOn(Storage.prototype, 'getItem').mockReturnValue(null);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
+    const first = vi.fn();
+    const latest = vi.fn();
+    const { rerender } = renderHook(({ push }) => useSpokenBrief(push), {
+      initialProps: { push: first },
+    });
+
+    rerender({ push: latest });
+    await act(async () => {
+      resolveBrief({ did: [], waiting: ['Decide'], broke: [], now: 'current' });
+    });
+
+    expect(first).not.toHaveBeenCalled();
+    expect(latest).toHaveBeenCalledWith('gagos', 'Waiting on you:\n- Decide');
+    expect(fetchGagosBrief).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a brief that arrives after unmount', async () => {
+    let resolveBrief;
+    fetchGagosBrief.mockReturnValue(new Promise((resolve) => {
+      resolveBrief = resolve;
+    }));
+    vi.spyOn(Storage.prototype, 'getItem').mockReturnValue(null);
+    const store = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
+    const pushMessage = vi.fn();
+    const { unmount } = renderHook(() => useSpokenBrief(pushMessage));
+
+    unmount();
+    await act(async () => {
+      resolveBrief({ did: ['Finished'], waiting: [], broke: [], now: 'current' });
+    });
+    fireEvent.pointerDown(window);
+
+    expect(pushMessage).not.toHaveBeenCalled();
+    expect(store).not.toHaveBeenCalled();
+    expect(speakAsGagos).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when the brief is quiet', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockReturnValue(null);
+    const store = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
+    fetchGagosBrief.mockResolvedValue({ quiet: true });
+    const pushMessage = vi.fn();
+
+    await act(async () => {
+      renderHook(() => useSpokenBrief(pushMessage));
+    });
+    fireEvent.keyDown(window, { key: 'Enter' });
+
+    expect(pushMessage).not.toHaveBeenCalled();
+    expect(store).not.toHaveBeenCalled();
+    expect(speakAsGagos).not.toHaveBeenCalled();
+  });
+});
