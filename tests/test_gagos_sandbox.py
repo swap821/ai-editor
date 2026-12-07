@@ -174,6 +174,44 @@ def test_tests_are_found_however_the_copy_is_named(project) -> None:
         assert st.select_tests(aside, MODULE) == ([TESTS], 1)
 
 
+def test_a_pipeline_part_is_tested_through_its_switchboard(tmp_path) -> None:
+    """2026-12-07: GAGOS's pipeline is a switchboard re-exporting its parts,
+    and every test imports the switchboard. The first mission on a part was
+    "untested": no test imports the part itself."""
+    files = {
+        "pkg/__init__.py": "",
+        "pkg/board.py": (
+            "from pkg.board_parts.one import *  # noqa: F403\n"
+            "from pkg.board_parts.two import *  # noqa: F403\n"
+        ),
+        "pkg/board_parts/__init__.py": "",
+        "pkg/board_parts/one.py": "LIMIT = 3\n\n\ndef special_thing():\n    return 1\n",
+        "pkg/board_parts/two.py": "def named_by_no_test():\n    return 2\n",
+        "tests/test_board.py": (
+            "from pkg import board\n\n\ndef test_it():\n"
+            "    assert board.special_thing() == 1\n"
+        ),
+        "tests/test_board_limit.py": (
+            "from pkg import board\n\n\ndef test_both():\n"
+            "    assert board.special_thing() < board.LIMIT\n"
+        ),
+        "tests/test_quiet.py": "from pkg import board\n\n\ndef test_q():\n    assert board\n",
+    }
+    for rel, text in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text, encoding="utf-8")
+    # The tests that name the most of the part's own names come first; a test
+    # that only imports the switchboard does not exercise this part.
+    assert st.select_tests(tmp_path, "pkg/board_parts/one.py") == (
+        ["tests/test_board_limit.py", "tests/test_board.py"],
+        2,
+    )
+    # A part no test names stays untested, honestly.
+    assert st.select_tests(tmp_path, "pkg/board_parts/two.py") == ([], 0)
+    # The switchboard itself keeps every test that imports it.
+    assert st.select_tests(tmp_path, "pkg/board.py")[1] == 3
+
+
 def test_a_file_no_test_exercises_is_untested(project) -> None:
     verdict, container = _run(project, "X = 2\n", "pkg/lonely.py")
     assert verdict.outcome == st.UNTESTED and not container.calls

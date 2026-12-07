@@ -151,7 +151,11 @@ def test_a_goal_quoting_its_evidence_is_set_for_the_council(world, capsys) -> No
     assert f'"{QUOTE}"' in task["text"]
     # The council's alone: the hour's one-shot writers never take it.
     assert taken[0] in world.led.held_for_council()
-    assert "1 goal(s) set, 0 not taken" in capsys.readouterr().out
+    # Its tally counts the goal it just set (the first live hour said "0 set").
+    assert (
+        "1 goal(s) set, 0 not taken; its goals so far: 1 set, 0 delivered, 0 merged"
+        in capsys.readouterr().out
+    )
     # Asked once a day.
     again: list = []
     assert _hour(world, _critic([_goal()], again)) == [] and again == []
