@@ -662,6 +662,20 @@ SLOTS_USED = "missions are used"
 #: A prompt the privacy filter would change is not sent
 #: (tools/gagos_daily.py, ``_altered``); its refusal starts with these words.
 _UNSENT_PRIVACY = "the privacy filter would redact this file"
+
+
+def _unsent_for_a_page(row: Mapping[str, Any]) -> bool:
+    """A proposal refused unsent by the privacy filter while its warnings
+    still carried a React Compiler page (stored with a line break; since
+    2026-12-07 :func:`warning_text` keeps one line): the page's local path
+    and link were refused, not the file, so it asked nothing of a model."""
+    return (
+        row.get("status") == "refused"
+        and (row.get("refusal") or "").startswith(_UNSENT_PRIVACY)
+        and "\\n" in (row.get("warnings") or "")
+    )
+
+
 #: The refusals that say a file could not reach a writer, or an answer come
 #: back, as written; each with the kind the operator reads.
 _WITHHOLDINGS = (
@@ -2754,19 +2768,21 @@ class DailyLedger:
         (stored with a line break; :func:`warning_text` keeps one line since
         2026-12-07): the page's local path and link were refused, not the
         file. Each such finding is tried once more, its warnings as they are
-        sent now."""
+        sent now. (The hour asks :meth:`may_attempt`, which says the same.)"""
         with self._db() as db:
-            return (
-                db.execute(
-                    "SELECT 1 FROM proposals WHERE rel = ? AND rule = ? AND "
-                    "base_digest = ? AND NOT (status = 'refused' AND "
-                    "refusal LIKE 'model call failed%') AND NOT ("
-                    "status = 'refused' AND refusal LIKE ? AND "
-                    "instr(warnings, ?) > 0)",
-                    (rel, rule, base_digest, f"{_UNSENT_PRIVACY}%", "\\n"),
-                ).fetchone()
-                is not None
+            rows = db.execute(
+                "SELECT status, refusal, warnings FROM proposals "
+                "WHERE rel = ? AND rule = ? AND base_digest = ?",
+                (rel, rule, base_digest),
+            ).fetchall()
+        return any(
+            not (
+                r["status"] == "refused"
+                and (r["refusal"] or "").startswith("model call failed")
             )
+            and not _unsent_for_a_page(dict(r))
+            for r in rows
+        )
 
     def refusal_reasons(self, rule: str, *, limit: int = 3) -> list[str]:
         """The most recent reasons this rule's proposals were refused, by the
@@ -3471,13 +3487,18 @@ class DailyLedger:
         """Whether a writer may take this finding now (D15's supply): never
         attempted on this base, or never accepted, with fewer than
         :data:`MAX_ATTEMPTS` model-answered attempts, none still awaiting a
-        decision, and the last at least :data:`RETRY_AFTER_HOURS` before."""
+        decision, and the last at least :data:`RETRY_AFTER_HOURS` before.
+
+        A refusal unsent for a React Compiler page in its warnings is not an
+        attempt either (see :meth:`attempted`). 2026-12-07: #807 said so only
+        in :meth:`attempted`, which the hour does not ask; the hour asks this,
+        and 15 findings each refused three times for the page stayed shut."""
         with self._db() as db:
             rows = [
                 dict(r)
                 for r in db.execute(
-                    "SELECT model, status, refusal, created_at FROM proposals "
-                    "WHERE rel = ? AND rule = ? AND base_digest = ?",
+                    "SELECT model, status, refusal, warnings, created_at "
+                    "FROM proposals WHERE rel = ? AND rule = ? AND base_digest = ?",
                     (rel, rule, base_digest),
                 )
             ]
@@ -3488,6 +3509,7 @@ class DailyLedger:
                 r["status"] == "refused"
                 and (r["refusal"] or "").startswith("model call failed")
             )
+            and not _unsent_for_a_page(r)
         ]
         if not answered:
             return True

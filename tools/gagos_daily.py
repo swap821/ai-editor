@@ -2221,7 +2221,10 @@ def whole_tasks(led: DailyLedger, rows: list[dict]) -> list[list[dict]]:
 
 
 def awaits_tests(p: dict) -> bool:
-    """A behaviour-changing fix whose tests have not yet run and passed."""
+    """A behaviour-changing fix whose tests have not yet run and passed, or a
+    first test the sandbox has not yet run (it waits, see :func:`cmd_test`)."""
+    if p["rule"] == MISSING_TEST:
+        return not p.get("sandbox")
     if p["rule"] not in BEHAVIOUR_RULES:
         return False
     if not p.get("sandbox"):
@@ -2368,6 +2371,21 @@ def cmd_test(args: argparse.Namespace) -> int:
                 changes={m["rel"]: m["new_text"] for m in unit},
             )
             refusal = verdict.refusal
+            if verdict.outcome == UNAVAILABLE and any(
+                m["rule"] == MISSING_TEST for m in unit
+            ):
+                # A first test is nothing but tests: run nowhere, a reviewer
+                # can only guess that it passes, and delivery runs no tests
+                # (2026-12-07: gd-ab6c400fe7 reached review and #809 so, the
+                # frontend image not yet built for the new lockfile; the
+                # sandbox refused 4 first tests whose own tests failed in the 7
+                # days before). It waits for a sandbox that runs, like a fix
+                # that can change behaviour.
+                print(
+                    f"  {', '.join(m['proposal_id'] for m in unit)}: waits, "
+                    f"its tests could not run: {verdict.summary}"
+                )
+                continue
             if (
                 refusal is None
                 and verdict.outcome != PASSED

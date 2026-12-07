@@ -434,13 +434,20 @@ def test_a_finding_refused_unsent_for_a_compiler_page_is_tried_once_more(
         refusal="the privacy filter would redact this file, so it is not sent",
     )
     paged = dw.Finding(REL, rule, ((309, 5, COMPILER_SAID),))
-    led.record_proposal(paged, **common)
-    assert not led.attempted(REL, rule, dw.digest(BEFORE))
+    base = dw.digest(BEFORE)
+    for _ in range(dw.MAX_ATTEMPTS):  # as the ledger had it: three times each
+        led.record_proposal(paged, **common)
+    assert not led.attempted(REL, rule, base)
+    assert led.may_attempt(REL, rule, base), (
+        "the hour asks may_attempt: #807 changed only attempted, and the 15 "
+        "findings stayed shut"
+    )
     sent_now = dw.Finding(REL, rule, ((309, 5, dw.warning_text(COMPILER_SAID)),))
     led.record_proposal(sent_now, **common)
-    assert led.attempted(REL, rule, dw.digest(BEFORE)), (
+    assert led.attempted(REL, rule, base), (
         "refused again as it is sent now: the file's own, tried once"
     )
+    assert not led.may_attempt(REL, rule, base), "and not again within the day"
 
 
 def test_only_a_proposal_refused_for_how_it_was_shown_is_reopened(tmp_path) -> None:
