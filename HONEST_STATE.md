@@ -100,6 +100,9 @@ earlier sections keep the commit they were measured on). The whole story, from t
   - Its tests are the switchboard's tests that mention one of the part's own top-level names, the ones mentioning the most first.
   - A part no test names stays untested, honestly.
   - On the live tree, `proposing.py` now gets 13 tests (the masking and scrubbing tests among them), `writers.py` 35, and `critic.py` its own.
+- **18:50 UTC, the next hour, at `8c75bffb`:** quiet. There was no new work; the self-critic had already answered today; and the agents waited again, with not enough free memory for one (free memory swung between 1.4 and 3.1 GB).
+- **The critic's first goal is closed, not stuck.** Its proposal was refused "untested", and a failed mission gives its goal back only when the sandbox could not run or a model could not be reached.
+- **A second critic bug, found then (fixed in #826; #821 merged before the fix reached it):** the critic counted every task marked "taken" as open work on its files. That was 79 tasks: 37 delivered and 42 refused, rejected or failed. So a file was closed to it for good once any goal on it had ever been taken, its own `proposing.py` included. Now only a goal not yet taken holds its files; unmerged work is already in the hour's busy files.
 - **The critic's tally** said "its goals so far: 0 set" on the line after the goal it had just set. It now counts when it says it.
 - **Checked:** the sandbox, self-critic and pipeline-bound tests pass (89); ruff is clean.
 
