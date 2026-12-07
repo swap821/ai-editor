@@ -28,6 +28,7 @@ from aios.core import plan_cli
 from aios.maintenance import daily_work as dw
 from aios.runtime.gagos_writer import WriterRefused
 from tests.test_gagos_daily import _result
+from tests.gagos_pipeline_source import pipeline_source
 from tools import gagos_daily as tool
 
 REL = "frontend/src/workbench/Panel.jsx"
@@ -201,7 +202,7 @@ def test_the_agent_is_launched_sealed_to_its_tools(tmp_path, monkeypatch) -> Non
 
 def test_only_the_plan_client_launches_claude_code_as_an_agent() -> None:
     """One derivation: the workshop never spells the agent's flags itself."""
-    source = Path(tool.__file__).read_text(encoding="utf-8")
+    source = pipeline_source()
     assert "--permission-mode" not in source and "acceptEdits" not in source
     assert "PlanAgentClient" in source
 

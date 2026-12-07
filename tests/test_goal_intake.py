@@ -16,6 +16,8 @@ Pinned without a model:
 
 from __future__ import annotations
 
+import re
+
 import json
 from unittest.mock import MagicMock
 
@@ -423,7 +425,9 @@ def test_the_intake_runs_before_the_writers_each_hour() -> None:
     from tests.source_rules import executable_source
 
     src = executable_source(tool.cmd_daily)
-    assert src.index("goals_hour(led, root)") < src.index("rc = cmd_propose(")
+    # cmd_daily lives in a part and reaches cmd_propose through the switchboard.
+    propose = re.search(r"rc = (?:_g\.)?cmd_propose\(", src)
+    assert propose and src.index("goals_hour(led, root)") < propose.start()
 
 
 # 2026-11-12, the clerk's first live goals: the cloud scrubbers took a document

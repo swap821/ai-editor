@@ -83,6 +83,13 @@ version = { attr = "aios.__version__" }
 [tool.setuptools.packages.find]
 include = ["aios*"]
 
+[tool.ruff.lint.per-file-ignores]
+# The switchboard of GAGOS's daily pipeline (2026-12-07): it re-exports
+# every name of its parts (tools/gagos_daily_parts/), and tests monkeypatch
+# names on it. A re-export is not an unused import, and GAGOS's own lint
+# must not offer to remove one.
+"tools/gagos_daily.py" = ["F401"]
+
 [tool.ruff.format]
 # FORMAT-ONLY exclusions. `formatter.exclude` is a different setting from
 # `linter.exclude`, which is the whole reason this is expressible: `ruff check`

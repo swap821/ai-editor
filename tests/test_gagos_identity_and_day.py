@@ -890,10 +890,12 @@ def test_nothing_gagos_runs_calls_a_merge() -> None:
     import re
     from pathlib import Path
 
+    from tests.gagos_pipeline_source import pipeline_files
+
     repo = Path(__file__).resolve().parents[1]
-    for rel in ("tools/gagos_daily.py", "aios/operations/github_app.py"):
-        source = (repo / rel).read_text(encoding="utf-8")
-        assert not re.search(r"/merge\b|[\"']merge[\"']", source), rel
+    for path in (*pipeline_files(), repo / "aios/operations/github_app.py"):
+        source = path.read_text(encoding="utf-8")
+        assert not re.search(r"/merge\b|[\"']merge[\"']", source), path.name
 
 
 def test_a_missing_port_manifest_owns_the_whole_port_root(tmp_path) -> None:

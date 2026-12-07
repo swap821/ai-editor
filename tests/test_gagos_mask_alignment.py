@@ -71,5 +71,15 @@ def test_every_masking_call_asks_the_alignment_aware_oracle() -> None:
 
     # Both routes' oracles (the operator's plans' since 2026-11-13) are the one
     # alignment-aware implementation, each over its own route's scrubbers.
-    calls = re.findall(r"mask_lines\(\s*[^,]+,\s*(\w+)", executable_source(tool))
+    # The whole pipeline (its parts reach the oracles through the switchboard,
+    # ``_g.<name>``, since 2026-12-07).
+    from tests.gagos_pipeline_source import pipeline_modules
+
+    calls = [
+        call
+        for module in pipeline_modules()
+        for call in re.findall(
+            r"mask_lines\(\s*[^,]+,\s*(?:_g\.)?(\w+)", executable_source(module)
+        )
+    ]
     assert calls and set(calls) == {"mask_redact", "plan_mask_redact"}, calls

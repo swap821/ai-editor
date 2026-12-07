@@ -1,0 +1,554 @@
+"""GAGOS's tasks as jobs for its writers, and the checks on what they return."""
+
+from __future__ import annotations
+
+import subprocess
+import threading
+import time
+from pathlib import Path
+from typing import Any
+from aios import config
+from aios.maintenance import goal_intake
+from aios.maintenance.daily_work import (
+    MISSING_TEST,
+    OP_CREATE,
+    MASK_TOKEN,
+    TASK_RULE,
+    DailyLedger,
+    Finding,
+    MaskingFailed,
+    StaticVerdict,
+    ProposalRefused,
+    first_test_verdict,
+    is_python,
+    is_edit_answer,
+    parse_edits,
+    parse_proposal,
+    parse_task_edits,
+    parse_task_files,
+    static_verdict,
+    task_files_prompt,
+    task_files_system,
+    task_prompt,
+    task_system,
+    task_verdict,
+    unmask,
+)
+from aios.maintenance.frontend_static import StaticCheckUnavailable
+from aios.maintenance.python_static import (
+    FROZEN,
+    check_python_texts,
+    format_python_text,
+    import_refusal,
+)
+from aios.application.workers.workshop_foundry import WorkshopFoundry
+from tools import gagos_daily as _g
+
+
+# --------------------------------------------------------------------- propose
+
+
+def task_jobs(
+    led: DailyLedger,
+    root: Path,
+    head: str,
+    busy: set[str],
+    notes: tuple[str, ...],
+    facts: tuple[str, ...],
+    budget: int,
+) -> list[tuple]:
+    """The operator's open tasks made ready, oldest first, as the same jobs the
+    batch makes of lint findings (elements 8 and 9 are the task's id and, for a
+    task over several files, every file's ``(rel, text, masked, mapping,
+    facts)``; None for a task over one; the tenth is the job as the full
+    filter shows it, see :func:`job_for`). What GAGOS cannot do is refused
+    here with a reason, and no model is asked. A task one of whose files
+    another unmerged GAGOS change or an earlier task of this batch holds waits,
+    open, for a later hour. Every file of a task must be one GAGOS may edit,
+    readable, within the bound, maskable; the files together within
+    ``MAX_TASK_TOTAL_CHARS``: the writer returns every changed file whole in one
+    answer (:func:`build_task_job`).
+
+    A goal the council has (move A3, 2026-11-13: originated as a mission, or
+    run as one) is withheld: its mission's worker is the writer, never a
+    second one beside it. So is a goal queued for the council alone, while it
+    waits for a slot of the operator's envelope."""
+    jobs: list[tuple] = []
+    editable: dict[bool, set[str] | Exception] = {}
+    held: set[str] = set()
+    # Goals through the clerk (2026-11-11): the writer reads the clerk's
+    # briefing beside the operator's words. The clerk is advisory: a goal it
+    # has not briefed (no model qualified yet) is worked on as before.
+    intakes = led.intakes() if _g.goals_through_clerk() else {}
+    with_council = _g.council_goals(led) | led.held_for_council()
+    for task in led.tasks(status="open"):
+        if len(jobs) >= budget:
+            break
+        tid = task["task_id"]
+        if tid in with_council:
+            continue
+        made = {
+            plan: _g.build_task_job(
+                root,
+                head,
+                task,
+                notes=notes,
+                facts=facts,
+                intakes=intakes,
+                editable=editable,
+                busy=busy | held,
+                plan=plan,
+            )
+            for plan in (True, False)
+        }
+        kind, value = both_routes(made[True], made[False])
+        if kind == "refuse":
+            led.refuse_task(tid, value)
+            print(f"  task {tid} refused: {value}")
+        elif kind == "wait":
+            print(f"  task {tid} waits: {value}")
+        else:
+            held.update(task["files"])
+            jobs.append(value)
+    return jobs
+
+
+def both_routes(plan: tuple[str, Any], full: tuple[str, Any]) -> tuple[str, Any]:
+    """One job of a task built for both routes (:func:`build_task_job`):
+    ``("job", job)`` with the plans' build first and the full one as its tenth
+    element (:func:`job_for`), the full build for every writer when only it
+    could be made, or the full build's refusal or wait."""
+    if full[0] == "wait":
+        return full
+    if plan[0] == "job":
+        return "job", (*plan[1], full[1])
+    if full[0] == "job":
+        return "job", (*full[1], None)
+    return full
+
+
+def creatable(root: Path, rel: str, allowed: set[str]) -> bool:
+    """Whether a task may create *rel* (2026-11-15, the operator: "624 utilize
+    also as per GAGOS"): it does not exist at the base, and its folder already
+    holds a file GAGOS may edit with the same suffix. A new file only ever joins
+    an editable neighbour of its kind: never in the frozen core, never in a
+    folder GAGOS has no file in."""
+    if (root / rel).exists() or rel.startswith(FROZEN):
+        return False
+    folder, suffix = Path(rel).parent.as_posix(), Path(rel).suffix
+    return bool(suffix) and any(
+        Path(other).parent.as_posix() == folder and Path(other).suffix == suffix
+        for other in allowed
+    )
+
+
+def build_task_job(
+    root: Path,
+    head: str,
+    task: dict,
+    *,
+    notes: tuple[str, ...],
+    facts: tuple[str, ...],
+    intakes: dict,
+    editable: dict[bool, set[str] | Exception],
+    busy: set[str] = frozenset(),
+    plan: bool = False,
+    grouped: bool = False,
+) -> tuple[str, Any]:
+    """One of the operator's tasks made ready as a writer's job: ``("job",
+    job)``, or ``("refuse", reason)`` for what GAGOS cannot do, or ``("wait",
+    reason)`` while another unmerged GAGOS change holds one of its files.
+    *editable* caches which files GAGOS may edit, by kind, across calls. No
+    model is asked here. *plan*: masked as the operator's plans' route filters
+    GAGOS's code (identifiers shown); else under the full filter. The operator's
+    own words are scrubbed with the full filter on either route. *grouped*: a
+    job over one file is asked and recorded as one over several, under the
+    task's id, as a colony's part is (:meth:`MissionWork.write`)."""
+    tid = task["task_id"]
+    files = task["files"]
+    parts: list[tuple[str, str, str, dict, tuple[str, ...]]] = []
+    # The files the task creates (:func:`creatable`): shown to the writer as
+    # new, the job always one over several files, so record_task_files records
+    # each as a creation.
+    new_files: list[str] = []
+    waits: str | None = None
+    # Each file under a prefix of its own: a placeholder moved between
+    # files is never restored as the wrong span.
+    floor = 1
+    for rel in files:
+        python = is_python(rel)
+        if python not in editable:
+            # The same files its lint work may change: never the frozen core
+            # nor an organ's entrypoint.
+            try:
+                editable[python] = set(
+                    _g.editable_python_files(root)
+                    if python
+                    else _g.editable_frontend_files(root)
+                )
+            except (StaticCheckUnavailable, subprocess.CalledProcessError) as exc:
+                editable[python] = exc
+        allowed = editable[python]
+        if isinstance(allowed, Exception):
+            return "wait", f"which files GAGOS may edit is unknown: {allowed}"
+        new = rel not in allowed and creatable(root, rel, allowed)
+        if rel not in allowed and not new:
+            return "refuse", (
+                f"{rel} is not a file GAGOS may edit: it is frozen core or an "
+                "organ's entrypoint, or it does not exist here and its folder holds "
+                "no file of its kind GAGOS may edit"
+            )
+        if rel in busy:
+            waits = waits or f"another GAGOS change holds {rel}"
+            continue
+        if new:
+            text = ""
+            new_files.append(rel)
+        else:
+            try:
+                text = (root / rel).read_bytes().decode("utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
+                return "refuse", f"{rel} cannot be read as text: {exc}"
+        if len(text) > _g.MAX_TASK_FILE_CHARS:
+            return "refuse", (
+                f"{rel} is {len(text)} characters; the bound for a file a task "
+                f"changes is {_g.MAX_TASK_FILE_CHARS}"
+            )
+        try:
+            masked, mapping = _g.mask_lines(
+                text, _g.plan_mask_redact if plan else _g.mask_redact, min_width=floor
+            )
+        except MaskingFailed as exc:
+            return "refuse", str(exc)
+        if mapping:
+            floor = next(iter(mapping))[:-4].count("Q") + 1
+        parts.append((rel, text, masked, mapping, notes if python else facts))
+    if waits:
+        return "wait", waits
+    if len(files) > 1:
+        # Measured as sent: a placeholder can be longer than what it hides,
+        # so the masked texts are what must fit one answer (a reviewer of
+        # D14, 2026-11-03).
+        total = max(
+            sum(len(part[1]) for part in parts),
+            sum(len(part[2]) for part in parts),
+        )
+        if total > _g.MAX_TASK_TOTAL_CHARS:
+            return "refuse", (
+                f"the task's {len(files)} files are {total} characters together; "
+                f"the bound for a task over several files is "
+                f"{_g.MAX_TASK_TOTAL_CHARS} (what one writer's prompt may carry)"
+            )
+    rel, text, masked, mapping, known = parts[0]
+    # His words are scrubbed like his direction notes before any model
+    # reads them.
+    said = _g.egress_redact(task["text"])
+    briefing = _g.egress_redact(goal_intake.writer_briefing(intakes.get(tid)))
+    grouped = grouped or bool(new_files)
+    if len(files) == 1 and not grouped:
+        prompt = task_prompt(
+            rel, said, masked, masked=bool(mapping), facts=known, briefing=briefing
+        )
+        system = task_system(rel)
+    else:
+        prompt = task_files_prompt(
+            said,
+            [(p[0], p[2]) for p in parts],
+            masked=any(p[3] for p in parts),
+            # Facts that fit every file: a mix of kinds gets the frontend's,
+            # which hold the operator's notes too.
+            facts=notes if all(is_python(p[0]) for p in parts) else facts,
+            briefing=briefing,
+            new=new_files,
+        )
+        system = task_files_system(files)
+    altered = (_g.plan_would_be_altered if plan else _g.would_be_altered)(
+        prompt, system
+    )
+    if altered:
+        return "refuse", altered
+    common = dict(base_text=text, base_commit=head, facts=known)
+    return "job", (
+        Finding(rel, TASK_RULE, ()),
+        text,
+        masked,
+        mapping,
+        prompt,
+        system,
+        common,
+        tid,
+        parts if len(files) > 1 or grouped else None,
+    )
+
+
+def record_task_files(
+    led: DailyLedger,
+    root: Path,
+    lint: threading.Lock,
+    job: tuple,
+    *,
+    model: str,
+    raw: str,
+    took,
+    started: float,
+) -> None:
+    """A writer's answer to a task over several files, read, checked and
+    recorded: one proposal per CHANGED file, each grouped under the task's id,
+    and the task taken by the first. All or nothing: when any file's change is
+    refused, every file of the group is, saying which and why. An answer that
+    cannot be read, or changes nothing, is one refused proposal on the task's
+    first file, as for a task over one."""
+    f, _text, _masked, _mapping, _prompt, _system, common, task_id, parts = job
+    head = common["base_commit"]
+    whole = dict(common, model=model)
+
+    def refused(why: str) -> None:
+        pid = led.record_proposal(f, **whole, new_text=None, verdict=None, refusal=why)
+        took(pid)
+        print(f"  {pid} {f.rel} ({model}): refused: {why}")
+
+    try:
+        why = _g.no_edit_refusal(raw)
+        if why:
+            raise ProposalRefused(why)
+        answered = (
+            parse_task_edits(raw, [p[2] for p in parts])
+            if is_edit_answer(raw)
+            # A file the task creates ends with a newline, as a first test does.
+            else parse_task_files(raw, [p[1] or "\n" for p in parts])
+        )
+        changed: dict[int, str] = {}
+        for i, new in sorted(answered.items()):
+            rel, text, masked, mapping, _facts = parts[i]
+            # Each file's own placeholders may repeat, as in a task over one
+            # file (record_one_file); another file's are refused just below.
+            new_text = unmask(new, mapping, masked=masked, repeat=True)
+            # A placeholder of another file's mask stays in the text, unrestored:
+            # the writer moved it, and it would be written into the file.
+            strange = set(MASK_TOKEN.findall(new_text)) - set(MASK_TOKEN.findall(text))
+            if strange:
+                raise ProposalRefused(
+                    f"the answer puts a placeholder of another file into {rel}: "
+                    f"{sorted(strange)[0]}"
+                )
+            if new_text != text:
+                changed[i] = new_text
+    except ProposalRefused as exc:
+        refused(str(exc))
+        return
+    if not changed:
+        refused(
+            "the writer returned every file unchanged: the task may need more than "
+            "these files"
+        )
+        return
+    # Each changed file once more through the static checks, both texts, each
+    # also with inline configuration off (see task_verdict).
+    verdicts: dict[int, StaticVerdict | None] = {}
+    why: dict[int, str] = {}
+    for i, new_text in changed.items():
+        rel, text, _masked, _mapping, _facts = parts[i]
+        try:
+            if is_python(rel):
+                # The layout the required format gate accepts (2026-11-04).
+                new_text = changed[i] = format_python_text(root, rel, new_text)
+            check = check_python_texts if is_python(rel) else _g.check_texts
+            with lint:
+                before = check(root, {rel: text}, inline_off=True)[rel]
+                after = check(root, {rel: new_text}, inline_off=True)[rel]
+        except StaticCheckUnavailable as exc:
+            verdicts[i], why[i] = None, f"static checks unavailable: {exc}"
+            continue
+        verdict = task_verdict(rel, text, new_text, before, after)
+        if verdict.passed and is_python(rel):
+            # Ruff sees one file; what other modules take from it is checked here.
+            taken = import_refusal(root, rel, text, new_text)
+            if taken:
+                verdict = StaticVerdict(False, taken, verdict.changed_lines)
+        verdicts[i] = verdict
+        if not verdict.passed:
+            why[i] = verdict.reason
+    first = min(why) if why else None
+    ids = []
+    for i, new_text in changed.items():
+        rel, text, _masked, _mapping, known = parts[i]
+        own = dict(
+            base_text=text,
+            base_commit=head,
+            model=model,
+            facts=known,
+            group_id=task_id,
+        )
+        refusal = None
+        if first is not None and i != first:
+            refusal = (
+                f"{parts[first][0]} was refused ({why[first]}); a task over several "
+                "files is all or nothing"
+            )
+        elif first == i and verdicts[i] is None:
+            refusal = why[i]
+        ids.append(
+            led.record_proposal(
+                Finding(rel, TASK_RULE, ()),
+                **own,
+                new_text=new_text,
+                verdict=verdicts[i],
+                refusal=refusal,
+                # A file the task creates (build_task_job's new files).
+                op=OP_CREATE if not text and not (root / rel).exists() else None,
+            )
+        )
+    took(ids[0])
+    state = (
+        "PASSED static checks"
+        if first is None
+        else f"REFUSED: {parts[first][0]}: {why[first]}"
+    )
+    lines = sum((v.changed_lines if v else 0) for v in verdicts.values())
+    print(
+        f"  {ids[0]} {TASK_RULE} in {len(changed)} file(s) from {f.rel} ({model}): "
+        f"{state} ({lines} lines, {time.monotonic() - started:.0f}s)"
+    )
+
+
+def record_one_file(
+    led: DailyLedger,
+    root: Path,
+    lint: threading.Lock,
+    job: tuple,
+    *,
+    model: str,
+    raw: str,
+    took,
+    started: float,
+) -> None:
+    """A writer's answer to a job over one file (a lint finding, a first test,
+    or a task over one file), read, checked and recorded as one proposal: the
+    proposal is *took* when the model answered, passed or refused. The batch
+    and a council mission's writer (move A3) record answers the same way."""
+    f, text, masked, mapping, _prompt, _system, common, task_id, _parts = job
+    common = dict(common, model=model)
+    try:
+        # A new test takes its module's line endings, and ends with one.
+        shape = text if f.rule != MISSING_TEST else ("\r\n" if "\r\n" in text else "\n")
+        why = _g.no_edit_refusal(raw) if f.rule == TASK_RULE else None
+        if why:
+            raise ProposalRefused(why)
+        answer = (
+            parse_edits(raw, original=masked)
+            if f.rule == TASK_RULE and is_edit_answer(raw)
+            else parse_proposal(raw, original=shape)
+        )
+        # A first test and a task may repeat a placeholder the file holds: a
+        # test calls the module's functions again, and a hidden name is hidden
+        # at every call (2026-11-14: the council's goal gt-15f3457c24 asked for
+        # five more calls of a name the secret scanner hides, and every
+        # correct answer was refused). A lint fix still may not.
+        new_text = unmask(
+            answer, mapping, masked=masked, repeat=f.rule in (MISSING_TEST, TASK_RULE)
+        )
+    except ProposalRefused as exc:
+        pid = led.record_proposal(
+            f, **common, new_text=None, verdict=None, refusal=str(exc)
+        )
+        took(pid)
+        print(f"  {pid} {f.rel} ({model}): refused: {exc}")
+        return
+    try:
+        if is_python(f.rel):
+            # The layout the required format gate accepts (2026-11-04).
+            new_text = format_python_text(root, f.rel, new_text)
+        # Both texts once more, each also with inline configuration off,
+        # so what disable comments hide can be compared (static_verdict).
+        check = check_python_texts if is_python(f.rel) else _g.check_texts
+        with lint:
+            if f.rule == MISSING_TEST:
+                before = None
+            else:
+                before = check(root, {f.rel: text}, inline_off=True)[f.rel]
+            after = check(root, {f.rel: new_text}, inline_off=True)[f.rel]
+    except StaticCheckUnavailable as exc:
+        pid = led.record_proposal(
+            f,
+            **common,
+            new_text=new_text,
+            verdict=None,
+            refusal=f"static checks unavailable: {exc}",
+        )
+        took(pid)
+        print(f"  {pid} {f.rel} ({model}): {exc}")
+        return
+    if task_id:
+        verdict = task_verdict(f.rel, text, new_text, before, after)
+    elif before is None:
+        verdict = first_test_verdict(f, new_text, after)
+    else:
+        verdict = static_verdict(f, text, new_text, before, after)
+    if verdict.passed and is_python(f.rel):
+        # Ruff sees one file; what other modules take from it is checked here.
+        taken = import_refusal(root, f.rel, text, new_text)
+        if taken:
+            verdict = StaticVerdict(False, taken, verdict.changed_lines)
+    pid = led.record_proposal(f, **common, new_text=new_text, verdict=verdict)
+    took(pid)
+    state = "PASSED static checks" if verdict.passed else f"REFUSED: {verdict.reason}"
+    print(
+        f"  {pid} {f.rule} in {f.rel} ({model}): {state} "
+        f"({verdict.changed_lines} lines, {time.monotonic() - started:.0f}s)"
+    )
+
+
+def job_for(job: tuple, model: str) -> tuple | str:
+    """The job as *model*'s route may be shown it. A job is built for the
+    operator's plans (identifiers shown) and for every other route (the full
+    filter); its tenth element is the other build: the full one, a refusal
+    when the full filter could not show it, or None when both are the same.
+    Returns the nine-element job, or why this writer may not take it."""
+    primary, other = tuple(job[:9]), job[9] if len(job) > 9 else None
+    if model in _g.PLAN_WRITERS or other is None:
+        return primary
+    return other
+
+
+def job_files(job: tuple) -> list[str]:
+    """The files one batch job writes: a task's several, or its finding's one."""
+    parts = job[8]
+    return [part[0] for part in parts] if parts else [job[0].rel]
+
+
+def cortex_bus():
+    """The cortex bus's outbox the backend reads, or None when the bus is off:
+    where the hour's writers and the council's missions it runs post their
+    events, so the face's portrait sees GAGOS's work (2026-11-13: the missions
+    ran with no bus, and the portrait could not count one)."""
+    from aios.runtime.cortex_bus import CortexBus
+
+    return CortexBus() if config.CORTEX_BUS else None
+
+
+def writers_foundry() -> WorkshopFoundry:
+    """The Worker Foundry the batch's writers are admitted by: under the
+    operator's durable emergency stop (the one the gateway already obeys) and on
+    the cortex bus's outbox, which the backend reads."""
+    from aios.api.deps import get_emergency_stop
+
+    return WorkshopFoundry(
+        emergency_stop=get_emergency_stop(),
+        bus=_g.cortex_bus(),
+        writers_at_once=writers_at_once(),
+    )
+
+
+def writers_at_once(free_mb: float | None = None) -> int:
+    """How many writers run at once now: :data:`WRITERS_AT_ONCE`, fewer when
+    the laptop has less free memory than they and :data:`SPARE_MB` need, and
+    never fewer than one (2026-11-11)."""
+    if free_mb is None:
+        try:
+            import psutil
+
+            free_mb = psutil.virtual_memory().available / 2**20
+        except Exception:  # unknown: the configured bound stands
+            return _g.WRITERS_AT_ONCE
+    room = int((free_mb - _g.SPARE_MB) // _g.WRITER_MB)
+    return max(1, min(_g.WRITERS_AT_ONCE, room))
