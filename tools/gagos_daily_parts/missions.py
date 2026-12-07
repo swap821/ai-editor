@@ -223,7 +223,7 @@ class MissionWork:
             return local
         if _g.colony_on() and len(self.task["files"]) > 1:
             return self._colony_write(contract, context)
-        if _g.agent_workers_on():
+        if _g.agent_workers_on() and _g.agent_admitted():
             self._agent_part(contract, context, self.task["files"])
             return self._edits()
         job = self._job(self.task, context)
@@ -381,6 +381,11 @@ class MissionWork:
         if why:
             raise WriterRefused(why)
         tid = self.task["task_id"]
+        # An agent is a Claude Code session: a mission whose writer is not a
+        # Claude Code model has its agent run GAGOS's agent model. Its work is
+        # named apart (+agent), measured apart from the one-shot writers'.
+        runs = self.model if self.model in _g.CLAUDE_WRITERS else _g.AGENT_MODEL
+        named = runs + _g.AGENT_SUFFIX
         holder = Path(tempfile.mkdtemp(prefix="gagos-agent-"))
         try:
             ws = _g.agent_copy(
@@ -404,7 +409,7 @@ class MissionWork:
             save_state(ws, state)
             config = _g.agent_mcp_config(self.root, state, holder / "mcp.json")
             complete = (self.agent or _g.agent_completer)(
-                self.model, workdir=ws.root, mcp_config=config
+                runs, workdir=ws.root, mcp_config=config
             )
             prompt = _g.agent_prompt(
                 _g.egress_redact(self.task["text"]),
@@ -432,7 +437,7 @@ class MissionWork:
                 Finding(files[0], TASK_RULE, ()),
                 base_text=first.read_bytes().decode("utf-8") if first.is_file() else "",
                 base_commit=self.head,
-                model=self.model,
+                model=named,
                 new_text=None,
                 verdict=None,
                 refusal=problem,
@@ -440,15 +445,15 @@ class MissionWork:
             )
             self.proposal_ids.append(pid)
             self.led.take_task(tid, pid)
-            print(f"    {pid} agent {self.model} on {files[0]}: refused: {problem}")
+            print(f"    {pid} agent {runs} on {files[0]}: refused: {problem}")
             return
         ids = _g.record_agent_change(
-            self.led, self.root, self.head, tid, changed, model=self.model
+            self.led, self.root, self.head, tid, changed, model=named
         )
         self.proposal_ids.extend(ids)
         self.led.take_task(tid, ids[0])
         print(
-            f"    {ids[0]} agent {self.model} on {', '.join(files)}: "
+            f"    {ids[0]} agent {runs} on {', '.join(files)}: "
             f"{len(changed)} file(s) in {took:.0f}s; it said: "
             f"{_g.egress_redact(str(said)).strip()[:200]}"
         )

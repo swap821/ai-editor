@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -283,3 +284,76 @@ def test_each_colony_part_is_its_own_agent(project, monkeypatch) -> None:
         and NEW
         not in prompts[0].split("You may change ONLY these files", 1)[1].splitlines()[0]
     )
+
+
+def test_a_missions_agent_runs_a_claude_code_model_named_apart(project) -> None:
+    """2026-12-07: agents on by default. An agent is a Claude Code session, so
+    a mission whose writer is not a Claude Code model has its agent run
+    GAGOS's agent model; its work is named +agent either way."""
+    root, head, led = project
+    for writer, runs in (
+        ("claude-haiku-5-5", "claude-haiku-5-5"),
+        ("gpt-6.1-terra", tool.AGENT_MODEL),
+    ):
+        seen: dict = {}
+        tid = led.add_task(REL, GOAL, said_by="operator")
+        work = tool.MissionWork(
+            led,
+            root,
+            head,
+            led.task(tid),
+            region="r",
+            model=writer,
+            agent=_agent({REL: AFTER}, seen),
+        )
+        work.write(_contract())
+        assert seen["model"] == runs
+        (member,) = led.group_members(tid)
+        assert member["model"] == runs + tool.AGENT_SUFFIX
+
+
+def test_without_room_for_an_agent_a_mission_has_its_one_shot_writer(
+    project, monkeypatch
+) -> None:
+    asked: list = []
+
+    def agent(model, **kw):
+        asked.append(model)
+        raise AssertionError("no agent may be asked")
+
+    class OneShot(Exception):
+        pass
+
+    def one_shot(*args, **kwargs):
+        raise OneShot
+
+    monkeypatch.setattr(tool, "agent_admitted", lambda free_mb=None: False)
+    work = _work(project, [REL], agent)
+    monkeypatch.setattr(work, "_job", one_shot)
+    with pytest.raises(OneShot):
+        work.write(_contract())
+    assert asked == []
+
+
+def test_a_runs_agent_time_is_bounded() -> None:
+    saved = tool._SPENT[0]
+    try:
+        tool._SPENT[0] = 0.0
+        assert tool.agent_admitted(free_mb=10**6)
+
+        def session(*args):
+            time.sleep(0.02)
+            return "done"
+
+        assert tool.agent_session(session, "p", "s", "r") == "done"
+        assert tool._SPENT[0] > 0
+        # A failed session's time counts too.
+        spent = tool._SPENT[0]
+        with pytest.raises(RuntimeError):
+            tool.agent_session(lambda *a: (_ for _ in ()).throw(RuntimeError()), "p")
+        assert tool._SPENT[0] >= spent
+        # Spent: no further session starts, whatever memory is free.
+        tool._SPENT[0] = float(tool.AGENT_HOUR_S)
+        assert not tool.agent_admitted(free_mb=10**6)
+    finally:
+        tool._SPENT[0] = saved

@@ -568,7 +568,10 @@ def _governed(provider, desired_outcome: str):
 
 #: How many turns an agent worker may take, and for how long.
 AGENT_MAX_TURNS = 80
-AGENT_TIMEOUT_S = 2400
+#: 2400 until 2026-12-07; then 1200, as agents went on by default: a
+#: colony's parts wait for the one agent slot in turn, and the hour's run
+#: should not outlast its hour (the first live agent took 67 s).
+AGENT_TIMEOUT_S = 1200
 
 AGENT_RULES = (
     "You are one of GAGOS's mission workers, working on GAGOS's own code in a "

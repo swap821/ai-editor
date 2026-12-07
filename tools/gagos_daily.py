@@ -441,6 +441,7 @@ from tools.gagos_daily_parts.day import (  # noqa: E402
 from tools.gagos_daily_parts.agents import (  # noqa: E402
     AGENT_ATTEMPTS,
     AGENT_FIRST_TESTS,
+    AGENT_HOUR_S,
     AGENT_LANE_S,
     FIRST_TEST_PURPOSE,
     FIRST_TEST_TIMEOUT_S,
@@ -461,6 +462,7 @@ from tools.gagos_daily_parts.agents import (  # noqa: E402
     _COPIES,
     _COPIES_LOCK,
     _SESSIONS,
+    _SPENT,
 )
 
 

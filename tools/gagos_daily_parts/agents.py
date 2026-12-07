@@ -56,12 +56,19 @@ AGENT_MB = 1500
 #: has 16 GB and the hour's other writers.
 AGENTS_AT_ONCE = 1
 _SESSIONS = threading.BoundedSemaphore(AGENTS_AT_ONCE)
+#: The agent time one run of GAGOS's hour may spend, in seconds, first tests
+#: and mission parts together. Once spent, no session starts: a mission's part
+#: goes to its one-shot writer, as before agents. The last session may still
+#: run to its own timeout.
+AGENT_HOUR_S = 1800
+#: Agent seconds spent in this process (one run of the hour).
+_SPENT = [0.0]
 #: The most first tests an hour's batch gives to agents. Each is a session on
 #: the operator's plan and up to AGENT_TIMEOUT_S long; the rest of the batch's
 #: first tests go to the one-shot writers as before.
 AGENT_FIRST_TESTS = 2
 #: How long one first test's session may take: a test is one file, and the
-#: first live one took 67 seconds. A mission worker keeps AGENT_TIMEOUT_S.
+#: first live one took 67 seconds. A mission's part has AGENT_TIMEOUT_S.
 FIRST_TEST_TIMEOUT_S = 900
 #: After this long the batch's agents start no further session, so the hour's
 #: one-shot writers are not kept waiting (the first copy alone took 401 s).
@@ -90,7 +97,10 @@ _COPIES_LOCK = threading.Lock()
 
 
 def agent_admitted(free_mb: float | None = None) -> bool:
-    """Whether the laptop has the memory for one more agent session now."""
+    """Whether one more agent session may start now: the run's agent time is
+    not spent, and the laptop has the memory for it."""
+    if _SPENT[0] >= AGENT_HOUR_S:
+        return False
     if free_mb is None:
         try:
             import psutil
@@ -145,9 +155,14 @@ def agent_request_id(scope: str, rel: str) -> str:
 
 
 def agent_session(complete: Callable[[str, str, str], str], *args: str) -> str:
-    """Run one agent session, one at a time in this process."""
+    """Run one agent session, one at a time in this process, its time
+    counted against AGENT_HOUR_S."""
     with _SESSIONS:
-        return complete(*args)
+        started = time.monotonic()
+        try:
+            return complete(*args)
+        finally:
+            _SPENT[0] += time.monotonic() - started
 
 
 def agent_changes(
