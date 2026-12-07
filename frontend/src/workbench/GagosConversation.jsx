@@ -294,6 +294,7 @@ export function GagosConversation({
             if (e.key === 'Enter') { e.preventDefault(); setTranscriptPending(false); void submit(draft); }
             else if (e.key === 'Escape') {
               if (listening) { stopMic(); }
+              else if (busy && !stopStatus) { e.preventDefault(); stopTurn(); }
               else if (draft) { setDraft(''); setTranscriptPending(false); }
               else { inputRef.current?.blur(); }
             }

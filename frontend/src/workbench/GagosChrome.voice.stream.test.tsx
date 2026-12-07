@@ -204,6 +204,55 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
     expect(sendDirective).not.toHaveBeenCalled();
   });
 
+  const startEndlessReply = async () => {
+    isWorkIntent.mockReturnValue(false);
+    let signal!: AbortSignal;
+    sendVoiceTurn.mockImplementationOnce((_text: string, opts: { onChunk: (text: string) => void; signal: AbortSignal }) => {
+      signal = opts.signal;
+      opts.onChunk('An unfinished answer');
+      return new Promise<string>(() => {});
+    });
+    const { default: GagosChrome } = await import('./GagosChrome');
+    render(<GagosChrome />);
+    const input = screen.getByLabelText('Talk to GAGOS');
+    await act(async () => {
+      fireEvent.change(input, { target: { value: 'Explain an endless idea' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+    });
+    expect(signal.aborted).toBe(false);
+    return { input, signal };
+  };
+
+  it('Escape on the page stops the streaming reply and keeps the unsent draft', async () => {
+    const { input, signal } = await startEndlessReply();
+    fireEvent.change(input, { target: { value: 'Keep this draft unsent' } });
+    await act(async () => { fireEvent.keyDown(document.body, { key: 'Escape' }); });
+    expect(signal.aborted).toBe(true);
+    expect(input).toHaveValue('Keep this draft unsent');
+  });
+
+  it('Escape in the composer stops the streaming reply and leaves the draft unchanged', async () => {
+    const { input, signal } = await startEndlessReply();
+    fireEvent.change(input, { target: { value: 'Keep this draft unsent' } });
+    await act(async () => { fireEvent.keyDown(input, { key: 'Escape' }); });
+    expect(signal.aborted).toBe(true);
+    expect(input).toHaveValue('Keep this draft unsent');
+  });
+
+  it('Escape inside a dialog does not stop the streaming reply, while the Stop button still does', async () => {
+    const { signal } = await startEndlessReply();
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    const dialogButton = document.createElement('button');
+    dialog.appendChild(dialogButton);
+    document.body.appendChild(dialog);
+    await act(async () => { fireEvent.keyDown(dialogButton, { key: 'Escape' }); });
+    expect(signal.aborted).toBe(false);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stop' })); });
+    expect(signal.aborted).toBe(true);
+    dialog.remove();
+  });
+
   it('chat stream: renders chunks in one log message and settles its busy announcement on completion', async () => {
     isWorkIntent.mockReturnValue(false);
     let chunk!: (text: string) => void;
