@@ -198,8 +198,8 @@
       "places": [
         "aios/domain/reviews.py::REVIEW_SCHEMA",
         "aios/domain/reviews.py::queen_review",
-        "aios/maintenance/daily_work.py::REVIEW_SCHEMA",
-        "aios/maintenance/daily_work.py::parse_review",
+        "aios/maintenance/daily_work_parts/reviewing.py::REVIEW_SCHEMA",
+        "aios/maintenance/daily_work_parts/reviewing.py::parse_review",
         "tools/gagos_daily_parts/review.py::council_prescreen"
       ],
       "guards": [
@@ -457,9 +457,9 @@
       "id": "gagos-ledger-path",
       "fact": "Where GAGOS's daily ledger is.",
       "state": "single",
-      "source": "aios/maintenance/daily_work.py::ledger_path",
+      "source": "aios/maintenance/daily_work_parts/ledger.py::ledger_path",
       "places": [
-        "aios/maintenance/daily_work.py::ledger_path",
+        "aios/maintenance/daily_work_parts/ledger.py::ledger_path",
         "tools/gagos_daily.py::ledger_path",
         "aios/api/routes/gagos_tasks.py::ledger_path"
       ],
@@ -525,7 +525,7 @@
       "state": "agreed",
       "source": null,
       "places": [
-        "aios/maintenance/daily_work.py::TASK_STATUSES",
+        "aios/maintenance/daily_work_parts/ledger.py::TASK_STATUSES",
         "frontend/src/workbench/GagosTasksPanel.css::gagos-tasks__status--open"
       ],
       "guards": [
@@ -666,8 +666,8 @@
         "aios/core/model_availability.py::is_usage_limit_error",
         "aios/core/model_availability.py::is_model_unavailable_error",
         "aios/core/failover.py::is_model_unavailable_error",
-        "aios/maintenance/daily_work.py::resting_writers",
-        "aios/maintenance/daily_work.py::refused_writers"
+        "aios/maintenance/daily_work_parts/ledger_reads.py::resting_writers",
+        "aios/maintenance/daily_work_parts/ledger_reads.py::refused_writers"
       ],
       "guards": [
         "tests/test_consistency_guards.py::test_a_usage_limit_is_neither_a_refusal_nor_one_models_absence",
@@ -1088,6 +1088,23 @@
         "tests/test_gagos_pipeline_bound.py::test_every_name_a_part_reaches_through_the_switchboard_is_there"
       ],
       "note": "2026-12-07 (step 1 of the colony order he agreed): tools/gagos_daily.py was 245,572 characters, six times the bound, so every fix to GAGOS's own pipeline came from outside it. It is now a switchboard and ten parts in tools/gagos_daily_parts/, each under the bound (CRLF-counted). Moved verbatim; a part reaches a name tests replace, or one defined in another part, through the switchboard at call time."
+    },
+    {
+      "id": "daily-work-file-bound",
+      "fact": "The largest file GAGOS may rewrite whole, and so the size every file of its daily work (aios/maintenance/daily_work.py and its parts) is held under: GAGOS can change itself.",
+      "state": "single",
+      "source": "tools/gagos_daily.py::MAX_FILE_CHARS",
+      "places": [
+        "tools/gagos_daily.py::MAX_FILE_CHARS",
+        "tests/test_daily_work_bound.py::MAX_FILE_CHARS"
+      ],
+      "guards": [
+        "tests/test_daily_work_bound.py::test_every_file_of_the_daily_work_fits_gagoss_bound",
+        "tests/test_daily_work_bound.py::test_the_switchboard_holds_every_name_of_its_parts",
+        "tests/test_daily_work_bound.py::test_every_name_a_part_reaches_through_the_switchboard_is_there",
+        "tests/test_daily_work_bound.py::test_the_ledger_is_the_union_of_its_parts"
+      ],
+      "note": "2026-12-07 (step 1 of the colony order he agreed, second half): daily_work.py was 155,896 characters and DailyLedger alone 61,778. It is now a switchboard and nine parts in aios/maintenance/daily_work_parts/, DailyLedger the union of four of them, every statement and method moved verbatim."
     }
   ]
 }
