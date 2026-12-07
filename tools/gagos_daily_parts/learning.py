@@ -428,6 +428,32 @@ def self_model_hour(
     itself honestly and then complete itself first"): read from its refusals,
     the files its writers never see, its hour's measures, the aliveness pulse
     and the organ ledger -- no new measurement (aios.operations.self_model)."""
+    from aios.operations import self_model
+
+    model = _g.self_model_now(
+        led,
+        root,
+        now=now,
+        readings=readings,
+        envelope=envelope,
+        consistency=consistency,
+    )
+    for line in self_model.report_lines(model):
+        print(f"  {line}")
+    return model
+
+
+def self_model_now(
+    led: DailyLedger,
+    root: Path,
+    *,
+    now: datetime | None = None,
+    readings=None,
+    envelope=None,
+    consistency: dict[str, Any] | None | bool = True,
+) -> Any:
+    """GAGOS's self-model as :func:`self_model_hour` reads it, unprinted: its
+    self-critic reads the same gaps (2026-12-07)."""
     from aios.application.observability import aliveness
     from aios.operations import self_model
 
@@ -455,8 +481,6 @@ def self_model_hour(
         ),
         self_model.consistency_gaps(consistency or None),
     )
-    for line in self_model.report_lines(model):
-        print(f"  {line}")
     return model
 
 
