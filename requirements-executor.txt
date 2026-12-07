@@ -2,7 +2,7 @@
 # The executor owns the Docker socket but does not run the control-plane ML,
 # retrieval, or frontend stack; keep that larger dependency closure out of the
 # privileged service image.
-cryptography==50.0.2
+cryptography==51.0.0
 fastapi==0.165.0
 python-dotenv==1.2.4
 uvicorn==0.54.0
