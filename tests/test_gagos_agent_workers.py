@@ -59,7 +59,7 @@ def project(tmp_path, monkeypatch):
     _git(root, "commit", "-qm", "base")
     led = dw.DailyLedger(tmp_path / "l.db")
     monkeypatch.setenv("AIOS_GAGOS_AGENT_WORKERS", "1")
-    monkeypatch.setattr(tool, "agent_admitted", lambda free_mb=None: True)
+    monkeypatch.setattr(tool, "agent_admitted", lambda free_mb=None, **kw: True)
     monkeypatch.setattr(tool, "colony_on", lambda: False)
     monkeypatch.setattr(tool, "goals_through_clerk", lambda: False)
     monkeypatch.setattr(tool, "project_facts", lambda root: ())
@@ -327,7 +327,7 @@ def test_without_room_for_an_agent_a_mission_has_its_one_shot_writer(
     def one_shot(*args, **kwargs):
         raise OneShot
 
-    monkeypatch.setattr(tool, "agent_admitted", lambda free_mb=None: False)
+    monkeypatch.setattr(tool, "agent_admitted", lambda free_mb=None, **kw: False)
     work = _work(project, [REL], agent)
     monkeypatch.setattr(work, "_job", one_shot)
     with pytest.raises(OneShot):
