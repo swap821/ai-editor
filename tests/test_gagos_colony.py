@@ -386,3 +386,78 @@ def test_a_work_without_a_colony_records_nothing(tmp_path) -> None:
     led = dw.DailyLedger(tmp_path / "l.db")
     tool.colony_trail(led, "gt-0000000000", "m", SimpleNamespace(), completed=True)
     assert led.colony_runs() == [] and tool.colony_lines(led) == []
+
+
+# ------------------------------------- a goal given back: its next run is its own
+
+
+def test_a_goal_given_back_is_judged_on_its_next_runs_parts_alone(
+    tmp_path, monkeypatch
+) -> None:
+    """2026-12-06, gt-49a17f859d: the first run's sandbox could not run, its
+    parts were withdrawn and the goal given back. The second run's three parts
+    passed the static checks, and the run failed on the first run's withdrawn
+    parts, which share the task's group ("the writer: the council's mission
+    mission-162566209b7e: the sandbox: unavailable")."""
+    led, tid, first, _memory = _mission(tmp_path, monkeypatch)
+    assert first.write(CONTRACT) == {REL: AFTER, OTHER: AFTER}
+    first.withdraw(
+        "the council's mission mission-162566209b7e: the sandbox: unavailable"
+    )
+    earlier = {r["proposal_id"] for r in led.group_members(tid)}
+    assert {r["status"] for r in led.group_members(tid)} == {"refused"}
+    led.return_task(tid, "given back: its sandbox could not run")
+
+    again = tool.MissionWork(
+        led,
+        first.root,
+        first.head,
+        led.task(tid),
+        region="r",
+        complete=_writer(),
+        reviewer=lambda prompt: ("accept", "fine", "claude-opus"),
+        admit=_admit([]),
+        patterns=first.patterns,
+    )
+    assert again.write(CONTRACT) == {REL: AFTER, OTHER: AFTER}
+    mine = {r["proposal_id"] for r in again._rows()}
+    assert len(mine) == 2 and not (mine & earlier)
+    again.withdraw("the council did not promote it")
+    still = {r["proposal_id"]: r["refusal"] for r in led.group_members(tid)}
+    assert all("mission-162566209b7e" in still[pid] for pid in earlier), (
+        "an earlier run's refusal is its own, not rewritten by the next"
+    )
+
+
+def test_a_local_attempt_set_aside_is_not_the_frontiers_change(
+    tmp_path, monkeypatch
+) -> None:
+    """The same group, within one run: a local writer's grouped attempt the
+    sandbox failed is refused and escalated; the frontier's parts are judged
+    on their own."""
+    led, tid, work, _memory = _mission(tmp_path, monkeypatch)
+    base = (work.root / REL).read_bytes().decode("utf-8")
+
+    def record(rel, text, refusal=None):
+        pid = led.record_proposal(
+            tool.Finding(rel, tool.TASK_RULE, ()),
+            base_text=base,
+            base_commit=work.head,
+            model="local",
+            new_text=text,
+            verdict=dw.StaticVerdict(True, "ok", 1),
+            refusal=refusal,
+            group_id=tid,
+        )
+        work.proposal_ids.append(pid)
+        return pid
+
+    local = {record(REL, AFTER), record(OTHER, AFTER)}
+    work._escalate("local", "failed the sandbox: 1 test failed")
+    assert work.proposal_ids == []
+    frontier = {record(REL, AFTER), record(OTHER, AFTER)}
+    assert {r["proposal_id"] for r in work._rows()} == frontier
+    assert work._edits() == {REL: AFTER, OTHER: AFTER}
+    assert {
+        r["status"] for r in led.group_members(tid) if r["proposal_id"] in local
+    } == {"refused"}

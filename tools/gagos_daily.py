@@ -3630,14 +3630,25 @@ class MissionWork:
         #: What the colony did, when the goal was worked by one.
         self.colony = None
         self.proposal_ids: list[str] = []
+        #: The task's proposals from before this attempt: an earlier run of a
+        #: goal given back, or a local attempt set aside (:meth:`_escalate`).
+        #: Never this attempt's. 2026-12-06: every run of a goal shares the
+        #: task's one group, and the second run of gt-49a17f859d (its sandbox
+        #: built by then) failed on the first run's withdrawn parts, "the
+        #: writer: the council's mission mission-162566209b7e: the sandbox:
+        #: unavailable", its own three parts passed and never judged.
+        self._earlier: set[str] = {
+            r["proposal_id"] for r in led.group_members(task["task_id"])
+        }
         #: The mission skills whose procedure the writers were given
         #: (2026-11-15): each learns how the mission went.
         self.guided: list[dict] = []
 
     def _rows(self) -> list[dict]:
-        """Every proposal the mission's writers recorded: each one's whole
+        """Every proposal this attempt's writers recorded: each one's whole
         group, and an unreadable answer (recorded outside any group) too, so
-        no part's refusal goes unseen."""
+        no part's refusal goes unseen. The group's proposals from before this
+        attempt are not its own (:attr:`_earlier`)."""
         if not self.proposal_ids:
             return []
         by_id = {p["proposal_id"]: p for p in self.led.proposals()}
@@ -3646,7 +3657,8 @@ class MissionWork:
             p = by_id[pid]
             gid = p.get("group_id")
             for r in self.led.group_members(gid) if gid else [p]:
-                rows.setdefault(r["proposal_id"], r)
+                if r["proposal_id"] not in self._earlier:
+                    rows.setdefault(r["proposal_id"], r)
         return list(rows.values())
 
     def _context(self, contract=None) -> dict:
@@ -3809,6 +3821,7 @@ class MissionWork:
                 r["proposal_id"],
                 f"{r.get('refusal') or reason}; the goal escalated to {self.model}",
             )
+            self._earlier.add(r["proposal_id"])
         self.proposal_ids.clear()
         self._verified = None
         print(f"    local first: {reason[:300]}; escalated to {self.model}")
