@@ -1,0 +1,171 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GagosConversation } from './GagosConversation';
+
+const mocks = vi.hoisted(() => ({
+  snapshot: vi.fn(),
+  retract: vi.fn(),
+  swarmMode: vi.fn(),
+}));
+
+vi.mock('../livingMirror/StarterPaths', () => ({ StarterPaths: () => null }));
+vi.mock('../livingMirror/BootstrapReadiness', () => ({ BootstrapReadiness: () => null }));
+vi.mock('../utils/sanitizeHtml', () => ({ sanitizeToText: (value) => value }));
+vi.mock('../livingMirror/experience/ReceiptCard', () => ({
+  ReceiptCard: ({ onDiscard }) => <button type="button" onClick={onDiscard}>Discard result</button>,
+}));
+vi.mock('../superbrain/lib/tabStore', () => ({
+  beginRetractingMaterializedTab: mocks.retract,
+  getTabStoreSnapshot: mocks.snapshot,
+  openWorkspacePanel: vi.fn(),
+}));
+vi.mock('../superbrain/lib/aiosAdapter', () => ({ setSwarmMode: mocks.swarmMode }));
+vi.mock('./gagosChromeHelpers', () => ({
+  EXAMPLE_DIRECTIVE: 'example directive',
+  deriveCoachCards: () => [],
+  renderWithRedactionChips: (value) => value,
+  revealAccessoryFocus: () => {},
+}));
+vi.mock('./GagosChromeParts', () => ({
+  HumanStateHint: () => null,
+  LocalWorkRouteStatus: () => null,
+  LocalWorkSetupCheck: () => null,
+  MicIcon: () => null,
+  SendIcon: () => null,
+  SpeakerIcon: () => null,
+  StopIcon: () => null,
+}));
+vi.mock('./voiceSpeak', () => ({ interruptSpeech: vi.fn(), setVoiceSpeakMuted: vi.fn() }));
+
+function makeProps(overrides = {}) {
+  return {
+    backendVoice: { stt: false },
+    busy: false,
+    canSend: true,
+    chatModel: { name: 'Alpha', label: 'A' },
+    nextChatModel: { name: 'Beta', label: 'B' },
+    dock: { active: false, minimized: false, intensity: 0 },
+    draft: '',
+    draftRouteId: 'route-id',
+    experienceMode: 'expert',
+    guided: true,
+    inputRef: { current: null },
+    messages: [],
+    onboarded: true,
+    voice: { supported: false },
+    workTabIdsRef: { current: [] },
+    editLocalRequest: vi.fn(),
+    pushMessage: vi.fn(),
+    setDraft: vi.fn(),
+    setDraftLocalOnly: vi.fn(),
+    setLocalWork: vi.fn(),
+    setSwarmOn: vi.fn(),
+    setTranscriptPending: vi.fn(),
+    stopMic: vi.fn(),
+    stopTurn: vi.fn(),
+    submit: vi.fn(),
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  mocks.snapshot.mockReset();
+  mocks.retract.mockReset();
+  mocks.swarmMode.mockReset();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('GagosConversation', () => {
+  it('submits on Enter and Send, but leaves Enter to an active input method', () => {
+    const props = makeProps({ draft: 'build it' });
+    render(<GagosConversation {...props} />);
+    const input = screen.getByRole('textbox', { name: 'Talk to GAGOS' });
+
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+    expect(props.submit).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(props.submit.mock.calls).toEqual([['build it'], ['build it']]);
+  });
+
+  it('stops a busy turn on Escape or the Stop button without clearing the draft', () => {
+    const props = makeProps({ busy: true, draft: 'keep me' });
+    render(<GagosConversation {...props} />);
+
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+    expect(props.stopTurn).toHaveBeenCalledTimes(2);
+    expect(props.setDraft).not.toHaveBeenCalled();
+    expect(props.submit).not.toHaveBeenCalled();
+  });
+
+  it('retries with the local-only flag and blocks editing over an existing draft', () => {
+    const props = makeProps({
+      draft: 'unsent',
+      messages: [{ id: 'm1', role: 'gagos', text: 'Failed', retry: 'hello', retryLocalOnly: true }],
+    });
+    render(<GagosConversation {...props} />);
+
+    expect(screen.getByRole('button', { name: 'Edit failed request: hello' }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry: hello' }));
+    expect(props.submit).toHaveBeenCalledWith('hello', { localOnly: true });
+  });
+
+  it('persists the local-only choice when it is switched on', () => {
+    const setItem = vi.fn();
+    vi.stubGlobal('localStorage', { setItem });
+    const props = makeProps({ workDraft: true, showDraftRoute: true, localWorkDraft: false });
+    render(<GagosConversation {...props} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Local-only Work' }));
+
+    expect(props.setDraftLocalOnly).toHaveBeenCalledWith(true);
+    expect(props.setLocalWork).toHaveBeenCalledWith(true);
+    expect(setItem).toHaveBeenCalledWith('gagos-work-local-only', 'true');
+  });
+
+  it('keeps the result tracked when it cannot be retracted', () => {
+    mocks.snapshot.mockReturnValue({ tabs: [{ id: 't1', kind: 'content' }], recoverableTabs: [] });
+    mocks.retract.mockReturnValue(false);
+    const props = makeProps({ receipt: { targetTabId: 't1' }, workTabIdsRef: { current: ['t1', 't2'] } });
+    render(<GagosConversation {...props} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Discard result' }));
+
+    expect(props.workTabIdsRef.current).toEqual(['t1', 't2']);
+    expect(props.pushMessage).toHaveBeenCalledWith('gagos', expect.stringContaining('Kept this result open'));
+  });
+
+  it('closes a retractable result and reports that it can be reopened', () => {
+    mocks.snapshot
+      .mockReturnValueOnce({ tabs: [{ id: 't1', kind: 'content' }], recoverableTabs: [] })
+      .mockReturnValue({ tabs: [], recoverableTabs: [{ id: 't1' }] });
+    mocks.retract.mockReturnValue(true);
+    const props = makeProps({ receipt: { targetTabId: 't1' }, workTabIdsRef: { current: ['t1', 't2'] } });
+    render(<GagosConversation {...props} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Discard result' }));
+
+    expect(mocks.retract).toHaveBeenCalledWith('t1');
+    expect(props.workTabIdsRef.current).toEqual(['t2']);
+    expect(props.pushMessage).toHaveBeenCalledWith('gagos', expect.stringContaining('Reopen it from Recent activity'));
+  });
+
+  it('flips swarm mode through the state updater in expert view', () => {
+    const props = makeProps({ guided: false, swarmOn: false });
+    render(<GagosConversation {...props} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Swarm mode off/ }));
+    const update = props.setSwarmOn.mock.calls[0][0];
+
+    expect(update(false)).toBe(true);
+    expect(mocks.swarmMode).toHaveBeenCalledWith(true);
+  });
+});
