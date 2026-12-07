@@ -16,7 +16,6 @@ from aios.maintenance.daily_work import (
     DailyLedger,
     Finding,
     MaskingFailed,
-    ProposalRefused,
     is_python,
 )
 from aios.maintenance.sandbox_tests import PASSED, UNAVAILABLE, SandboxVerdict
@@ -224,7 +223,7 @@ class MissionWork:
             return local
         if _g.colony_on() and len(self.task["files"]) > 1:
             return self._colony_write(contract, context)
-        if _g.agent_workers_on():
+        if _g.agent_workers_on() and _g.agent_admitted():
             self._agent_part(contract, context, self.task["files"])
             return self._edits()
         job = self._job(self.task, context)
@@ -302,7 +301,7 @@ class MissionWork:
             )[0]
 
         def write_part(part) -> None:
-            if _g.agent_workers_on():
+            if _g.agent_workers_on() and _g.agent_admitted():
                 # The part's agent: its files, and the decomposer's words for
                 # its share of the goal (2026-11-15).
                 one = list(part.files) == list(self.task["files"])
@@ -374,7 +373,6 @@ class MissionWork:
         through the same static checks as any task's change. The sandbox, the
         review and the council's promotion then judge it as they judge any
         writer's."""
-        from aios.maintenance import crew_workspace as cw
         from aios.runtime.gagos_writer import WriterRefused
         from tools.gagos_crew_mcp import save_state
 
@@ -383,14 +381,15 @@ class MissionWork:
         if why:
             raise WriterRefused(why)
         tid = self.task["task_id"]
+        # An agent is a Claude Code session: a mission whose writer is not a
+        # Claude Code model has its agent run GAGOS's agent model. Its work is
+        # named apart (+agent), measured apart from the one-shot writers'.
+        runs = self.model if self.model in _g.CLAUDE_WRITERS else _g.AGENT_MODEL
+        named = runs + _g.AGENT_SUFFIX
         holder = Path(tempfile.mkdtemp(prefix="gagos-agent-"))
         try:
-            ws = cw.build(
-                self.root,
-                self.head,
-                _g.agent_scopes(files),
-                _g.plan_mask_redact,
-                holder / "c",
+            ws = _g.agent_copy(
+                self.root, self.head, _g.agent_scopes(files), holder / "c"
             )
             unshown = [rel for rel in files if rel in ws.left_out]
             if unshown:
@@ -398,15 +397,23 @@ class MissionWork:
                     f"the agent's copy cannot hold {unshown[0]}: "
                     f"{ws.left_out[unshown[0]]}"
                 )
+            # The egress law redacts a path of two or more slashes: each file
+            # by a name it leaves as it is (2026-12-07, the first live agent).
+            names = _g.agent_file_names([*ws.shown, *ws.left_out], files)
+            if names is None:
+                raise WriterRefused(
+                    "the agent cannot be told its files: another file shares "
+                    "a name with one of them"
+                )
             state = holder / "state.json"
             save_state(ws, state)
             config = _g.agent_mcp_config(self.root, state, holder / "mcp.json")
             complete = (self.agent or _g.agent_completer)(
-                self.model, workdir=ws.root, mcp_config=config
+                runs, workdir=ws.root, mcp_config=config
             )
             prompt = _g.agent_prompt(
                 _g.egress_redact(self.task["text"]),
-                files,
+                [names[rel] for rel in files],
                 part=_g.egress_redact(part) if part else "",
                 briefing=_g.egress_redact(
                     goal_intake.writer_briefing(context["intakes"].get(tid))
@@ -414,39 +421,15 @@ class MissionWork:
                 facts=context["facts"],
             )
             started = time.monotonic()
-            said = complete(
-                prompt, _g.AGENT_RULES, f"gagos:{contract.mission_id}:agent:{files[0]}"
+            said = _g.agent_session(
+                complete,
+                prompt,
+                _g.AGENT_RULES,
+                _g.agent_request_id(contract.mission_id, files[0]),
             )
-            try:
-                changed = cw.restore(ws, cw.changes(ws))
-                problem = None
-            except ProposalRefused as exc:
-                changed, problem = {}, str(exc)
+            changed, problem = _g.agent_changes(ws, self.root, files)
         finally:
             shutil.rmtree(holder, ignore_errors=True)
-        # An agent's file tools may write the platform's line endings: each
-        # file keeps its base's (a new one LF), as a one-shot writer's answer
-        # does, and a file that changed only in its endings did not change.
-        for rel, text in list(changed.items()):
-            if text is None:
-                continue
-            path = self.root / rel
-            base = path.read_bytes().decode("utf-8") if path.is_file() else None
-            text = text.replace("\r\n", "\n")
-            if base is not None and "\r\n" in base:
-                text = text.replace("\n", "\r\n")
-            if text == base:
-                del changed[rel]
-            else:
-                changed[rel] = text
-        stray = sorted(rel for rel in changed if rel not in files)
-        gone = sorted(rel for rel, text in changed.items() if text is None)
-        if problem is None and stray:
-            problem = f"the agent changed {stray[0]}, a file outside its own"
-        elif problem is None and gone:
-            problem = f"the agent deleted {gone[0]}; a mission worker may not, yet"
-        elif problem is None and not changed:
-            problem = "the agent changed nothing"
         took = time.monotonic() - started
         if problem is not None:
             first = self.root / files[0]
@@ -454,7 +437,7 @@ class MissionWork:
                 Finding(files[0], TASK_RULE, ()),
                 base_text=first.read_bytes().decode("utf-8") if first.is_file() else "",
                 base_commit=self.head,
-                model=self.model,
+                model=named,
                 new_text=None,
                 verdict=None,
                 refusal=problem,
@@ -462,15 +445,15 @@ class MissionWork:
             )
             self.proposal_ids.append(pid)
             self.led.take_task(tid, pid)
-            print(f"    {pid} agent {self.model} on {files[0]}: refused: {problem}")
+            print(f"    {pid} agent {runs} on {files[0]}: refused: {problem}")
             return
         ids = _g.record_agent_change(
-            self.led, self.root, self.head, tid, changed, model=self.model
+            self.led, self.root, self.head, tid, changed, model=named
         )
         self.proposal_ids.extend(ids)
         self.led.take_task(tid, ids[0])
         print(
-            f"    {ids[0]} agent {self.model} on {', '.join(files)}: "
+            f"    {ids[0]} agent {runs} on {', '.join(files)}: "
             f"{len(changed)} file(s) in {took:.0f}s; it said: "
             f"{_g.egress_redact(str(said)).strip()[:200]}"
         )

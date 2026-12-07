@@ -49,6 +49,9 @@ MODEL_NAMES = {
     "gpt-6.1-sol": "GPT-6.1 sol (OpenAI, via Codex)",
     "claude-opus-5-5": "Claude Opus 5.5 (Anthropic, via Claude Code)",
     "claude-sonnet-5-5": "Claude Sonnet 5.5 (Anthropic, via Claude Code)",
+    "claude-sonnet-5-5+agent": (
+        "Claude Sonnet 5.5 (Anthropic, a Claude Code agent with file tools)"
+    ),
     "claude-haiku-5-5": "Claude Haiku 5.5 (Anthropic, via Claude Code)",
     "gpt-6.1-terra": "GPT-6.1 terra (OpenAI, via Codex)",
     "gpt-6-luna": "GPT-6 luna (OpenAI, via Codex)",

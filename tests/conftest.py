@@ -272,6 +272,12 @@ os.environ.setdefault("AIOS_TEST_SIGNING_KEYS_ALLOWED", "1")
 # own budgets (tests/test_phase6b_write_cap.py).
 os.environ["AIOS_LEARNING_WRITE_CAP_PER_MINUTE"] = "1000000"
 
+# GAGOS's agent workers are on by default since 2026-12-07 (step 2 of the
+# colony order). In the suite an agent is a stand-in a test provides: no test
+# may start a real Claude Code session, so they are off here, and a test of
+# them switches them on itself (tests/test_gagos_agent_*.py).
+os.environ["AIOS_GAGOS_AGENT_WORKERS"] = "0"
+
 
 @pytest.fixture(autouse=True)
 def _reset_constitution_singletons():

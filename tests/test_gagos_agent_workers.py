@@ -3,7 +3,8 @@ as per GAGOS"). #624's crew ran Claude Code agents with file tools and GAGOS's
 sandboxed run_tests beside GAGOS's organs. Here they are a mission's workers.
 Pinned, with a stand-in agent and no model:
 
-* off by default: ``AIOS_GAGOS_AGENT_WORKERS=1`` switches them on;
+* on by default since 2026-12-07 (step 2), ``AIOS_GAGOS_AGENT_WORKERS=0``
+  switches them off;
 * an agent works in a masked copy of the base, never the project; the one MCP
   server it may use is GAGOS's run_tests, whose state lives outside the copy;
 * what it changed comes back restored and is recorded as the task's group of
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -57,6 +59,7 @@ def project(tmp_path, monkeypatch):
     _git(root, "commit", "-qm", "base")
     led = dw.DailyLedger(tmp_path / "l.db")
     monkeypatch.setenv("AIOS_GAGOS_AGENT_WORKERS", "1")
+    monkeypatch.setattr(tool, "agent_admitted", lambda free_mb=None: True)
     monkeypatch.setattr(tool, "colony_on", lambda: False)
     monkeypatch.setattr(tool, "goals_through_clerk", lambda: False)
     monkeypatch.setattr(tool, "project_facts", lambda root: ())
@@ -104,8 +107,10 @@ def _agent(edits, seen=None):
     return agent
 
 
-def test_agent_workers_are_off_until_switched_on(monkeypatch) -> None:
+def test_agent_workers_are_on_until_switched_off(monkeypatch) -> None:
     monkeypatch.delenv("AIOS_GAGOS_AGENT_WORKERS", raising=False)
+    assert tool.agent_workers_on()
+    monkeypatch.setenv("AIOS_GAGOS_AGENT_WORKERS", "0")
     assert not tool.agent_workers_on()
     monkeypatch.setenv("AIOS_GAGOS_AGENT_WORKERS", "1")
     assert tool.agent_workers_on()
@@ -131,8 +136,15 @@ def test_an_agent_edits_its_copy_and_its_change_is_the_tasks(project) -> None:
     assert server["args"][0].endswith("gagos_crew_mcp.py")
     state = Path(server["args"][server["args"].index("--state") + 1])
     assert seen["workdir"] not in state.parents
-    # The prompt names its files and the test tool; the rules are the agent's.
-    assert REL in seen["prompt"] and NEW in seen["prompt"]
+    # The prompt names its files as the egress law leaves them (2026-12-07: a
+    # live agent was told "frontend[PATH REDACTED]"), and the test tool; the
+    # rules are the agent's.
+    assert (
+        "these files (create one if it does not exist yet): Panel.jsx, Fresh.jsx"
+        in (seen["prompt"])
+    )
+    assert REL not in seen["prompt"]
+    assert "PATH REDACTED" not in tool.plan_egress_redact(seen["prompt"])
     assert "run_tests" in seen["prompt"] and GOAL in seen["prompt"]
     assert seen["system"] == tool.AGENT_RULES
     assert seen["request_id"].startswith("gagos:mission-0123456789ab:agent:")
@@ -272,3 +284,76 @@ def test_each_colony_part_is_its_own_agent(project, monkeypatch) -> None:
         and NEW
         not in prompts[0].split("You may change ONLY these files", 1)[1].splitlines()[0]
     )
+
+
+def test_a_missions_agent_runs_a_claude_code_model_named_apart(project) -> None:
+    """2026-12-07: agents on by default. An agent is a Claude Code session, so
+    a mission whose writer is not a Claude Code model has its agent run
+    GAGOS's agent model; its work is named +agent either way."""
+    root, head, led = project
+    for writer, runs in (
+        ("claude-haiku-5-5", "claude-haiku-5-5"),
+        ("gpt-6.1-terra", tool.AGENT_MODEL),
+    ):
+        seen: dict = {}
+        tid = led.add_task(REL, GOAL, said_by="operator")
+        work = tool.MissionWork(
+            led,
+            root,
+            head,
+            led.task(tid),
+            region="r",
+            model=writer,
+            agent=_agent({REL: AFTER}, seen),
+        )
+        work.write(_contract())
+        assert seen["model"] == runs
+        (member,) = led.group_members(tid)
+        assert member["model"] == runs + tool.AGENT_SUFFIX
+
+
+def test_without_room_for_an_agent_a_mission_has_its_one_shot_writer(
+    project, monkeypatch
+) -> None:
+    asked: list = []
+
+    def agent(model, **kw):
+        asked.append(model)
+        raise AssertionError("no agent may be asked")
+
+    class OneShot(Exception):
+        pass
+
+    def one_shot(*args, **kwargs):
+        raise OneShot
+
+    monkeypatch.setattr(tool, "agent_admitted", lambda free_mb=None: False)
+    work = _work(project, [REL], agent)
+    monkeypatch.setattr(work, "_job", one_shot)
+    with pytest.raises(OneShot):
+        work.write(_contract())
+    assert asked == []
+
+
+def test_a_runs_agent_time_is_bounded() -> None:
+    saved = tool._SPENT[0]
+    try:
+        tool._SPENT[0] = 0.0
+        assert tool.agent_admitted(free_mb=10**6)
+
+        def session(*args):
+            time.sleep(0.02)
+            return "done"
+
+        assert tool.agent_session(session, "p", "s", "r") == "done"
+        assert tool._SPENT[0] > 0
+        # A failed session's time counts too.
+        spent = tool._SPENT[0]
+        with pytest.raises(RuntimeError):
+            tool.agent_session(lambda *a: (_ for _ in ()).throw(RuntimeError()), "p")
+        assert tool._SPENT[0] >= spent
+        # Spent: no further session starts, whatever memory is free.
+        tool._SPENT[0] = float(tool.AGENT_HOUR_S)
+        assert not tool.agent_admitted(free_mb=10**6)
+    finally:
+        tool._SPENT[0] = saved
