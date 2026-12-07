@@ -75,6 +75,30 @@ def test_only_modules_with_exports_and_no_test_are_work() -> None:
     assert work == [FIRST]
 
 
+def test_a_module_exporting_only_types_is_not_work() -> None:
+    """Twelve proposals (2026-11-11 to 12-07) went on two type-only modules: a
+    type is erased at runtime, so no test of it can fail."""
+    texts = {
+        "frontend/src/a/mode.ts": "export type Mode = 'a' | 'b';\n",
+        "frontend/src/a/shape.ts": (
+            "export interface Shape { n: number }\n"
+            "export type { Mode } from './mode';\n"
+            "export declare const LIMIT: number;\n"
+        ),
+        "frontend/src/a/both.ts": "export type T = 1;\nexport const t: T = 1;\n",
+        "frontend/src/a/kinds.ts": "export enum Kind { A }\n",
+        "frontend/src/a/again.ts": "export { helper } from './helper';\n",
+        "frontend/src/a/Panel.tsx": "export default function Panel() { return null; }\n",
+    }
+    work = {f.rel for f in dw.missing_tests(texts, lambda rel: False)}
+    assert work == {
+        "frontend/src/a/both.test.ts",
+        "frontend/src/a/kinds.test.ts",
+        "frontend/src/a/again.test.ts",
+        "frontend/src/a/Panel.test.tsx",
+    }
+
+
 @pytest.mark.parametrize(
     ("change", "reason"),
     [

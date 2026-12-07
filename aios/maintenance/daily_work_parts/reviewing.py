@@ -24,7 +24,12 @@ if TYPE_CHECKING:
 MISSING_TEST = "gagos/missing-test"
 _TESTABLE = (".jsx", ".tsx", ".js", ".ts")
 _IS_TEST = re.compile(r"\.(test|spec)\.[jt]sx?$")
-_EXPORTS = re.compile(r"^\s*export\s", re.M)
+#: An export with something to run: not ``export type``, ``export interface``
+#: or ``export declare``, which TypeScript erases. A module exporting only
+#: types has nothing a test can exercise: from 2026-11-11 to 2026-12-07 GAGOS
+#: spent twelve proposals on two such modules (cognitiveMode.ts, gagosDial.ts),
+#: each refused or rejected because "the type is erased at runtime".
+_EXPORTS = re.compile(r"^\s*export\s+(?!(?:type|interface|declare)\b)", re.M)
 #: A new test longer than this is not a first test; it is a project.
 MAX_TEST_LINES = 200
 #: What a test GAGOS writes may not reach. It runs only at delivery, after
@@ -79,8 +84,9 @@ def subject_of(test_rel: str) -> str:
 def missing_tests(
     texts: Mapping[str, str], exists: Callable[[str], bool]
 ) -> list[Finding]:
-    """A finding for every module with exports and no test file of its name
-    beside it (``X.test.*`` or ``X.spec.*``, in any of the four extensions)."""
+    """A finding for every module with a runtime export (:data:`_EXPORTS`) and
+    no test file of its name beside it (``X.test.*`` or ``X.spec.*``, in any
+    of the four extensions)."""
     out = []
     for rel in sorted(texts):
         test = first_test_path(rel)
