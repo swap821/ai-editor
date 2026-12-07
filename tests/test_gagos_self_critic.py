@@ -193,6 +193,22 @@ def test_a_file_with_open_work_is_not_given_a_second_goal(world, capsys) -> None
     )
 
 
+def test_unmerged_work_in_flight_holds_its_file(world, capsys) -> None:
+    assert _hour(world, _critic([_goal()]), busy={BRIDGE}) == []
+    assert "spineFlashBridge.ts already has open or unmerged work" in (
+        capsys.readouterr().out
+    )
+
+
+def test_a_file_whose_goal_was_taken_and_refused_is_free_again(world) -> None:
+    """The first live hour (2026-12-07) counted every taken goal as open work:
+    79 files, most refused or merged long ago, closed to the critic for good."""
+    tid = world.led.add_task(BRIDGE, "an old goal on it", said_by="the operator")
+    world.led.take_task(tid, "gd-refused")
+    assert world.led.task(tid)["status"] == "taken"
+    assert len(_hour(world, _critic([_goal()]))) == 1
+
+
 def test_without_a_live_envelope_it_is_not_asked(world, capsys) -> None:
     seen: list = []
     assert _hour(world, _critic([_goal()], seen), envelope=_Envelope(live=False)) == []

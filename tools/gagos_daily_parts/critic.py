@@ -336,12 +336,12 @@ def critic_hour(
         print(f"  self-critic ({CRITIC_MODEL}): no goal taken: {exc}")
         return []
     by_id = {e.eid: e for e in evidence}
-    open_files = {
-        rel
-        for t in led.tasks()
-        if t["status"] in ("open", "taken")
-        for rel in t["files"]
-    }
+    # A goal not yet taken holds its files; a taken one holds them only while
+    # its work is unmerged, which *busy* already says. Counting every taken
+    # task held 79 at the first live hour (2026-12-07), 37 delivered and 42
+    # refused, rejected or failed: a file was closed to the critic for good
+    # once any goal on it had ever been taken.
+    open_files = {rel for t in led.tasks(status="open") for rel in t["files"]}
     taken: list[str] = []
     refused: list[str] = []
     for n, raw in enumerate(raws, 1):
