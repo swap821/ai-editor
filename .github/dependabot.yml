@@ -23,11 +23,12 @@ updates:
       # the whole install down. Lift when sympy accepts mpmath 1.4.
       - dependency-name: "mpmath"
         versions: [">=1.4"]
-      # transformers 5.15.0 requires `tokenizers >=0.22.0,<=0.23.0`. A grouped
-      # bump has pushed past that ceiling three times now and broken install
-      # each time. Lift when transformers widens the range.
+      # transformers caps tokenizers: 5.15.0 at `<=0.23.0`, and a grouped bump
+      # broke install three times by going past it. 5.24.1 (pinned) widened
+      # the cap to `>=0.23.1,<0.24.0`, so 0.23.x may move and 0.24 may not.
+      # Move this bound when transformers moves its cap.
       - dependency-name: "tokenizers"
-        versions: [">0.23.0"]
+        versions: [">=0.24.0"]
       # pydantic pins its core EXACTLY (2.14.4 requires `pydantic-core==2.50.5`).
       # Dependabot cannot see an exact transitive pin, so it has proposed a lone
       # core bump twice, and both times install died with ResolutionImpossible.
@@ -36,14 +37,22 @@ updates:
       # pydantic is bumped, move the core pin and this bound together.
       - dependency-name: "pydantic-core"
         versions: [">2.50.5"]
-      # sentence-transformers 6.1.0 -- the latest release -- requires
-      # `huggingface-hub >=1.3.0,<2.0.0`, so #400's grouped major bump to 2.0.0
-      # made requirements.txt unresolvable and every backend job died at
-      # `pip install` with ResolutionImpossible before a single test ran.
-      # Same shape as the entries above. Lift when sentence-transformers
-      # accepts huggingface-hub 2.x.
+      # huggingface-hub 2.x. #400's grouped major bump to 2.0.0 made
+      # requirements.txt unresolvable, because sentence-transformers 6.1.0
+      # required `<2.0.0`. 6.3.0 (pinned) accepts `<3.0.0` now, but two
+      # reasons remain. tokenizers 0.23.1 (pinned) requires
+      # `huggingface-hub <2.0` (0.23.3 lifts that). And hub 2.x moves to a
+      # new HTTP client, httpx2, bringing httpcore2 and truststore: three
+      # packages new to requirements.txt. Taking those is a deliberate
+      # change, not a grouped bump. Lift together with the transformers entry.
       - dependency-name: "huggingface-hub"
         versions: [">=2.0.0"]
+      # transformers 5.25.0 and later require `huggingface-hub >=2.4.0`, which
+      # the entry above holds back. #801's grouped bump to 5.25.1 died at
+      # `pip install` with ResolutionImpossible on every backend job
+      # (2026-12-06). Lift together with the huggingface-hub entry.
+      - dependency-name: "transformers"
+        versions: [">=5.25.0"]
       # botocore -- every release through 1.43.120, the latest on 2026-10-28 --
       # requires `python-dateutil <3.0.0,>=2.1`, so #540's major bump to 3.0.0
       # made requirements.txt unresolvable: every backend job died at
