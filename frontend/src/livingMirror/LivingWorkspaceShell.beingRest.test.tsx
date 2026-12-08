@@ -4,9 +4,9 @@ import { __resetTabStoreForTests, openWorkspacePanel } from '../superbrain/lib/t
 import { LivingWorkspaceShell } from './LivingWorkspaceShell';
 import { readLivingMirrorStylesheet } from '../test/livingMirrorStylesheet';
 
-// Frontend plan Phase B: "Expert detail on demand, grown from the being." At
-// rest on a wide screen Expert's workspaces are one menu at the being's base,
-// not a band across the top; working keeps the band until Phase M.
+// Frontend plan Phase B: "Expert detail on demand, grown from the being." On a
+// wide screen Expert's workspaces are one menu at the being's base, not a band
+// across the top: at rest, and working too (livingMirror.working.css).
 
 const BEING_REST = '(min-width: 1200px) and (min-height: 700px)';
 
@@ -37,13 +37,13 @@ describe("Expert's workspaces at rest on a wide screen", () => {
     expect(within(navigation).getByRole('button', { name: 'Conversation' })).toBeInTheDocument();
   });
 
-  it('keep the band while work is open (Phase M owns that posture)', async () => {
+  it('stay the Workspaces menu while work is open: no band then either', async () => {
     wideScreen();
     await act(async () => { render(<LivingWorkspaceShell experienceMode="expert" />); });
     act(() => openWorkspacePanel('test', 'Test workspace', 'fixture'));
     const navigation = screen.getByRole('navigation', { name: 'Workspaces' });
-    expect(navigation.querySelector('.lm-expert-mobile-surfaces')).toBeNull();
-    expect(navigation.querySelector('.lm-expert-group')).not.toBeNull();
+    expect(navigation.querySelector('.lm-expert-mobile-surfaces')).not.toBeNull();
+    expect(navigation.querySelector('.lm-expert-group')).toBeNull();
   });
 
   it('are placed at the being\'s base, opening upward, and the band\'s space goes to the being', () => {
