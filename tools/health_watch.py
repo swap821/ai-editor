@@ -459,10 +459,15 @@ def master_sandbox_images(
     from aios.maintenance import sandbox_tests as sb
 
     requirements = read("requirements.txt")
+    recipe = read(sb.VERIFY_DOCKERFILE)
     lock = read("frontend/package-lock.json")
     runner = read("tools/verify_web_run.sh")
     return [
-        ("Python", sb.verify_image(requirements), sb.build_hint(requirements)),
+        (
+            "Python",
+            sb.verify_image(requirements, recipe),
+            sb.build_hint(requirements, recipe),
+        ),
         ("frontend", sb.web_image(lock, runner), sb.web_build_hint(lock, runner)),
     ]
 

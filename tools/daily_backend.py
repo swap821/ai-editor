@@ -13,7 +13,7 @@ setting                        value                                 decided
 =============================  ====================================  ==========
 AIOS_SCOPE_ROOTS               training_ground;lab;work (that order)  2026-10-28
 AIOS_TASK_SCOPE                work/ai-editor                        2026-10-29
-AIOS_CONTAINER_IMAGE           aios-verify:<sha12 of requirements>   2026-10-28
+AIOS_CONTAINER_IMAGE           aios-verify:<sha12 of requirements + Dockerfile.verify>  2026-12-08
 AIOS_EXECUTOR_TIMEOUT_S        120                                   2026-10-28
 AIOS_REPLAY_APPROVED_COMMANDS  1                                     2026-10-19
 AIOS_ROUTER_CLOUD_TASKS        reasoning,coding, or --cloud-tasks    2026-11-03
@@ -113,11 +113,16 @@ def staged_root() -> Path:
 
 
 def verify_image(repo: Path = REPO) -> str:
-    """The sandbox image for *repo*'s requirements (``Dockerfile.verify``): the
-    sandbox's own formula, not a copy of it (2026-11-04)."""
+    """The sandbox image for *repo*'s requirements and ``Dockerfile.verify``:
+    the sandbox's own formula, not a copy of it (2026-11-04)."""
+    from aios.maintenance.sandbox_tests import VERIFY_DOCKERFILE
     from aios.maintenance.sandbox_tests import verify_image as image_for
 
-    return image_for((repo / "requirements.txt").read_bytes())
+    recipe = repo / VERIFY_DOCKERFILE
+    return image_for(
+        (repo / "requirements.txt").read_bytes(),
+        recipe.read_bytes() if recipe.is_file() else b"",
+    )
 
 
 #: The operator's plans at the counter (2026-11-03): see the table above.
@@ -474,11 +479,15 @@ def up(args: argparse.Namespace) -> int:
         return 2
     image = settings["AIOS_CONTAINER_IMAGE"]
     if not _image_present(image):
-        sha = image.split(":", 1)[1]
+        from aios.maintenance.sandbox_tests import VERIFY_DOCKERFILE, build_hint
+
+        recipe = REPO / VERIFY_DOCKERFILE
+        hint = build_hint(
+            (REPO / "requirements.txt").read_bytes(),
+            recipe.read_bytes() if recipe.is_file() else b"",
+        )
         print(
-            f"refused: the sandbox image {image} is not built. Build it with:\n"
-            f"  docker build -f Dockerfile.verify --label requirements.sha256=<sha256 of "
-            f"requirements.txt> -t {image} .   (sha12 {sha})"
+            f"refused: the sandbox image {image} is not built. Build it with:\n  {hint}"
         )
         return 2
 
