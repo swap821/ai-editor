@@ -136,7 +136,7 @@ describe('MirrorConnectionNotice', () => {
     expect(screen.getByText(/the displayed projection is stale/i)).toBeVisible();
   });
 
-  it('at rest on a wide screen, waits beside the intake with its details closed, on demand (Phase B)', () => {
+  it('on a wide screen, at rest and working, keeps its details closed, on demand (Phase B)', () => {
     vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
       matches: query === '(min-width: 1200px) and (min-height: 700px)',
       addEventListener: vi.fn(),
@@ -150,17 +150,15 @@ describe('MirrorConnectionNotice', () => {
       lastEventId: 18,
     });
 
-    const { unmount } = render(<MirrorConnectionNotice experienceMode="expert" atRest />);
+    render(<MirrorConnectionNotice experienceMode="expert" />);
     expect(screen.getByRole('status')).toHaveTextContent('Transport reconnecting');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.getByText(/cursor 18/i)).not.toBeVisible();
     fireEvent.click(screen.getByText('More connection details'));
     expect(screen.getByText(/cursor 18/i)).toBeVisible();
-    unmount();
+    // Working on the same wide screen is the same: there is no at-rest
+    // switch any more (livingMirror.working.css).
 
-    // Working on the same wide screen keeps its open details until Phase M.
-    render(<MirrorConnectionNotice experienceMode="expert" atRest={false} />);
-    expect(screen.getByText(/cursor 18/i)).toBeVisible();
   });
 
   it('restores the desktop receipt when the viewport leaves the compact breakpoint', () => {
