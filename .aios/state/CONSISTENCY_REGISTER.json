@@ -1112,6 +1112,7 @@
       "state": "single",
       "source": "aios/maintenance/python_static.py::fenced_test",
       "places": [
+        "aios/maintenance/python_static.py::fenced_test",
         "aios/maintenance/python_static.py::editable_python_files",
         "aios/maintenance/python_static.py::fence_refusal",
         "tools/gagos_daily_parts/task_jobs.py::creatable",
