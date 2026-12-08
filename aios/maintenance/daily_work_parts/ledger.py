@@ -181,6 +181,13 @@ CREATE TABLE IF NOT EXISTS plan_sign_in (
     failures INTEGER NOT NULL DEFAULT 0,
     detail TEXT
 );
+CREATE TABLE IF NOT EXISTS plan_limit (
+    family TEXT PRIMARY KEY,
+    limited_since TEXT NOT NULL,
+    last_limited_at TEXT NOT NULL,
+    calls INTEGER NOT NULL DEFAULT 0,
+    detail TEXT
+);
 """
 
 #: A task the operator wrote (2026-11-03, asked for "bigger work" in GAGOS's
