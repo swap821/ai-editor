@@ -295,7 +295,10 @@ def cmd_daily(args: argparse.Namespace) -> int:
     for reviewer in REQUIRED_REVIEWERS:
         _g.cmd_review(
             argparse.Namespace(
-                reviewer=reviewer, limit=REVIEW_LIMIT, model=None, timeout=900
+                reviewer=reviewer,
+                limit=REVIEW_LIMIT,
+                model=_g.REVIEWER_MODELS[reviewer],
+                timeout=900,
             )
         )
     for pid in led.resettle():

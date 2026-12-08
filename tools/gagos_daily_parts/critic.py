@@ -24,11 +24,22 @@ from aios.maintenance.daily_work import DailyLedger, TaskRefused
 from aios.operations import self_critic as sc
 from tools import gagos_daily as _g
 
-#: The self-critic's model: GPT-6.1 sol on the operator's Codex plan. The
-#: writers are Sonnet, Haiku, GPT-6.1 terra and GPT-6 luna; the reviewer is
-#: Claude Code's default (Opus). Sol is neither, and it reviewed GAGOS's first
-#: daily PR (#565) when Codex was a reviewer.
-CRITIC_MODEL = "gpt-6.1-sol"
+#: The self-critic's models: the top of each of the operator's plans, one a
+#: day in turn (2026-12-08, his word: "reviews/critic should be top models of
+#: both claude and codex (opus 5.5 and gpt 6.2 sol/astra)"). Until then it was
+#: GPT-6.1 sol alone. The writers are Sonnet, Haiku, GPT-6.1 terra and GPT-6
+#: luna, and the agents Sonnet and GPT-6.2 sol: the critic is none of them.
+CRITIC_MODELS = ("gpt-6.2-astra", "claude-opus-5-5")
+CRITIC_MODEL = CRITIC_MODELS[0]
+
+
+def critic_model(day: str) -> str:
+    """The critic of *day* (``YYYY-MM-DD``): the two in turn, day by day."""
+    from datetime import date
+
+    return CRITIC_MODELS[date.fromisoformat(day).toordinal() % len(CRITIC_MODELS)]
+
+
 CRITIC_TIMEOUT_S = 600
 #: How far back it reads: the hour logs of today and yesterday, the ledger's
 #: refusals of a week, the doorbell's last two days.
@@ -313,7 +324,8 @@ def critic_hour(
     if not evidence:
         print("  self-critic: not asked -- no evidence of trouble to read")
         return []
-    complete = complete or _g.critic_completer()
+    critic = critic_model(today)
+    complete = complete or _g.critic_completer(critic)
     request_id = f"gagos:self-critic:{today}:{uuid.uuid4().hex[:8]}"
     scope = [_g.plan_egress_redact(line) for line in critic_scope(root, files, status)]
     try:
@@ -322,18 +334,19 @@ def critic_hour(
         )
     except Exception as exc:  # no answer: asked again next hour
         print(
-            f"  self-critic: {CRITIC_MODEL} gave no answer "
-            f"({type(exc).__name__}: {exc})"[:400]
+            f"  self-critic: {critic} gave no answer ({type(exc).__name__}: {exc})"[
+                :400
+            ]
         )
         return []
     state.write_text(
-        json.dumps({"day": today, "model": CRITIC_MODEL, "evidence": len(evidence)}),
+        json.dumps({"day": today, "model": critic, "evidence": len(evidence)}),
         encoding="utf-8",
     )
     try:
         raws = sc.parse_goals(answer)
     except sc.CriticRefused as exc:
-        print(f"  self-critic ({CRITIC_MODEL}): no goal taken: {exc}")
+        print(f"  self-critic ({critic}): no goal taken: {exc}")
         return []
     by_id = {e.eid: e for e in evidence}
     # A goal not yet taken holds its files; a taken one holds them only while
@@ -361,7 +374,7 @@ def critic_hour(
             task_id = led.add_task(
                 goal.files[0],
                 text,
-                said_by=f"{sc.SAID_BY} ({CRITIC_MODEL}), citing {', '.join(goal.evidence)}",
+                said_by=f"{sc.SAID_BY} ({critic}), citing {', '.join(goal.evidence)}",
                 also=goal.files[1:],
                 council=True,
             )
@@ -371,12 +384,12 @@ def critic_hour(
         taken.append(task_id)
         open_files.update(goal.files)
         print(
-            f"  self-critic ({CRITIC_MODEL}): {task_id} on "
+            f"  self-critic ({critic}): {task_id} on "
             f"{', '.join(Path(rel).name for rel in goal.files)}, citing "
             f"{', '.join(goal.evidence)}: {goal.goal[:160]}"
         )
     print(
-        f"  self-critic ({CRITIC_MODEL}): read {len(evidence)} line(s) of evidence; "
+        f"  self-critic ({critic}): read {len(evidence)} line(s) of evidence; "
         f"{len(taken)} goal(s) set, {len(refused)} not taken"
         + (f" ({'; '.join(refused)})" if refused else "")
         + f"; {tally_now()}"
