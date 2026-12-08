@@ -23,6 +23,30 @@ from tools.gagos_daily_parts.goals import MISSION_WRITER
 from tools import gagos_daily as _g
 
 
+#: At most this many of the memory's lessons, each at most this long, go to a
+#: mission's writers.
+MAX_MEMORY_LESSONS = 3
+MAX_LESSON_CHARS = 600
+
+
+def memory_lessons(metadata) -> list[str]:
+    """The lessons the council's Memory queen gave the worker: its advisory
+    verdict's cautions, in the contract's ``council_verdicts``. A deferral or a
+    denial gives none: such a mission never reaches a worker."""
+    for verdict in (metadata or {}).get("council_verdicts") or []:
+        if not isinstance(verdict, dict) or verdict.get("queen") != "memory":
+            continue
+        meta = verdict.get("metadata") or {}
+        if verdict.get("verdict") != "allow_with_approval" or not meta.get("advisory"):
+            return []
+        return [
+            str(c)[:MAX_LESSON_CHARS]
+            for c in (meta.get("cautions") or [])[:MAX_MEMORY_LESSONS]
+            if str(c).strip()
+        ]
+    return []
+
+
 class MissionWork:
     """What GAGOS's writer does as a council mission's worker (move A3,
     2026-11-13): the workshop's own steps, recorded in the workshop's ledger
@@ -144,6 +168,14 @@ class MissionWork:
         metadata = getattr(contract, "metadata", None) or {}
         self.guided = [g for g in metadata.get("skill_guidance") or [] if g.get("line")]
         notes += tuple(_g.egress_redact(str(g["line"])) for g in self.guided)
+        # The lessons the council's memory weighed against this goal's code
+        # (2026-12-08, the operator: "three lessons to workers"): inside his
+        # envelope they advise, so the writer is told them.
+        notes += tuple(
+            "A lesson from an earlier failure on this code, which the council's "
+            f"memory holds; weigh it: {_g.egress_redact(lesson)}"
+            for lesson in memory_lessons(metadata)
+        )
         return dict(
             notes=notes, facts=_g.project_facts(self.root) + notes, intakes=intakes
         )

@@ -374,8 +374,11 @@ from tools.gagos_daily_parts.goals import (  # noqa: E402
     skills_hour,
 )
 from tools.gagos_daily_parts.missions import (  # noqa: E402
+    MAX_LESSON_CHARS,
+    MAX_MEMORY_LESSONS,
     MissionWork,
     give_back_stranded,
+    memory_lessons,
     model_unreachable,
     runs_hour,
 )
