@@ -4412,13 +4412,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 18eb6ea9d5423ea73866aecfa1eff1c41545f3a6: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 18eb6ea9d5423ea73866aecfa1eff1c41545f3a6 exit=0; artifact=release/phase4/live-evidence-18eb6ea9d542.json; PrivacyAuditTracker.record + reopen real SQLite => rows_before=1 rows_after_reopen=1 durable_status={'durable': True, 'path': 'C:\\\\Users\\\\kumar\\\\AppData\\\\Local\\\\Temp\\\\phase4-live-yrxms1wi\\\\organ50_privacy_audits.db', 'status': 'available', 'bytes': 16384, 'max_records': 50} db_bytes=16384",
-        "commit_sha": "18eb6ea9d5423ea73866aecfa1eff1c41545f3a6",
+        "description": "Phase 4 absolute live run on tip 447c34a8ae558029dde9703dd60a304d1ea4cbad: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 447c34a8ae558029dde9703dd60a304d1ea4cbad exit=0; artifact=release/phase4/live-evidence-447c34a8ae55.json; PrivacyAuditTracker.record + reopen real SQLite => rows_before=1 rows_after_reopen=1 durable_status={'durable': True, 'path': 'C:\\\\Users\\\\kumar\\\\AppData\\\\Local\\\\Temp\\\\phase4-live-okao5srf\\\\organ50_privacy_audits.db', 'status': 'available', 'bytes': 16384, 'max_records': 50} db_bytes=16384",
+        "commit_sha": "447c34a8ae558029dde9703dd60a304d1ea4cbad",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "18eb6ea9d5423ea73866aecfa1eff1c41545f3a6",
+    "last_verified_sha": "447c34a8ae558029dde9703dd60a304d1ea4cbad",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 ProvenanceExplanationSurfaceAuthority class defined in production_entrypoints ['aios/memory/development.py', 'aios/application/models/privacy_audit.py', 'aios/core/failover.py'] (Decision A / enforce_owner_attestation)",
