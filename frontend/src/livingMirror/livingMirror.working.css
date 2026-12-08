@@ -1,0 +1,119 @@
+/* Frontend plan Phase B, carried into WORKING (poster phase 6, "working": the
+   attended work is read in its plane; "status is read off the body: no top
+   bar, no panels"). These rules apply only while work is open on a wide
+   screen (1200 x 700 or more), the same query as the rest face
+   (livingMirror.being.css, loaded after this file). Phones and short screens
+   keep their own rules.
+
+   The being docks in the left column beside the reading plane. Its base, the
+   column's bottom left, holds what lives at the brainstem while working:
+
+       [Workspaces]                 (Expert, opening upward)
+       [ Stop ] [ Details ]          (its inspection opens upward)
+
+   The plane keeps its own header (title, Pin, Close), the workspace switcher
+   above it stays the plain route between workspaces, and the composer stays
+   under the plane. */
+@media (min-width: 1200px) and (min-height: 700px) {
+  /* Status is read off the body, as at rest: the pills leave the screen and
+     stay for the screen reader. The account (Sign in), the one a person acts
+     on, stays where it is. */
+  .lm-app[data-working="true"] .gagos-status > .gagos-pill:not(.gagos-pill--bond) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* No brand across the top while working either: the being is the brand. */
+  .lm-app[data-working="true"] .lm-brand { display: none; }
+
+  /* Expert's chat model reads at the size of its swarm neighbour, as at
+     rest, so the composer under the plane keeps one quiet row. */
+  .lm-app[data-working="true"] .gagos-model {
+    flex: 0 0 auto;
+    padding-inline: 8px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  /* "Stop, always": not in a top bar; at the being's base. Escape still
+     stops a running turn from anywhere. */
+  .lm-app[data-working="true"] .lm-stop {
+    position: fixed;
+    z-index: 3;
+    left: 28px;
+    top: auto;
+    bottom: 28px;
+  }
+  .lm-app[data-working="true"] .lm-stop__detail {
+    top: auto;
+    bottom: calc(100% + 10px);
+    left: 0;
+    right: auto;
+    max-height: calc(100dvh - 120px);
+  }
+
+  /* Expert's workspaces: the Workspaces menu above Stop, opening upward
+     (LivingWorkspaceShell: summonedNavigation), not a band of groups. */
+  .lm-app[data-working="true"][data-experience-mode="expert"] .lm-navigation,
+  .lm-app[data-working="true"] .lm-shell[data-experience-mode="expert"] .lm-navigation {
+    position: fixed;
+    z-index: 3;
+    left: 28px;
+    right: auto;
+    top: auto;
+    bottom: 84px;
+    box-sizing: border-box;
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow: visible;
+  }
+  .lm-app[data-working="true"] .lm-expert-mobile-surfaces { display: block; position: relative; }
+  .lm-app[data-working="true"] .lm-expert-mobile-surfaces > summary {
+    gap: 8px;
+    padding: 0 12px;
+    border: 1px solid var(--lm-line);
+    border-radius: 12px;
+    background: var(--lm-surface);
+  }
+  .lm-app[data-working="true"] .lm-expert-mobile-surfaces[open] > summary { border-color: var(--lm-cyan); color: var(--lm-cyan); }
+  .lm-app[data-working="true"] .lm-expert-mobile-surfaces__groups {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    box-sizing: border-box;
+    width: min(320px, 28vw);
+    max-height: calc(100dvh - 200px);
+    overflow: auto;
+    padding: 12px;
+    border: 1px solid var(--lm-line);
+    border-radius: 12px;
+    background: var(--lm-surface);
+  }
+
+  /* The connection line keeps its words and Try again; its details are a
+     real disclosure, closed until asked (MirrorConnectionNotice). */
+  .lm-app[data-working="true"] .lm-connection__details { display: block; min-width: 0; }
+  .lm-app[data-working="true"] .lm-connection__details > summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--lm-cyan);
+    cursor: pointer;
+    font-size: 12px;
+    list-style-position: inside;
+  }
+}

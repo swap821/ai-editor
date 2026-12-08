@@ -23,6 +23,7 @@ import { readWorkPlaneContact } from './being/workPlaneContact';
 import './livingMirror.css';
 import './livingMirror.phone.css';
 import './livingMirror.wide.css';
+import './livingMirror.working.css';
 import './livingMirror.being.css';
 // Phase B: at rest on a wide screen Expert's workspaces are summoned from the
 // being's base as the Workspaces menu instead of a band across the top.
@@ -494,7 +495,9 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
   );
   // Phones, and the being at rest on a wide screen, summon the workspaces as
   // one menu; elsewhere Expert keeps its band.
-  const summonedNavigation = narrowViewport || (beingRestViewport && !working);
+  // Phase B, working too: on a wide screen Expert's workspaces are always the
+  // Workspaces menu at the being's base, never a band across the top.
+  const summonedNavigation = narrowViewport || beingRestViewport;
   const navigationControls = <nav ref={navigation} className="lm-navigation" aria-label="Workspaces">
       <button ref={conversationButton} type="button" aria-current={!working ? 'page' : undefined} onClick={(event) => {
         closeMobileExpertMenus(event.currentTarget);
@@ -519,7 +522,7 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
       <EmergencyControl guided={experienceMode === 'beginner'} />
     </header>
     {compactControlsHost ? createPortal(navigationControls, compactControlsHost) : navigationControls}
-    <MirrorConnectionNotice experienceMode={experienceMode} atRest={!working} identity={sovereignIdentity} detailsHost={compactControlsHost} onPhoneAccountHost={onPhoneAccountHost} onOpenAuthority={experienceMode === 'expert' ? (trigger) => open('governance', 'Governance', trigger) : undefined} />
+    <MirrorConnectionNotice experienceMode={experienceMode} identity={sovereignIdentity} detailsHost={compactControlsHost} onPhoneAccountHost={onPhoneAccountHost} onOpenAuthority={experienceMode === 'expert' ? (trigger) => open('governance', 'Governance', trigger) : undefined} />
     {!(narrowViewport && experienceMode === 'expert') && <aside ref={workspaceRail} className="lm-workspace-rail" aria-label="Spinal workspace anchors">
       {handles.slice(0, 4).map((handle) => <button type="button" key={handle.id} aria-current={snapshot.focusId === handle.id ? 'true' : undefined} onClick={(event) => focusFromControl(handle.id, event.currentTarget)}>
         <span className="lm-vertebra" aria-hidden="true" />{handle.title}{handle.pinned ? ' · pinned' : ''}
