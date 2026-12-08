@@ -325,6 +325,7 @@
     "core/AttentionField/RoutingShader.test.tsx": "bf64f31244fb308c0b369a7a767eed9797fba4de7881c287770757d5b0ce0d01",
     "components/canvas/MaterializedTab.test.tsx": "34e7672ae99f131fee8f7dd38d1de008f9390a45f16af9cd51f8f36fd4035ad8",
     "components/canvas/MaterializedTabSkins.test.tsx": "e5ca61344db50422ee700c6e4b1e03404c1123393463bcea5186d4e58bf1c9cb",
-    "components/canvas/MaterializedTabSurface.test.tsx": "1c915bd875b070293b548964ac0e88c1dd3bec05bb76396525e0f69ad88efbab"
+    "components/canvas/MaterializedTabSurface.test.tsx": "1c915bd875b070293b548964ac0e88c1dd3bec05bb76396525e0f69ad88efbab",
+    "components/canvas/sceneCamera.test.tsx": "6cf4d2dc335ba7573e00a3d4f9a3f71e387410d7902d68f85e5a9922fc71b902"
   }
 }
