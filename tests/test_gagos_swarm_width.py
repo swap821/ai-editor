@@ -2,8 +2,9 @@
 "plan and also build it now"). Pinned:
 
 * free memory decides how many agents run at once, up to AGENTS_MAX, at the
-  moment each takes its seat; seats taken together count the memory their
-  sessions have not yet taken, so they never overcommit the laptop;
+  moment each takes its seat; every seat held counts as the memory its
+  session will take, for its whole session, so seats never overcommit the
+  laptop (2026-12-07 20:50: a 180-second ramp did);
 * an hour's first tests run as many at once as the memory seats, and the
   rest wait for a seat to be left;
 * a session that took no seat still waits under the ceiling.
@@ -40,18 +41,21 @@ def test_memory_decides_the_width_up_to_the_ceiling() -> None:
     assert first is not None
     assert tool.agent_take_seat(free_mb=ONE + 100) is None
     tool.agent_leave_seat(first)
-    # Memory for three: three seats, and never a fourth.
-    room = ONE + 2 * tool.AGENT_MB
+    # Memory for the ceiling: that many seats, and never one more.
+    room = ONE + (tool.AGENTS_MAX - 1) * tool.AGENT_MB
     seats = [tool.agent_take_seat(free_mb=room) for _ in range(tool.AGENTS_MAX)]
     assert None not in seats
     assert tool.agent_take_seat(free_mb=10**9) is None
     assert tool._PEAK[0] == tool.AGENTS_MAX
 
 
-def test_a_seat_that_took_its_memory_is_not_counted_twice() -> None:
-    # A session past AGENT_RAMP_S already shows in the free memory itself.
-    tool._SEATS.append(time.monotonic() - tool.AGENT_RAMP_S - 1)
-    assert tool.agent_take_seat(free_mb=ONE) is not None
+def test_a_held_seat_counts_for_its_whole_session() -> None:
+    """2026-12-07 20:50: a 180-second ramp stopped counting a seat before its
+    sandbox started; a third agent was admitted, and free memory fell to
+    0.74 GB. A seat held an hour still counts."""
+    tool._SEATS.append(time.monotonic() - 3600)
+    assert tool.agent_take_seat(free_mb=ONE) is None
+    assert tool.agent_take_seat(free_mb=ONE + tool.AGENT_MB) is not None
 
 
 def test_spent_agent_time_takes_no_seat() -> None:
@@ -75,18 +79,25 @@ def _first_tests(tmp_path, monkeypatch, run, free):
 def test_first_tests_run_as_many_at_once_as_the_memory_seats(
     tmp_path, monkeypatch, capsys
 ) -> None:
-    # Each waits for all the others: only a batch run at once finishes.
-    together = threading.Barrier(tool.AGENT_FIRST_TESTS, timeout=10)
+    # The first AGENTS_MAX wait for each other: only a batch run at once
+    # finishes; the rest run after, as seats are left.
+    together = threading.Barrier(tool.AGENTS_MAX, timeout=10)
+    started = [0]
+    lock = threading.Lock()
 
     def run(led, root, head, f, text, agent=None):
-        together.wait()
+        with lock:
+            started[0] += 1
+            first = started[0] <= tool.AGENTS_MAX
+        if first:
+            together.wait()
         return "p"
 
-    room = ONE + (tool.AGENT_FIRST_TESTS - 1) * tool.AGENT_MB
+    room = ONE + (tool.AGENTS_MAX - 1) * tool.AGENT_MB
     taken = _first_tests(tmp_path, monkeypatch, run, room)
     assert len(taken) == tool.AGENT_FIRST_TESTS
     out = capsys.readouterr().out
-    assert f"at most {tool.AGENT_FIRST_TESTS} at once" in out
+    assert f"at most {tool.AGENTS_MAX} at once" in out
     assert tool._SEATS == []
 
 

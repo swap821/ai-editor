@@ -58,13 +58,11 @@ AGENT_MB = 1500
 #: order, 2026-12-07: the swarm's width). A ceiling, never a target: free
 #: memory decides the width below it, at the moment each session takes its
 #: seat (:func:`agent_take_seat`). Each holds AGENT_MB beside the backend,
-#: Docker's VM and the hour's writers on a 16 GB laptop; on 2026-12-07 its
-#: free memory allowed one agent in most hours and none at 16:50 and 17:50.
-AGENTS_MAX = 3
-#: A seat younger than this has not yet taken its memory (its Claude Code
-#: process, its copy, the sandbox its run_tests starts): it counts as AGENT_MB
-#: still to come, so seats taken together never overcommit the laptop.
-AGENT_RAMP_S = 180
+#: Docker's VM and the hour's writers on a 16 GB laptop. Two, not three: at
+#: 20:50 on 2026-12-07, the first hour with width, three agents ran at once,
+#: each with its sandbox; free memory fell to 0.74 GB and Docker's VM grew
+#: from 1.0 to 2.7 GB, which it keeps after the sandboxes end.
+AGENTS_MAX = 2
 #: The seats held now: each its start (monotonic).
 _SEATS: list[float] = []
 _SEATS_CHANGED = threading.Condition()
@@ -138,15 +136,18 @@ def _seat(now: float) -> float:
 
 def agent_take_seat(free_mb: float | None = None) -> float | None:
     """One of the agents' seats, or None: taken at once with the decision, so
-    sessions starting together are each counted against the free memory (a
-    seat younger than AGENT_RAMP_S as AGENT_MB still to come). The width is
-    whatever the memory admits, up to AGENTS_MAX."""
+    sessions starting together are each counted against the free memory
+    (every seat held as AGENT_MB still to come). The width is whatever the
+    memory admits, up to AGENTS_MAX."""
     with _SEATS_CHANGED:
         if len(_SEATS) >= AGENTS_MAX:
             return None
         now = time.monotonic()
-        ramping = sum(1 for since in _SEATS if now - since < AGENT_RAMP_S)
-        if not _g.agent_admitted(free_mb, starting=ramping):
+        # Every seat held counts as AGENT_MB still to come, for its whole
+        # session: its sandbox starts when it first calls run_tests, minutes
+        # in, and grows Docker's VM then (a 180-second ramp admitted a third
+        # agent on memory the first two were about to take, 2026-12-07).
+        if not _g.agent_admitted(free_mb, starting=len(_SEATS)):
             return None
         return _seat(now)
 
