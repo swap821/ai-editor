@@ -22,6 +22,7 @@ earlier sections keep the commit they were measured on). The whole story, from t
 - **Phase R opened, #836:**
   - **Arrival:** the ~3 s DOM boot overlay is removed. The body condenses on its own once the point field exists: 1.5 s, the blueprint's band (was 3.5 s, after the overlay). Any key or pointer press skips it, and the controls never wait on it. 390 files and 2,725 tests passed.
   - **Return: no change.** The plan's "1300/1700 ms mismatch" was my misreading. Since 2026-10-16 the tab's record waits for the motes by design. Filmed on master, the return already reads as poster phase 7: the rim gathers into the nerve, energy runs back to the spine, and motes rise into the brain.
+- **My miss on #836, caught by CI:** a backend guard (`test_frontend_beautification_w0_w1`) read the deleted overlay's stylesheet, and macOS backend CI failed. I had run only the frontend suites. Fixed in #836: the overlay's banned literals are now refused in every component stylesheet. The 82 backend test files that read frontend sources pass on #836's and #833's branches; #834 and #835 passed that job in CI.
 - **The frontend plan, honestly, after #833-#836:** none of B, M, O or R is done until he has seen it in his browser, with a recording each. Still open:
   - the working posture keeps the band, the pills and Stop at the top left (B's rules hold at rest only);
   - phones and short screens are unchanged, and the mode switch is still at the top;
