@@ -8,6 +8,7 @@
    --intake-x / --intake-y, with data-intake-anchored. Everything that lives
    at the intake reads that one point:
 
+       [Conversation | Workspaces]      (Expert)
        [account]
        [ Stop  ]  [ ========= the composer ========= ]  [connection]
 
@@ -18,6 +19,8 @@
     --intake-w: min(560px, 42vw);
     --intake-h: 68px;
   }
+  /* Expert's composer carries the chat model and swarm too. */
+  .lm-app[data-working="false"][data-experience-mode="expert"] { --intake-w: min(680px, 48vw); }
 
   /* "Brainstem intake at the base. You speak here." The composer sits under
      the conus, below the cauda rings. */
@@ -38,7 +41,16 @@
     bottom: auto;
   }
   .lm-app[data-working="false"] .gagos-intake .gagos-bar { flex-wrap: nowrap; }
-  .lm-app[data-working="false"] .gagos-intake .gagos-input { flex: 1 1 auto; min-width: 0; }
+  .lm-app[data-working="false"] .gagos-intake .gagos-input { flex: 1 1 auto; min-width: 150px; }
+  /* Expert's chat model reads at the size of its swarm neighbour, so Send
+     always stays inside the intake. */
+  .lm-app[data-working="false"] .gagos-intake .gagos-model {
+    flex: 0 0 auto;
+    padding-inline: 8px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .lm-app[data-working="false"] .gagos-intake .gagos-send { flex: 0 0 44px; }
 
   /* Status is read off the body: the supervised ring on the spine, the
      degraded and stale postures, the error scar. The screen reader hears the
@@ -139,5 +151,94 @@
     gap: 4px;
     min-width: 0;
     line-height: 1.35;
+  }
+
+  /* "It listens, thinks, and speaks back as the being": the reply is the
+     being's body speech near the cortex. The transcript (welcome, starters,
+     the thread, receipts) is summoned from the intake and waits closed; a new
+     receipt opens it (GagosConversation). Closed, it leaves the
+     accessibility tree and the reply voice speaks each finished reply. */
+  .lm-app[data-working="false"] .gagos-transcript-toggle {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px 8px;
+    border-radius: 12px;
+    background: var(--lm-surface);
+    color: var(--lm-cyan);
+    font-size: 11px;
+  }
+  .lm-app[data-working="false"] .gagos-transcript-toggle[aria-expanded="true"] { color: var(--lm-text); }
+  .lm-app[data-working="false"] .gagos-chat[data-transcript="closed"] .gagos-chat__context { display: none; }
+  .lm-app[data-working="false"] .gagos-chat[data-transcript="closed"] .gagos-reply-voice {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  /* Getting started belongs to the transcript: it waits with it. */
+  .lm-app[data-working="false"] .gagos-chat[data-transcript="closed"] .gagos-coach { display: none; }
+
+  /* "Expert detail on demand, grown from the being": no band across the top.
+     The being is the brand, and it gets the whole height. Expert's workspaces
+     (Council, Missions, Skills, Files, Authority, Memory, Evidence) are the
+     Workspaces menu (LivingWorkspaceShell: summonedNavigation), beside the
+     intake above the account; it opens upward. */
+  .lm-app[data-working="false"] .lm-brand { display: none; }
+  .lm-app[data-working="false"]:has(.lm-shell[data-experience-mode="expert"]) .lm-scene { top: 0; }
+  .lm-app[data-working="false"] .lm-navigation,
+  .lm-app[data-working="false"] .lm-shell[data-experience-mode="expert"] .lm-navigation {
+    position: fixed;
+    z-index: 3;
+    left: calc(var(--intake-x, 50%) - var(--intake-w) / 2 - 12px);
+    right: auto;
+    top: auto;
+    bottom: 152px;
+    transform: translateX(-100%);
+    box-sizing: border-box;
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow: visible;
+  }
+  .lm-app[data-working="false"][data-intake-anchored="true"] .lm-navigation {
+    top: calc(var(--intake-y) - 96px);
+    bottom: auto;
+  }
+  .lm-app[data-working="false"] .lm-expert-mobile-surfaces { display: block; position: relative; }
+  .lm-app[data-working="false"] .lm-expert-mobile-surfaces > summary {
+    gap: 8px;
+    padding: 0 12px;
+    border: 1px solid var(--lm-line);
+    border-radius: 12px;
+    background: var(--lm-surface);
+  }
+  .lm-app[data-working="false"] .lm-expert-mobile-surfaces[open] > summary { border-color: var(--lm-cyan); color: var(--lm-cyan); }
+  .lm-app[data-working="false"] .lm-expert-mobile-surfaces__groups {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    box-sizing: border-box;
+    width: min(320px, 30vw);
+    max-height: calc(var(--intake-y, calc(100dvh - 96px)) - 140px);
+    overflow: auto;
+    padding: 12px;
+    border: 1px solid var(--lm-line);
+    border-radius: 12px;
+    background: var(--lm-surface);
   }
 }

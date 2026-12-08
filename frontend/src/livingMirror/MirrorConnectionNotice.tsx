@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+// Phase B: at rest on a wide screen the line waits beside the being's intake
+// (livingMirror.being.css) and its details stay closed, on demand.
+import { BEING_REST_QUERY } from './beingRest';
 import { createPortal } from 'react-dom';
 import type { ExperienceMode } from './experienceMode';
 import { getMirrorConnectionCopy, type MirrorConnectionIdentity } from './mirrorConnectionCopy';
@@ -8,10 +11,6 @@ import { refreshSovereignStatus } from '../superbrain/lib/sovereignIdentity';
 import { RenderingQualityControls } from './RenderingQualityControls';
 
 const COMPACT_CONNECTION_QUERY = '(max-width: 767px)';
-/** Frontend plan Phase B: at rest on a wide screen the line waits beside the
- *  being's intake (livingMirror.being.css) and its details stay closed, on
- *  demand. The same media query as that stylesheet. */
-const BEING_REST_QUERY = '(min-width: 1200px) and (min-height: 700px)';
 
 function detailsOpenByDefault(atRest: boolean): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
