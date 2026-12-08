@@ -147,6 +147,34 @@
 .lm-app[data-working="true"] .lm-workspace-rail { right: auto; left: 28px; top: 166px; width: calc(32% - 56px); }
 .lm-surface { position: absolute; top: 162px; right: 28px; bottom: 78px; width: calc(68% - 28px); display: flex; flex-direction: column; pointer-events: auto; background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 14px; overflow: hidden; }
 .lm-surface[hidden], .lm-surface__content[hidden], .lm-surface__body[hidden] { display: none; }
+/* Frontend plan Phase M: the readable plane is a tab grown from the being, not
+   a panel. It carries a living rim in the being's palette, and it forms out of
+   the point where the work nerve touches it (--lm-contact-x/-y, written on the
+   shell by workPlaneMotion.ts from the tether's own paint): a point of the
+   nerve's light, a line across, then the open plane. 400ms, the blueprint's
+   first surface formation (250-450ms). It plays each time the plane is shown;
+   switching workspaces keeps it open and does not replay. Close folds it back
+   (workPlaneMotion.ts). No formation when motion is reduced or paused. */
+.lm-app[data-working="true"] .lm-surface {
+  border-color: color-mix(in srgb, var(--lm-cyan) 30%, var(--lm-line));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--lm-cyan) 10%, transparent),
+    0 0 28px -6px color-mix(in srgb, var(--lm-cyan) 34%, transparent),
+    0 0 72px -14px color-mix(in srgb, var(--lm-purple) 28%, transparent);
+  animation: lm-plane-form 400ms cubic-bezier(.2, .7, .2, 1) backwards;
+}
+@keyframes lm-plane-form {
+  0% {
+    clip-path: inset(calc(var(--lm-contact-y, 30%) - 2px) calc(100% - var(--lm-contact-x, 0px) - 4px) calc(100% - var(--lm-contact-y, 30%) - 2px) calc(var(--lm-contact-x, 0px) - 2px) round 2px);
+    background-color: var(--lm-cyan);
+  }
+  38% {
+    clip-path: inset(calc(var(--lm-contact-y, 30%) - 2px) 0px calc(100% - var(--lm-contact-y, 30%) - 2px) 0px round 2px);
+    background-color: color-mix(in srgb, var(--lm-cyan) 55%, var(--lm-surface));
+  }
+  100% { clip-path: inset(0px round 14px); background-color: var(--lm-surface); }
+}
+.lm-shell[data-motion-reduced="true"] .lm-surface { animation: none; }
+@media (prefers-reduced-motion: reduce) { .lm-app .lm-surface { animation: none; } }
 .lm-surface__content { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
 .lm-surface__header { display: flex; align-items: center; gap: 8px; padding: 16px 20px; border-bottom: 1px solid var(--lm-line); }
 .lm-surface__header h2 { flex: 1; min-width: 0; font-size: 23px; margin: 0; overflow-wrap: anywhere; }

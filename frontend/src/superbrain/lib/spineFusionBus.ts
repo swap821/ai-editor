@@ -126,6 +126,11 @@ function copyShapeWorldBounds(target: THREE.Box3, bounds: THREE.Box3 | null): bo
     && Number.isFinite(target.max.x) && Number.isFinite(target.max.y) && Number.isFinite(target.max.z);
 }
 
+/** Whether the point field has published its shape: there is a body to arrive. */
+export function hasBodyShape(): boolean {
+  return cortexShapeSource !== null && bodyShapeBounds !== null && !bodyShapeBounds.isEmpty();
+}
+
 /** Copy the current protected head envelope into caller-owned storage. */
 export function copyCortexWorldBounds(target: THREE.Box3): boolean {
   return copyShapeWorldBounds(target, cortexShapeBounds);

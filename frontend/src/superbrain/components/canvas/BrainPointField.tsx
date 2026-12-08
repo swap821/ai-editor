@@ -14,6 +14,8 @@ import { bodyHoldForProjection, deriveBodyPosture, lifecyclePhaseForPhysicalProj
 import { getOrganismPhase } from '@/lib/organismPhaseBus';
 import { getConversationPhase, conversationToOrganismPhase } from '@/lib/conversationPhaseBus';
 import { setSpineFusion, setCortexAnchor, getCortexAnchor, getBrainDockScale, setCortexShape, clearCortexShape } from '@/lib/spineFusionBus';
+import { bodyColumnBounds } from '@/lib/bodyEnvelope';
+import { SEGMENT_BOTTOM_Y } from '@/lib/spineAnatomyData';
 import { getTabStoreSnapshot } from '@/lib/tabStore';
 import { easeOutBack, easeOutExpo, easeOutQuint, flashBell, clamp01 } from '@/lib/motionEasing';
 import { ATTENTION_BRIGHTEN, deriveCursorAttention } from '@/lib/cursorAttention';
@@ -153,6 +155,8 @@ export default function BrainPointField({
     let data: PointFieldData;
     let cortexBounds: THREE.Box3 | null = null;
     let cortexSpriteArea = 0;
+    // Where the cord ends and the root fan begins, in this field's space.
+    let columnFloorY: number | null = null;
     if (kind === 'spine') {
       data = buildSpinePoints(count, 0x5350494e);
     } else {
@@ -184,6 +188,7 @@ export default function BrainPointField({
         const tz = anchor[2] - cordTop[2] * s;
         // Publish the EXACT weld so work slabs can anchor onto the visible spine.
         setSpineFusion(s, [tx, ty, tz]);
+        columnFloorY = SEGMENT_BOTTOM_Y * s + ty;
         const sp = spine.positions;
         for (let i = 0; i < spine.count; i++) {
           sp[i * 3] = sp[i * 3] * s + tx;
@@ -210,7 +215,9 @@ export default function BrainPointField({
     const cortexMask = new Uint8Array(data.count);
     if (kind === 'brain') cortexMask.fill(1, 0, count);
     g.setAttribute('aCortex', new THREE.BufferAttribute(cortexMask, 1));
-    const bodyBounds = new THREE.Box3().setFromArray(data.positions);
+    // Waiting work is placed beside the head and cord, not beside the root
+    // fan on the ground (bodyEnvelope.ts).
+    const bodyBounds = bodyColumnBounds(data.positions, columnFloorY);
     // Same existing breath/micro-shimmer envelope as the head publication;
     // compute once from the actual fused field, never resample in a frame.
     const bodyRadius = Math.max(bodyBounds.min.length(), bodyBounds.max.length());

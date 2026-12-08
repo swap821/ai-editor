@@ -4,8 +4,8 @@ import { OPENING_EASING, OPENING_TIMINGS } from './openingTokens';
 describe('OPENING_TIMINGS', () => {
   it('exposes the exact millisecond durations', () => {
     expect(OPENING_TIMINGS).toEqual({
-      coalescenceMs: 3500,
-      ignitionPeakMs: 2600,
+      coalescenceMs: 1500,
+      ignitionPeakMs: 1100,
       awakeningMs: 2600,
       awakenNoticeMs: 320,
       attentiveDecayMs: 5000,
@@ -20,9 +20,9 @@ describe('OPENING_TIMINGS', () => {
     );
   });
 
-  it('keeps the arrival within the 3-4s cinematic band', () => {
-    expect(OPENING_TIMINGS.coalescenceMs).toBeGreaterThanOrEqual(3000);
-    expect(OPENING_TIMINGS.coalescenceMs).toBeLessThanOrEqual(4000);
+  it("keeps the arrival within the blueprint's 0.8-1.5s first-arrival band", () => {
+    expect(OPENING_TIMINGS.coalescenceMs).toBeGreaterThanOrEqual(800);
+    expect(OPENING_TIMINGS.coalescenceMs).toBeLessThanOrEqual(1500);
   });
 });
 
