@@ -93,6 +93,19 @@ describe('useBrainstemIntake', () => {
     unmount();
     expect(frames).toHaveLength(0);
   });
+
+  it("writes the point on the face's root, so everything at the intake reads it, and clears it on unmount", () => {
+    setFunnelAnchor({ ...HIDDEN, x: 700, y: 600, visible: true });
+    const { unmount } = render(<div className="lm-app" data-testid="face"><Probe /></div>);
+    tick();
+    const face = screen.getByTestId('face');
+    expect(face.dataset.intakeAnchored).toBe('true');
+    expect(face.style.getPropertyValue('--intake-x')).toBe('700px');
+    expect(screen.getByTestId('intake').style.getPropertyValue('--intake-x')).toBe('');
+    unmount();
+    expect(face.dataset.intakeAnchored).toBeUndefined();
+    expect(face.style.getPropertyValue('--intake-x')).toBe('');
+  });
 });
 
 describe('the composer is the brainstem intake', () => {
@@ -127,13 +140,72 @@ describe('the composer is the brainstem intake', () => {
   it('is layout-neutral by default and placed only at rest on a wide screen', () => {
     expect(readGagosChromeStylesheet()).toMatch(/\.gagos-intake\s*\{\s*display:\s*contents;\s*\}/);
     const css = readLivingMirrorStylesheet();
-    const placed = css.match(/@media \(min-width: 1200px\) and \(min-height: 700px\) \{\s*\.lm-app\[data-working="false"\] \.gagos-intake \{([^}]*)\}/);
-    expect(placed).not.toBeNull();
-    expect(placed![1]).toMatch(/position:\s*fixed/);
-    expect(placed![1]).toMatch(/left:\s*var\(--intake-x, 50%\)/);
-    expect(css).toMatch(/\.gagos-intake\[data-intake-anchored="true"\] \{\s*top:\s*var\(--intake-y\);/);
+    const placed = restRule(css, '.lm-app[data-working="false"] .gagos-intake');
+    expect(placed).toMatch(/position:\s*fixed/);
+    expect(placed).toMatch(/left:\s*var\(--intake-x, 50%\)/);
+    expect(restRule(css, '.lm-app[data-working="false"][data-intake-anchored="true"] .gagos-intake'))
+      .toMatch(/top:\s*var\(--intake-y\)/);
     // Working keeps the column composer until Phase M: no working-state rule moves it.
     const intakeSelectors = css.match(/[^{}]*\.gagos-intake[^{]*\{/g) ?? [];
     for (const selector of intakeSelectors) expect(selector).toContain('[data-working="false"]');
+  });
+});
+
+/** The body of `selector`'s rule inside the being-only rest block: the last
+ *  part of the face's stylesheet (livingMirror.being.css, loaded last). */
+function restRule(css: string, selector: string): string {
+  const start = css.lastIndexOf('@media (min-width: 1200px) and (min-height: 700px) {');
+  expect(start, 'no being-only rest block').toBeGreaterThanOrEqual(0);
+  const block = css.slice(start);
+  const at = block.indexOf(`${selector} {`);
+  expect(at, `no rest rule for ${selector}`).toBeGreaterThanOrEqual(0);
+  return block.slice(at, block.indexOf('}', at));
+}
+
+describe('status is read off the body, at rest on a wide screen', () => {
+  const css = readLivingMirrorStylesheet();
+
+  it('takes the status pills off the screen but keeps them for the screen reader', () => {
+    const hidden = restRule(css, '.lm-app[data-working="false"] .gagos-status > .gagos-pill:not(.gagos-pill--bond)');
+    expect(hidden).toMatch(/clip-path:\s*inset\(50%\)/);
+    expect(hidden).toMatch(/width:\s*1px/);
+    expect(hidden).not.toMatch(/display:\s*none/);
+    expect(hidden).not.toMatch(/visibility:\s*hidden/);
+    // An entrance transform left on the band would trap the fixed account control.
+    expect(restRule(css, '.lm-app[data-working="false"] .gagos-status')).toMatch(/animation:\s*none/);
+  });
+
+  it('keeps Stop at the brainstem, beside the intake on its left, opening upward', () => {
+    const stop = restRule(css, '.lm-app[data-working="false"] .lm-stop');
+    expect(stop).toMatch(/position:\s*fixed/);
+    expect(stop).toMatch(/left:\s*calc\(var\(--intake-x, 50%\) - var\(--intake-w\) \/ 2 - 12px\)/);
+    expect(stop).toMatch(/translateX\(-100%\)/);
+    expect(restRule(css, '.lm-app[data-working="false"][data-intake-anchored="true"] .lm-stop'))
+      .toMatch(/top:\s*calc\(var\(--intake-y\) \+ 12px\)/);
+    const inspection = restRule(css, '.lm-app[data-working="false"] .lm-stop__detail');
+    expect(inspection).toMatch(/bottom:\s*calc\(100% \+ 10px\)/);
+    expect(inspection).toMatch(/top:\s*auto/);
+  });
+
+  it('keeps the account control above Stop, beside the intake on its left', () => {
+    const account = restRule(css, '.lm-app[data-working="false"] .gagos-status > .gagos-pill--bond');
+    expect(account).toMatch(/position:\s*fixed/);
+    expect(account).toMatch(/left:\s*calc\(var\(--intake-x, 50%\) - var\(--intake-w\) \/ 2 - 12px\)/);
+    expect(account).toMatch(/translateX\(-100%\)/);
+    expect(restRule(css, '.lm-app[data-working="false"][data-intake-anchored="true"] .gagos-status > .gagos-pill--bond'))
+      .toMatch(/top:\s*calc\(var\(--intake-y\) - 40px\)/);
+  });
+
+  it('keeps the connection line beside the intake, on its right, without a panel', () => {
+    const line = restRule(css, '.lm-app[data-working="false"][data-being-focus="true"] .lm-connection');
+    expect(line).toMatch(/position:\s*fixed/);
+    expect(line).toMatch(/left:\s*calc\(var\(--intake-x, 50%\) \+ var\(--intake-w\) \/ 2 \+ 14px\)/);
+    expect(line).toMatch(/background:\s*none/);
+    expect(line).toMatch(/border:\s*0/);
+    expect(restRule(css, '.lm-app[data-working="false"][data-intake-anchored="true"] .lm-connection'))
+      .toMatch(/bottom:\s*calc\(100dvh - var\(--intake-y\) - var\(--intake-h\)\)/);
+    // Its details are a visible disclosure there (elsewhere the summary is hidden).
+    expect(restRule(css, '.lm-app[data-working="false"] .lm-connection__details > summary'))
+      .toMatch(/display:\s*flex/);
   });
 });

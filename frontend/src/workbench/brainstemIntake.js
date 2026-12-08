@@ -54,12 +54,17 @@ export function intakePlacement(anchor, viewport, intake) {
  * placement as `--intake-x` / `--intake-y` and `data-intake-anchored`, only
  * when it changed. The browser pauses the frames in a hidden tab.
  *
+ * They are written on the face's root (`.lm-app`), so whatever else lives at
+ * the intake (the account control, the connection line, Stop) reads the same
+ * point; a composer outside a face keeps them on itself.
+ *
  * @param {{current: HTMLElement | null}} ref
  */
 export function useBrainstemIntake(ref) {
   useEffect(() => {
     const element = ref.current;
     if (!element || typeof window === 'undefined' || !window.requestAnimationFrame) return undefined;
+    const target = element.closest('.lm-app') ?? element;
     let frame = 0;
     let last = '';
     const place = () => {
@@ -73,16 +78,21 @@ export function useBrainstemIntake(ref) {
       if (key === last) return;
       last = key;
       if (placed.anchored) {
-        element.style.setProperty('--intake-x', `${placed.x}px`);
-        element.style.setProperty('--intake-y', `${placed.y}px`);
-        element.dataset.intakeAnchored = 'true';
+        target.style.setProperty('--intake-x', `${placed.x}px`);
+        target.style.setProperty('--intake-y', `${placed.y}px`);
+        target.dataset.intakeAnchored = 'true';
       } else {
-        element.style.removeProperty('--intake-x');
-        element.style.removeProperty('--intake-y');
-        delete element.dataset.intakeAnchored;
+        target.style.removeProperty('--intake-x');
+        target.style.removeProperty('--intake-y');
+        delete target.dataset.intakeAnchored;
       }
     };
     frame = window.requestAnimationFrame(place);
-    return () => window.cancelAnimationFrame(frame);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      target.style.removeProperty('--intake-x');
+      target.style.removeProperty('--intake-y');
+      delete target.dataset.intakeAnchored;
+    };
   }, [ref]);
 }

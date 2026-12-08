@@ -21,6 +21,7 @@ import { useRendererFallbackPresentation } from './rendererFallbackPresentation'
 import './livingMirror.css';
 import './livingMirror.phone.css';
 import './livingMirror.wide.css';
+import './livingMirror.being.css';
 
 const Council = lazy(() => import('../workbench/CouncilDashboard'));
 const Missions = lazy(() => import('../workbench/MissionControlPanel'));
@@ -488,7 +489,7 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
       <EmergencyControl guided={experienceMode === 'beginner'} />
     </header>
     {compactControlsHost ? createPortal(navigationControls, compactControlsHost) : navigationControls}
-    <MirrorConnectionNotice experienceMode={experienceMode} identity={sovereignIdentity} detailsHost={compactControlsHost} onPhoneAccountHost={onPhoneAccountHost} onOpenAuthority={experienceMode === 'expert' ? (trigger) => open('governance', 'Governance', trigger) : undefined} />
+    <MirrorConnectionNotice experienceMode={experienceMode} atRest={!working} identity={sovereignIdentity} detailsHost={compactControlsHost} onPhoneAccountHost={onPhoneAccountHost} onOpenAuthority={experienceMode === 'expert' ? (trigger) => open('governance', 'Governance', trigger) : undefined} />
     {!(narrowViewport && experienceMode === 'expert') && <aside ref={workspaceRail} className="lm-workspace-rail" aria-label="Spinal workspace anchors">
       {handles.slice(0, 4).map((handle) => <button type="button" key={handle.id} aria-current={snapshot.focusId === handle.id ? 'true' : undefined} onClick={(event) => focusFromControl(handle.id, event.currentTarget)}>
         <span className="lm-vertebra" aria-hidden="true" />{handle.title}{handle.pinned ? ' · pinned' : ''}

@@ -22,9 +22,10 @@ describe('readLivingMirrorStylesheet', () => {
     expect(readLivingMirrorStylesheet()).toBe(
       '/* src/livingMirror/livingMirror.css */'
         + '/* src/livingMirror/livingMirror.phone.css */'
-        + '/* src/livingMirror/livingMirror.wide.css */',
+        + '/* src/livingMirror/livingMirror.wide.css */'
+        + '/* src/livingMirror/livingMirror.being.css */',
     );
-    expect(readFileSyncMock).toHaveBeenCalledTimes(3);
+    expect(readFileSyncMock).toHaveBeenCalledTimes(4);
   });
 
   it('reads a src-relative path as utf8 text', () => {

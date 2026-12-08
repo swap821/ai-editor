@@ -1,0 +1,143 @@
+/* Frontend plan Phase B: the being is the whole face (poster phases 2 and 3,
+   "status is read off the body: no top bar, no panels"). These rules apply
+   only AT REST ON A WIDE SCREEN (1200 x 700 or more, not working); working,
+   phones and short screens keep their own rules until their phase. Loaded
+   last, after livingMirror.wide.css, so it wins without raising specificity.
+
+   brainstemIntake.js writes the conus's screen point on .lm-app as
+   --intake-x / --intake-y, with data-intake-anchored. Everything that lives
+   at the intake reads that one point:
+
+       [account]
+       [ Stop  ]  [ ========= the composer ========= ]  [connection]
+
+   Until it is anchored (no WebGL, the conus off-screen) the row waits at
+   bottom-centre. */
+@media (min-width: 1200px) and (min-height: 700px) {
+  .lm-app[data-working="false"] {
+    --intake-w: min(560px, 42vw);
+    --intake-h: 68px;
+  }
+
+  /* "Brainstem intake at the base. You speak here." The composer sits under
+     the conus, below the cauda rings. */
+  .lm-app[data-working="false"] .gagos-intake {
+    position: fixed;
+    z-index: 2;
+    left: var(--intake-x, 50%);
+    bottom: 28px;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: var(--intake-w);
+    pointer-events: none;
+  }
+  .lm-app[data-working="false"][data-intake-anchored="true"] .gagos-intake {
+    top: var(--intake-y);
+    bottom: auto;
+  }
+  .lm-app[data-working="false"] .gagos-intake .gagos-bar { flex-wrap: nowrap; }
+  .lm-app[data-working="false"] .gagos-intake .gagos-input { flex: 1 1 auto; min-width: 0; }
+
+  /* Status is read off the body: the supervised ring on the spine, the
+     degraded and stale postures, the error scar. The screen reader hears the
+     same facts: the organism status line, and these pills, kept for it. */
+  .lm-app[data-working="false"] .gagos-status {
+    /* Its entrance animation leaves a transform behind, and a transformed
+       ancestor would trap the fixed account control below. */
+    animation: none;
+  }
+  .lm-app[data-working="false"] .gagos-status > .gagos-pill:not(.gagos-pill--bond) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* "Stop, always": the emergency stop lives at the brainstem, beside the
+     intake on its left, level with the composer; its inspection opens upward
+     from it. Escape still stops a running turn from anywhere. */
+  .lm-app[data-working="false"] .lm-stop {
+    position: fixed;
+    z-index: 3;
+    left: calc(var(--intake-x, 50%) - var(--intake-w) / 2 - 12px);
+    bottom: 40px;
+    transform: translateX(-100%);
+  }
+  .lm-app[data-working="false"][data-intake-anchored="true"] .lm-stop {
+    top: calc(var(--intake-y) + 12px);
+    bottom: auto;
+  }
+  .lm-app[data-working="false"] .lm-stop__detail {
+    top: auto;
+    bottom: calc(100% + 10px);
+    right: 0;
+    left: auto;
+    max-height: calc(var(--intake-y, calc(100dvh - 96px)) - 24px);
+  }
+
+  /* The one status a person acts on, the account (Sign in), waits above
+     Stop, beside the intake on its left. */
+  .lm-app[data-working="false"] .gagos-status > .gagos-pill--bond {
+    position: fixed;
+    z-index: 2;
+    left: calc(var(--intake-x, 50%) - var(--intake-w) / 2 - 12px);
+    bottom: 96px;
+    transform: translateX(-100%);
+  }
+  .lm-app[data-working="false"][data-intake-anchored="true"] .gagos-status > .gagos-pill--bond {
+    top: calc(var(--intake-y) - 40px);
+    bottom: auto;
+  }
+
+  /* The connection line (its signal, its words, Try again) waits beside the
+     intake on its right, without a panel; its details stay a disclosure and
+     open upward, away from the screen's edge. */
+  .lm-app[data-working="false"] .lm-connection,
+  .lm-app[data-working="false"][data-being-focus="true"] .lm-connection {
+    position: fixed;
+    z-index: 2;
+    left: calc(var(--intake-x, 50%) + var(--intake-w) / 2 + 14px);
+    right: 16px;
+    top: auto;
+    bottom: 28px;
+    width: auto;
+    height: auto;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    flex-wrap: wrap;
+    align-items: center;
+    overflow: visible;
+  }
+  .lm-app[data-working="false"][data-intake-anchored="true"] .lm-connection {
+    bottom: calc(100dvh - var(--intake-y) - var(--intake-h));
+  }
+  /* Here its details are a real disclosure, closed until asked
+     (MirrorConnectionNotice: atRest), so Visual detail stays one step away. */
+  .lm-app[data-working="false"] .lm-connection__message { display: grid; gap: 2px; min-width: 0; }
+  .lm-app[data-working="false"] .lm-connection__details { display: block; min-width: 0; }
+  .lm-app[data-working="false"] .lm-connection__details > summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--lm-cyan);
+    cursor: pointer;
+    font-size: 12px;
+    list-style-position: inside;
+  }
+  .lm-app[data-working="false"] .lm-connection__detail-content {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    line-height: 1.35;
+  }
+}
