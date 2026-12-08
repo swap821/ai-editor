@@ -329,6 +329,7 @@ def test_a_verdict_given_on_wrong_evidence_is_given_again(
     monkeypatch.setattr(tool, "ledger", lambda: led)
     monkeypatch.setattr(tool, "cloud_coding_allowed", lambda: (True, ""))
     wronged = _proposal(led)
+    led.record_review(wronged, "codex", model="astra", verdict="accept", reason="ok")
     led.record_review(wronged, "claude", model="opus", verdict="reject", reason="x")
     other = _proposal(led)
     led.record_review(other, "claude", model="opus", verdict="reject", reason="y")
@@ -481,15 +482,25 @@ def test_proposals_claude_code_accepted_while_codex_was_required_are_accepted(
     assert led.resettle() == [], "once"
 
 
-def test_claude_codes_acceptance_is_enough_and_any_reject_still_rejects(
+def test_both_top_reviewers_must_accept_and_any_reject_still_rejects(
     tmp_path,
 ) -> None:
     """The operator, 2026-11-02: "forget codex now we both r available so
-    that's enough". Claude Code reviews, the operator merges."""
+    that's enough" (Claude Code alone); 2026-12-08: "reviews/critic should be
+    top models of both claude and codex (opus 5.5 and gpt 6.2 sol/astra)"."""
+    assert dw.REQUIRED_REVIEWERS == ("claude", "codex")
+    assert tool.REVIEWER_MODELS == {
+        "claude": "claude-opus-5-5",
+        "codex": "gpt-6.2-astra",
+    }
     led = dw.DailyLedger(tmp_path / "ledger.db")
     alone = _proposal(led)
     assert (
         led.record_review(alone, "claude", model="opus", verdict="accept", reason="ok")
+        == "proposed"
+    ), "Claude Code alone is no longer enough"
+    assert (
+        led.record_review(alone, "codex", model="astra", verdict="accept", reason="ok")
         == "accepted"
     )
     vetoed = _proposal(led)
@@ -1049,7 +1060,8 @@ def test_a_product_file_under_the_port_root_is_delivered_without_the_manifest(
 
 def test_a_gagos_pr_says_who_opened_it() -> None:
     assert "no GitHub identity of its own" in tool.PR_FOOTER
-    assert "accepted by its reviewer, Claude Code" in tool.PR_FOOTER
+    assert "accepted by both its reviewers, Claude Code" in tool.PR_FOOTER
+    assert "Codex (GPT-6.2 astra)" in tool.PR_FOOTER
     assert "The operator merges" in tool.PR_FOOTER
 
 
@@ -1500,13 +1512,14 @@ def _decided(led, rel, *, outcome, rule=RULE, arm=None, seen=(), active=0, model
         playbook_seen=seen,
         playbook_active=active,
     )
-    led.record_review(
-        pid,
-        "claude",
-        model="opus",
-        verdict="accept" if outcome else "reject",
-        reason="keeps behaviour" if outcome else "drops a used name",
-    )
+    for who in dw.REQUIRED_REVIEWERS:
+        led.record_review(
+            pid,
+            who,
+            model=who,
+            verdict="accept" if outcome else "reject",
+            reason="keeps behaviour" if outcome else "drops a used name",
+        )
     led.resettle()
     return pid
 
@@ -1807,9 +1820,10 @@ def _day_of_proposals(led, n):
     ids = []
     for _ in range(n):
         pid = _proposal(led)
-        led.record_review(
-            pid, "claude", model="opus", verdict="accept", reason="fine " * 40
-        )
+        for who in dw.REQUIRED_REVIEWERS:
+            led.record_review(
+                pid, who, model=who, verdict="accept", reason="fine " * 40
+            )
         ids.append(pid)
     return ids
 

@@ -648,9 +648,23 @@ def test_the_frontend_files_tests_say_why_they_do_not_run(
 
 
 def _review_args(**kw):
-    return SimpleNamespace(
-        reviewer="claude", model=None, limit=10, timeout=1, again=None, **kw
-    )
+    kw.setdefault("reviewer", "claude")
+    return SimpleNamespace(model=None, limit=10, timeout=1, again=None, **kw)
+
+
+def _every_reviewer(monkeypatch, runner) -> None:
+    """Both top reviewers answer through *runner* (the operator, 2026-12-08:
+    a change needs both Claude Code's and Codex's acceptance)."""
+    for who in dw.REQUIRED_REVIEWERS:
+        monkeypatch.setitem(tool.REVIEWER_RUNNERS, who, runner)
+
+
+def _review_by_every_reviewer(**kw) -> None:
+    for who in dw.REQUIRED_REVIEWERS:
+        args = _review_args(reviewer=who)
+        for key, value in kw.items():
+            setattr(args, key, value)
+        assert tool.cmd_review(args) == 0
 
 
 def test_a_group_is_reviewed_once_and_the_verdict_is_on_every_file(
@@ -663,19 +677,23 @@ def test_a_group_is_reviewed_once_and_the_verdict_is_on_every_file(
         prompts.append(prompt)
         return "accept", "both files agree and do what he asked", "claude-x"
 
-    monkeypatch.setitem(tool.REVIEWER_RUNNERS, "claude", runner)
-    assert tool.cmd_review(_review_args()) == 0
-    assert len(prompts) == 1, "never a member alone"
-    (prompt,) = prompts
-    assert WORDS in prompt and "spans 2 files" in prompt
-    assert "File 1: Panel.jsx" in prompt and "File 2: Other.jsx" in prompt
-    assert prompt.count("-  const unused = 1;") == 2, "both diffs are shown"
-    assert REL not in prompt and OTHER not in prompt
+    _every_reviewer(monkeypatch, runner)
+    _review_by_every_reviewer()
+    assert len(prompts) == len(dw.REQUIRED_REVIEWERS), (
+        "one review per reviewer, never a member alone"
+    )
+    for prompt in prompts:
+        assert WORDS in prompt and "spans 2 files" in prompt
+        assert "File 1: Panel.jsx" in prompt and "File 2: Other.jsx" in prompt
+        assert prompt.count("-  const unused = 1;") == 2, "both diffs are shown"
+        assert REL not in prompt and OTHER not in prompt
     members = led.group_members(tid)
     assert {p["status"] for p in members} == {"accepted"}
     for p in members:
-        assert led.reviews(p["proposal_id"])["claude"]["verdict"] == "accept"
-    assert led.awaiting("claude") == []
+        for who in dw.REQUIRED_REVIEWERS:
+            assert led.reviews(p["proposal_id"])[who]["verdict"] == "accept"
+    for who in dw.REQUIRED_REVIEWERS:
+        assert led.awaiting(who) == []
 
 
 def test_a_reject_rejects_every_file(tmp_path, monkeypatch) -> None:
@@ -702,15 +720,12 @@ def test_a_group_is_one_of_the_limit(tmp_path, monkeypatch) -> None:
     )
     led.take_task(other, pid)
     calls: list = []
-    monkeypatch.setitem(
-        tool.REVIEWER_RUNNERS,
-        "claude",
+    _every_reviewer(
+        monkeypatch,
         lambda prompt, *, model, timeout_s: calls.append(1) or ("accept", "ok", "m"),
     )
-    args = _review_args()
-    args.limit = 1
-    assert tool.cmd_review(args) == 0
-    assert len(calls) == 1
+    _review_by_every_reviewer(limit=1)
+    assert len(calls) == len(dw.REQUIRED_REVIEWERS), "the group is one of each limit"
     assert {p["status"] for p in led.group_members(tid)} == {"accepted"}
 
 
@@ -723,23 +738,23 @@ def test_a_group_that_cannot_be_shown_is_refused_whole_and_reopened_whole(
     monkeypatch.setattr(
         tool, "plan_would_be_altered", lambda p, s: "a span would be redacted"
     )
-    monkeypatch.setitem(
-        tool.REVIEWER_RUNNERS, "claude", lambda *a, **k: pytest.fail("not shown")
-    )
+    _every_reviewer(monkeypatch, lambda *a, **k: pytest.fail("not shown"))
     assert tool.cmd_review(_review_args()) == 0
     members = led.group_members(tid)
     assert {p["status"] for p in members} == {"refused"}
     assert all(p["refusal"].startswith(dw.UNSHOWABLE) for p in members)
     monkeypatch.setattr(tool, "plan_would_be_altered", real)
-    monkeypatch.setitem(
-        tool.REVIEWER_RUNNERS,
-        "claude",
-        lambda prompt, *, model, timeout_s: ("accept", "fine", "m"),
+    _every_reviewer(
+        monkeypatch, lambda prompt, *, model, timeout_s: ("accept", "fine", "m")
     )
     # Asking again for ONE member brings the whole group back and reviews it once.
     args = _review_args()
     args.again = [members[1]["proposal_id"]]
     assert tool.cmd_review(args) == 0
+    assert {p["status"] for p in led.group_members(tid)} == {"proposed"}, (
+        "Claude Code alone is not enough"
+    )
+    assert tool.cmd_review(_review_args(reviewer="codex")) == 0
     assert {p["status"] for p in led.group_members(tid)} == {"accepted"}
 
 
@@ -808,9 +823,10 @@ def _group(led, *, accept=(True, True)):
     led.take_task(tid, ids[0])
     for pid, yes in zip(ids, accept):
         if yes:
-            led.record_review(
-                pid, "claude", model="opus", verdict="accept", reason="both agree"
-            )
+            for who in dw.REQUIRED_REVIEWERS:
+                led.record_review(
+                    pid, who, model=who, verdict="accept", reason="both agree"
+                )
     return tid, ids
 
 
@@ -901,9 +917,8 @@ def test_a_python_file_and_a_frontend_file_are_each_checked_by_their_own(
                 group_id=tid,
             )
         )
-        led.record_review(
-            ids[-1], "claude", model="opus", verdict="accept", reason="fine"
-        )
+        for who in dw.REQUIRED_REVIEWERS:
+            led.record_review(ids[-1], who, model=who, verdict="accept", reason="fine")
     seen.clear()
     assert tool.cmd_deliver(_deliver_args(work)) == 0
     assert seen == {"front": ["Panel.jsx"], "py": ["aios/x.py"]}

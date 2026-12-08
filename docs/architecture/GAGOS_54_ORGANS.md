@@ -809,7 +809,7 @@ this region tracks current truth. If you moved an organ's status, run the
 script (then `build_release_manifest.py`) rather than editing here.
 
 - **Counts:** 52 green / 7 yellow / 59 total
-- **Source ledger sha256:** `227fd70868c6b5eeb3e5bb1efb9c80adbbddc90b82e919b2083c1e70c4410673`
+- **Source ledger sha256:** `5e1bc6a311378600115fc06507f75927893b4a6de86b9d1f6064ca0ae889ec13`
 
 Status, owner, evidence SHA and residuals below are copied mechanically
 from the ledger. This section asserts only that it faithfully reflects
@@ -844,7 +844,7 @@ re-audits recorded above.
 | 22 | V1 Release Declaration (gagos v1-check) | `ReleaseDeclarationAuthority` | `18eb6ea9d542` | live |
 | 23 | Release Conformance Organ | `ReleaseConformanceAuthority` | `a696aa699e67` | live |
 | 24 | Human Sovereign Identity | `IdentityAuthority` | `18eb6ea9d542` | live |
-| 25 | Constitutional Kernel | `ConstitutionalKernelAuthority` | `18eb6ea9d542` | live |
+| 25 | Constitutional Kernel | `ConstitutionalKernelAuthority` | `560a657cc9dd` | live |
 | 26 | Emergency Stop Organ (full boundary hard-wiring) | `EmergencyStopHardWiringAuthority` | `18eb6ea9d542` | live |
 | 27 | Operator Taste Model | `OperatorTasteModelAuthority` | `18eb6ea9d542` | live |
 | 28 | Project Understanding Organ | `ProjectUnderstandingAuthority` | `18eb6ea9d542` | live |
@@ -866,7 +866,7 @@ re-audits recorded above.
 | 45 | Constitutional Amendment Authority | `ConstitutionalAmendmentAuthority` | `18eb6ea9d542` | live |
 | 47 | Read-Model and Projection Organ | `ReadModelProjectionAuthority` | `18eb6ea9d542` | live |
 | 50 | Provenance and Explanation Surface | `ProvenanceExplanationSurfaceAuthority` | `18eb6ea9d542` | live |
-| 52 | Observability and Health Organ | `ObservabilityAuthority` | `18eb6ea9d542` | live |
+| 52 | Observability and Health Organ | `ObservabilityAuthority` | `560a657cc9dd` | live |
 | 53 | Installation, Configuration and Key Authority | `InstallationConfigurationAuthority` | `18eb6ea9d542` | live |
 | 54 | Backup and Disaster-Recovery Organ | `BackupDisasterRecoveryAuthority` | `18eb6ea9d542` | live |
 | 56 | Learning Integrity and Provenance | `ProvenanceWriter` | `18eb6ea9d542` | live |

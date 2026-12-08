@@ -90,7 +90,8 @@ def test_the_progress_read_shows_what_became_of_the_proposal(tmp_path) -> None:
     )
     assert led.take_task(done, pid)
     led.record_sandbox(pid, '{"outcome": "passed", "summary": "9 tests pass"}')
-    led.record_review(pid, "claude", model="opus", verdict="accept", reason="fine")
+    for who in dw.REQUIRED_REVIEWERS:
+        led.record_review(pid, who, model=who, verdict="accept", reason="fine")
     by = {t["task_id"]: t for t in led.task_progress()}
     assert by[waiting]["proposal"] is None and by[waiting]["status"] == "open"
     p = by[done]["proposal"]
@@ -100,7 +101,9 @@ def test_the_progress_read_shows_what_became_of_the_proposal(tmp_path) -> None:
         "passed",
     )
     assert p["status"] == "accepted"
-    assert p["reviews"] == {"claude": {"verdict": "accept", "reason": "fine"}}
+    assert p["reviews"] == {
+        who: {"verdict": "accept", "reason": "fine"} for who in dw.REQUIRED_REVIEWERS
+    }
     assert p["pr_url"] is None
 
 

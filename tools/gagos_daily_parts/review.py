@@ -200,6 +200,10 @@ def run_claude(
 
 
 REVIEWER_RUNNERS = {"codex": run_codex, "claude": run_claude}
+#: Each reviewer's model: the top of each plan (2026-12-08, the operator:
+#: "reviews/critic should be top models of both claude and codex (opus 5.5 and
+#: gpt 6.2 sol/astra)"). Named, never left to a CLI's configured default.
+REVIEWER_MODELS = {"claude": "claude-opus-5-5", "codex": "gpt-6.2-astra"}
 
 
 def _mask_floor(mapping: dict[str, str], floor: int) -> int:
