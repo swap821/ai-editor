@@ -171,14 +171,25 @@ def installation_token(
     return str(token["token"])
 
 
-def bot_identity(creds: AppCredentials, *, http: Http | None = None) -> tuple[str, str]:
-    """``(name, email)`` GitHub links to the App's bot user, for GAGOS's commits."""
+def bot_identity(
+    creds: AppCredentials, *, token: str | None = None, http: Http | None = None
+) -> tuple[str, str]:
+    """``(name, email)`` GitHub links to the App's bot user, for GAGOS's commits.
+
+    Asked with the installation *token* when one is given. Unauthenticated,
+    the lookup draws on GitHub's 60-an-hour allowance for this machine's
+    public address, shared with every device behind it; on 2026-12-08 it
+    was spent by 05:50 UTC and the hour's accepted work was not delivered
+    (403). The installation has its own allowance."""
     http = http or _default_http()
     login = f"{creds.slug}[bot]"
+    headers = {"Accept": "application/vnd.github+json"}
+    if token:
+        headers["Authorization"] = f"token {token}"
     response = http(
         "GET",
         f"{API}/users/{login}",
-        headers={"Accept": "application/vnd.github+json"},
+        headers=headers,
         timeout=30,
     )
     if response.status_code >= 300:

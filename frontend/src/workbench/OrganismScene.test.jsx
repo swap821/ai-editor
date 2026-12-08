@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import OrganismScene from './OrganismScene';
 
-vi.mock('@/components/ui/BootSequence', () => ({
-  default: ({ onComplete }) => <button onClick={onComplete}>Complete boot</button>,
+vi.mock('@/components/ui/BodyArrival', () => ({
+  default: ({ onComplete }) => <button data-testid="body-arrival" onClick={onComplete}>Arrive</button>,
 }));
 
 vi.mock('@/components/canvas/WorkspaceCanvas', () => ({
@@ -28,18 +28,20 @@ vi.mock('./SuperbrainReactiveEffects', () => ({
 afterEach(cleanup);
 
 describe('OrganismScene', () => {
-  it('shows boot controls until boot completes and forwards the callback', () => {
+  it('has no boot overlay: the body arrives on its own, booted or not (Phase R)', () => {
     const onBootComplete = vi.fn();
     const { rerender } = render(
       <OrganismScene booted={false} onBootComplete={onBootComplete} />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Complete boot' }));
+    fireEvent.click(screen.getByTestId('body-arrival'));
     expect(onBootComplete).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('workspace').getAttribute('data-booted')).toBe('false');
+    expect(screen.queryByRole('status', { name: 'GAGOS boot sequence' })).toBeNull();
 
+    // It stays mounted once booted: a person already using the controls
+    // marks the app booted, and that must not cancel the body's arrival.
     rerender(<OrganismScene booted onBootComplete={onBootComplete} />);
-    expect(screen.queryByRole('button', { name: 'Complete boot' })).toBeNull();
+    expect(screen.getByTestId('body-arrival')).toBeInTheDocument();
     expect(screen.getByTestId('workspace').getAttribute('data-booted')).toBe('true');
   });
 

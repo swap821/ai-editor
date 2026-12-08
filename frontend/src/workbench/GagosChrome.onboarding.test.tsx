@@ -74,7 +74,11 @@ describe('GagosChrome onboarding coach', () => {
     expect(context).toContainElement(screen.getByRole('group', { name: 'Getting started with GAGOS' }));
     expect(context).toContainElement(screen.getByRole('log', { name: 'Conversation with GAGOS' }));
     expect(composer).not.toBeNull();
-    expect(composer?.parentElement).toBe(chat);
+    // The composer is the brainstem intake (Phase B): the intake is the
+    // chat's own child, beside the scrolling context, never inside it.
+    const intake = chat?.querySelector(':scope > .gagos-intake');
+    expect(intake).not.toBeNull();
+    expect(composer?.parentElement).toBe(intake);
     expect(context?.contains(composer ?? null)).toBe(false);
   });
 

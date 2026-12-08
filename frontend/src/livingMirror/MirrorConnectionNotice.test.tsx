@@ -136,6 +136,33 @@ describe('MirrorConnectionNotice', () => {
     expect(screen.getByText(/the displayed projection is stale/i)).toBeVisible();
   });
 
+  it('at rest on a wide screen, waits beside the intake with its details closed, on demand (Phase B)', () => {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+      matches: query === '(min-width: 1200px) and (min-height: 700px)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })));
+    useMirrorStore.setState({
+      status: 'stale',
+      connection: 'connected',
+      projection: 'stale',
+      snapshotReceivedAt: '2026-09-21T12:00:00.000Z',
+      lastEventId: 18,
+    });
+
+    const { unmount } = render(<MirrorConnectionNotice experienceMode="expert" atRest />);
+    expect(screen.getByRole('status')).toHaveTextContent('Transport reconnecting');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getByText(/cursor 18/i)).not.toBeVisible();
+    fireEvent.click(screen.getByText('More connection details'));
+    expect(screen.getByText(/cursor 18/i)).toBeVisible();
+    unmount();
+
+    // Working on the same wide screen keeps its open details until Phase M.
+    render(<MirrorConnectionNotice experienceMode="expert" atRest={false} />);
+    expect(screen.getByText(/cursor 18/i)).toBeVisible();
+  });
+
   it('restores the desktop receipt when the viewport leaves the compact breakpoint', () => {
     let compact = true;
     const listeners = new Set<(event: MediaQueryListEvent) => void>();
