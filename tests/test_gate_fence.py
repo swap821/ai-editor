@@ -33,7 +33,7 @@ PIPELINE = ["tools/gagos_daily_parts/", "aios/maintenance/daily_work_parts/"]
 OPEN = [
     "aios/maintenance/daily_work_parts/proposing.py",
     "tools/gagos_daily_parts/day.py",
-    "tools/gagos_daily_parts/goals.py",
+    "tools/gagos_daily_parts/propose.py",
 ]
 
 
@@ -101,6 +101,11 @@ def test_no_writer_may_change_a_gate() -> None:
         ("aios/operations/self_critic.py", "def aims_at_law("),
         ("aios/maintenance/sandbox_tests.py", "def run_change_tests("),
         ("aios/maintenance/python_static.py", "def editable_python_files("),
+        # A goal the clerk escalated becomes a mission only on the operator's
+        # word (2026-12-08): the one check, the hour that reads it, his record.
+        ("aios/operations/council_origination.py", "def admitted("),
+        ("tools/gagos_daily_parts/goals.py", "council_origination.admitted("),
+        ("aios/maintenance/daily_work_parts/ledger.py", "operator_lets ("),
     ],
 )
 def test_the_code_that_holds_a_gate_stays_behind_the_fence(rel, holds) -> None:

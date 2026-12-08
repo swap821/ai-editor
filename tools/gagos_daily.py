@@ -46,6 +46,9 @@ day can stop anywhere and resume, and every outcome is in the ledger
             delivered like the rest. A task over several files is one writer
             call, one proposal per changed file (grouped, all or nothing), one
             test run, one review and one commit. ``task list``, ``task cancel``.
+            ``task let ID`` (2026-12-08): his word that a council goal the
+            clerk escalated may run as a mission; until he says it, it waits,
+            and his brief and each hour say so.
 
 The model call needs, by GAGOS's own law, the "coding" task allowed to the cloud
 (constitution intersected with the runtime profile: AIOS_ROUTER_CLOUD_TASKS), and
@@ -614,6 +617,12 @@ def main(argv: list[str] | None = None) -> int:
     ksub.add_parser("list", help="every task and what became of it")
     kc = ksub.add_parser("cancel", help="withdraw a task no writer has taken")
     kc.add_argument("task_id")
+    kl = ksub.add_parser(
+        "let",
+        help="your word: a council goal the clerk escalated may run as a mission, "
+        "in a slot of your envelope",
+    )
+    kl.add_argument("task_id")
     k.set_defaults(func=cmd_task)
 
     o = sub.add_parser("report")

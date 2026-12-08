@@ -127,6 +127,11 @@ CREATE TABLE IF NOT EXISTS council_goals (
     task_id TEXT PRIMARY KEY,
     held_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS operator_lets (
+    task_id TEXT PRIMARY KEY,
+    said_at TEXT NOT NULL,
+    said_by TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS colony_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     task_id TEXT NOT NULL,

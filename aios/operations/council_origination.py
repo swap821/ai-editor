@@ -90,6 +90,28 @@ def _refused(reason: str, **extra: Any) -> dict[str, Any]:
     return {"state": "refused", "reason": reason, "mission_id": None, **extra}
 
 
+#: The clerk's intake states a mission reads (aios.maintenance.goal_intake).
+BRIEFED_STATE, ESCALATED_STATE = "briefed", "escalated"
+
+
+def admitted(seen: Mapping[str, Any] | None) -> bool:
+    """Whether a goal the clerk has taken in may become a council mission: one
+    it briefed, or one it escalated that the operator let run (``seen`` carries
+    his word as ``operator_let``, from the daily ledger's ``operator_lets``).
+
+    An escalated goal never runs on GAGOS's say alone (2026-11-13). Until
+    2026-12-08 it never ran at all: the self-critic's goals are the council's
+    alone, so an escalated one was taken by no one, open for good and unseen by
+    him. His choice that morning (A): it waits for his word, and the brief
+    says so. This one check is read by the hour that picks the goals and by
+    the origination itself."""
+    seen = seen or {}
+    state = seen.get("state")
+    return state == BRIEFED_STATE or (
+        state == ESCALATED_STATE and bool(seen.get("operator_let"))
+    )
+
+
 def originate_goal(
     task: Mapping[str, Any],
     seen: Mapping[str, Any],
@@ -127,8 +149,11 @@ def originate_goal(
         from aios.core.injection_scan import detect_injection as _detect
 
         detect_injection = _detect
-    if (seen or {}).get("state") != "briefed":
-        return _refused("only a goal the clerk briefed, not escalated, originates")
+    if not admitted(seen):
+        return _refused(
+            "only a goal the clerk briefed, or one it escalated that the operator "
+            "let run, originates"
+        )
     files = [str(task["rel"]), *[str(f) for f in task.get("also", [])]]
     goal = str(task["text"]).strip()
     why = detect_injection(goal)
@@ -148,6 +173,7 @@ def originate_goal(
     if signer is None:
         return _refused("the envelope ended while the slot was taken")
     briefing = ((seen or {}).get("clerk") or {}).get("briefing") or {}
+    triage = ((seen or {}).get("clerk") or {}).get("triage") or {}
     # Each mission works in a folder of its own under GAGOS's workspace: the
     # copy its run stages, and promotes into, holds exactly its files.
     mission_root = Path(workspace_root) / mission_id
@@ -209,6 +235,18 @@ def originate_goal(
                 "constraints": list(briefing.get("constraints") or []),
                 "done_when": str(briefing.get("done_when") or ""),
             },
+            # A goal the clerk escalated runs only on the operator's word: the
+            # escalation and his word travel with it, so the council and the
+            # writers see both (2026-12-08, his choice A).
+            "clerk_escalation": (
+                {
+                    "severity": str(triage.get("severity") or ""),
+                    "area": str(triage.get("area") or ""),
+                    "operator_let": dict(seen.get("operator_let") or {}),
+                }
+                if seen.get("state") == ESCALATED_STATE
+                else None
+            ),
             # Advisory too: how GAGOS did goals of this kind before.
             "skill_guidance": [{**g.ref(), "line": g.line()} for g in guidance],
             # Which passport of itself the council planned with (organ 28).
@@ -526,8 +564,11 @@ def gagos_workspace(root: Path) -> Path:
 
 
 __all__ = [
+    "BRIEFED_STATE",
+    "ESCALATED_STATE",
     "GAGOS_ORIGINATOR",
     "GAGOS_WORKSPACE",
+    "admitted",
     "deliberate",
     "execute",
     "gagos_workspace",
