@@ -38,10 +38,11 @@ EXTENSIONS = {".js", ".jsx", ".ts", ".tsx", ".css"}
 #: SuperbrainScene.tsx (104,714 -> 36,888, whole functions into BrainModel, PointerBrainClone,
 #:   brainRegionColors, cognitionUniforms, sceneCamera and sceneMarks),
 #: MaterializedTab.tsx (117,141 -> 19,778; its frame, orientation and JSX as typed functions,
-#:   its skins, shape helpers and constants as modules).
-OVER_THE_BOUND: dict[str, int] = {
-    "frontend/src/workbench/SovereignStatePanel.jsx": 42448,
-}
+#:   its skins, shape helpers and constants as modules),
+#: SovereignStatePanel.jsx (42,448 -> 32,596, 2026-12-08; its four governance
+#:   sections into SovereignGovernanceSections.jsx, its envelope text into sovereignEnvelope.js).
+#: The list is empty: every source file is under the bound.
+OVER_THE_BOUND: dict[str, int] = {}
 
 
 def _sizes() -> dict[str, int]:
