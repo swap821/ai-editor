@@ -21,6 +21,10 @@ import { useRendererFallbackPresentation } from './rendererFallbackPresentation'
 import './livingMirror.css';
 import './livingMirror.phone.css';
 import './livingMirror.wide.css';
+import './livingMirror.being.css';
+// Phase B: at rest on a wide screen Expert's workspaces are summoned from the
+// being's base as the Workspaces menu instead of a band across the top.
+import { BEING_REST_QUERY, readBeingRestViewport } from './beingRest';
 
 const Council = lazy(() => import('../workbench/CouncilDashboard'));
 const Missions = lazy(() => import('../workbench/MissionControlPanel'));
@@ -240,6 +244,7 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
   const [listOpen, setListOpen] = useState(false);
   const [narrowViewport, setNarrowViewport] = useState(readNarrowViewport);
   const [compactWorkspaceViewport, setCompactWorkspaceViewport] = useState(readCompactWorkspaceViewport);
+  const [beingRestViewport, setBeingRestViewport] = useState(readBeingRestViewport);
   const [expandedWorkspaceId, setExpandedWorkspaceId] = useState<string | null>(null);
   const reducedMotion = useReducedMotion();
   // The generated reduced-motion store may be unable to subscribe in an SSR
@@ -326,6 +331,7 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
     const narrowMedia = window.matchMedia(NARROW_VIEWPORT_QUERY);
     const compactMedia = window.matchMedia(COMPACT_WORKSPACE_QUERY);
+    const beingRestMedia = window.matchMedia(BEING_REST_QUERY);
     const sync = () => {
       if (narrowMedia.matches !== previousNarrowViewport.current) {
         // Responsive navigation replaces its controls. Preserve keyboard
@@ -336,6 +342,7 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
       }
       setNarrowViewport(narrowMedia.matches);
       setCompactWorkspaceViewport(compactMedia.matches);
+      setBeingRestViewport(beingRestMedia.matches);
     };
     sync();
     const subscribe = (media: MediaQueryList) => {
@@ -348,9 +355,11 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
     };
     subscribe(narrowMedia);
     subscribe(compactMedia);
+    subscribe(beingRestMedia);
     return () => {
       unsubscribe(narrowMedia);
       unsubscribe(compactMedia);
+      unsubscribe(beingRestMedia);
     };
   }, []);
   const rememberReturnFocus = (trigger?: HTMLElement | null) => {
@@ -464,6 +473,9 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
       </div>
     </details>
   );
+  // Phones, and the being at rest on a wide screen, summon the workspaces as
+  // one menu; elsewhere Expert keeps its band.
+  const summonedNavigation = narrowViewport || (beingRestViewport && !working);
   const navigationControls = <nav ref={navigation} className="lm-navigation" aria-label="Workspaces">
       <button ref={conversationButton} type="button" aria-current={!working ? 'page' : undefined} onClick={(event) => {
         closeMobileExpertMenus(event.currentTarget);
@@ -471,9 +483,9 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
         focusWorkspace(null);
       }}>Conversation</button>
       {experienceMode === 'expert'
-        ? narrowViewport ? renderMobileExpertGroups() : renderDesktopExpertGroups()
+        ? summonedNavigation ? renderMobileExpertGroups() : renderDesktopExpertGroups()
         : guidedSurfaces.map(([id, title]) => <button key={id} type="button" aria-current={focused?.id === id ? 'page' : undefined} onClick={(event) => open(id, title, event.currentTarget)}>{title}</button>)}
-      {!(narrowViewport && experienceMode === 'expert') && renderMotionControl()}
+      {!(summonedNavigation && experienceMode === 'expert') && renderMotionControl()}
     </nav>;
   return <div className="lm-shell" data-experience-mode={experienceMode} data-motion-reduced={motionPaused ? 'true' : 'false'}>
     {secondaryWork.length > 0 && <aside className="lm-secondary-workspaces" aria-label="Other open workspaces">
@@ -488,7 +500,7 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
       <EmergencyControl guided={experienceMode === 'beginner'} />
     </header>
     {compactControlsHost ? createPortal(navigationControls, compactControlsHost) : navigationControls}
-    <MirrorConnectionNotice experienceMode={experienceMode} identity={sovereignIdentity} detailsHost={compactControlsHost} onPhoneAccountHost={onPhoneAccountHost} onOpenAuthority={experienceMode === 'expert' ? (trigger) => open('governance', 'Governance', trigger) : undefined} />
+    <MirrorConnectionNotice experienceMode={experienceMode} atRest={!working} identity={sovereignIdentity} detailsHost={compactControlsHost} onPhoneAccountHost={onPhoneAccountHost} onOpenAuthority={experienceMode === 'expert' ? (trigger) => open('governance', 'Governance', trigger) : undefined} />
     {!(narrowViewport && experienceMode === 'expert') && <aside ref={workspaceRail} className="lm-workspace-rail" aria-label="Spinal workspace anchors">
       {handles.slice(0, 4).map((handle) => <button type="button" key={handle.id} aria-current={snapshot.focusId === handle.id ? 'true' : undefined} onClick={(event) => focusFromControl(handle.id, event.currentTarget)}>
         <span className="lm-vertebra" aria-hidden="true" />{handle.title}{handle.pinned ? ' · pinned' : ''}
