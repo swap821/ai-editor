@@ -401,7 +401,8 @@ def cmd_withheld(args: argparse.Namespace) -> int:
 
 
 def cmd_task(args: argparse.Namespace) -> int:
-    """The operator's tasks (2026-11-03): add one, list them, cancel an open one."""
+    """The operator's tasks (2026-11-03): add one, list them, cancel an open one,
+    or let a council goal the clerk escalated run as a mission (2026-12-08)."""
     led = _g.ledger()
     if args.task_command == "add":
         try:
@@ -427,9 +428,22 @@ def cmd_task(args: argparse.Namespace) -> int:
             + (f"it is {task['status']}, not open" if task else "no such task")
         )
         return 2
+    if args.task_command == "let":
+        why = led.let_goal(args.task_id, said_by="the operator (command line)")
+        if why:
+            print(f"{args.task_id}: not let run, {why}")
+            return 2
+        print(
+            f"{args.task_id}: let run; a mission takes it in an hour with a free "
+            "slot of your envelope"
+        )
+        return 0
+    waiting = {t["task_id"] for t in led.escalated_waiting()}
     for t in led.task_progress():
         p = t["proposal"]
         state = t["status"]
+        if t["task_id"] in waiting:
+            state += " (escalated by the clerk: waits for your word, `task let`)"
         if p and len(t["proposals"]) > 1:
             state += " -> proposals " + ", ".join(
                 f"{m['proposal_id']} {m['status']}" for m in t["proposals"]

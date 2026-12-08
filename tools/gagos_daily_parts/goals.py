@@ -191,6 +191,22 @@ def missions_hour(
     if envelope is None:
         envelope = _g._envelope_authority()
     intakes, done = led.intakes(), led.originations()
+    # The operator's word rides with the clerk's intake: an escalated goal is
+    # admitted only with it (council_origination.admitted, 2026-12-08).
+    lets = led.operator_lets()
+    taken_in = {
+        tid: {**intake, "operator_let": lets.get(tid)}
+        for tid, intake in intakes.items()
+    }
+    # An escalated goal waiting for his word is said each hour: it was taken
+    # by no one and seen by no one before (2026-12-08: the self-critic's two).
+    for t in led.escalated_waiting():
+        print(
+            f"  goal {t['task_id']} waits for the operator's word: the clerk "
+            f"escalated it ({t['severity']}, {t['area']}); "
+            f"`task let {t['task_id']}` lets it run as a mission, "
+            f"`task cancel {t['task_id']}` drops it"
+        )
     # Only a goal still open: a taken one already has the workshop's writer's
     # proposal, delivered or refused (TASK_STATUSES has no "delivered"), and a
     # mission for it would spend a slot of the operator's envelope on finished
@@ -199,7 +215,7 @@ def missions_hour(
     todo = [
         t
         for t in led.tasks(status="open")
-        if intakes.get(t["task_id"], {}).get("state") == goal_intake.BRIEFED
+        if council_origination.admitted(taken_in.get(t["task_id"]))
         and done.get(t["task_id"], {}).get("state") not in (*SLOT_SPENT, *RUN_STATES)
     ]
     # The goals queued for the council alone first, each group oldest first:
@@ -241,7 +257,7 @@ def missions_hour(
 
     for task in todo:
         try:
-            outcome = originate(task, intakes[task["task_id"]])
+            outcome = originate(task, taken_in[task["task_id"]])
         except Exception as exc:  # said, never hidden; tried again next hour
             outcome = {
                 "state": "refused",

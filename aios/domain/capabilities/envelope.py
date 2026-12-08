@@ -65,9 +65,12 @@ FORBIDDEN_PREFIXES = (
 #: agents' posture (``agents.py``), the review and the sandbox (``review.py``),
 #: the static checks and refusals (``checking.py``), the reviewers and refusal
 #: rules (``ledger.py``), the one delivery PR (``deliver.py``), the self-critic
-#: and its rules (``critic.py``, ``self_critic.py``), and the two refusals that
+#: and its rules (``critic.py``, ``self_critic.py``), the two refusals that
 #: hold this fence for agents and tasks (``missions.py``' agent refusal,
-#: ``task_jobs.py``' editable-file refusal). Outside the pipeline's folders,
+#: ``task_jobs.py``' editable-file refusal), and which goals become missions,
+#: where a goal the clerk escalated runs only on the operator's word
+#: (``goals.py``, ``council_origination.py``' ``admitted``; 2026-12-08).
+#: Outside the pipeline's folders,
 #: and fenced too in case an envelope ever reaches them: this module and the
 #: envelope's authority, the writers' editable list
 #: (``python_static.py``), the sandbox (``sandbox_tests.py``) and the agents'
@@ -82,10 +85,12 @@ GATE_FILES = frozenset(
         "aios/maintenance/sandbox_tests.py",
         "aios/maintenance/daily_work_parts/checking.py",
         "aios/maintenance/daily_work_parts/ledger.py",
+        "aios/operations/council_origination.py",
         "aios/operations/self_critic.py",
         "tools/gagos_daily_parts/agents.py",
         "tools/gagos_daily_parts/critic.py",
         "tools/gagos_daily_parts/deliver.py",
+        "tools/gagos_daily_parts/goals.py",
         "tools/gagos_daily_parts/missions.py",
         "tools/gagos_daily_parts/review.py",
         "tools/gagos_daily_parts/task_jobs.py",
