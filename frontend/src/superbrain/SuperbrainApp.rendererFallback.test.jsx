@@ -23,7 +23,7 @@ function installVisualViewport({ height, offsetTop = 0, scale = 1 }) {
 
 // The graphics-fault harness does not load the GLB or mount the real scene.
 vi.mock('@/components/canvas/SuperbrainScene', () => ({ SCENE_UNIFORMS: { uBreath: { value: 0.5 } } }));
-vi.mock('@/components/ui/BootSequence', () => ({
+vi.mock('@/components/ui/BodyArrival', () => ({
   default: () => null,
 }));
 

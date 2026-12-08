@@ -9,6 +9,7 @@ import {
   subscribeLifecycle,
   transitionToArriving,
   notifyDirective,
+  settleArrival,
   tickLifecycle,
   DEFAULT_LIFECYCLE_CONFIG,
   type LifecycleSnapshot,
@@ -100,6 +101,17 @@ describe('singleton + subscribers', () => {
     notifyDirective();
     expect(getLifecycleSnapshot().state).toBe(LifecycleState.ATTENTIVE);
     expect(getLifecycleSnapshot().directiveCount).toBe(1);
+  });
+
+  it('settleArrival skips an arrival in progress to REST, and leaves every other state alone', () => {
+    settleArrival();
+    expect(getLifecycleSnapshot().state).toBe(LifecycleState.BOOTING);
+    transitionToArriving(ArrivalMode.COALESCENCE);
+    settleArrival();
+    expect(getLifecycleSnapshot().state).toBe(LifecycleState.REST);
+    notifyDirective();
+    settleArrival();
+    expect(getLifecycleSnapshot().state).toBe(LifecycleState.ATTENTIVE);
   });
 
   it('notifyDirective during ARRIVING does not reset the timer or wake the being', () => {

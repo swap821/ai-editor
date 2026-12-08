@@ -3,13 +3,16 @@
 // numbers, so timing/easing never drift between the unit-tested curve and
 // the rendered frame. Transform/opacity/filter only — no layout.
 
-/** Coalescence + awakening durations (ms). Arrival is a RARE, cinematic
- *  event, so it lives at the top of the 3–4s band. */
+/** Coalescence + awakening durations (ms). The arrival follows the living-
+ *  being blueprint's motion table (2026-09-24): "optional first arrival,
+ *  roughly 0.8–1.5s after assets are available; controls appear
+ *  independently; skip or shorten subsequent visits". It was 3.5s, from the
+ *  earlier P1 band, and played only after a ~3s DOM boot overlay. */
 export const OPENING_TIMINGS = {
-  /** First-ever load: knowledge-field streams in and condenses. */
-  coalescenceMs: 3500,
+  /** Every arrival (the lifecycle's ARRIVING state): the field condenses. */
+  coalescenceMs: 1500,
   /** Window inside coalescence where the ignition pulse peaks. */
-  ignitionPeakMs: 2600,
+  ignitionPeakMs: 1100,
   /** Every return: dormant cortex lights from a seed. */
   awakeningMs: 2600,
   /** First user-speak "notice" reaction (attentive lean + brighten). */

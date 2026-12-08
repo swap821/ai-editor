@@ -138,7 +138,7 @@ function setState(next: DerivedState, directiveDelta: number): void {
   emit();
 }
 
-/** BootSequence calls this on fade-out to begin the opening cinematic. */
+/** BodyArrival calls this once the body exists, to begin its arrival. */
 export function transitionToArriving(mode: ArrivalMode): void {
   const at = now();
   snapshot = {
@@ -149,6 +149,13 @@ export function transitionToArriving(mode: ArrivalMode): void {
     directiveCount: snapshot.directiveCount,
   };
   emit();
+}
+
+/** Skip: an arrival in progress settles to rest at once (BodyArrival calls
+ *  this on any key or pointer press). Anything else is left alone. */
+export function settleArrival(): void {
+  if (snapshot.state !== LifecycleState.ARRIVING) return;
+  setState({ state: LifecycleState.REST, reason: 'arrival_skipped' }, 0);
 }
 
 /** The "user spoke" signal. Ignored in ARRIVING (cinematic priority). In
