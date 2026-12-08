@@ -82,8 +82,19 @@ class MissionWork:
         #: The last change the sandbox verified, and its verdict: the local
         #: attempt's, verified once, not twice.
         self._verified: tuple[dict, SandboxVerdict] | None = None
-        self.reviewer = reviewer or functools.partial(
-            _g.run_claude, model=None, timeout_s=_g.MISSION_REVIEW_TIMEOUT_S
+        #: Who reviews the mission's change: every required reviewer on its
+        #: top model (2026-12-08); one given stands for each of them.
+        self.reviewers = (
+            {name: reviewer for name in _g.REQUIRED_REVIEWERS}
+            if reviewer
+            else {
+                name: functools.partial(
+                    _g.REVIEWER_RUNNERS[name],
+                    model=_g.REVIEWER_MODELS[name],
+                    timeout_s=_g.MISSION_REVIEW_TIMEOUT_S,
+                )
+                for name in _g.REQUIRED_REVIEWERS
+            }
         )
         self.admit = admit
         self.patterns = patterns
@@ -500,12 +511,18 @@ class MissionWork:
             prompt = _g.review_evidence(p, finding)
         except MaskingFailed as exc:
             return False, str(exc)
-        word, reason, used = self.reviewer(prompt)
-        for r in rows:
-            self.led.record_review(
-                r["proposal_id"], "claude", model=used, verdict=word, reason=reason
-            )
-        return word == "accept", reason
+        # Each reviewer reads it, and each verdict is recorded; it is accepted
+        # only when every one accepts.
+        said: list[tuple[str, str]] = []
+        for name, review in self.reviewers.items():
+            word, reason, used = review(prompt)
+            for r in rows:
+                self.led.record_review(
+                    r["proposal_id"], name, model=used, verdict=word, reason=reason
+                )
+            said.append((word, f"{name}: {reason}"))
+        refused = [reason for word, reason in said if word != "accept"]
+        return not refused, "; ".join(refused or [reason for _w, reason in said])
 
     def accepted_change(self) -> str:
         """The mission's change as its reviewer was shown it, masked the same
