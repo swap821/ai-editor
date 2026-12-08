@@ -34,6 +34,7 @@ from aios.maintenance.daily_work import (
 from aios.maintenance.frontend_static import StaticCheckUnavailable
 from aios.maintenance.python_static import (
     check_python_texts,
+    fence_refusal,
     format_python_text,
     import_refusal,
 )
@@ -738,8 +739,14 @@ def record_agent_change(
             verdicts[rel], why[rel] = None, f"static checks unavailable: {exc}"
             continue
         verdict = task_verdict(rel, bases[rel], texts[rel], before, after)
-        if verdict.passed and is_python(rel) and path.is_file():
-            taken = import_refusal(root, rel, bases[rel], texts[rel])
+        if verdict.passed and is_python(rel):
+            # A test the agent wrote, changed or new, may not name what judges
+            # GAGOS (2026-12-08); a removed import is checked where one was.
+            taken = (
+                import_refusal(root, rel, bases[rel], texts[rel])
+                if path.is_file()
+                else None
+            ) or fence_refusal(root, rel, texts[rel])
             if taken:
                 verdict = StaticVerdict(False, taken, verdict.changed_lines)
         verdicts[rel] = verdict

@@ -58,8 +58,14 @@ def test_gagos_may_change_its_backend_and_itself_never_the_frozen_core(
             "tests/test_x.py": "x = 1\n",
         },
     )
-    monkeypatch.setattr(ps, "organ_entrypoints", lambda r: frozenset({"aios/organ.py"}))
-    assert ps.editable_python_files(root) == ["aios/core/thing.py", PY_REL]
+    monkeypatch.setattr(ps, "organ_evidence", lambda r: frozenset({"aios/organ.py"}))
+    # Its test modules too, since 2026-12-08 (tests/test_python_test_fence.py
+    # holds the fence around the tests that judge it).
+    assert ps.editable_python_files(root) == [
+        "aios/core/thing.py",
+        "tests/test_x.py",
+        PY_REL,
+    ]
 
 
 def test_without_the_organ_ledger_no_python_is_changed(tmp_path) -> None:
@@ -154,7 +160,7 @@ def test_a_batch_proposes_a_python_fix(tmp_path, monkeypatch) -> None:
     led = dw.DailyLedger(tmp_path / "l.db")
     monkeypatch.setattr(tool, "ledger", lambda: led)
     monkeypatch.setattr(tool, "check_texts", lambda r, texts, **kw: {})
-    monkeypatch.setattr(ps, "organ_entrypoints", lambda r: frozenset())
+    monkeypatch.setattr(ps, "organ_evidence", lambda r: frozenset())
     monkeypatch.setattr(tool, "cloud_coding_allowed", lambda: (True, ""))
     systems: list = []
 
@@ -274,7 +280,7 @@ def test_a_batch_records_a_python_fix_as_the_format_gate_wants_it(
     led = dw.DailyLedger(tmp_path / "l.db")
     monkeypatch.setattr(tool, "ledger", lambda: led)
     monkeypatch.setattr(tool, "check_texts", lambda r, texts, **kw: {})
-    monkeypatch.setattr(ps, "organ_entrypoints", lambda r: frozenset())
+    monkeypatch.setattr(ps, "organ_evidence", lambda r: frozenset())
     monkeypatch.setattr(tool, "cloud_coding_allowed", lambda: (True, ""))
     monkeypatch.setattr(
         tool,
