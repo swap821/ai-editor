@@ -321,6 +321,7 @@
     "components/canvas/MaterializationLayer.test.tsx": "cbaedcf13d4f034a12ad0abcf263bbf0b691eaeff7d6eb17c6d8eb47e79d0641",
     "lib/organismPhaseBus.test.ts": "4bf6f94fb9123723d5895a92029ad213f3681516230eb6f3824dbd1b6b674b6a",
     "lib/aiosHttp.test.ts": "2f350a91e54cd0040d4199e781320fff8afdc6af82ade275981808a2e0eb34b4",
-    "components/canvas/AnatomicalConductorOverlay.test.tsx": "4fc1324e89692476d8846245284fc572b146264962c10ac98687a9fab22120e1"
+    "components/canvas/AnatomicalConductorOverlay.test.tsx": "4fc1324e89692476d8846245284fc572b146264962c10ac98687a9fab22120e1",
+    "core/AttentionField/RoutingShader.test.tsx": "bf64f31244fb308c0b369a7a767eed9797fba4de7881c287770757d5b0ce0d01"
   }
 }
