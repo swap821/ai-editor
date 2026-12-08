@@ -199,7 +199,10 @@ def test_the_daily_backend_names_the_sandboxs_image() -> None:
     from tools import daily_backend
 
     requirements = (ROOT / "requirements.txt").read_bytes()
-    assert daily_backend.verify_image() == sandbox_tests.verify_image(requirements)
+    recipe = (ROOT / sandbox_tests.VERIFY_DOCKERFILE).read_bytes()
+    assert daily_backend.verify_image() == sandbox_tests.verify_image(
+        requirements, recipe
+    )
 
 
 # --- The backend's vocabularies, as the face reads them ----------------------

@@ -65,10 +65,14 @@ _PROVIDER_WIDE = tuple(
 #: it lifts by itself, so it is neither one model's refusal nor an outage to
 #: wait out. The workshop and the router read failures through these same
 #: patterns: Claude Code's session and weekly limits, Codex's usageLimitExceeded.
+#: 2026-12-08 Claude Code began naming its session limit by its hours ("You've
+#: hit your 5-hour limit · resets 2:50pm · out of usage credits"); 12 calls of
+#: GAGOS's 08:50 UTC hour failed with it and were counted as refusals, not rest.
 _USAGE_LIMIT = tuple(
     re.compile(pattern, re.IGNORECASE)
     for pattern in (
         r"hit your (?:session|weekly|daily|usage|monthly) limit",
+        r"hit your \d+[- ]?hours? limit",
         r"usage[ _]?limit[ _]?exceeded",
     )
 )
