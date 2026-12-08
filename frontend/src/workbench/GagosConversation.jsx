@@ -5,6 +5,8 @@ import { sanitizeToText } from '../utils/sanitizeHtml';
 import { HumanStateHint, LocalWorkRouteStatus, LocalWorkSetupCheck, MicIcon, SendIcon, SpeakerIcon, StopIcon } from './GagosChromeParts';
 import { ReceiptCard } from '../livingMirror/experience/ReceiptCard';
 import { flushSync } from 'react-dom';
+import { useRef } from 'react';
+import { useBrainstemIntake } from './brainstemIntake';
 import { beginRetractingMaterializedTab, getTabStoreSnapshot, openWorkspacePanel } from '../superbrain/lib/tabStore';
 import { interruptSpeech, setVoiceSpeakMuted } from './voiceSpeak';
 import { setSwarmMode } from '../superbrain/lib/aiosAdapter';
@@ -80,6 +82,8 @@ export function GagosConversation({
   workIntent,
   workTabIdsRef,
 }) {
+  const intakeRef = useRef(null);
+  useBrainstemIntake(intakeRef);
   return (
     <section className="gagos-chat" aria-label="Conversation">
       <div id="gagos-chat-context" className="gagos-chat__context" ref={chatContextRef} onScroll={onChatContextScroll}>
@@ -251,6 +255,7 @@ export function GagosConversation({
         ) : null}
       </div>
     
+      <div className="gagos-intake" ref={intakeRef}>
       <div className="gagos-draft-route" hidden={!showDraftRoute && !waitingForWork}>
         {waitingForWork
           ? <p id={draftRouteId}>{waitingForWork}</p>
@@ -417,6 +422,7 @@ export function GagosConversation({
         >
           {busy ? <StopIcon /> : <SendIcon />}
         </button>
+      </div>
       </div>
     
       {messages.length === 0 && !busy ? (

@@ -420,6 +420,10 @@
   gap: 8px;
 }
 .gagos-draft-route p { margin: 0; }
+/* The brainstem intake (brainstemIntake.js) wraps the draft route and the
+   composer. It is layout-neutral unless a face places it at the being's
+   intake (livingMirror.css, wide screens at rest). */
+.gagos-intake { display: contents; }
 .gagos-local-status {
   display: flex;
   flex: 1 1 auto;

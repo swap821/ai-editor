@@ -263,6 +263,32 @@
 .lm-app .gagos-bar { flex: 0 0 auto; }
 .lm-app .gagos-bar__accessories { display: contents; }
 .lm-app[data-working="false"] .gagos-chat { width: min(390px, calc(var(--lm-conversation-rail) - 40px)); }
+/* Phase B, poster phase 2 ("Brainstem intake at the base. You speak here"):
+   at rest on a wide screen the composer leaves the column for the being's
+   intake, under the conus among the cauda rings. brainstemIntake.js writes
+   the conus's screen point as --intake-x / --intake-y; until it is anchored
+   (no WebGL, conus off-screen) the intake waits at bottom-centre. Working,
+   phones and short screens keep the column composer until Phase M. */
+@media (min-width: 1200px) and (min-height: 700px) {
+  .lm-app[data-working="false"] .gagos-intake {
+    position: fixed;
+    z-index: 2;
+    left: var(--intake-x, 50%);
+    bottom: 28px;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(560px, 42vw);
+    pointer-events: none;
+  }
+  .lm-app[data-working="false"] .gagos-intake[data-intake-anchored="true"] {
+    top: var(--intake-y);
+    bottom: auto;
+  }
+  .lm-app[data-working="false"] .gagos-intake .gagos-bar { flex-wrap: nowrap; }
+  .lm-app[data-working="false"] .gagos-intake .gagos-input { flex: 1 1 auto; min-width: 0; }
+}
 .lm-app[data-working="true"] .gagos-chat {
   /* The active workspace gives the scene only its left-side companion pane.
      Keep the composer inside that pane and give its remaining voice controls
