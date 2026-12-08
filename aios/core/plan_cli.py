@@ -103,6 +103,72 @@ CLAUDE_AGENT: tuple[str, ...] = (
 #: The one MCP tool an agent may call: GAGOS's sandboxed test run.
 AGENT_RUN_TESTS = "mcp__gagos__run_tests"
 
+#: Features beyond :data:`CODEX_ACTING_FEATURES` that act, all off for a Codex
+#: agent. ``code_mode_host`` stays on: in codex-cli 0.166 every tool, MCP's
+#: included, runs through it (2026-12-07: with it off, ``run_tests`` answered
+#: "code-mode host is disabled").
+CODEX_AGENT_EXTRA_OFF = (
+    "multi_agent",
+    "image_generation",
+    "goals",
+    "view_image",
+    "computer_use",
+    "hooks",
+    "sleep_tool",
+    "memories",
+    "workspace_dependencies",
+)
+#: Codex as one of GAGOS's mission workers (2026-12-08, the operator: "work on
+#: codex models as agent just like claude code"): workspace-write with the
+#: temporary folders excluded (writable by default), the Windows sandbox that
+#: ``--ignore-user-config`` would otherwise drop, no web, no sub-agents, GAGOS's
+#: MCP tools approved, nothing kept. Its own file tool and its sub-agents are
+#: taken away by :func:`codex_agent_catalog`; GAGOS's MCP server
+#: (``--files``) gives it file tools confined to its copy instead.
+CODEX_AGENT: tuple[str, ...] = (
+    "exec",
+    "-s",
+    "workspace-write",
+    "--skip-git-repo-check",
+    "--ephemeral",
+    "--ignore-user-config",
+    "--ignore-rules",
+    *(
+        arg
+        for feature in (*CODEX_ACTING_FEATURES, *CODEX_AGENT_EXTRA_OFF)
+        for arg in ("--disable", feature)
+    ),
+    "-c",
+    'web_search="disabled"',
+    "-c",
+    'windows.sandbox="unelevated"',
+    "-c",
+    "sandbox_workspace_write.exclude_tmpdir_env_var=true",
+    "-c",
+    "sandbox_workspace_write.exclude_slash_tmp=true",
+    "-c",
+    "agents.max_depth=0",
+    "-c",
+    'mcp_servers.gagos.default_tools_approval_mode="approve"',
+)
+#: What each model's catalog entry must say for a Codex agent: no
+#: ``apply_patch`` (it checks a patch against a file outside the workspace
+#: before refusing to write it, and tells the model what it found) and no
+#: sub-agents (``spawn_agent`` stayed offered with ``multi_agent`` disabled
+#: and ``agents.max_depth=0``: measured 2026-12-08, codex-cli 0.166.0).
+CODEX_AGENT_CATALOG = {"apply_patch_tool_type": None, "multi_agent_version": None}
+#: What a Codex agent's session may never hold, judged from its own events: a
+#: shell command, a native file change, a web search, a sub-agent, an image.
+CODEX_AGENT_BREAKS = frozenset(
+    {
+        "command_execution",
+        "file_change",
+        "web_search",
+        "collab_tool_call",
+        "image_generation",
+    }
+)
+
 #: The answer every tool-offering call is held to: what to say, and the tools
 #: to call with their arguments as a JSON object in a string (a free-form
 #: object is not allowed by strict structured output).
@@ -533,3 +599,175 @@ class PlanAgentClient:
             said = scrub_exception(str(data.get("result") or proc.stderr or ""))
             raise LLMError(f"the agent exited {proc.returncode}: {said[-300:]}")
         return str(data.get("result") or "")
+
+
+def codex_home() -> Path:
+    """Codex's own folder: ``CODEX_HOME``, or ``~/.codex``."""
+    import os
+
+    return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+
+
+def codex_agent_catalog(dest: Path, *, home: Optional[Path] = None) -> Path:
+    """Codex's model catalog, as its command line last fetched it, with every
+    model sealed for an agent (:data:`CODEX_AGENT_CATALOG`), written to *dest*
+    for ``-c model_catalog_json``. Refused when there is no catalog to seal: a
+    model Codex does not find there would keep its own tools."""
+    source = (home or codex_home()) / "models_cache.json"
+    try:
+        models = json.loads(source.read_text(encoding="utf-8"))["models"]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise LLMError(
+            "Codex has no model catalog to seal an agent with "
+            f"({type(exc).__name__}); run codex once to fetch it"
+        ) from None
+    sealed = [{**model, **CODEX_AGENT_CATALOG} for model in models]
+    dest = Path(dest)
+    dest.write_text(json.dumps({"models": sealed}), encoding="utf-8")
+    return dest
+
+
+def codex_agent_breaks(events: Sequence[dict[str, Any]]) -> list[str]:
+    """What, in a Codex agent's session events, broke its posture."""
+    return sorted(
+        {
+            str(item.get("type"))
+            for event in events
+            if event.get("type") in ("item.started", "item.completed")
+            for item in [event.get("item") or {}]
+            if item.get("type") in CODEX_AGENT_BREAKS
+        }
+    )
+
+
+class CodexAgentClient:
+    """One of GAGOS's mission workers as a Codex agent on the operator's OpenAI
+    plan (2026-12-08), held to :class:`PlanAgentClient`'s posture: it works in
+    *workdir*, a masked copy of GAGOS's code, with GAGOS's MCP server as its only
+    tools (the file tools confined to the copy, and ``run_tests``); no shell, no
+    web, no ``apply_patch``, no sub-agents, nothing kept. The prompt passes the
+    same :class:`PrivacyFilter`, and the session is recorded as one call. Its
+    own events are judged after it ends: a session that broke the posture is an
+    error, and its change is never read back."""
+
+    def __init__(
+        self,
+        model: str,
+        *,
+        workdir: Path,
+        mcp_config: Path,
+        timeout_s: float = 2400,
+        effort: str = "high",
+        run: Callable[..., Any] = subprocess.run,
+        codex: Optional[str] = None,
+        home: Optional[Path] = None,
+    ) -> None:
+        self.model = model
+        self.workdir = Path(workdir)
+        self.mcp_config = Path(mcp_config)
+        self.timeout_s = timeout_s
+        self.effort = effort
+        self._run = run
+        self.codex = codex if codex is not None else codex_executable()
+        self.home = home
+        self._privacy_filter = PrivacyFilter(identifiers_shown=True)
+
+    def _server(self) -> tuple[str, list[str]]:
+        """GAGOS's MCP server, as the agent's config names it, with its file
+        tools on."""
+        try:
+            server = json.loads(self.mcp_config.read_text(encoding="utf-8"))[
+                "mcpServers"
+            ]["gagos"]
+            command, args = str(server["command"]), [str(a) for a in server["args"]]
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise LLMError(
+                f"the agent's MCP config is unreadable ({type(exc).__name__})"
+            ) from None
+        return command, args if "--files" in args else [*args, "--files"]
+
+    def argv(self, catalog: Path, sys_text: str) -> list[str]:
+        command, args = self._server()
+        argv = [
+            str(self.codex),
+            *CODEX_AGENT,
+            "-c",
+            f"model_catalog_json={json.dumps(str(catalog))}",
+            "-c",
+            f"mcp_servers.gagos.command={json.dumps(command)}",
+            "-c",
+            f"mcp_servers.gagos.args={json.dumps(args)}",
+            "-C",
+            str(self.workdir),
+            "-m",
+            self.model,
+            "-c",
+            f"model_reasoning_effort={json.dumps(self.effort)}",
+        ]
+        if sys_text:
+            argv += ["-c", f"developer_instructions={json.dumps(sys_text)}"]
+        return [*argv, "--json", "-"]
+
+    def complete(self, prompt: str, *, system: Optional[str] = None) -> str:
+        if not self.codex:
+            raise LLMError("the Codex CLI is not installed here")
+        if family(self.model) != "codex":
+            raise LLMError(f"a Codex agent runs a GPT model, not {self.model}")
+        outbound = [{"role": "system", "content": system}] if system else []
+        outbound.append({"role": "user", "content": prompt})
+        safe, audit = self._privacy_filter.filter(outbound)
+        if any(v for k, v in audit.items() if k.startswith("redacted_") and v):
+            logger.info("Codex agent privacy filter applied", extra=audit)
+        sys_text = "\n\n".join(
+            str(m["content"]) for m in safe if m["role"] == "system" and m["content"]
+        )
+        body = next(str(m["content"]) for m in safe if m["role"] == "user")
+        with tempfile.TemporaryDirectory(prefix="gagos-codex-agent-") as tmp:
+            catalog = codex_agent_catalog(Path(tmp) / "catalog.json", home=self.home)
+            model_calls.observe("plan", self.model, "agent")
+            try:
+                proc = self._run(
+                    self.argv(catalog, sys_text),
+                    input=body,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    cwd=str(self.workdir),
+                    timeout=self.timeout_s,
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise LLMError(f"the agent ran past {self.timeout_s:.0f}s") from exc
+            except OSError as exc:
+                raise LLMError(
+                    f"the agent could not run: {scrub_exception(exc)}"
+                ) from exc
+        events: list[dict[str, Any]] = []
+        for line in (proc.stdout or "").splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(event, dict):
+                events.append(event)
+        broke = codex_agent_breaks(events)
+        if broke:
+            raise LLMError(f"the Codex agent broke its posture: {', '.join(broke)}")
+        failed = [e for e in events if e.get("type") in ("turn.failed", "error")]
+        said = [
+            str((e.get("item") or {}).get("text") or "")
+            for e in events
+            if e.get("type") == "item.completed"
+            and (e.get("item") or {}).get("type") == "agent_message"
+        ]
+        if proc.returncode != 0 or failed or not said:
+            why = failed[-1] if failed else {}
+            detail = str(
+                (why.get("error") or {}).get("message")
+                if isinstance(why.get("error"), dict)
+                else why.get("message") or (proc.stderr or "")[-300:]
+            )
+            raise LLMError(
+                f"the agent exited {proc.returncode}: {scrub_exception(detail)[-300:]}"
+            )
+        return said[-1]

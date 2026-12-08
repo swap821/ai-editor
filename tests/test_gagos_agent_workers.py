@@ -286,14 +286,14 @@ def test_each_colony_part_is_its_own_agent(project, monkeypatch) -> None:
     )
 
 
-def test_a_missions_agent_runs_a_claude_code_model_named_apart(project) -> None:
-    """2026-12-07: agents on by default. An agent is a Claude Code session, so
-    a mission whose writer is not a Claude Code model has its agent run
-    GAGOS's agent model; its work is named +agent either way."""
+def test_a_missions_agent_runs_on_its_writers_side_named_apart(project) -> None:
+    """2026-12-07: agents on by default. A Claude Code writer's mission runs
+    that model as an agent; since 2026-12-08 a Codex writer's runs Codex's agent
+    model; its work is named +agent either way."""
     root, head, led = project
     for writer, runs in (
         ("claude-haiku-5-5", "claude-haiku-5-5"),
-        ("gpt-6.1-terra", tool.AGENT_MODEL),
+        ("gpt-6.1-terra", tool.CODEX_AGENT_MODEL),
     ):
         seen: dict = {}
         tid = led.add_task(REL, GOAL, said_by="operator")
