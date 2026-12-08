@@ -37,9 +37,12 @@ from aios.maintenance.daily_work import (
 from aios.maintenance.frontend_static import StaticCheckUnavailable
 from aios.maintenance.python_static import (
     FROZEN,
+    TESTS,
     check_python_texts,
+    fence_refusal,
     format_python_text,
     import_refusal,
+    is_python_test,
 )
 from aios.application.workers.workshop_foundry import WorkshopFoundry
 from tools import gagos_daily as _g
@@ -132,8 +135,12 @@ def creatable(root: Path, rel: str, allowed: set[str]) -> bool:
     also as per GAGOS"): it does not exist at the base, and its folder already
     holds a file GAGOS may edit with the same suffix. A new file only ever joins
     an editable neighbour of its kind: never in the frozen core, never in a
-    folder GAGOS has no file in."""
+    folder GAGOS has no file in. Under ``tests/``, only a test module
+    (2026-12-08): never a ``conftest.py``, a package file or a helper, which
+    run under or beside every test."""
     if (root / rel).exists() or rel.startswith(FROZEN):
+        return False
+    if rel.startswith(TESTS) and not is_python_test(rel):
         return False
     folder, suffix = Path(rel).parent.as_posix(), Path(rel).suffix
     return bool(suffix) and any(
@@ -361,8 +368,11 @@ def record_task_files(
             continue
         verdict = task_verdict(rel, text, new_text, before, after)
         if verdict.passed and is_python(rel):
-            # Ruff sees one file; what other modules take from it is checked here.
-            taken = import_refusal(root, rel, text, new_text)
+            # Ruff sees one file; what other modules take from it is checked
+            # here; and a test's new text may not name what judges GAGOS.
+            taken = import_refusal(root, rel, text, new_text) or fence_refusal(
+                root, rel, new_text
+            )
             if taken:
                 verdict = StaticVerdict(False, taken, verdict.changed_lines)
         verdicts[i] = verdict
@@ -485,8 +495,11 @@ def record_one_file(
     else:
         verdict = static_verdict(f, text, new_text, before, after)
     if verdict.passed and is_python(f.rel):
-        # Ruff sees one file; what other modules take from it is checked here.
-        taken = import_refusal(root, f.rel, text, new_text)
+        # Ruff sees one file; what other modules take from it is checked
+        # here; and a test's new text may not name what judges GAGOS.
+        taken = import_refusal(root, f.rel, text, new_text) or fence_refusal(
+            root, f.rel, new_text
+        )
         if taken:
             verdict = StaticVerdict(False, taken, verdict.changed_lines)
     pid = led.record_proposal(f, **common, new_text=new_text, verdict=verdict)
