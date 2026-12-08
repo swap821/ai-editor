@@ -1,0 +1,364 @@
+{
+  "journey": "perf-01",
+  "criterion": "PERF-01 desktop frame and input budget",
+  "commit": "d431c7670b1f1da2c492135a3e86963adf7b1d57",
+  "browser": "Chrome/158.0.8127.108",
+  "viewport": "1280x720",
+  "url": "http://localhost:3000/",
+  "started_at": "2026-12-08T18:27:55+00:00",
+  "signed_in": false,
+  "tree": "C:\\j8, frontend clean",
+  "steps": [
+    {
+      "name": "controls ready",
+      "ok": true,
+      "detail": "",
+      "at": 1475135.765
+    },
+    {
+      "name": "desktop named",
+      "ok": true,
+      "detail": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Laptop GPU (0x000025A2) Direct3D11 vs_5_0 ps_5_0, D3D11); 12 cores; 1267x627 at DPR 1.25; built bundle; headed",
+      "at": 1475135.781
+    },
+    {
+      "name": "the 3D scene is up",
+      "ok": true,
+      "detail": "a scene canvas, and no renderer fallback shown",
+      "at": 1475140.796
+    },
+    {
+      "name": "the 3D body is drawn",
+      "ok": true,
+      "detail": "4961 WebGL draw calls over 121 frames on the scene canvas",
+      "at": 1475141.796
+    },
+    {
+      "name": "the scene stayed up through the window",
+      "ok": true,
+      "detail": "",
+      "at": 1475162.109
+    },
+    {
+      "name": "the body still drawn after the window",
+      "ok": true,
+      "detail": "4961 WebGL draw calls over 121 frames on the scene canvas",
+      "at": 1475163.125
+    },
+    {
+      "name": "frames sampled",
+      "ok": true,
+      "detail": "2413 frames over 20 s",
+      "at": 1475163.125
+    },
+    {
+      "name": "frame p95 within the frozen 20 ms",
+      "ok": true,
+      "detail": "p50 8.3 ms, p95 8.4 ms, p99 8.5 ms, max 91.6 ms; 2 gaps over 50 ms",
+      "at": 1475163.125
+    },
+    {
+      "name": "keydown to the next frame within the frozen 100 ms",
+      "ok": true,
+      "detail": "p50 9.0 ms, p95 13.5 ms, max 35.3 ms over 23 of 23 keys",
+      "at": 1475163.125
+    },
+    {
+      "name": "main-thread time a frame",
+      "ok": true,
+      "detail": "1.6 ms mean, Chrome's task time over the window",
+      "at": 1475163.125
+    },
+    {
+      "name": "composer frame accounting",
+      "ok": true,
+      "detail": "41 draw calls a frame, 22 geometries, 22 textures, 64 scene objects (the face's own probe)",
+      "at": 1475163.125
+    },
+    {
+      "name": "composer as it was",
+      "ok": true,
+      "detail": "",
+      "at": 1475163.25
+    },
+    {
+      "name": "no work request sent",
+      "ok": true,
+      "detail": "0 sent",
+      "at": 1475163.25
+    }
+  ],
+  "work_requests": [],
+  "page_errors": [],
+  "metrics": [
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000001091
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000001091
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000001091
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000001091
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000001091
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000001091
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 91.60000000000218
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 66.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    }
+  ],
+  "measured": {
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Laptop GPU (0x000025A2) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "cores": 12,
+    "viewport": "1267x627 at DPR 1.25",
+    "build": "built bundle",
+    "visual detail": "high",
+    "window": "headed",
+    "gpu time": "available, not yet read by this journey",
+    "warmup": "5 s",
+    "scenario": "the face at rest, 23 letters typed into the composer across a 20 s window",
+    "frames": 2413,
+    "frame_p50_ms": 8.30000000000291,
+    "frame_p95_ms": 8.400000000001455,
+    "frame_p99_ms": 8.5,
+    "frame_max_ms": 91.60000000000218,
+    "frame_gaps_over_50ms": 2,
+    "inputs": 23,
+    "input_p50_ms": 9.0,
+    "input_p95_ms": 13.5,
+    "input_max_ms": 35.299999952316284,
+    "slow interactions (over 104 ms)": 0,
+    "long animation frames": 2,
+    "slowest frames, with their scripts": [
+      "89.6 ms (blocking 0.0 ms): no script attributed",
+      "71.1 ms (blocking 0.0 ms): no script attributed"
+    ],
+    "the face's own p95 (per 120 frames), worst": "8.5 ms",
+    "main thread a frame (mean)": "1.6 ms",
+    "scene": {
+      "drawCalls": "41",
+      "geometries": "22",
+      "textures": "22",
+      "objects": "64"
+    }
+  },
+  "outcome": "passed",
+  "boundary": "Compared with the budgets the operator FROZE on 2026-11-16 (blueprint section 10: p95 frame interval at most 20 ms on the smooth tier, local feedback under 100 ms). PERF-01 earns points only on the named desktop, headed, on the build that ships, before any visual-load change. Keydown to the next frame is measured in the page, not from the key to the screen. GPU time is unavailable unless the browser offers its timer extension, and an unavailable counter is never read as zero cost. Draw calls are the face's own count, not VRAM. A headless run, or one on the Vite dev server, is a smoke, not the named desktop profile."
+}

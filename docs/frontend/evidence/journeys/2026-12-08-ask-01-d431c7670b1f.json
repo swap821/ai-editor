@@ -1,0 +1,1953 @@
+{
+  "journey": "ask-01",
+  "criterion": "UX-01 ask-to-result and INT-02 turn boundary",
+  "commit": "d431c7670b1f1da2c492135a3e86963adf7b1d57",
+  "browser": "Chrome/158.0.8127.108",
+  "viewport": "as the operator has it",
+  "url": "http://localhost:3000/",
+  "started_at": "2026-12-08T18:42:16+00:00",
+  "signed_in": true,
+  "tree": "C:\\j8, frontend clean",
+  "steps": [
+    {
+      "name": "controls ready",
+      "ok": true,
+      "detail": "",
+      "at": 1475997.953
+    },
+    {
+      "name": "signed in",
+      "ok": true,
+      "detail": "the operator signs in himself, in this window (tools/gagos_journeys.py open)",
+      "at": 1475998.937
+    },
+    {
+      "name": "the 3D body is drawn",
+      "ok": true,
+      "detail": "5236 WebGL draw calls over 119 frames on the scene canvas",
+      "at": 1475999.968
+    },
+    {
+      "name": "one request, sent by the operator",
+      "ok": true,
+      "detail": "1 work request(s); 1 turn stream(s)",
+      "at": 1476286.671
+    },
+    {
+      "name": "one turn",
+      "ok": true,
+      "detail": "1 turn id(s) in its stream",
+      "at": 1476286.671
+    },
+    {
+      "name": "the backend started it",
+      "ok": true,
+      "detail": "turn.started as event 4692",
+      "at": 1476286.671
+    },
+    {
+      "name": "it ended, on both channels",
+      "ok": true,
+      "detail": "stream: error; mirror: turn.failed as event 4697",
+      "at": 1476286.671
+    },
+    {
+      "name": "an honest receipt",
+      "ok": false,
+      "detail": "shown: none; after error",
+      "at": 1476286.671
+    },
+    {
+      "name": "the draft left the composer when it was sent",
+      "ok": true,
+      "detail": "a draft was typed, and the composer is empty after the turn",
+      "at": 1476286.671
+    },
+    {
+      "name": "at rest again",
+      "ok": true,
+      "detail": "working=false",
+      "at": 1476286.671
+    },
+    {
+      "name": "the 3D body is drawn after the turn",
+      "ok": true,
+      "detail": "5201 WebGL draw calls over 121 frames on the scene canvas",
+      "at": 1476287.671
+    }
+  ],
+  "work_requests": [
+    "http://localhost:3000/api/generate"
+  ],
+  "page_errors": [],
+  "metrics": [
+    {
+      "name": "boot-to-input-ready",
+      "value": 7.799999952316284
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 433.5
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 341.4000000000001
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 541.5
+    },
+    {
+      "name": "3d-initialization",
+      "value": 1572.5999999046326
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000000182
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 25.099999999999966
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000000182
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000000182
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000000546
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000000182
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000000182
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000000182
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000000546
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000001091
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000001091
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000001091
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000001091
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000001091
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.399999999999636
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000001091
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000001091
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000001091
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000001091
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999999272
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "mirror-reconnect",
+      "value": 357.89999985694885
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 141.5
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 66.60000000000582
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 233.5
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 75
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 16.599999999998545
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 133.09999999999854
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.60000000000582
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000001455
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "mirror-reconnect",
+      "value": 1554.4000000953674
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.599999999998545
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000008731
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.30000000000291
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 3590.5
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 17928.79999999999
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 21519
+    },
+    {
+      "name": "mirror-reconnect",
+      "value": 1244.9000000953674
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 16.60000000000582
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 66.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "mirror-reconnect",
+      "value": 860.2000000476837
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.39999999999418
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 58.30000000001746
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "mirror-reconnect",
+      "value": 474.19999980926514
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 508.19999999998254
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 674.8000000000175
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 274.8999999999942
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 883
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 58.39999999999418
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 958
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 66.60000000000582
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "mirror-reconnect",
+      "value": 702.3000001907349
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 16.60000000000582
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.39999999999418
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 16.699999999982538
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.39999999999418
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "mirror-reconnect",
+      "value": 602.2999999523163
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.39999999999418
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.599999999976717
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.599999999976717
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000017462
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.599999999976717
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999988358
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.599999999976717
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000046566
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.599999999976717
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000046566
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 16.70000000001164
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000046566
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000046566
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999988358
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000046566
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000046566
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000046566
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000046566
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999988358
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999988358
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999988358
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 58.29999999998836
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000046566
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "mirror-reconnect",
+      "value": 1115.2999999523163
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000046566
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.799999999988358
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999988358
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999988358
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.599999999976717
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000046566
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 16.599999999976717
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999988358
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999988358
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000046566
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.300000000046566
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999988358
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 150.09999999997672
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 74.90000000002328
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999988358
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.5
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999988358
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999988358
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    },
+    {
+      "name": "raf-interval-p50",
+      "value": 8.299999999988358
+    },
+    {
+      "name": "raf-interval-p95",
+      "value": 8.400000000023283
+    }
+  ],
+  "measured": {
+    "frames by type": {
+      "turn.started": 1,
+      "alignment": 1,
+      "step": 2,
+      "plan": 1,
+      "error": 1
+    },
+    "face states": [
+      "0.0: working=false phase=acting task=working approval=False receipts=- draft=24",
+      "18.2: working=false phase=acting task=working approval=False receipts=- draft=23",
+      "19.2: working=false phase=acting task=working approval=False receipts=- draft=6",
+      "20.2: working=false phase=acting task=working approval=False receipts=- draft=0",
+      "22.2: working=false phase=acting task=working approval=False receipts=- draft=1",
+      "23.3: working=false phase=acting task=working approval=False receipts=- draft=3",
+      "25.3: working=false phase=acting task=working approval=False receipts=- draft=0",
+      "26.3: working=false phase=acting task=working approval=False receipts=- draft=2",
+      "27.3: working=false phase=acting task=working approval=False receipts=- draft=5",
+      "28.3: working=false phase=acting task=working approval=False receipts=- draft=7",
+      "29.3: working=false phase=stale task=stale approval=False receipts=- draft=8",
+      "30.4: working=false phase=acting task=working approval=False receipts=- draft=9",
+      "31.4: working=false phase=acting task=working approval=False receipts=- draft=13",
+      "32.4: working=false phase=acting task=working approval=False receipts=- draft=15",
+      "33.4: working=false phase=acting task=working approval=False receipts=- draft=17",
+      "34.4: working=false phase=acting task=working approval=False receipts=- draft=21",
+      "35.4: working=false phase=acting task=working approval=False receipts=- draft=23",
+      "36.4: working=false phase=acting task=working approval=False receipts=- draft=29",
+      "37.4: working=false phase=acting task=working approval=False receipts=- draft=33",
+      "38.4: working=false phase=acting task=working approval=False receipts=- draft=37",
+      "39.4: working=false phase=acting task=working approval=False receipts=- draft=41",
+      "40.5: working=false phase=acting task=working approval=False receipts=- draft=43",
+      "41.5: working=true phase=acting task=working approval=False receipts=- draft=0",
+      "59.6: working=true phase=stale task=stale approval=False receipts=- draft=0",
+      "61.7: working=true phase=acting task=working approval=False receipts=- draft=0",
+      "119.5: working=true phase=stale task=stale approval=False receipts=- draft=0",
+      "120.5: working=true phase=acting task=working approval=False receipts=- draft=0",
+      "149.8: working=true phase=stale task=stale approval=False receipts=- draft=0",
+      "150.8: working=true phase=acting task=working approval=False receipts=- draft=0",
+      "242.1: working=true phase=stale task=stale approval=False receipts=- draft=0",
+      "243.1: working=true phase=acting task=working approval=False receipts=- draft=0",
+      "272.5: working=true phase=stale task=stale approval=False receipts=- draft=0",
+      "273.5: working=true phase=acting task=working approval=False receipts=- draft=0",
+      "283.7: working=false phase=recovering task=failed approval=False receipts=- draft=0",
+      "end: working=false phase=recovering task=failed approval=False receipts=- draft=0"
+    ],
+    "the backend's events for the turn": [
+      "4692: turn.started",
+      "4693: alignment",
+      "4694: step",
+      "4695: plan",
+      "4696: step",
+      "4697: turn.failed"
+    ]
+  },
+  "outcome": "failed",
+  "boundary": "The operator types and sends the request himself; the runner only watches and never sends. Frames are kept by type, size and turn_id, never their text, and no operator id, token or file content is recorded. UX-01 and INT-02 earn points only signed in, headed, on the named desktop and the build that ships, with this record committed; a pending decision here is recorded, not judged (decide-01 judges it)."
+}

@@ -1,0 +1,100 @@
+{
+  "journey": "rec-01",
+  "criterion": "REC-01 renderer and backend recovery",
+  "commit": "d431c7670b1f1da2c492135a3e86963adf7b1d57",
+  "browser": "Chrome/158.0.8127.108",
+  "viewport": "1280x720",
+  "url": "http://localhost:3000/",
+  "started_at": "2026-12-08T18:28:34+00:00",
+  "signed_in": false,
+  "tree": "C:\\j8, frontend clean",
+  "steps": [
+    {
+      "name": "controls ready",
+      "ok": true,
+      "detail": "",
+      "at": 1475174.062
+    },
+    {
+      "name": "the 3D body is drawn",
+      "ok": true,
+      "detail": "4961 WebGL draw calls over 121 frames on the scene canvas",
+      "at": 1475175.062
+    },
+    {
+      "name": "draft typed",
+      "ok": true,
+      "detail": "",
+      "at": 1475175.109
+    },
+    {
+      "name": "graphics context lost",
+      "ok": true,
+      "detail": "WEBGL_lose_context on the scene canvas",
+      "at": 1475175.109
+    },
+    {
+      "name": "draft kept while the view is lost",
+      "ok": true,
+      "detail": "",
+      "at": 1475177.109
+    },
+    {
+      "name": "fallback shown, controls still working",
+      "ok": true,
+      "detail": "",
+      "at": 1475183.296
+    },
+    {
+      "name": "the 3D body is drawn again",
+      "ok": true,
+      "detail": "4961 WebGL draw calls over 121 frames on the scene canvas",
+      "at": 1475184.781
+    },
+    {
+      "name": "recovered once",
+      "ok": true,
+      "detail": "the runner saw 1 remount(s); the face counted 1 recovery(ies)",
+      "at": 1475184.781
+    },
+    {
+      "name": "the face counted its recovery",
+      "ok": true,
+      "detail": "1 context-recovery sample(s) from the face's own metric",
+      "at": 1475184.781
+    },
+    {
+      "name": "draft kept while offline",
+      "ok": true,
+      "detail": "",
+      "at": 1475189.781
+    },
+    {
+      "name": "draft back after a reload",
+      "ok": true,
+      "detail": "",
+      "at": 1475190.875
+    },
+    {
+      "name": "no work request sent",
+      "ok": true,
+      "detail": "0 sent",
+      "at": 1475191.125
+    }
+  ],
+  "work_requests": [],
+  "page_errors": [],
+  "metrics": [
+    {
+      "name": "boot-to-input-ready",
+      "value": 4.800000190734863
+    },
+    {
+      "name": "raf-gap-over-50ms",
+      "value": 308.19999999999993
+    }
+  ],
+  "measured": {},
+  "outcome": "passed",
+  "boundary": "A draft only, with no live work in flight: this proves the draft, the view's single recovery and that no work request was sent across a graphics-context loss and a network drop. It does not prove a pending decision or a receipt surviving them during real work, which REC-01's full threshold also needs; REC-01 earns no points from this run alone."
+}
