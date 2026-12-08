@@ -60,3 +60,37 @@ describe('the being is the whole face on every laptop and tablet', () => {
     expect(connection).toMatch(/right: 16px;[^}]*top: 16px;[^}]*bottom: auto;/);
   });
 });
+
+// Frontend plan: "Guided and Expert remain as visibility levels, not chrome".
+// The mode switch was the last thing left at the top of the resting face; it
+// now waits at the intake, its bottom anchored above it on the right, so its
+// own height can never push it into the intake.
+const restBlock = rest
+  .slice(rest.indexOf(REST) + REST.length, rest.indexOf(NARROW))
+  .replace(/\/\*[\s\S]*?\*\//g, '');
+function restRule(selector: string): string {
+  const at = restBlock.indexOf(`${selector} {`);
+  expect(at, `no rest rule for ${selector}`).toBeGreaterThanOrEqual(0);
+  return restBlock.slice(at, restBlock.indexOf('}', at));
+}
+
+describe('how you work waits at the intake, not at the top of the screen', () => {
+  it('sits above the intake, its right edge on the intake\'s right edge', () => {
+    const resting = restRule('.lm-app[data-working="false"] .gagos-experience-switch');
+    expect(resting).toMatch(/position: fixed;[^}]*top: auto;[^}]*right: auto;/);
+    expect(resting).toContain('left: calc(var(--intake-x, 50%) + var(--intake-w) / 2);');
+    expect(restRule('.lm-app[data-working="false"][data-intake-anchored="true"] .gagos-experience-switch'))
+      .toMatch(/top: calc\(var\(--intake-y\) - 8px\);[^}]*transform: translate\(-100%, -100%\);/);
+  });
+
+  it('keeps its words for the screen reader while showing only the choices', () => {
+    const words = restRule('.lm-app[data-working="false"] .gagos-experience-mode__state');
+    expect(words).toContain('clip-path: inset(50%);');
+    expect(words).not.toContain('display: none');
+  });
+
+  it('waits a row higher on narrower screens, above the account', () => {
+    expect(narrowRule('.lm-app[data-working="false"][data-intake-anchored="true"] .gagos-experience-switch'))
+      .toMatch(/top: calc\(var\(--intake-y\) - 60px\);[^}]*transform: translate\(-100%, -100%\);/);
+  });
+});

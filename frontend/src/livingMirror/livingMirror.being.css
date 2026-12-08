@@ -191,6 +191,37 @@
   /* Getting started belongs to the transcript: it waits with it. */
   .lm-app[data-working="false"] .gagos-chat[data-transcript="closed"] .gagos-coach { display: none; }
 
+  /* "Guided and Expert remain as visibility levels, not chrome": how you
+     work waits at the intake, just above it on its right, instead of at the
+     top of the screen. Its words (How you work, Guided front door) stay for
+     the screen reader. */
+  .lm-app[data-working="false"] .gagos-experience-switch {
+    position: fixed;
+    top: auto;
+    right: auto;
+    bottom: calc(40px + var(--intake-h));
+    left: calc(var(--intake-x, 50%) + var(--intake-w) / 2);
+    transform: translateX(-100%);
+  }
+  .lm-app[data-working="false"][data-intake-anchored="true"] .gagos-experience-switch {
+    top: calc(var(--intake-y) - 8px);
+    bottom: auto;
+    transform: translate(-100%, -100%);
+  }
+  .lm-app[data-working="false"] .gagos-experience-mode__label,
+  .lm-app[data-working="false"] .gagos-experience-mode__state {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
   /* "Expert detail on demand, grown from the being": no band across the top.
      The being is the brand, and it gets the whole height. Expert's workspaces
      (Council, Missions, Skills, Files, Authority, Memory, Evidence) are the
@@ -291,6 +322,15 @@
     bottom: auto;
   }
   .lm-app[data-working="false"] .lm-expert-mobile-surfaces__groups { width: min(320px, 60vw); }
+
+  /* The account holds the right of the row above the intake: how you work
+     waits a row higher, clear of Expert's Workspaces on the left. */
+  .lm-app[data-working="false"] .gagos-experience-switch { bottom: calc(152px + var(--intake-h)); }
+  .lm-app[data-working="false"][data-intake-anchored="true"] .gagos-experience-switch {
+    top: calc(var(--intake-y) - 60px);
+    bottom: auto;
+    transform: translate(-100%, -100%);
+  }
 
   .lm-app[data-working="false"] .lm-connection,
   .lm-app[data-working="false"][data-being-focus="true"] .lm-connection,
