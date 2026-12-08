@@ -53,8 +53,10 @@ import { readBeingMode } from '@/lib/beingMode';
 import { POINTS_REABSORPTION_MS } from '@/lib/reabsorptionTiming';
 
 // Point-field being: the per-tab umbilical (MaterializedTab) + the conversation/
-// completion postures cover conduction; the mesh-era scene overlays render at
-// mesh-spine coords (a misplaced ring + sprawling lines in points) — gate off.
+// completion postures cover conduction. The anatomical conductor and the
+// completion bead draw at body-local coords (the mesh spine; a slab's
+// body-local target, where camera-held point-field slabs are not), so they
+// stay off here. The attention pulse runs seat to seat on the fused cord.
 const POINTS = readBeingMode() === 'points';
 
 const DEV_STUB_CONTENT: MaterializedTabContent = {
@@ -447,10 +449,13 @@ export default function MaterializationLayer({ reducedMotion, physical, breathRe
       {!POINTS && (
         <>
           <AnatomicalConductorOverlay anatomy={anatomy} rootSystem={rootSystem} reducedMotion={reducedMotion} bodyPosture={bodyPosture} />
-          <AttentionConductionPulse tabs={tabs} attention={orchestration.attention} reducedMotion={reducedMotion} />
           <CompletionMemoryBead reflex={completion} reducedMotion={reducedMotion} />
         </>
       )}
+      {/* Phase O: attention moving between tabs travels the spine as a bead,
+          vertebra to vertebra. Its path is built from the tabs' seats, which
+          are already on the fused cord in the points being. */}
+      <AttentionConductionPulse tabs={tabs} attention={orchestration.attention} reducedMotion={reducedMotion} />
       {/* The input surface is brainstem-anatomy and is rendered by BrainstemIntake
           (the brainstem owns intake). The vertebra-seated work/approval/content
           surfaces are rendered here. Excluding kind:'input' collapses the former
