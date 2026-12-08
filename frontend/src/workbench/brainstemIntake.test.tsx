@@ -176,7 +176,7 @@ describe('the composer is the brainstem intake', () => {
 /** The body of `selector`'s rule inside the being-only rest block: the last
  *  part of the face's stylesheet (livingMirror.being.css, loaded last). */
 function restRule(css: string, selector: string): string {
-  const start = css.lastIndexOf('@media (min-width: 1200px) and (min-height: 700px) {');
+  const start = css.lastIndexOf('@media (min-width: 768px) and (min-height: 521px) {');
   expect(start, 'no being-only rest block').toBeGreaterThanOrEqual(0);
   const block = css.slice(start);
   const at = block.indexOf(`${selector} {`);

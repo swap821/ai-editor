@@ -90,12 +90,12 @@ describe('the transcript is summoned from the intake', () => {
     expect(readGagosChromeStylesheet())
       .toMatch(/\.gagos-transcript-toggle, \.gagos-reply-voice \{ display: none; \}/);
     const css = readLivingMirrorStylesheet();
-    const rest = css.slice(css.lastIndexOf('@media (min-width: 1200px) and (min-height: 700px) {'));
+    const rest = css.slice(css.lastIndexOf('@media (min-width: 768px) and (min-height: 521px) {'));
     expect(rest).toMatch(/\.lm-app\[data-working="false"\] \.gagos-transcript-toggle \{\s*display: inline-flex;/);
     expect(rest).toContain('.lm-app[data-working="false"] .gagos-chat[data-transcript="closed"] .gagos-chat__context { display: none; }');
     // Exactly one of the log and the reply voice is in the accessibility tree.
     expect(rest).toMatch(/\.gagos-chat\[data-transcript="closed"\] \.gagos-reply-voice \{\s*display: block;[^}]*clip-path: inset\(50%\)/);
-    const elsewhere = css.slice(0, css.lastIndexOf('@media (min-width: 1200px) and (min-height: 700px) {'));
+    const elsewhere = css.slice(0, css.lastIndexOf('@media (min-width: 768px) and (min-height: 521px) {'));
     expect(elsewhere).not.toContain('data-transcript');
   });
 });

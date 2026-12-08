@@ -34,8 +34,8 @@ afterEach(() => {
 });
 
 describe('beingRest', () => {
-  it('asks for screens at least 1200px wide and 700px tall', () => {
-    expect(BEING_REST_QUERY).toBe('(min-width: 1200px) and (min-height: 700px)');
+  it('asks for every screen the wide layout serves: 768px wide and 521px tall', () => {
+    expect(BEING_REST_QUERY).toBe('(min-width: 768px) and (min-height: 521px)');
   });
 
   it('reads whether the screen matches the being-rest query', () => {

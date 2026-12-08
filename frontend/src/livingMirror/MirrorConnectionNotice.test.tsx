@@ -138,7 +138,7 @@ describe('MirrorConnectionNotice', () => {
 
   it('on a wide screen, at rest and working, keeps its details closed, on demand (Phase B)', () => {
     vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
-      matches: query === '(min-width: 1200px) and (min-height: 700px)',
+      matches: query === '(min-width: 768px) and (min-height: 521px)',
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     })));

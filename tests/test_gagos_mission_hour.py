@@ -259,6 +259,52 @@ def test_a_rejected_change_is_withdrawn_and_the_mission_fails(
     assert record.state is MissionState.FAILED
 
 
+def test_a_missions_change_needs_both_top_reviewers(
+    world, led, workshop, monkeypatch
+) -> None:
+    """2026-12-08, the operator: "reviews/critic should be top models of both
+    claude and codex (opus 5.5 and gpt 6.2 sol/astra)". Each reviews on its
+    named model, each verdict is recorded, and one reject withdraws it."""
+    envelope, runtime, mission_id, (root, base) = world
+    tid = _originated(led, mission_id=mission_id)
+    monkeypatch.setattr(tool, "_git", lambda r, *a: base)
+    monkeypatch.setattr(tool.config, "COUNCIL_RUNTIME_DIR", runtime)
+    asked: dict = {}
+
+    def reviewer(name, word):
+        def run(prompt, *, model, timeout_s):
+            asked[name] = model
+            return word, f"{name} says {word}", model
+
+        return run
+
+    monkeypatch.setitem(tool.REVIEWER_RUNNERS, "claude", reviewer("claude", "accept"))
+    monkeypatch.setitem(tool.REVIEWER_RUNNERS, "codex", reviewer("codex", "reject"))
+    monkeypatch.setattr(
+        tool,
+        "MissionWork",
+        lambda led_, root_, head, task, region: MissionWork(
+            led_,
+            root_,
+            "head",
+            task,
+            region="r",
+            complete=lambda prompt, system, rid: NEW,
+        ),
+    )
+    tool.runs_hour(led, root, region="r", envelope=envelope)
+    assert tool.REQUIRED_REVIEWERS == ("claude", "codex")
+    assert asked == {"claude": "claude-opus-5-5", "codex": "gpt-6.2-astra"}
+    (p,) = led.proposals()
+    reviews = led.reviews(p["proposal_id"])
+    assert reviews["claude"]["verdict"] == "accept"
+    assert reviews["codex"]["verdict"] == "reject"
+    assert reviews["codex"]["model"] == "gpt-6.2-astra"
+    assert p["status"] == "refused"  # never delivered
+    row = led.originations()[tid]
+    assert row["state"] == "run_failed" and "codex says reject" in row["reason"]
+
+
 # -- the keys a run signs with -------------------------------------------------------
 
 

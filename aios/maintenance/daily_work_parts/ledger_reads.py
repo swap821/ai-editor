@@ -166,11 +166,13 @@ class _LedgerReads:
     def record_plan_call(self, family: str, error: BaseException | str | None) -> None:
         """One call of GAGOS's hours to a plan CLI (*family*: ``claude`` for
         Claude Code, ``codex`` for Codex) and how it ended: *error* None for an
-        answer, else what the CLI said. Only an answer and a failure to sign in
-        are kept, one row per family, so the brief can say since when GAGOS
-        cannot sign in and why (2026-12-06: five days of "OAuth session
-        expired" reached only the hourly log). Other failures are not this
-        record's business."""
+        answer, else what the CLI said. Kept, one row per family: a failure
+        to sign in, so the brief can say since when GAGOS cannot sign in and
+        why (2026-12-06: five days of "OAuth session expired" reached only the
+        hourly log); and a usage limit, so it can say since when the plan has
+        rested (2026-12-08: a 5-hour limit refused 12 calls of one hour and
+        the doorbell said nothing). An answer clears both. Other failures are
+        not this record's business."""
         now = _dw._now()
         with self._db() as db:
             if error is None:
@@ -180,6 +182,16 @@ class _LedgerReads:
                     "last_ok_at = excluded.last_ok_at, failing_since = NULL, "
                     "last_failed_at = NULL, failures = 0, detail = NULL",
                     (family, now),
+                )
+                db.execute("DELETE FROM plan_limit WHERE family = ?", (family,))
+            elif is_usage_limit_error(error):
+                db.execute(
+                    "INSERT INTO plan_limit (family, limited_since, last_limited_at, "
+                    "calls, detail) VALUES (?, ?, ?, 1, ?) "
+                    "ON CONFLICT(family) DO UPDATE SET "
+                    "last_limited_at = excluded.last_limited_at, "
+                    "calls = calls + 1, detail = excluded.detail",
+                    (family, now, now, str(error)[-200:]),
                 )
             elif needs_sign_in(error):
                 db.execute(
@@ -191,6 +203,14 @@ class _LedgerReads:
                     "failures = failures + 1, detail = excluded.detail",
                     (family, now, now, str(error)[-200:]),
                 )
+
+    def plan_limit(self) -> dict[str, dict]:
+        """Each plan CLI family at a usage limit since its last answer:
+        ``limited_since``, ``last_limited_at``, ``calls`` and ``detail``."""
+        with self._db() as db:
+            return {
+                r["family"]: dict(r) for r in db.execute("SELECT * FROM plan_limit")
+            }
 
     def plan_sign_in(self) -> dict[str, dict]:
         """Each plan CLI family's sign-in record: ``last_ok_at``,

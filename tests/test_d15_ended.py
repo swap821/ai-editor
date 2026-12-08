@@ -116,5 +116,7 @@ def test_the_ledger_orders_the_population_by_when_each_was_decided(tmp_path) -> 
     population = led.d15_population()
     assert [p["proposal_id"] for p in population] == [first, second]
     assert all(p["decided_at"] for p in population)
-    reviewed = led.reviews(first)["claude"]["created_at"]
+    # Decided when its last required reviewer answered (both, since the
+    # operator's word of 2026-12-08).
+    reviewed = max(r["created_at"] for r in led.reviews(first).values())
     assert population[0]["decided_at"] == reviewed

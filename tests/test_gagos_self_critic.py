@@ -147,7 +147,8 @@ def test_a_goal_quoting_its_evidence_is_set_for_the_council(world, capsys) -> No
     assert asked["request_id"].startswith("gagos:self-critic:2026-12-07:")
     (task,) = world.led.tasks()
     assert task["task_id"] == taken[0] and task["files"] == [BRIDGE]
-    assert task["said_by"] == f"{sc.SAID_BY} ({tool.CRITIC_MODEL}), citing E2"
+    critic = tool.critic_model("2026-12-07")
+    assert task["said_by"] == f"{sc.SAID_BY} ({critic}), citing E2"
     assert f'"{QUOTE}"' in task["text"]
     # The council's alone: the hour's one-shot writers never take it.
     assert taken[0] in world.led.held_for_council()
@@ -292,3 +293,13 @@ def test_the_hour_asks_the_critic_before_the_clerk() -> None:
     day = pipeline_source()
     at = day.index("_g.critic_hour(")
     assert day.index("_g.self_goals_hour(") < at < day.index("_g.goals_hour(led, root)")
+
+
+def test_the_critic_is_the_top_of_each_plan_in_turn() -> None:
+    """2026-12-08, the operator: "reviews/critic should be top models of both
+    claude and codex (opus 5.5 and gpt 6.2 sol/astra)"."""
+    assert set(tool.CRITIC_MODELS) == {"gpt-6.2-astra", "claude-opus-5-5"}
+    days = [tool.critic_model(f"2026-12-{d:02d}") for d in range(8, 12)]
+    assert days[0] != days[1] and days[0] == days[2] and days[1] == days[3]
+    # Never a writer or an agent: the critic sets goals they then work.
+    assert not set(tool.CRITIC_MODELS) & set(tool.WORKFORCE)
