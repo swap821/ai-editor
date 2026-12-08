@@ -95,6 +95,13 @@ async function mount(reduced = false, isolate = false, narrow = false, responsiv
   render(<StrictMode>{officialEntry ? <SuperbrainApp /> : <FixtureJourneyPage fixture={fixture} />}</StrictMode>);
   await waitFor(() => expect(useMirrorStore.getState().projection).toBe('fresh'));
   if (!officialEntry) expect(screen.getByText('Fixture—not backend work')).toBeVisible();
+  // jsdom's window is 1024 x 768 and its cascade evaluates the being's media
+  // query: since 2026-12-08 that is a screen where the face is the being alone
+  // (beingRest.ts) and the transcript waits closed, summoned from the intake.
+  // These journeys read the conversation, so they summon it first, as a person
+  // would. Closed-by-default is pinned in transcriptOnDemand.test.tsx.
+  const transcript = document.querySelector('.gagos-transcript-toggle');
+  if (transcript?.getAttribute('aria-expanded') === 'false') fireEvent.click(transcript);
 }
 async function advance() {
   // This is the fixture's transport control, not a product action. Scope the

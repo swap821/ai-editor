@@ -1,7 +1,10 @@
 /* Frontend plan Phase B: the being is the whole face (poster phases 2 and 3,
    "status is read off the body: no top bar, no panels"). These rules apply
-   only AT REST ON A WIDE SCREEN (1200 x 700 or more, not working); working,
-   phones and short screens keep their own rules until their phase. Loaded
+   only AT REST, on every screen 768 x 521 or more (not working): laptops
+   short or tall and tablets. Until 2026-12-08 it began at 1200 x 700, so a
+   1264 x 625 laptop window still showed the old column. Working has its own
+   sheet; phones and screens under 521 tall keep their own layout. Below 1200
+   wide, the last block here re-places what waits at the intake. Loaded
    last, after livingMirror.wide.css, so it wins without raising specificity.
 
    brainstemIntake.js writes the conus's screen point on .lm-app as
@@ -14,7 +17,7 @@
 
    Until it is anchored (no WebGL, the conus off-screen) the row waits at
    bottom-centre. */
-@media (min-width: 1200px) and (min-height: 700px) {
+@media (min-width: 768px) and (min-height: 521px) {
   .lm-app[data-working="false"] {
     --intake-w: min(560px, 42vw);
     --intake-h: 68px;
@@ -241,5 +244,61 @@
     border: 1px solid var(--lm-line);
     border-radius: 12px;
     background: var(--lm-surface);
+  }
+}
+
+/* Narrower screens (768 to 1199 wide, 2026-12-08): one row cannot hold Stop,
+   the intake and the connection line. The intake keeps its place under the
+   conus, as wide as fits beside it; Stop and Details wait just above it on its
+   left with the account on its right, Expert's Workspaces above them; the
+   connection line waits at the top right. */
+@media (min-width: 768px) and (max-width: 1199px) and (min-height: 521px) {
+  .lm-app[data-working="false"],
+  .lm-app[data-working="false"][data-experience-mode="expert"] {
+    --intake-w: min(560px, calc(2 * (100vw - 16px - var(--intake-x, 50vw))));
+  }
+  .lm-app[data-working="false"] .gagos-intake .gagos-bar { flex-wrap: wrap; }
+
+  .lm-app[data-working="false"] .lm-stop {
+    left: calc(var(--intake-x, 50%) - var(--intake-w) / 2);
+    bottom: calc(40px + var(--intake-h));
+    transform: none;
+  }
+  .lm-app[data-working="false"][data-intake-anchored="true"] .lm-stop {
+    top: calc(var(--intake-y) - 56px);
+    bottom: auto;
+  }
+  .lm-app[data-working="false"] .lm-stop__detail { right: auto; left: 0; }
+
+  .lm-app[data-working="false"] .gagos-status > .gagos-pill--bond {
+    left: calc(var(--intake-x, 50%) + var(--intake-w) / 2);
+    bottom: calc(40px + var(--intake-h));
+    transform: translateX(-100%);
+  }
+  .lm-app[data-working="false"][data-intake-anchored="true"] .gagos-status > .gagos-pill--bond {
+    top: calc(var(--intake-y) - 52px);
+    bottom: auto;
+  }
+
+  .lm-app[data-working="false"][data-experience-mode="expert"] .lm-navigation,
+  .lm-app[data-working="false"] .lm-shell[data-experience-mode="expert"] .lm-navigation {
+    left: calc(var(--intake-x, 50%) - var(--intake-w) / 2);
+    bottom: calc(96px + var(--intake-h));
+    transform: none;
+  }
+  .lm-app[data-working="false"][data-experience-mode="expert"][data-intake-anchored="true"] .lm-navigation {
+    top: calc(var(--intake-y) - 112px);
+    bottom: auto;
+  }
+  .lm-app[data-working="false"] .lm-expert-mobile-surfaces__groups { width: min(320px, 60vw); }
+
+  .lm-app[data-working="false"] .lm-connection,
+  .lm-app[data-working="false"][data-being-focus="true"] .lm-connection,
+  .lm-app[data-working="false"][data-intake-anchored="true"] .lm-connection {
+    left: auto;
+    right: 16px;
+    top: 16px;
+    bottom: auto;
+    max-width: min(300px, 36vw);
   }
 }

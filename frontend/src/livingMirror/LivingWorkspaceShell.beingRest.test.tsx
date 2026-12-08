@@ -8,7 +8,7 @@ import { readLivingMirrorStylesheet } from '../test/livingMirrorStylesheet';
 // wide screen Expert's workspaces are one menu at the being's base, not a band
 // across the top: at rest, and working too (livingMirror.working.css).
 
-const BEING_REST = '(min-width: 1200px) and (min-height: 700px)';
+const BEING_REST = '(min-width: 768px) and (min-height: 521px)';
 
 afterEach(() => {
   __resetTabStoreForTests();
@@ -60,7 +60,10 @@ describe("Expert's workspaces at rest on a wide screen", () => {
     const css = readLivingMirrorStylesheet();
     const rest = css.slice(css.lastIndexOf(`@media ${BEING_REST} {`));
     const body = rest.slice(rest.indexOf('{') + 1, rest.lastIndexOf('}'));
-    const selectors = body.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+(?=\{)/g) ?? [];
+    // The narrower screens' block re-places the same rules: its condition is
+    // not a selector (LivingWorkspaceShell.beingEveryScreen.test.tsx).
+    const selectors = (body.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+(?=\{)/g) ?? [])
+      .filter((group) => !group.trim().startsWith('@media'));
     expect(selectors.length).toBeGreaterThan(10);
     for (const group of selectors) {
       for (const selector of group.split(',')) expect(selector.trim()).toMatch(/^\.lm-app\[data-working="false"\]/);
