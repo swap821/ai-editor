@@ -10,11 +10,13 @@
 #
 # The executor runs it with the same flags as any sandbox (no network, read-only
 # root, every capability dropped, memory and pid limits, uid 65534). Rebuild it
-# whenever requirements.txt changes; the tag names the requirements it holds:
+# whenever requirements.txt or this file changes; the tag names what it holds,
+# the first 12 of the sha256 of requirements.txt followed by this file
+# (aios.maintenance.sandbox_tests.verify_image; build_hint prints the command):
 #
 #   docker build -f Dockerfile.verify \
 #     --label requirements.sha256=<sha256 of requirements.txt> \
-#     -t aios-verify:<first 12 of that sha256> .
+#     -t aios-verify:<first 12 of the sha256 of requirements.txt + this file> .
 #
 # See docs/operations/WORK_SCOPE.md.
 FROM python:3.12-slim
@@ -36,6 +38,15 @@ RUN TORCH_PIN="$(grep -E '^torch==' /tmp/requirements.txt)" \
     && test -n "$TORCH_PIN" \
     && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu "$TORCH_PIN" \
     && pip install --no-cache-dir -r /tmp/requirements.txt
+
+# ruff, at CI's one pin (.github/workflows/ci.yml RUFF_VERSION): GAGOS judges
+# its own Python with it, and its tests do too. Without it (until 2026-12-08)
+# 32 of the tests a change to GAGOS's pipeline runs failed in the sandbox with
+# or without the change, so no such change could be verified STRONG and every
+# mission on GAGOS's own Python was refused promotion. Last, so a rebuild
+# reuses every layer above.
+ARG RUFF_VERSION=0.15.22
+RUN pip install --no-cache-dir "ruff==${RUFF_VERSION}"
 
 WORKDIR /workspace
 RUN mkdir -p /workspace && chown -R 65534:65534 /workspace

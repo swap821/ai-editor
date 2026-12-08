@@ -327,6 +327,9 @@ def test_docker_runner_uses_locked_down_container_contract(tmp_path) -> None:
     assert ["--security-opt", "no-new-privileges"] == argv[
         argv.index("--security-opt") : argv.index("--security-opt") + 2
     ]
+    # An init reaps orphans, so a zombie never holds a --pids-limit slot: 259
+    # git zombies once failed a 12-file run at a limit of 128 (2026-12-08).
+    assert "--init" in argv[: argv.index("test-image")]
     # THE RESOURCE NOTHING ELSE BOUNDS. --memory, --cpus and --pids-limit cap
     # what a command consumes inside the container; none of them cap what it
     # WRITES, and the scope roots are bind-mounted read-write from the host, so
