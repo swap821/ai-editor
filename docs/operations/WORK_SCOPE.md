@@ -23,7 +23,7 @@ Every learned reflex that served a live turn was therefore a prover toy. The
 |---|---|
 | Scope roots | `training_ground;lab;work`, **training_ground first** so commands still run from the repository root (`scope_lock.command_cwd()` is the parent of the first root) |
 | `work/` | gitignored; holds working checkouts, today `work/ai-editor`, a git worktree of this repository on branch `gagos/work` |
-| Sandbox image | `aios-verify:<sha12>`, built from `Dockerfile.verify`: `requirements.txt` with CPU torch, git, and no copy of the code. The first build, `aios-verify:83b20d9b8dbd`, is 2.39 GB, against 18 GB for the CUDA app image. Same sandbox flags as every image |
+| Sandbox image | `aios-verify:<sha12>`, built from `Dockerfile.verify`: `requirements.txt` with CPU torch, git, ruff at CI's pin (since 2026-12-08), and no copy of the code. The tag is the first 12 of the sha256 of `requirements.txt` followed by `Dockerfile.verify`, so a change to either names an image not yet built. The first build, `aios-verify:83b20d9b8dbd`, is 2.39 GB, against 18 GB for the CUDA app image. Same sandbox flags as every image |
 | Command budget | `AIOS_EXECUTOR_TIMEOUT_S=120`. The default stays 30 s, bounded to 5–600. At 30 s, every test file that loads the API app was killed (33–41 s measured) |
 | Set where | only in the backend's launch environment (below). `AIOS_SCOPE_ROOTS` is a frozen guardrail, read from the process environment and ignored in `.env`. Setting it user-wide would leak into test runs |
 

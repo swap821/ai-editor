@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react';
 
-/** Frontend plan Phase B: the screens on which the face at rest is the being
- *  alone (livingMirror.being.css uses the same query). Below it, working
- *  postures and phones keep their own layouts until their phase. */
+/** Frontend plan Phase B: the screens on which the face is the being alone,
+ *  at rest (livingMirror.being.css) and working (livingMirror.working.css),
+ *  both under the same query. Below it, phones and short screens keep their
+ *  own layouts until their phase. */
 export const BEING_REST_QUERY = '(min-width: 1200px) and (min-height: 700px)';
 
 function media(): MediaQueryList | null {

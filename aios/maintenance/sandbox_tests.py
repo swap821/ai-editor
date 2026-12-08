@@ -21,8 +21,9 @@ the host's environment. What the container sees:
   tracked files only, so no ``.git``, ``.env`` or ``data/``. It is mounted
   read-only;
 - the proposal's file, written into that copy;
-- the image ``aios-verify:<sha12 of that commit's requirements.txt>``
-  (``Dockerfile.verify``; the name ``tools/daily_backend.py`` derives). When it
+- the image ``aios-verify:<sha12 of that commit's requirements.txt followed
+  by its Dockerfile.verify>`` (:func:`verify_image`; the name
+  ``tools/daily_backend.py`` derives). When it
   is not built, the step is unavailable and says how to build it: a stale
   image turns a missing package into an ImportError that reads as a failing
   test.
@@ -141,16 +142,23 @@ def client_env() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if k.upper() in wanted}
 
 
-def verify_image(requirements: bytes) -> str:
-    """The sandbox image for these requirements (``Dockerfile.verify``)."""
-    return f"aios-verify:{hashlib.sha256(requirements).hexdigest()[:12]}"
+#: The recipe the Python sandbox image is built from.
+VERIFY_DOCKERFILE = "Dockerfile.verify"
 
 
-def build_hint(requirements: bytes) -> str:
+def verify_image(requirements: bytes, recipe: bytes = b"") -> str:
+    """The sandbox image for these requirements and this ``Dockerfile.verify``.
+    What the recipe installs is in the image, so a new recipe is a new image
+    (2026-12-08, ruff: the old name kept an image without it in use); with no
+    recipe the name is the requirements' alone, as it was."""
+    return f"aios-verify:{hashlib.sha256(requirements + recipe).hexdigest()[:12]}"
+
+
+def build_hint(requirements: bytes, recipe: bytes = b"") -> str:
     sha = hashlib.sha256(requirements).hexdigest()
     return (
-        f"docker build -f Dockerfile.verify --label requirements.sha256={sha} "
-        f"-t {verify_image(requirements)} ."
+        f"docker build -f {VERIFY_DOCKERFILE} --label requirements.sha256={sha} "
+        f"-t {verify_image(requirements, recipe)} ."
     )
 
 
@@ -849,12 +857,14 @@ class _PythonPart:
 
     def check(self) -> SandboxVerdict | None:
         requirements = (self.tree / "requirements.txt").read_bytes()
-        image = self.image or verify_image(requirements)
+        dockerfile = self.tree / VERIFY_DOCKERFILE
+        recipe = dockerfile.read_bytes() if dockerfile.is_file() else b""
+        image = self.image or verify_image(requirements, recipe)
         if not self.image_ready(image):
             return SandboxVerdict(
                 UNAVAILABLE,
                 f"the sandbox image {image} is not built (or Docker is not "
-                f"running); build it with: {build_hint(requirements)}",
+                f"running); build it with: {build_hint(requirements, recipe)}",
             )
         self.runner = self.runner_for(image)
         return None

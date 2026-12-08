@@ -474,6 +474,8 @@ from tools.gagos_daily_parts.agents import (  # noqa: E402
     FIRST_TEST_TIMEOUT_S,
     AGENT_MB,
     AGENT_MODEL,
+    AGENT_MODELS,
+    CODEX_AGENT_MODEL,
     AGENT_SUFFIX,
     AGENTS_MAX,
     agent_admitted,

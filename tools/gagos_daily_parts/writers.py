@@ -10,7 +10,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Mapping, Sequence
+from typing import Any, Mapping, Sequence
 from aios import config
 from aios.core import cloud_spend
 from aios.maintenance import goal_intake
@@ -34,6 +34,7 @@ from aios.maintenance.daily_work import (
 from aios.maintenance.frontend_static import StaticCheckUnavailable
 from aios.maintenance.python_static import (
     check_python_texts,
+    fence_refusal,
     format_python_text,
     import_refusal,
 )
@@ -639,7 +640,7 @@ def agent_prompt(
         "You may change ONLY these files (create one if it does not exist yet): "
         + ", ".join(files)
         + ". Each is named by its file name, or folder/name when another file "
-        "shares its name: find it with Glob.",
+        "shares its name: find it with your file tools.",
         "Change nothing else. Read whatever you need. When you think your change "
         "works, call the run_tests tool; fix what it reports and call it again, "
         "until it answers PASSED or you can say exactly why not. Finish with a "
@@ -688,19 +689,24 @@ def agent_completer(
     ),
 ):
     """``complete(prompt, system, request_id) -> str``: one agent worker's whole
-    session through organ 32's gateway, as one governed call."""
-    from aios.core.plan_cli import PlanAgentClient
+    session through organ 32's gateway, as one governed call: Claude Code for
+    a Claude model, Codex for a GPT one (2026-12-08), each in the same
+    posture."""
+    from aios.core.plan_cli import CodexAgentClient, PlanAgentClient, family
 
-    return _g._governed(
-        PlanAgentClient(
+    if family(model) == "codex":
+        client: Any = CodexAgentClient(
+            model, workdir=workdir, mcp_config=mcp_config, timeout_s=timeout_s
+        )
+    else:
+        client = PlanAgentClient(
             model,
             workdir=workdir,
             mcp_config=mcp_config,
             max_turns=AGENT_MAX_TURNS,
             timeout_s=timeout_s,
-        ),
-        purpose,
-    )
+        )
+    return _g._governed(client, purpose)
 
 
 def record_agent_change(
@@ -733,8 +739,14 @@ def record_agent_change(
             verdicts[rel], why[rel] = None, f"static checks unavailable: {exc}"
             continue
         verdict = task_verdict(rel, bases[rel], texts[rel], before, after)
-        if verdict.passed and is_python(rel) and path.is_file():
-            taken = import_refusal(root, rel, bases[rel], texts[rel])
+        if verdict.passed and is_python(rel):
+            # A test the agent wrote, changed or new, may not name what judges
+            # GAGOS (2026-12-08); a removed import is checked where one was.
+            taken = (
+                import_refusal(root, rel, bases[rel], texts[rel])
+                if path.is_file()
+                else None
+            ) or fence_refusal(root, rel, texts[rel])
             if taken:
                 verdict = StaticVerdict(False, taken, verdict.changed_lines)
         verdicts[rel] = verdict

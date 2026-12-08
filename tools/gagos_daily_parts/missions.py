@@ -398,10 +398,16 @@ class MissionWork:
         if why:
             raise WriterRefused(why)
         tid = self.task["task_id"]
-        # An agent is a Claude Code session: a mission whose writer is not a
-        # Claude Code model has its agent run GAGOS's agent model. Its work is
-        # named apart (+agent), measured apart from the one-shot writers'.
-        runs = self.model if self.model in _g.CLAUDE_WRITERS else _g.AGENT_MODEL
+        # An agent runs on its writer's side: a Claude Code writer's mission
+        # runs that model as an agent, a Codex writer's runs Codex's agent model
+        # (2026-12-08), any other GAGOS's agent model. Its work is named apart
+        # (+agent), measured apart from the one-shot writers'.
+        if self.model in _g.CLAUDE_WRITERS:
+            runs = self.model
+        elif self.model in _g.CODEX_WRITERS:
+            runs = _g.CODEX_AGENT_MODEL
+        else:
+            runs = _g.AGENT_MODEL
         named = runs + _g.AGENT_SUFFIX
         holder = Path(tempfile.mkdtemp(prefix="gagos-agent-"))
         try:

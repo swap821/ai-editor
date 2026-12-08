@@ -46,7 +46,7 @@ The watchdog task `\GAGOS\backend` already runs `up` every 15 minutes, so the fa
 |---|---|---|
 | `AIOS_SCOPE_ROOTS` | `training_ground;lab;work`, in that order | 2026-10-28 (`WORK_SCOPE.md`) |
 | `AIOS_TASK_SCOPE` | `work\ai-editor` | 2026-10-29 (#554) |
-| `AIOS_CONTAINER_IMAGE` | `aios-verify:<first 12 of the sha256 of requirements.txt>` | 2026-10-28 |
+| `AIOS_CONTAINER_IMAGE` | `aios-verify:<first 12 of the sha256 of requirements.txt followed by Dockerfile.verify>` | 2026-10-28; the recipe since 2026-12-08 |
 | `AIOS_EXECUTOR_TIMEOUT_S` | `120` | 2026-10-28 |
 | `AIOS_REPLAY_APPROVED_COMMANDS` | `1` | 2026-10-19 |
 | `AIOS_ROUTER_CLOUD_TASKS` | `reasoning,coding`, his own user-wide choice; `--cloud-tasks ""` keeps every turn local | 2026-11-03 |
