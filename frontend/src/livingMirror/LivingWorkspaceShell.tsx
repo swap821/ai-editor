@@ -18,6 +18,8 @@ import { isWorkspacePanelVisible } from './experience/workspaceVisibility';
 import GuidedTaskPanel from './GuidedTaskPanel';
 import { detectSystemReducedMotion } from './motionPreference';
 import { useRendererFallbackPresentation } from './rendererFallbackPresentation';
+import { foldWorkPlane, useWorkPlaneFormation } from './workPlaneMotion';
+import { readWorkPlaneContact } from './being/workPlaneContact';
 import './livingMirror.css';
 import './livingMirror.phone.css';
 import './livingMirror.wide.css';
@@ -265,6 +267,9 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
     workspaceChooser.current = element;
   }, []);
   const workspaceContent = useRef<HTMLDivElement>(null);
+  const surface = useRef<HTMLElement>(null);
+  const shellRoot = useRef<HTMLDivElement>(null);
+  const folding = useRef<Animation | null>(null);
   const workspaceToggle = useRef<HTMLButtonElement>(null);
   const conversationButton = useRef<HTMLButtonElement>(null);
   const focusConversation = useCallback(() => {
@@ -291,6 +296,7 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
     ...snapshot.tabs.filter((t) => t.kind !== 'input' && t.lifecycle !== 'retracting').map((t) => ({ id: t.id, title: getMaterializedTabLabel(t), seat: t.seatIndex, pinned: t.pinned })),
   ];
   const working = !!focused || !!artifact;
+  useWorkPlaneFormation(shellRoot, working ? snapshot.focusId : null);
   const secondaryWork = working ? snapshot.tabs.filter((tab) => tab.kind === 'content' && tab.id !== snapshot.focusId
     && tab.lifecycle === 'live' && typeof tab.seatIndex === 'number') : [];
   const workspaceTitle = focused?.title ?? (artifact ? getMaterializedTabLabel(artifact) : '');
@@ -404,8 +410,21 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
     focusWorkspace(id);
     if (id === snapshot.focusId) focusSelectedWorkspace();
   };
+  // Phase M: Close folds the plane back into its nerve contact first (at most
+  // WORK_PLANE_FOLD_MS), then closes; motion reduced or paused closes at once.
   const dismiss = () => {
-    if (snapshot.focusId) closeWorkspace(snapshot.focusId);
+    const id = snapshot.focusId;
+    if (!id || folding.current) return;
+    const fold = foldWorkPlane(surface.current, readWorkPlaneContact(id), motionPaused);
+    if (!fold) { closeWorkspace(id); return; }
+    folding.current = fold;
+    const settle = () => {
+      folding.current = null;
+      closeWorkspace(id);
+      // The plane is hidden by the next frame; only then drop the fold's clip.
+      window.requestAnimationFrame(() => fold.cancel());
+    };
+    fold.finished.then(settle, settle);
   };
   useEffect(() => {
     if (working) {
@@ -487,7 +506,7 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
         : guidedSurfaces.map(([id, title]) => <button key={id} type="button" aria-current={focused?.id === id ? 'page' : undefined} onClick={(event) => open(id, title, event.currentTarget)}>{title}</button>)}
       {!(summonedNavigation && experienceMode === 'expert') && renderMotionControl()}
     </nav>;
-  return <div className="lm-shell" data-experience-mode={experienceMode} data-motion-reduced={motionPaused ? 'true' : 'false'}>
+  return <div ref={shellRoot} className="lm-shell" data-experience-mode={experienceMode} data-motion-reduced={motionPaused ? 'true' : 'false'}>
     {secondaryWork.length > 0 && <aside className="lm-secondary-workspaces" aria-label="Other open workspaces">
       {secondaryWork.map((tab) => <button type="button" key={tab.id} data-secondary-id={tab.id}
         style={{ visibility: 'hidden' }} onClick={(event) => focusFromControl(tab.id, event.currentTarget)}
@@ -508,7 +527,7 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
       {handles.length > 0 && <button type="button" aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)}>All {handles.length} workspaces</button>}
       {listOpen && <div className="lm-workspace-list">{handles.map((handle) => <button key={handle.id} type="button" onClick={(event) => { focusFromControl(handle.id, event.currentTarget); setListOpen(false); }}>{handle.title} · Anchor {handle.seat ?? 'unassigned'}</button>)}</div>}
     </aside>}
-    <section className="lm-surface" data-workspace-id={working ? snapshot.focusId ?? undefined : undefined} data-workspace-collapsed={workspaceCollapsed ? 'true' : undefined} hidden={!working} aria-label="Selected workspace" onKeyDown={(event) => {
+    <section ref={surface} className="lm-surface" data-workspace-id={working ? snapshot.focusId ?? undefined : undefined} data-workspace-collapsed={workspaceCollapsed ? 'true' : undefined} hidden={!working} aria-label="Selected workspace" onKeyDown={(event) => {
       if (event.key === 'Escape' && !event.defaultPrevented && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !(event.target as HTMLElement).closest('.monaco-editor, .lm-workspace-chooser')) { event.stopPropagation(); dismiss(); }
     }}>
       <header className="lm-surface__header"><h2 ref={heading} tabIndex={-1}
