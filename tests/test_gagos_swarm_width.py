@@ -85,7 +85,7 @@ def test_first_tests_run_as_many_at_once_as_the_memory_seats(
     started = [0]
     lock = threading.Lock()
 
-    def run(led, root, head, f, text, agent=None):
+    def run(led, root, head, f, text, agent=None, runs=None):
         with lock:
             started[0] += 1
             first = started[0] <= tool.AGENTS_MAX
@@ -107,7 +107,7 @@ def test_with_memory_for_one_the_rest_wait_their_turn(
     running, most = [0], [0]
     lock = threading.Lock()
 
-    def run(led, root, head, f, text, agent=None):
+    def run(led, root, head, f, text, agent=None, runs=None):
         with lock:
             running[0] += 1
             most[0] = max(most[0], running[0])
