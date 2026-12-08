@@ -35,6 +35,9 @@ from typing import Any
 SILENT_AFTER = timedelta(hours=3)
 #: A change of GAGOS's still unjudged this long is a stall, said as broken.
 UNJUDGED_AFTER = timedelta(hours=6)
+#: A usage limit last met longer ago than this is not said: a plan's session
+#: limit has lifted by then, and a longer one is met again at the next call.
+LIMIT_FRESH = timedelta(hours=6)
 #: Each plan CLI's name and what signs it in again (only the operator can).
 _SIGN_IN_CLI = {
     "claude": ("Claude Code", "run /login in Claude Code"),
@@ -115,6 +118,10 @@ class Facts:
     #: ``failing_since``, ``failures``, ``detail`` (the ledger's
     #: ``plan_sign_in``).
     sign_in: tuple[Mapping[str, Any], ...] = ()
+    #: The plan CLIs at a usage limit since their last answer: ``family``,
+    #: ``limited_since``, ``last_limited_at``, ``calls``, ``detail`` (the
+    #: ledger's ``plan_limit``).
+    limits: tuple[Mapping[str, Any], ...] = ()
     #: Council goals the clerk escalated, waiting for his word (``task let``):
     #: ``task_id``, ``rel``, ``severity``, ``area``, oldest first.
     escalated: tuple[Mapping[str, Any], ...] = ()
@@ -212,6 +219,21 @@ def compose(facts: Facts) -> Brief:
             + f" ({_plural(int(row.get('failures') or 0), 'call')} refused"
             + (f": {_cause(str(row['detail']))}" if row.get("detail") else "")
             + f"); its writers and reviewer wait until you {cli[1]}."
+        )
+    # 2026-12-08 a 5-hour limit on his plan refused 12 calls of the 08:50 UTC
+    # hour; the doorbell said nothing. Said once while it lasts: no count, so
+    # the line stays the same and the doorbell rings at its start.
+    for row in facts.limits:
+        since = _when(row.get("limited_since"))
+        last = _when(row.get("last_limited_at"))
+        if since is None or last is None or facts.now - last > LIMIT_FRESH:
+            continue
+        cli = _SIGN_IN_CLI.get(str(row.get("family")), (str(row.get("family")), ""))
+        broke.append(
+            f"{cli[0]} has been at your plan's usage limit since "
+            f"{since.strftime('%Y-%m-%d %H:%M')} UTC"
+            + (f" ({_cause(str(row['detail']))})" if row.get("detail") else "")
+            + "; GAGOS's work on it rests until the limit lifts."
         )
     if facts.stop_engaged:
         broke.append(
@@ -324,6 +346,16 @@ def ledger_facts(ledger_db: Path, since: datetime) -> dict[str, Any]:
             )
         except sqlite3.OperationalError:  # a ledger from before the record
             sign_in = ()
+        try:
+            limits = tuple(
+                dict(r)
+                for r in conn.execute(
+                    "SELECT family, limited_since, last_limited_at, calls, detail "
+                    "FROM plan_limit ORDER BY family"
+                )
+            )
+        except sqlite3.OperationalError:  # a ledger from before the record
+            limits = ()
         escalated = escalated_waiting(conn)
     finally:
         conn.close()
@@ -335,6 +367,7 @@ def ledger_facts(ledger_db: Path, since: datetime) -> dict[str, Any]:
         "hours": hours,
         "unjudged": unjudged,
         "sign_in": sign_in,
+        "limits": limits,
         "escalated": escalated,
     }
 
@@ -461,6 +494,7 @@ def gather(
 __all__ = [
     "Brief",
     "Facts",
+    "LIMIT_FRESH",
     "MAX_LINES",
     "SILENT_AFTER",
     "UNJUDGED_AFTER",
