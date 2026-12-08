@@ -22,13 +22,14 @@ from tests.test_health_watch import hw
 DAY = datetime(2026, 12, 6, 17, 0, tzinfo=timezone.utc)
 FILES = {
     "requirements.txt": b"fastapi==1\r\n",
+    "Dockerfile.verify": b"FROM python:3.12-slim\r\n",
     "frontend/package-lock.json": b'{"lockfileVersion": 3}\r\n',
     "tools/verify_web_run.sh": b"#!/bin/sh\n",
 }
 WEB = sb.web_image(
     FILES["frontend/package-lock.json"], FILES["tools/verify_web_run.sh"]
 )
-PY = sb.verify_image(FILES["requirements.txt"])
+PY = sb.verify_image(FILES["requirements.txt"], FILES["Dockerfile.verify"])
 
 
 def _images():
@@ -38,7 +39,12 @@ def _images():
 def test_the_images_are_named_by_the_sandboxs_own_formula() -> None:
     [(py, py_image, py_hint), (web, web_image, web_hint)] = _images()
     assert (py, py_image, web, web_image) == ("Python", PY, "frontend", WEB)
-    assert py_hint == sb.build_hint(FILES["requirements.txt"])
+    assert py_hint == sb.build_hint(
+        FILES["requirements.txt"], FILES["Dockerfile.verify"]
+    )
+    # The recipe is in the name: the image without ruff was never rebuilt
+    # while the name was the requirements' alone (2026-12-08).
+    assert PY != sb.verify_image(FILES["requirements.txt"])
     assert web_hint.startswith("docker build -f Dockerfile.verify-web ")
     assert web_hint.endswith(f"-t {WEB} .")
 

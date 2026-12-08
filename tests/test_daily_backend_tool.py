@@ -43,8 +43,12 @@ def test_the_settings_are_the_ones_the_operator_chose() -> None:
 
 def test_the_sandbox_image_names_the_requirements_it_holds() -> None:
     """Dockerfile.verify's convention: the tag is the first 12 of the sha256 of
-    requirements.txt, so a requirements change names an image not yet built."""
-    digest = hashlib.sha256((REPO / "requirements.txt").read_bytes()).hexdigest()
+    requirements.txt followed by Dockerfile.verify, so a change to either
+    names an image not yet built (the recipe since 2026-12-08: ruff)."""
+    digest = hashlib.sha256(
+        (REPO / "requirements.txt").read_bytes()
+        + (REPO / "Dockerfile.verify").read_bytes()
+    ).hexdigest()
     assert daily_backend.verify_image() == f"aios-verify:{digest[:12]}"
     assert (
         daily_backend.daily_settings()["AIOS_CONTAINER_IMAGE"]

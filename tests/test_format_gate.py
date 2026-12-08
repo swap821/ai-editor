@@ -235,6 +235,18 @@ def test_the_gate_actually_fails_on_a_misformatted_file(tmp_path) -> None:
 # --------------------------------------------------------------------------- #
 
 
+def test_the_python_sandbox_has_ruff_at_cis_pin() -> None:
+    """GAGOS judges its own Python with ruff, and so do the tests a change to
+    its pipeline runs in the sandbox. Without ruff in the image (until
+    2026-12-08) 32 of them failed there with or without the change, so no
+    mission on GAGOS's own Python could be verified STRONG."""
+    recipe = (REPO_ROOT / "Dockerfile.verify").read_text(encoding="utf-8")
+    pinned = re.search(r'^  RUFF_VERSION: "([^"]+)"$', _ci_text(), re.M)
+    assert pinned
+    assert f"ARG RUFF_VERSION={pinned.group(1)}\n" in recipe.replace("\r\n", "\n")
+    assert 'pip install --no-cache-dir "ruff==${RUFF_VERSION}"' in recipe
+
+
 def _ci_text() -> str:
     return (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 
