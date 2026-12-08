@@ -49,14 +49,35 @@ export function intakePlacement(anchor, viewport, intake) {
   return { anchored: true, x: Math.round(cx), y: Math.round(top) };
 }
 
+/** The face's own rule for the intake, `.lm-app { }`, in a style element of
+ *  its own. Writing the intake there changes no element attribute: the face's
+ *  layout observers (the work tether and the work plane watch `.lm-app`'s
+ *  `style` attribute) are not woken by the body's sway, frame after frame.
+ *  @returns {CSSStyleDeclaration | null} */
+export function faceIntakeStyle() {
+  if (typeof document === 'undefined') return null;
+  let element = document.head.querySelector('style[data-owner="brainstem-intake"]');
+  if (!element) {
+    element = document.createElement('style');
+    element.setAttribute('data-owner', 'brainstem-intake');
+    document.head.appendChild(element);
+  }
+  const sheet = /** @type {HTMLStyleElement} */ (element).sheet;
+  if (!sheet) return null;
+  if (!sheet.cssRules.length) sheet.insertRule('.lm-app {}', 0);
+  return /** @type {CSSStyleRule} */ (sheet.cssRules[0]).style;
+}
+
 /**
  * Keep `ref`'s element at the being's intake: each animation frame, write the
  * placement as `--intake-x` / `--intake-y` and `data-intake-anchored`, only
  * when it changed. The browser pauses the frames in a hidden tab.
  *
- * They are written on the face's root (`.lm-app`), so whatever else lives at
- * the intake (the account control, the connection line, Stop) reads the same
- * point; a composer outside a face keeps them on itself.
+ * In a face (`.lm-app`) they go to the face's own rule (faceIntakeStyle), so
+ * whatever else lives at the intake (the account control, the connection
+ * line, Stop) reads the same point; `data-intake-anchored` marks the face.
+ * While the face is working nothing reads them, so none are written. A
+ * composer outside a face keeps them on itself.
  *
  * @param {{current: HTMLElement | null}} ref
  */
@@ -64,35 +85,38 @@ export function useBrainstemIntake(ref) {
   useEffect(() => {
     const element = ref.current;
     if (!element || typeof window === 'undefined' || !window.requestAnimationFrame) return undefined;
-    const target = element.closest('.lm-app') ?? element;
+    const face = element.closest('.lm-app');
+    const marked = face ?? element;
+    const style = face ? faceIntakeStyle() ?? element.style : element.style;
     let frame = 0;
     let last = '';
+    const clear = () => {
+      style.removeProperty('--intake-x');
+      style.removeProperty('--intake-y');
+      delete marked.dataset.intakeAnchored;
+    };
     const place = () => {
       frame = window.requestAnimationFrame(place);
-      const placed = intakePlacement(
-        getFunnelAnchor(),
-        { width: window.innerWidth, height: window.innerHeight },
-        { width: element.offsetWidth, height: element.offsetHeight },
-      );
+      const placed = face?.getAttribute('data-working') === 'true'
+        ? { anchored: false }
+        : intakePlacement(
+          getFunnelAnchor(),
+          { width: window.innerWidth, height: window.innerHeight },
+          { width: element.offsetWidth, height: element.offsetHeight },
+        );
       const key = placed.anchored ? `${placed.x}|${placed.y}` : 'free';
       if (key === last) return;
       last = key;
       if (placed.anchored) {
-        target.style.setProperty('--intake-x', `${placed.x}px`);
-        target.style.setProperty('--intake-y', `${placed.y}px`);
-        target.dataset.intakeAnchored = 'true';
-      } else {
-        target.style.removeProperty('--intake-x');
-        target.style.removeProperty('--intake-y');
-        delete target.dataset.intakeAnchored;
-      }
+        style.setProperty('--intake-x', `${placed.x}px`);
+        style.setProperty('--intake-y', `${placed.y}px`);
+        marked.dataset.intakeAnchored = 'true';
+      } else clear();
     };
     frame = window.requestAnimationFrame(place);
     return () => {
       window.cancelAnimationFrame(frame);
-      target.style.removeProperty('--intake-x');
-      target.style.removeProperty('--intake-y');
-      delete target.dataset.intakeAnchored;
+      clear();
     };
   }, [ref]);
 }

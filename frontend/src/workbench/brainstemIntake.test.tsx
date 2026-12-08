@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { useRef } from 'react';
 import GagosChrome from './GagosChrome';
-import { INTAKE_GAP_VH, INTAKE_MARGIN_PX, intakePlacement, useBrainstemIntake } from './brainstemIntake';
+import { INTAKE_GAP_VH, faceIntakeStyle, INTAKE_MARGIN_PX, intakePlacement, useBrainstemIntake } from './brainstemIntake';
 import { setFunnelAnchor } from '../superbrain/lib/funnelAnchorBus';
 import { readGagosChromeStylesheet } from '../test/gagosChromeStylesheet';
 import { readLivingMirrorStylesheet } from '../test/livingMirrorStylesheet';
@@ -94,17 +94,39 @@ describe('useBrainstemIntake', () => {
     expect(frames).toHaveLength(0);
   });
 
-  it("writes the point on the face's root, so everything at the intake reads it, and clears it on unmount", () => {
+  it("writes the point in the face's own rule, not on an element, so everything at the intake reads it and no layout observer wakes", () => {
     setFunnelAnchor({ ...HIDDEN, x: 700, y: 600, visible: true });
     const { unmount } = render(<div className="lm-app" data-testid="face"><Probe /></div>);
+    const face = screen.getByTestId('face');
+    const mutations: MutationRecord[] = [];
+    const observer = new MutationObserver((records) => mutations.push(...records));
+    observer.observe(face, { attributes: true, attributeFilter: ['style'] });
+    tick();
+    const rule = faceIntakeStyle()!;
+    expect(face.dataset.intakeAnchored).toBe('true');
+    expect(rule.getPropertyValue('--intake-x')).toBe('700px');
+    expect(face.getAttribute('style')).toBeNull();
+    expect(screen.getByTestId('intake').style.getPropertyValue('--intake-x')).toBe('');
+    return Promise.resolve().then(() => {
+      // The work tether and the work plane observe this attribute.
+      expect(mutations).toHaveLength(0);
+      observer.disconnect();
+      unmount();
+      expect(face.dataset.intakeAnchored).toBeUndefined();
+      expect(rule.getPropertyValue('--intake-x')).toBe('');
+    });
+  });
+
+  it('writes nothing while the face is working, when nothing reads the intake', () => {
+    setFunnelAnchor({ ...HIDDEN, x: 700, y: 600, visible: true });
+    render(<div className="lm-app" data-working="false" data-testid="face"><Probe /></div>);
     tick();
     const face = screen.getByTestId('face');
-    expect(face.dataset.intakeAnchored).toBe('true');
-    expect(face.style.getPropertyValue('--intake-x')).toBe('700px');
-    expect(screen.getByTestId('intake').style.getPropertyValue('--intake-x')).toBe('');
-    unmount();
+    expect(faceIntakeStyle()!.getPropertyValue('--intake-x')).toBe('700px');
+    face.setAttribute('data-working', 'true');
+    tick();
     expect(face.dataset.intakeAnchored).toBeUndefined();
-    expect(face.style.getPropertyValue('--intake-x')).toBe('');
+    expect(faceIntakeStyle()!.getPropertyValue('--intake-x')).toBe('');
   });
 });
 
