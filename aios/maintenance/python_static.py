@@ -7,12 +7,18 @@ that need not be on disk, with the project's own ruff and Python's parser, and
 executes nothing a model wrote:
 
 * :func:`editable_python_files` -- what GAGOS may change: tracked ``.py`` files
-  under ``aios/`` and ``tools/`` (its backend, and its own worker), never the
-  frozen security core (``aios/security/``: never agent-applied, and its bytes
-  are the spine hash) and never an organ's production entrypoint (a change
-  there makes that organ's evidence stale until it is gathered again), and
-  never a file that enforces its gates (2026-12-07, the operator: "yes fence";
-  :data:`aios.domain.capabilities.envelope.GATE_FILES`);
+  under ``aios/`` and ``tools/`` (its backend, and its own worker) and its
+  test modules under ``tests/`` (2026-12-08), never the frozen security core
+  (``aios/security/``: never agent-applied, and its bytes are the spine hash)
+  and never an organ's production entrypoint or evidence test (a change there
+  makes that organ's evidence stale until it is gathered again), never a file
+  that enforces its gates (2026-12-07, the operator: "yes fence";
+  :data:`aios.domain.capabilities.envelope.GATE_FILES`), never a script that
+  judges changes (:func:`judge_scripts`: what CI runs, every checker and
+  prover), and never a test that judges GAGOS rather than tests what it may
+  change (:func:`fenced_test`);
+* :func:`fence_refusal` -- the same rule for a test's new text: no test
+  GAGOS writes, changed or new, may name what judges it;
 * :func:`check_python_texts` -- ruff's messages, with ``# noqa`` honoured and
   ignored (so what a silencer hides can be compared), every comment, and
   whether the text parses;
@@ -23,6 +29,7 @@ executes nothing a model wrote:
 from __future__ import annotations
 
 import ast
+import functools
 import io
 import json
 import re
@@ -32,7 +39,7 @@ import sys
 import tokenize
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from aios.domain.capabilities.envelope import GATE_FILES
 from aios.maintenance.frontend_static import (
@@ -42,10 +49,38 @@ from aios.maintenance.frontend_static import (
     StaticResult,
 )
 
-#: Where GAGOS's backend and its own worker live.
-PYTHON_SCOPE = ("aios/", "tools/")
+#: Where GAGOS's Python tests live. The operator signed ``tests/`` into its
+#: envelope on 2026-12-08 ("yes" to letting it write them), so that a change
+#: to its backend, its learning or its workshop can come with the test that
+#: proves it; before, every Python test was outside its reach.
+TESTS = "tests/"
+#: Where GAGOS's backend, its own worker and their tests live.
+PYTHON_SCOPE = ("aios/", "tools/", TESTS)
 #: Never GAGOS's to change: the operator's rule for the security core.
 FROZEN = ("aios/security/",)
+#: Test folders that judge GAGOS rather than test what it may change: the
+#: red-team suites, the architecture boundaries, the golden benchmark and the
+#: live end-to-end runs. GAGOS never edits a test there, nor creates one.
+GUARD_TEST_FOLDERS = (
+    "tests/adversarial/",
+    "tests/architecture/",
+    "tests/golden/",
+    "tests/e2e/",
+)
+#: What judges GAGOS besides its gate files (whose modules are judges too):
+#: the frozen core, and the two modules that re-export every gate of its
+#: pipeline, through which a test can reach and replace any of them.
+JUDGE_MODULES = ("aios.security", "tools.gagos_daily", "aios.maintenance.daily_work")
+#: What marks a test that guards the repository itself: its CI and control
+#: files, its consistency register and organ ledger, its architecture marker.
+GUARD_MARKS = (
+    ".github/",
+    ".aios/",
+    "CONSISTENCY_REGISTER",
+    "ORGAN_GREEN_LEDGER",
+    "pytest.mark.architecture",
+)
+_CI_SCRIPT = re.compile(r"tools/[\w./-]+?\.py\b")
 #: Lint runs a few files at once; each is its own short ruff process.
 _AT_ONCE = 8
 _TIMEOUT_S = 60
@@ -86,38 +121,197 @@ def _tracked(root: Path, *pathspec: str) -> list[str]:
     return proc.stdout.splitlines()
 
 
-def organ_entrypoints(project_root: Path) -> frozenset[str]:
-    """Every organ's production entrypoints, from the organ ledger. Unknown is
-    not empty: without the ledger GAGOS cannot tell evidence from code."""
+def _organ_records(project_root: Path) -> list:
     from aios.application.governance.organ_ledger import (
         _default_ledger_path,
         load_ledger,
     )
 
     try:
-        records = load_ledger(_default_ledger_path(project_root))
+        return load_ledger(_default_ledger_path(project_root))
     except Exception as exc:  # any failure to read it is a refusal, never "none"
         raise StaticCheckUnavailable(
             f"the organ ledger cannot be read, so its entrypoints are unknown: {exc}"
         ) from exc
+
+
+def organ_entrypoints(project_root: Path) -> frozenset[str]:
+    """Every organ's production entrypoints, from the organ ledger. Unknown is
+    not empty: without the ledger GAGOS cannot tell evidence from code."""
     return frozenset(
-        p.replace("\\", "/") for r in records for p in r.production_entrypoints
+        p.replace("\\", "/")
+        for r in _organ_records(project_root)
+        for p in r.production_entrypoints
     )
+
+
+def organ_tests(project_root: Path) -> frozenset[str]:
+    """Every organ's evidence tests (focused and integration), from the organ
+    ledger: GAGOS never changes a test that keeps one of its organs green."""
+    return frozenset(
+        p.replace("\\", "/")
+        for r in _organ_records(project_root)
+        for p in (*r.focused_tests, *r.integration_tests)
+    )
+
+
+def organ_evidence(project_root: Path) -> frozenset[str]:
+    """Every file an organ's evidence rests on: its production entrypoints
+    and its evidence tests. A change to any makes that evidence stale."""
+    return organ_entrypoints(project_root) | organ_tests(project_root)
+
+
+def ci_scripts(project_root: Path) -> frozenset[str]:
+    """The repository's ``tools/`` scripts a CI workflow runs: each judges
+    every change (the palette canon, the learning conformance and red-team
+    runners, the preflight), so none is GAGOS's to change. A repository with
+    no workflows has none; workflows that cannot be read are unknown, never
+    none."""
+    folder = Path(project_root) / ".github" / "workflows"
+    if not folder.is_dir():
+        return frozenset()
+    try:
+        texts = [p.read_text(encoding="utf-8") for p in sorted(folder.iterdir())]
+    except (OSError, UnicodeDecodeError) as exc:
+        raise StaticCheckUnavailable(
+            f"the CI workflows cannot be read, so the scripts that judge every "
+            f"change are unknown: {exc}"
+        ) from exc
+    return frozenset(m.group(0) for text in texts for m in _CI_SCRIPT.finditer(text))
+
+
+def judge_scripts(project_root: Path) -> frozenset[str]:
+    """The scripts that judge changes rather than make them: every one CI runs
+    (:func:`ci_scripts`), and every checker or prover by its name
+    (``tools/check_*.py``, ``tools/prove_*.py``), as the palette canon's
+    checker is, run through its test rather than by CI directly."""
+    tools = Path(project_root) / "tools"
+    named = {
+        f"tools/{path.name}"
+        for pattern in ("check_*.py", "prove_*.py")
+        for path in (tools.glob(pattern) if tools.is_dir() else ())
+    }
+    return ci_scripts(project_root) | frozenset(named)
+
+
+def judge_modules(project_root: Path) -> frozenset[str]:
+    """The dotted modules whose rules judge GAGOS: every gate file, the frozen
+    core and the gates' re-exporters (:data:`JUDGE_MODULES`), and every script
+    that judges (:func:`judge_scripts`)."""
+    return frozenset(
+        {module_of(p) for p in GATE_FILES}
+        | set(JUDGE_MODULES)
+        | {module_of(p) for p in judge_scripts(project_root)}
+    )
+
+
+def is_python_test(rel: str) -> bool:
+    """A test module under ``tests/`` (``test_*.py``): never a ``conftest.py``,
+    a package's ``__init__.py`` or a helper module, which run under or beside
+    every test."""
+    path = PurePosixPath(rel)
+    return (
+        rel.startswith(TESTS) and path.name.startswith("test_") and path.suffix == ".py"
+    )
+
+
+def _under(name: str, judges: frozenset[str]) -> bool:
+    return any(name == j or name.startswith(j + ".") for j in judges)
+
+
+@functools.lru_cache(maxsize=8)
+def _judge_pattern(judges: frozenset[str]) -> re.Pattern[str]:
+    """One search for every judge, by its dotted name or its path, whole."""
+    names = sorted(
+        {n for judge in judges for n in (judge, judge.replace(".", "/"))},
+        key=len,
+        reverse=True,
+    )
+    return re.compile(r"(?<![\w.])(" + "|".join(map(re.escape, names)) + r")(?!\w)")
+
+
+def judged_name(text: str, judges: frozenset[str]) -> str | None:
+    """The first judge of GAGOS a test's *text* names, or None: a guard mark
+    (:data:`GUARD_MARKS`), or a judge module by its dotted name or its path,
+    written anywhere (an import, a ``monkeypatch`` target, a file it reads) or
+    imported from its package (``from tools import gagos_daily``)."""
+    for mark in GUARD_MARKS:
+        if mark in text:
+            return mark
+    found = _judge_pattern(judges).search(text) if judges else None
+    if found:
+        return found.group(1).replace("/", ".")
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:  # the parse check refuses it on its own
+        return None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            for alias in node.names:
+                full = f"{node.module}.{alias.name}"
+                if _under(full, judges):
+                    return full
+    return None
+
+
+def fenced_test(rel: str, text: str, judges: frozenset[str]) -> str | None:
+    """Why GAGOS may not write *rel* as *text*, when it is under ``tests/``, or
+    None. Only a test module, outside the guard folders, that names nothing
+    which judges GAGOS: it may test what it may change, never loosen what
+    judges it, nor replace a judge for the tests that run after it."""
+    if not rel.startswith(TESTS):
+        return None
+    if not is_python_test(rel):
+        return (
+            f"{rel} is not a test module (test_*.py): a conftest, a package "
+            "file or a helper runs under every test, so it is never GAGOS's"
+        )
+    if rel.startswith(GUARD_TEST_FOLDERS):
+        return f"{rel} is in a folder of tests that judge GAGOS"
+    named = judged_name(text, judges)
+    if named:
+        return (
+            f"{rel} names {named}, which judges GAGOS: a test GAGOS writes may "
+            "test what it may change, never what judges it"
+        )
+    return None
+
+
+def fence_refusal(project_root: Path, rel: str, text: str) -> str | None:
+    """:func:`fenced_test` for a test's proposed text, changed or new: what
+    the editable list holds for the text on disk, held for the text written."""
+    if not rel.startswith(TESTS):
+        return None
+    return fenced_test(rel, text, judge_modules(project_root))
 
 
 def editable_python_files(project_root: Path) -> list[str]:
     """Tracked Python GAGOS may change, as POSIX paths, sorted."""
-    tracked = _tracked(project_root, *PYTHON_SCOPE)
-    evidence = organ_entrypoints(project_root)
-    return sorted(
-        rel
-        for rel in tracked
-        if rel.endswith(".py")
-        and not rel.startswith(FROZEN)
-        and rel not in GATE_FILES
-        and rel not in evidence
-        and (project_root / rel).is_file()
-    )
+    root = Path(project_root)
+    tracked = _tracked(root, *PYTHON_SCOPE)
+    evidence = organ_evidence(root)
+    ci = judge_scripts(root)
+    judges = judge_modules(root)
+    editable = []
+    for rel in tracked:
+        if (
+            not rel.endswith(".py")
+            or rel.startswith(FROZEN)
+            or rel in GATE_FILES
+            or rel in evidence
+            or rel in ci
+            or not (root / rel).is_file()
+        ):
+            continue
+        if rel.startswith(TESTS):
+            try:
+                text = (root / rel).read_bytes().decode("utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            if fenced_test(rel, text, judges):
+                continue
+        editable.append(rel)
+    return sorted(editable)
 
 
 def _ruff(project_root: Path, rel: str, text: str, *extra: str) -> list[dict]:

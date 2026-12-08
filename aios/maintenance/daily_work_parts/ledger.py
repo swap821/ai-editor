@@ -17,9 +17,11 @@ from aios import config
 #: Who may review. A reject from any of them rejects the proposal.
 REVIEWERS: tuple[str, ...] = ("codex", "claude")
 #: Whose acceptance a change needs. Both, until the operator's word of
-#: 2026-11-02 ("forget codex now we both r available so that's enough"):
-#: Claude Code reviews and the operator merges; Codex is no longer asked.
-REQUIRED_REVIEWERS: tuple[str, ...] = ("claude",)
+#: 2026-11-02 ("forget codex now we both r available so that's enough"); both
+#: again since his word of 2026-12-08: "reviews/critic should be top models of
+#: both claude and codex (opus 5.5 and gpt 6.2 sol/astra)". Each reviews every
+#: proposal (:meth:`DailyLedger.awaiting`); a reject from either rejects.
+REQUIRED_REVIEWERS: tuple[str, ...] = ("claude", "codex")
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS proposals (
@@ -177,6 +179,13 @@ CREATE TABLE IF NOT EXISTS plan_sign_in (
     failing_since TEXT,
     last_failed_at TEXT,
     failures INTEGER NOT NULL DEFAULT 0,
+    detail TEXT
+);
+CREATE TABLE IF NOT EXISTS plan_limit (
+    family TEXT PRIMARY KEY,
+    limited_since TEXT NOT NULL,
+    last_limited_at TEXT NOT NULL,
+    calls INTEGER NOT NULL DEFAULT 0,
     detail TEXT
 );
 """

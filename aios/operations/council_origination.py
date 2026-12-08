@@ -180,7 +180,8 @@ def originate_goal(
     mission_root.mkdir(parents=True, exist_ok=False)
     # What GAGOS remembers having done to these files (organ 18, 2026-11-14),
     # as the council's trail: the Memory queen weighs it as context. Advisory;
-    # memory never blocks a goal.
+    # memory never blocks a goal. Its own lessons on these files advise too,
+    # inside the envelope (2026-12-08); only a strong match denies.
     try:
         from aios.operations.mission_learning import mission_memory_hints
 

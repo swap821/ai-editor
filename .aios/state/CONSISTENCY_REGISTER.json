@@ -1111,6 +1111,46 @@
         "tests/test_daily_work_bound.py::test_the_ledger_is_the_union_of_its_parts"
       ],
       "note": "2026-12-07 (step 1 of the colony order he agreed, second half): daily_work.py was 155,896 characters and DailyLedger alone 61,778. It is now a switchboard and nine parts in aios/maintenance/daily_work_parts/, DailyLedger the union of four of them, every statement and method moved verbatim."
+    },
+    {
+      "id": "envelope-mission-recognised",
+      "fact": "Which council mission is GAGOS's inside the operator's envelope: originated as 'gagos', carrying its slot under 'envelope'. The Memory queen advises such a mission instead of deferring it.",
+      "state": "agreed",
+      "source": null,
+      "places": [
+        "aios/operations/council_origination.py::GAGOS_ORIGINATOR",
+        "aios/operations/council_origination.py::originate_goal",
+        "aios/council/queens/memory.py::ENVELOPE_ORIGINATOR",
+        "aios/council/queens/memory.py::ENVELOPE_KEY"
+      ],
+      "guards": [
+        "tests/test_memory_advises_in_envelope.py::test_the_queen_knows_what_gagos_origination_sends",
+        "tests/test_memory_advises_in_envelope.py::test_a_real_deliberation_with_lessons_awaits_approval"
+      ],
+      "note": "2026-12-08, the operator: \"three lessons to workers\". The 11:50 hour's gt-0303a7fa7b was deferred by the Memory queen on three real lessons about its file, and inside the envelope a deferral stranded it for good (SLOT_SPENT). The council does not import the operations layer, so the queen names the two values itself, and the guards fail when the origination's names change. A strong match still denies."
+      "id": "gagos-judges-fenced",
+      "fact": "What judges GAGOS is never a file GAGOS may change or write: its gate files, the scripts that judge changes (what CI runs, every checker and prover), its organs' evidence (entrypoints and tests), the red-team, architecture, golden and end-to-end tests, and every test that names any of them, CI or the repository's control files. One rule decides both which files it may edit and what a test it writes may say.",
+      "state": "single",
+      "source": "aios/maintenance/python_static.py::fenced_test",
+      "places": [
+        "aios/maintenance/python_static.py::fenced_test",
+        "aios/maintenance/python_static.py::editable_python_files",
+        "aios/maintenance/python_static.py::fence_refusal",
+        "tools/gagos_daily_parts/task_jobs.py::creatable",
+        "tools/gagos_daily_parts/task_jobs.py::fence_refusal",
+        "tools/gagos_daily_parts/writers.py::fence_refusal"
+      ],
+      "guards": [
+        "tests/test_python_test_fence.py::test_only_a_test_module_is_ever_gagos",
+        "tests/test_python_test_fence.py::test_a_test_in_a_guard_folder_is_never_gagos",
+        "tests/test_python_test_fence.py::test_a_test_that_names_what_judges_gagos_is_never_gagos",
+        "tests/test_python_test_fence.py::test_the_written_text_is_held_to_the_rule_new_or_changed",
+        "tests/test_python_test_fence.py::test_a_task_creates_only_a_test_module_under_tests",
+        "tests/test_python_test_fence.py::test_in_the_repository_no_judge_is_gagos_to_change",
+        "tests/test_python_test_fence.py::test_each_place_a_test_is_written_holds_the_fence",
+        "tests/test_gate_fence.py::test_no_writer_may_change_a_gate"
+      ],
+      "note": "2026-12-08: the operator signed tests/ into GAGOS's envelope (envelope-11cfa4eb) and said yes to letting it write the tests that prove its backend changes. 267 of the 618 tracked Python test files became GAGOS's to change. Before this, the palette canon's two checkers, the learning conformance, red-team and prover runners, the preflight and the thesis audit were inside its reach (tools/); they are fenced now."
     }
   ]
 }
