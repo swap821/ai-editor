@@ -74,6 +74,63 @@ class _LedgerTasks:
                 r["task_id"] for r in db.execute("SELECT task_id FROM council_goals")
             }
 
+    def let_goal(self, task_id: str, *, said_by: str) -> str | None:
+        """The operator lets a goal the clerk escalated run as a council mission
+        (2026-12-08, his choice A: an escalated goal waits for his word). None
+        when his word is recorded; otherwise why it is not. Only an open goal
+        for the council alone, escalated by the clerk, takes it: a goal it
+        briefed needs no word, and the writers take every other goal.
+
+        His word is not a mission: the hour still needs a slot of his signed
+        envelope, and the council, the sandbox, the reviewer and his merge
+        each still decide."""
+        task = self.task(task_id)
+        if task is None:
+            return "no such task"
+        if task["status"] != "open":
+            return f"it is {task['status']}, not open"
+        if task_id not in self.held_for_council():
+            return "it is not a goal for the council alone: the writers take it"
+        state = (self.intakes().get(task_id) or {}).get("state")
+        if state != "escalated":
+            return f"the clerk has not escalated it ({state or 'not taken in yet'})"
+        with self._db() as db:
+            db.execute(
+                "INSERT OR IGNORE INTO operator_lets (task_id, said_at, said_by) "
+                "VALUES (?, ?, ?)",
+                (task_id, _dw._now(), said_by[:200]),
+            )
+        return None
+
+    def operator_lets(self) -> dict[str, dict]:
+        """The operator's word on each escalated goal he let run, by task id."""
+        with self._db() as db:
+            return {
+                r["task_id"]: dict(r)
+                for r in db.execute("SELECT * FROM operator_lets ORDER BY said_at")
+            }
+
+    def escalated_waiting(self) -> list[dict]:
+        """The open goals for the council alone that the clerk escalated and
+        the operator has not yet let run, oldest first: each task with the
+        clerk's ``severity`` and ``area``."""
+        lets, intakes = self.operator_lets(), self.intakes()
+        council = self.held_for_council()
+        out = []
+        for task in self.tasks(status="open"):
+            tid = task["task_id"]
+            seen = intakes.get(tid) or {}
+            if tid in council and seen.get("state") == "escalated" and tid not in lets:
+                triage = (seen.get("clerk") or {}).get("triage") or {}
+                out.append(
+                    {
+                        **task,
+                        "severity": triage.get("severity"),
+                        "area": triage.get("area"),
+                    }
+                )
+        return out
+
     def missions(self) -> list[dict]:
         """Every council mission a goal became, each by its latest record, in
         the order they were sent: the goal, its mission, the envelope, the
