@@ -47,6 +47,7 @@ MODEL_NAMES = {
     "moonshotai.kimi-k2.5": "Kimi K2.5 (Moonshot AI, on Amazon Bedrock)",
     "us.anthropic.claude-sonnet-4-6": "Claude Sonnet 4.6 (Anthropic, on Amazon Bedrock)",
     "gpt-6.1-sol": "GPT-6.1 sol (OpenAI, via Codex)",
+    "gpt-6.2-astra": "GPT-6.2 astra (OpenAI, via Codex)",
     "claude-opus-5-5": "Claude Opus 5.5 (Anthropic, via Claude Code)",
     "claude-sonnet-5-5": "Claude Sonnet 5.5 (Anthropic, via Claude Code)",
     "claude-sonnet-5-5+agent": (
@@ -74,8 +75,9 @@ def credit_email(model_id: str) -> str:
 PR_FOOTER_NO_APP = (
     "Opened by GAGOS's delivery step. GAGOS has no GitHub identity of its own "
     "yet, so GitHub shows the operator's account as the opener; every commit "
-    "here is authored by GAGOS. Every change here was accepted by its "
-    "reviewer, Claude Code. The operator merges."
+    "here is authored by GAGOS. Every change here was accepted by both its "
+    "reviewers, Claude Code (Claude Opus 5.5) and Codex (GPT-6.2 astra). The "
+    "operator merges."
 )
 #: Accurate about merging (Codex's post-merge review of #566): GitHub would let
 #: the App's token merge a PR whose checks pass; that GAGOS never merges is a
@@ -85,7 +87,8 @@ PR_FOOTER_APP = (
     "branch and opens the PR; it has no code that merges, and only the "
     "operator merges (GitHub itself would allow the App to merge once the "
     "checks pass: that is a rule GAGOS keeps, not a lock). Every change here "
-    "was accepted by its reviewer, Claude Code."
+    "was accepted by both its reviewers, Claude Code (Claude Opus 5.5) and "
+    "Codex (GPT-6.2 astra)."
 )
 #: Kept for callers of the first version.
 PR_FOOTER = PR_FOOTER_NO_APP

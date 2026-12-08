@@ -300,6 +300,7 @@ from tools.gagos_daily_parts.propose import (  # noqa: E402
     cmd_propose,
 )
 from tools.gagos_daily_parts.review import (  # noqa: E402
+    REVIEWER_MODELS,
     REVIEWER_RUNNERS,
     ReviewUnavailable,
     _claude_failed,
@@ -412,6 +413,8 @@ from tools.gagos_daily_parts.critic import (  # noqa: E402
     CRITIC_LIST_FILES,
     CRITIC_LOG_DAYS,
     CRITIC_MODEL,
+    CRITIC_MODELS,
+    critic_model,
     CRITIC_OWN,
     critic_on,
     critic_scope,
