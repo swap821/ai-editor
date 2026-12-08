@@ -12,7 +12,7 @@
  * styled entirely with existing council-dashboard classes — no new palette.
  */
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { fromEnvelope, displayValue, booleanTone, isMeasured } from '../types/measuredState';
+import { fromEnvelope } from '../types/measuredState';
 import { AlertTriangle, Cloud, FileText, RefreshCw, ShieldCheck } from 'lucide-react';
 import {
   approveFactProposal,
@@ -21,6 +21,13 @@ import {
 import { API_BASE, API_HEADERS } from '../config';
 import { useMirrorStore } from '../superbrain/lib/mirrorStore';
 import { getSovereignStatus, subscribeSovereignStatus } from '../superbrain/lib/sovereignIdentity';
+import {
+  IsolatedExecutorSection,
+  PendingApprovalsSection,
+  ProviderHealthSection,
+  RoutingDecisionsSection,
+} from './SovereignGovernanceSections';
+import { envelopeText } from './sovereignEnvelope';
 
 async function getJson(path, signal, credentials = 'include') {
   const response = await fetch(`${API_BASE}${path}`, {
@@ -162,52 +169,6 @@ function repoMapSummary(surface) {
   if (surface.lastScan === null) return 'not scanned';
   if (!surface.lastScan || typeof surface.lastScan !== 'object') return 'scan details unavailable';
   return `${countOrUnavailable(surface.lastScan.symbolCount, 'symbols')} · ${textOrUnavailable(surface.activation)}`;
-}
-
-/** A MetricEnvelope-shaped field: {value, status, source, ...}. Renders the
- * real value when measured, an honest "unavailable" when not -- never a
- * silently-guessed default. */
-function envelopeText(envelope, formatValue = (v) => String(v)) {
-  return displayValue(fromEnvelope(envelope), 'unavailable', formatValue);
-}
-
-/** Executor badge tone/text, with "unknown" kept distinct from "broken".
- *
- * Reachability is only meaningful once we know the executor is configured, so
- * the checks are ordered: unknown-configured first, then not-configured, then
- * unknown-reachability, and only then a real reachable/unreachable verdict.
- */
-function executorState(executor) {
-  const configured = fromEnvelope(executor?.configured);
-  const reachable = fromEnvelope(executor?.reachable);
-  if (!isMeasured(configured)) return 'unknown';
-  if (!configured.value) return 'not-configured';
-  if (!isMeasured(reachable)) return 'unknown-reachability';
-  return reachable.value ? 'reachable' : 'unreachable';
-}
-
-const EXECUTOR_TONE = {
-  reachable: 'ok',
-  unreachable: 'danger',
-  'not-configured': 'warn',
-  'unknown-reachability': 'warn',
-  unknown: 'warn',
-};
-
-const EXECUTOR_TEXT = {
-  reachable: 'reachable',
-  unreachable: 'unreachable',
-  'not-configured': 'not configured',
-  'unknown-reachability': 'reachability unknown',
-  unknown: 'unavailable',
-};
-
-function executorTone(executor) {
-  return EXECUTOR_TONE[executorState(executor)];
-}
-
-function executorSummary(executor) {
-  return EXECUTOR_TEXT[executorState(executor)];
 }
 
 export class SovereignHeartbeatSurfaceAuthority {
@@ -567,163 +528,13 @@ export default function SovereignStatePanel() {
             </div>
           </section>
 
-          <section className="council-dashboard__section" aria-label="Provider health, measured">
-              <h3>
-                <ShieldCheck size={14} aria-hidden="true" /> Provider Health
-              <span className={`council-dashboard__badge is-${governanceAvailable ? 'ok' : 'warn'}`}>
-                {governanceAvailable ? `${(governance?.providerHealth ?? []).length} observed` : 'unavailable'}
-              </span>
-            </h3>
-            <p className="council-dashboard__muted">
-              Only providers with at least one real recorded call outcome are shown — a never-called provider is never presented as "healthy".
-            </p>
-            {!governanceAvailable ? (
-              <p>Provider observations are unavailable.</p>
-            ) : (governance?.providerHealth ?? []).length === 0 ? (
-              <p>No provider calls observed yet this process.</p>
-            ) : (
-              (governance?.providerHealth ?? []).map((p) => (
-                <div key={p.provider} className="council-dashboard__route">
-                  {/* `p.reachable?.value ? 'ok' : 'danger'` painted a provider
-                      we simply have not measured as FAILING. An unmeasured
-                      provider is unknown, not unhealthy. */}
-                  <span
-                    className={`council-dashboard__badge is-${booleanTone(
-                      fromEnvelope(p.reachable),
-                      { whenTrue: 'ok', whenFalse: 'danger', whenUnknown: 'warn' },
-                    )}`}
-                  >
-                    {envelopeText(p.circuit_state)}
-                  </span>
-                  <span>
-                    {p.provider} · {envelopeText(p.recent_failure_count)} recent failure(s)
-                  </span>
-                </div>
-              ))
-            )}
-          </section>
+          <ProviderHealthSection governance={governance} available={governanceAvailable} />
 
-          <section className="council-dashboard__section" aria-label="Pending approvals, measured">
-              <h3>
-                <AlertTriangle size={14} aria-hidden="true" /> Pending Approvals
-              <span className="council-dashboard__badge is-warn">
-                {governanceAvailable ? `${(governance?.approvals ?? []).length} pending` : 'unavailable'}
-              </span>
-            </h3>
-            <p className="council-dashboard__muted">
-              A real, read-only enumeration of every capability awaiting consumption (CapabilityAuthority) — never exposes a usable bearer token.
-            </p>
-            {!governanceAvailable ? (
-              <p>Pending approvals are unavailable.</p>
-            ) : (governance?.approvals ?? []).length === 0 ? (
-              <p>Nothing awaiting consumption right now.</p>
-            ) : (
-              (governance?.approvals ?? []).map((a, index) => (
-                <div key={index} className="council-dashboard__route">
-                  <span>{envelopeText(a.requested_action)}</span>
-                  <span>{envelopeText(a.mission_id)}</span>
-                  <span>{envelopeText(a.scope)}</span>
-                </div>
-              ))
-            )}
-          </section>
+          <PendingApprovalsSection governance={governance} available={governanceAvailable} />
 
-          <section className="council-dashboard__section" aria-label="Routing decisions, measured">
-              <h3>
-                <ShieldCheck size={14} aria-hidden="true" /> Provenance &amp; Explanation
-              <span className={`council-dashboard__badge is-${governanceAvailable ? 'ok' : 'warn'}`}>
-                {governanceAvailable ? `${provenance.routingDecisions.length} recent turn(s)` : 'unavailable'}
-              </span>
-            </h3>
-            <p className="council-dashboard__muted">
-              Why the router picked a model, for the most recent real turns — sourced from durably recorded routing metadata, never guessed.
-            </p>
-            {!governanceAvailable ? (
-              <p>Routing decisions are unavailable.</p>
-            ) : provenance.routingDecisions.length === 0 ? (
-              <p>No routed turn recorded yet this session.</p>
-            ) : (
-              provenance.routingDecisions.map((d, index) => (
-                <div key={index} className="council-dashboard__route">
-                  {/* This compared the DISPLAY STRING to 'cloud', so an
-                      unmeasured privacy status rendered as 'unavailable',
-                      failed the comparison, and was painted green -- an
-                      unknown privacy posture shown as safe. Of the three
-                      badge bugs here this was the dangerous one: it is a
-                      reassuring claim about exactly the thing an operator
-                      most needs the truth about. Decided on the envelope's
-                      real status now, not on rendered text. */}
-                  <span
-                    className={`council-dashboard__badge is-${
-                      !isMeasured(fromEnvelope(d.privacy))
-                        ? 'warn'
-                        : envelopeText(d.privacy) === 'cloud'
-                          ? 'warn'
-                          : 'ok'
-                    }`}
-                  >
-                    {envelopeText(d.privacy)}
-                  </span>
-                  <span>
-                    {envelopeText(d.provider)} · {envelopeText(d.model)} · {envelopeText(d.task)}
-                  </span>
-                  <span>{envelopeText(d.recorded_at)}</span>
-                </div>
-              ))
-            )}
-            <p className="council-dashboard__muted" style={{ marginTop: '8px' }}>
-              What was sent / what was removed before a cloud call — real per-call redaction counts, never a second logging sink.
-            </p>
-            {!governanceAvailable ? (
-              <p>Privacy audits are unavailable.</p>
-            ) : provenance.privacyAudits.length === 0 ? (
-              <p>No cloud call audited yet this session.</p>
-            ) : (
-              provenance.privacyAudits.map((a, index) => (
-                <div key={index} className="council-dashboard__route" aria-label="Privacy audit">
-                  <span>{envelopeText(a.provider)}</span>
-                  <span>
-                    {envelopeText(a.redacted_paths)} path(s) · {envelopeText(a.redacted_credentials)} credential(s) · {envelopeText(a.redacted_secrets)} secret(s)
-                  </span>
-                  <span>{envelopeText(a.recorded_at)}</span>
-                </div>
-              ))
-            )}
-          </section>
+          <RoutingDecisionsSection provenance={provenance} available={governanceAvailable} />
 
-          <section className="council-dashboard__section" aria-label="Isolated executor, measured">
-            <h3>
-              <ShieldCheck size={14} aria-hidden="true" /> Isolated Executor
-              {/* Raw `?.value` again: an executor whose reachability was
-                  never measured was reported as 'unreachable', which is a
-                  failure claim we did not observe. "not configured" is
-                  likewise only true when `configured` was actually measured
-                  false -- otherwise the honest answer is that we do not know. */}
-              <span
-                className={`council-dashboard__badge is-${lastKnown && executor ? 'warn' : executorTone(executor)}`}
-              >
-                {lastKnown && executor ? 'Last known' : executorSummary(executor)}
-              </span>
-            </h3>
-            <div className="council-dashboard__grid">
-              <span>
-                <b>Configured</b>
-                {envelopeText(executor?.configured, (v) => (v ? 'yes' : 'no'))}
-              </span>
-              <span>
-                <b>Reachable</b>
-                {envelopeText(executor?.reachable, (v) => (v ? 'yes' : 'no'))}
-              </span>
-              <span>
-                <b>Runtime</b>
-                {envelopeText(executor?.runtime)}
-              </span>
-              <span>
-                <b>Reason</b>
-                {envelopeText(executor?.reason)}
-              </span>
-            </div>
-          </section>
+          <IsolatedExecutorSection executor={executor} lastKnown={lastKnown} />
 
           <section className="council-dashboard__section" aria-label="V7 truth surface">
             <h3>
