@@ -247,7 +247,7 @@ def _github_app(root: Path):
     owner, repo = _g._owner_repo(root)
     try:
         token = gha.installation_token(creds, owner=owner, repo=repo)
-        identity = gha.bot_identity(creds)
+        identity = gha.bot_identity(creds, token=token)
     except Exception as exc:  # noqa: BLE001 - any failure is a broken identity
         raise PublishFailed(
             f"GAGOS's App cannot act here: {type(exc).__name__}: {exc}"[:300]
