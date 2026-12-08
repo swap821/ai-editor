@@ -205,7 +205,9 @@ def test_at_most_agent_first_tests_a_batch(project, monkeypatch) -> None:
     monkeypatch.setattr(
         tool,
         "agent_first_test",
-        lambda led, root, head, f, text, agent=None: asked.append(f.rel) or "p",
+        lambda led, root, head, f, text, agent=None, runs=None: (
+            asked.append(f.rel) or "p"
+        ),
     )
     work = [
         dw.Finding(f"frontend/src/m{i}.test.ts", dw.MISSING_TEST, ()) for i in range(5)
@@ -216,13 +218,39 @@ def test_at_most_agent_first_tests_a_batch(project, monkeypatch) -> None:
     assert len(taken) == len(asked) == tool.AGENT_FIRST_TESTS
 
 
+def test_claude_code_and_codex_agents_take_the_batch_in_turn(
+    project, monkeypatch
+) -> None:
+    """2026-12-08, the operator: "codex models as agent just like claude code
+    and both should work simultaneously"."""
+    root, head, led = project
+    seen: list = []
+    monkeypatch.setattr(
+        tool,
+        "agent_first_test",
+        lambda led, root, head, f, text, agent=None, runs=None: (
+            seen.append(runs) or "p"
+        ),
+    )
+    work = [
+        dw.Finding(f"frontend/src/m{i}.test.ts", dw.MISSING_TEST, ()) for i in range(3)
+    ]
+    tool.agent_first_tests(led, root, head, work, lambda f: "", free_mb=lambda: 10**6)
+    assert sorted(seen) == sorted(
+        [tool.AGENT_MODEL, tool.CODEX_AGENT_MODEL, tool.AGENT_MODEL]
+    )
+    assert tool.AGENT_MODELS == ("claude-sonnet-5-5", "gpt-6.2-sol")
+
+
 def test_the_agents_start_no_session_after_their_time(project, monkeypatch) -> None:
     root, head, led = project
     asked = []
     monkeypatch.setattr(
         tool,
         "agent_first_test",
-        lambda led, root, head, f, text, agent=None: asked.append(f.rel) or "p",
+        lambda led, root, head, f, text, agent=None, runs=None: (
+            asked.append(f.rel) or "p"
+        ),
     )
     work = [
         dw.Finding(f"frontend/src/m{i}.test.ts", dw.MISSING_TEST, ()) for i in range(2)
@@ -321,7 +349,9 @@ def test_the_most_attempted_test_goes_to_an_agent_first(project, monkeypatch) ->
     monkeypatch.setattr(
         tool,
         "agent_first_test",
-        lambda led, root, head, f, text, agent=None: asked.append(f.rel) or "p",
+        lambda led, root, head, f, text, agent=None, runs=None: (
+            asked.append(f.rel) or "p"
+        ),
     )
     work = [dw.Finding(rel, dw.MISSING_TEST, ()) for rel in (easy, hard)]
     tool.agent_first_tests(led, root, head, work, lambda f: "", free_mb=lambda: 10**6)

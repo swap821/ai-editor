@@ -118,7 +118,7 @@
     },
     {
       "id": "cli-sealing",
-      "fact": "How the Claude Code and Codex CLIs are launched: sealed so a call cannot act (no tools, no session, no user config, an empty directory), or, for a mission's agent worker, with its file tools in a masked copy and GAGOS's run_tests as its only MCP tool.",
+      "fact": "How the Claude Code and Codex CLIs are launched: sealed so a call cannot act (no tools, no session, no user config, an empty directory), or, for a mission's agent worker, in a masked copy with only GAGOS's tools beyond its own confined file tools: run_tests for Claude Code, and for Codex (whose own file tool and sub-agents its catalog takes away) GAGOS's confined file tools and run_tests.",
       "state": "single",
       "source": "aios/core/plan_cli.py::CLAUDE_SEALED",
       "places": [
@@ -127,15 +127,21 @@
         "aios/core/plan_cli.py::codex_executable",
         "tools/gagos_daily.py::CLAUDE_SEALED",
         "tools/gagos_daily.py::CODEX_SEALED",
-        "aios/core/plan_cli.py::CLAUDE_AGENT"
+        "aios/core/plan_cli.py::CLAUDE_AGENT",
+        "aios/core/plan_cli.py::CODEX_AGENT",
+        "aios/core/plan_cli.py::codex_agent_catalog",
+        "tools/codex_agent_probe.py::CODEX_AGENT"
       ],
       "guards": [
         "tests/test_consistency_guards.py::test_the_workshop_asks_the_clis_sealed_as_the_plan_client_does",
         "tests/test_consistency_guards.py::test_the_workshop_finds_codex_as_the_plan_client_does",
         "tests/test_gagos_agent_workers.py::test_only_the_plan_client_launches_claude_code_as_an_agent",
-        "tests/test_gagos_agent_workers.py::test_the_agent_is_launched_sealed_to_its_tools"
+        "tests/test_gagos_agent_workers.py::test_the_agent_is_launched_sealed_to_its_tools",
+        "tests/test_codex_agent_client.py::test_it_is_launched_sealed_to_gagos_tools",
+        "tests/test_codex_agent_client.py::test_the_catalog_takes_its_own_file_tool_and_sub_agents_away",
+        "tests/test_codex_agent_probe.py::test_the_probe_runs_the_plan_clients_own_seal"
       ],
-      "note": "One sealed command per CLI since 2026-11-04. On the way: the workshop found Codex with shutil.which alone, so it would have launched a .cmd shim the plan client refuses (cmd.exe re-reads its arguments). 2026-11-15: the one other launch, a mission's agent worker (#624 through the mission path), is CLAUDE_AGENT beside CLAUDE_SEALED; the workshop never spells its flags."
+      "note": "One sealed command per CLI since 2026-11-04. On the way: the workshop found Codex with shutil.which alone, so it would have launched a .cmd shim the plan client refuses (cmd.exe re-reads its arguments). 2026-11-15: the one other launch, a mission's agent worker (#624 through the mission path), is CLAUDE_AGENT beside CLAUDE_SEALED; the workshop never spells its flags. 2026-12-08: Codex became an agent too, as CODEX_AGENT beside CODEX_SEALED with a sealed model catalog; the probe that judges it imports the same seal."
     },
     {
       "id": "command-verdict",

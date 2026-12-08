@@ -16,11 +16,13 @@ started by the agent's CLI over stdio (the Model Context Protocol), then:
    passed through the egress scrubbers, so nothing the copy hid comes back.
 
 Model-written code runs only there. The agent gets no shell, no web and no
-other tool of GAGOS's.
+other tool of GAGOS's, except, with ``--files``, the file tools confined to its
+copy (:mod:`tools.gagos_crew_files`), for a CLI whose own file tools do not
+stay inside it (Codex, 2026-12-08).
 
 Usage (by the agent's CLI, never by hand)::
 
-    python tools/gagos_crew_mcp.py --project <repo> --state <state.json>
+    python tools/gagos_crew_mcp.py --project <repo> --state <state.json> [--files]
 """
 
 from __future__ import annotations
@@ -76,7 +78,12 @@ def handle(message: Mapping, tools: Mapping[str, Callable[[dict], str]]) -> dict
     if method == "ping":
         return _reply(id_, {})
     if method == "tools/list":
-        return _reply(id_, {"tools": [RUN_TESTS] if "run_tests" in tools else []})
+        from tools.gagos_crew_files import SPECS
+
+        specs = {"run_tests": RUN_TESTS} | {
+            name: {"name": name, **spec} for name, spec in SPECS.items()
+        }
+        return _reply(id_, {"tools": [specs[n] for n in specs if n in tools]})
     if method == "tools/call":
         params = message.get("params") or {}
         name = params.get("name")
@@ -88,17 +95,18 @@ def handle(message: Mapping, tools: Mapping[str, Callable[[dict], str]]) -> dict
                 id_, {"content": [{"type": "text", "text": text}], "isError": False}
             )
         except Exception as exc:  # said to the agent, never hidden
+            from tools.gagos_crew_files import ToolRefused
+
+            # A refusal is GAGOS's own words; anything else only its kind,
+            # never its details (they may name what the copy hid).
+            said = (
+                f"refused: {exc}"
+                if isinstance(exc, ToolRefused)
+                else f"{name} failed: {type(exc).__name__}"
+            )
             return _reply(
                 id_,
-                {
-                    "content": [
-                        {
-                            "type": "text",
-                            "text": f"run_tests failed: {type(exc).__name__}",
-                        }
-                    ],
-                    "isError": True,
-                },
+                {"content": [{"type": "text", "text": said}], "isError": True},
             )
     return _reply(id_, error=(-32601, f"method not found: {method}"))
 
@@ -188,6 +196,11 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--project", required=True)
     ap.add_argument("--state", required=True)
+    ap.add_argument(
+        "--files",
+        action="store_true",
+        help="also serve the file tools confined to the agent's copy",
+    )
     args = ap.parse_args(argv)
     root = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(root))
@@ -195,11 +208,14 @@ def main(argv: list[str] | None = None) -> int:
 
     ws = load_state(Path(args.state))
     project = Path(args.project)
-    serve(
-        sys.stdin,
-        sys.stdout,
-        {"run_tests": lambda _args: run_tests_for(project, ws, redact=egress_redact)},
-    )
+    tools: dict[str, Callable[[dict], str]] = {
+        "run_tests": lambda _args: run_tests_for(project, ws, redact=egress_redact)
+    }
+    if args.files:
+        from tools.gagos_crew_files import file_tools
+
+        tools |= file_tools(ws.root)
+    serve(sys.stdin, sys.stdout, tools)
     return 0
 
 
