@@ -49,7 +49,7 @@ describe("Expert's workspaces at rest on a wide screen", () => {
   it('are placed at the being\'s base, opening upward, and the band\'s space goes to the being', () => {
     const css = readLivingMirrorStylesheet();
     const rest = css.slice(css.lastIndexOf(`@media ${BEING_REST} {`));
-    expect(rest).toMatch(/\.lm-app\[data-working="false"\] \.lm-navigation,\s*\.lm-app\[data-working="false"\] \.lm-shell\[data-experience-mode="expert"\] \.lm-navigation \{[^}]*position: fixed;[^}]*left: calc\(var\(--intake-x, 50%\) - var\(--intake-w\) \/ 2 - 12px\);/);
+    expect(rest).toMatch(/\.lm-app\[data-working="false"\]\[data-experience-mode="expert"\] \.lm-navigation,\s*\.lm-app\[data-working="false"\] \.lm-shell\[data-experience-mode="expert"\] \.lm-navigation \{[^}]*position: fixed;[^}]*left: calc\(var\(--intake-x, 50%\) - var\(--intake-w\) \/ 2 - 12px\);/);
     expect(rest).toMatch(/\.lm-expert-mobile-surfaces__groups \{[^}]*bottom: calc\(100% \+ 8px\);/);
     expect(rest).toContain('.lm-app[data-working="false"]:has(.lm-shell[data-experience-mode="expert"]) .lm-scene { top: 0; }');
     expect(rest).toContain('.lm-app[data-working="false"] .lm-brand { display: none; }');
@@ -65,5 +65,14 @@ describe("Expert's workspaces at rest on a wide screen", () => {
     for (const group of selectors) {
       for (const selector of group.split(',')) expect(selector.trim()).toMatch(/^\.lm-app\[data-working="false"\]/);
     }
+  });
+
+  it("leaves Guided's navigation alone: every navigation rule here is Expert's", () => {
+    const css = readLivingMirrorStylesheet();
+    const rest = css.slice(css.lastIndexOf(`@media ${BEING_REST} {`)).replace(/\/\*[\s\S]*?\*\//g, '');
+    const selectors = (rest.match(/[^{}]+(?=\{)/g) ?? []).flatMap((group) => group.split(','))
+      .map((selector) => selector.trim()).filter((selector) => selector.includes('.lm-navigation'));
+    expect(selectors.length).toBeGreaterThan(0);
+    for (const selector of selectors) expect(selector).toContain('[data-experience-mode="expert"]');
   });
 });

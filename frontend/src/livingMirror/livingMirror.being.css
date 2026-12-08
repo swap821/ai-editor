@@ -192,10 +192,11 @@
      The being is the brand, and it gets the whole height. Expert's workspaces
      (Council, Missions, Skills, Files, Authority, Memory, Evidence) are the
      Workspaces menu (LivingWorkspaceShell: summonedNavigation), beside the
-     intake above the account; it opens upward. */
+     intake above the account; it opens upward. Guided's own navigation keeps
+     its rest rules (hidden), untouched here. */
   .lm-app[data-working="false"] .lm-brand { display: none; }
   .lm-app[data-working="false"]:has(.lm-shell[data-experience-mode="expert"]) .lm-scene { top: 0; }
-  .lm-app[data-working="false"] .lm-navigation,
+  .lm-app[data-working="false"][data-experience-mode="expert"] .lm-navigation,
   .lm-app[data-working="false"] .lm-shell[data-experience-mode="expert"] .lm-navigation {
     position: fixed;
     z-index: 3;
@@ -215,7 +216,7 @@
     gap: 6px;
     overflow: visible;
   }
-  .lm-app[data-working="false"][data-intake-anchored="true"] .lm-navigation {
+  .lm-app[data-working="false"][data-experience-mode="expert"][data-intake-anchored="true"] .lm-navigation {
     top: calc(var(--intake-y) - 96px);
     bottom: auto;
   }
