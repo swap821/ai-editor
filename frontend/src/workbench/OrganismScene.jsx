@@ -1,5 +1,5 @@
 import './initializeVisualText';
-import BootSequence from '@/components/ui/BootSequence';
+import BodyArrival from '@/components/ui/BodyArrival';
 import WorkspaceCanvas from '@/components/canvas/WorkspaceCanvas';
 import { SCENE_UNIFORMS } from '@/components/canvas/SuperbrainScene';
 import SuperbrainReactiveEffects from './SuperbrainReactiveEffects';
@@ -10,7 +10,8 @@ import { WorkspaceThumbnailTargets } from '../livingMirror/being/WorkspaceThumbn
 export default function OrganismScene({ booted, onBootComplete, physical, being, snapshot,
   inputAttentionActive, attentionTargetRef, workspaceConnectionRef }) {
   return <>
-    {!booted && <BootSequence onComplete={onBootComplete} />}
+    {/* Phase R: no boot overlay. The body arrives on its own and the controls never wait on it. */}
+    <BodyArrival onComplete={onBootComplete} />
     <WorkspaceCanvas booted={booted} physical={physical} inputAttentionActive={inputAttentionActive} attentionTargetRef={attentionTargetRef}>
       <SuperbrainReactiveEffects presentationOverride={being} physicalOverride={physical} inputAttentionActive={inputAttentionActive} />
       <WorkspaceConnectionProjection overlayRef={workspaceConnectionRef} snapshot={snapshot} attentionTargetRef={attentionTargetRef}
