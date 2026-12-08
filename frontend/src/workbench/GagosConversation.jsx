@@ -5,6 +5,10 @@ import { sanitizeToText } from '../utils/sanitizeHtml';
 import { HumanStateHint, LocalWorkRouteStatus, LocalWorkSetupCheck, MicIcon, SendIcon, SpeakerIcon, StopIcon } from './GagosChromeParts';
 import { ReceiptCard } from '../livingMirror/experience/ReceiptCard';
 import { flushSync } from 'react-dom';
+import { useRef, useState } from 'react';
+import { useBrainstemIntake } from './brainstemIntake';
+import { latestFinishedReply, transcriptIsShown } from './transcriptOnDemand';
+import { useBeingRestViewport } from '../livingMirror/beingRest';
 import { beginRetractingMaterializedTab, getTabStoreSnapshot, openWorkspacePanel } from '../superbrain/lib/tabStore';
 import { interruptSpeech, setVoiceSpeakMuted } from './voiceSpeak';
 import { setSwarmMode } from '../superbrain/lib/aiosAdapter';
@@ -80,8 +84,26 @@ export function GagosConversation({
   workIntent,
   workTabIdsRef,
 }) {
+  const intakeRef = useRef(null);
+  useBrainstemIntake(intakeRef);
+  // Phase B, poster phase 3: the conversation is the being speaking (BodySpeech
+  // near the cortex). At rest on a wide screen the transcript waits closed and
+  // is summoned from the intake; a new receipt (a result and its actions)
+  // opens it. Elsewhere it is always shown (livingMirror.being.css).
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
+  const [closedReceipt, setClosedReceipt] = useState(null);
+  const transcriptShown = transcriptIsShown({ open: transcriptOpen, receipt, closedReceipt });
+  // The reply voice holds words only where the transcript can close (at rest
+  // on a wide screen) and is closed; elsewhere the log alone speaks.
+  const beingRest = useBeingRestViewport();
+  const lastReply = beingRest && !transcriptShown ? latestFinishedReply(messages) : null;
   return (
-    <section className="gagos-chat" aria-label="Conversation">
+    <section className="gagos-chat" aria-label="Conversation" data-transcript={transcriptShown ? 'open' : 'closed'}>
+      {/* While the transcript is closed this, not the log, is in the
+          accessibility tree, so a screen reader still hears each reply. */}
+      <div className="gagos-reply-voice" aria-live="polite" aria-atomic="true">
+        {lastReply ? <>GAGOS: {renderWithRedactionChips(sanitizeToText(lastReply.text))}</> : null}
+      </div>
       <div id="gagos-chat-context" className="gagos-chat__context" ref={chatContextRef} onScroll={onChatContextScroll}>
         {emergencyStopped ? (
           <p id="gagos-stop-request-hold" className="gagos-voice-note">
@@ -251,6 +273,7 @@ export function GagosConversation({
         ) : null}
       </div>
     
+      <div className="gagos-intake" ref={intakeRef}>
       <div className="gagos-draft-route" hidden={!showDraftRoute && !waitingForWork}>
         {waitingForWork
           ? <p id={draftRouteId}>{waitingForWork}</p>
@@ -306,6 +329,19 @@ export function GagosConversation({
         {emergencyStopped ? (
           <span className="gagos-voice-note" aria-hidden="true">Stopped · draft kept</span>
         ) : null}
+        <button
+          type="button"
+          className="gagos-btn gagos-transcript-toggle"
+          aria-expanded={transcriptShown}
+          aria-controls="gagos-chat-context"
+          title={transcriptShown ? 'Hide the conversation transcript' : 'Show the conversation transcript'}
+          onClick={() => {
+            if (transcriptShown) {
+              setTranscriptOpen(false);
+              setClosedReceipt(receipt ?? null);
+            } else setTranscriptOpen(true);
+          }}
+        >Transcript</button>
         {integrated && guided && recentWorkAvailable && <button
           type="button"
           className="gagos-btn gagos-recent"
@@ -417,6 +453,7 @@ export function GagosConversation({
         >
           {busy ? <StopIcon /> : <SendIcon />}
         </button>
+      </div>
       </div>
     
       {messages.length === 0 && !busy ? (

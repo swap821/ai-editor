@@ -27,6 +27,7 @@ import {
 import ApprovalPanel from '../../superbrain/components/ui/ApprovalPanel';
 import GuidedApprovalPanel from '../GuidedApprovalPanel';
 import type { WorkspaceRimState } from './workspaceRim';
+import { clearWorkPlaneContact, readWorkPlaneContact } from './workPlaneContact';
 let frame: (state: { camera: PerspectiveCamera; gl: { domElement: HTMLCanvasElement; getPixelRatio:()=>number } }) => void;
 let rimPaint: WorkspaceRimState | undefined;
 let nervePaint: {mesh:Mesh;points:Points;material:ShaderMaterial;dustMaterial:ShaderMaterial}|undefined;
@@ -92,7 +93,20 @@ afterEach(() => {
   cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); __resetTabStoreForTests(); __resetSpineFusionForTests();
 });
 
-describe('body-to-workplane connection', () => {  it('coalesces real content changes and never replays a cue after a hold or completion', () => {
+describe('body-to-workplane connection', () => {
+  it('publishes where the nerve touches the plane, in its own px, for its formation and fold (Phase M)', () => {
+    clearWorkPlaneContact();
+    render(<Surface/>); step();
+    const circle = overlayRef.current!.querySelector('circle')!;
+    const focusId = getTabStoreSnapshot().focusId;
+    // Overlay at (20, 10), plane at (600, 100) in this fixture.
+    expect(readWorkPlaneContact(focusId)).toEqual({
+      x: Math.round(Number(circle.getAttribute('cx')) + 20 - 600),
+      y: Math.round(Number(circle.getAttribute('cy')) + 10 - 100),
+    });
+    expect(readWorkPlaneContact('another-workspace')).toBeNull();
+  });
+  it('coalesces real content changes and never replays a cue after a hold or completion', () => {
     let now=10000;vi.spyOn(performance,'now').mockImplementation(()=>now);
     __resetTabStoreForTests();
     const artifact=showContentSurface({filepath:'signal.py',code:'',language:'python',streaming:true},{seatIndex:2});

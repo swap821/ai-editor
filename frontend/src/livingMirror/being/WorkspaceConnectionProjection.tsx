@@ -14,6 +14,7 @@ import { projectWorkspaceConnection, projectWorkspaceReturnConnection, retargetW
 import { WorkspaceRimPoints } from './WorkspaceRimPoints';
 import { WorkspaceNerve } from './WorkspaceNerve';
 import { createWorkspaceNerve } from './workspaceNerveState';
+import { publishWorkPlaneContact } from './workPlaneContact';
 import { createNerveProjection, projectNerveWorld, nerveVisibleReach } from './workspaceNerveProjection';
 import { commitWorkspaceRimPaint, createWorkspaceRimState, observeWorkspaceRimGesture, writeWorkspaceRimState, writeWorkspaceRimReturn, resumeWorkspaceRimBirth, type WorkspaceRimLayout } from './workspaceRim';
 
@@ -317,6 +318,11 @@ export function WorkspaceConnectionProjection({ overlayRef, snapshot, attentionT
       current.pathData = connection.path;
       contact?.setAttribute('cx', String(connection.target.x));
       contact?.setAttribute('cy', String(connection.target.y));
+      // Phase M: the readable plane forms out of this contact and folds back
+      // into it. The cached rects only; a module value, not a DOM write.
+      if (!retiring && !layout.decision) publishWorkPlaneContact(layout.targetId,
+        connection.target.x + layout.overlay.left - layout.plane.left,
+        connection.target.y + layout.overlay.top - layout.plane.top);
     }
     // The same birth owner keeps running when its slab yields to the DOM.
     // Restore that existing nerve reach, not a second animation/timer or an
