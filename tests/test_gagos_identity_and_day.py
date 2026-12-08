@@ -118,6 +118,58 @@ def test_the_token_is_one_repository_and_two_permissions() -> None:
     )
 
 
+def test_the_bot_user_is_asked_with_the_installation_token() -> None:
+    # Unauthenticated, the lookup shares GitHub's 60-an-hour allowance with
+    # every device behind this machine's address (spent on 2026-12-08: 403).
+    seen: list = []
+
+    def http(method, url, **kwargs):
+        seen.append((method, url, kwargs.get("headers", {})))
+        return _Response(200, {"id": 7})
+
+    creds = gha.AppCredentials(app_id="1", slug="gagos-o", private_key_pem="unused")
+    name, email = gha.bot_identity(creds, token="ghs_secret", http=http)
+    assert (name, email) == ("gagos-o[bot]", "7+gagos-o[bot]@users.noreply.github.com")
+    method, url, headers = seen[0]
+    assert (method, url) == ("GET", "https://api.github.com/users/gagos-o[bot]")
+    assert headers["Authorization"] == "token ghs_secret"
+
+
+def test_a_refused_bot_lookup_is_an_error_not_an_identity() -> None:
+    creds = gha.AppCredentials(app_id="1", slug="gagos-o", private_key_pem="unused")
+    with pytest.raises(gha.GitHubAppError, match="403"):
+        gha.bot_identity(
+            creds,
+            token="ghs_secret",
+            http=lambda *a, **k: _Response(403, {"message": "rate limit exceeded"}),
+        )
+
+
+def test_the_delivery_asks_for_its_identity_with_its_token(
+    monkeypatch, tmp_path
+) -> None:
+    store = ks.MemoryKeystore()
+    for name in ks.LOCAL_ONLY:
+        store.set(name, "value")
+    monkeypatch.setattr(ks, "default_keystore", lambda: store)
+    monkeypatch.setattr(tool, "_owner_repo", lambda root: ("o", "r"))
+    monkeypatch.setattr(
+        gha,
+        "stored_credentials",
+        lambda store: gha.AppCredentials("1", "gagos-o", "pem"),
+    )
+    monkeypatch.setattr(gha, "installation_token", lambda creds, **k: "ghs_secret")
+    asked: list = []
+
+    def identity(creds, *, token=None, http=None):
+        asked.append(token)
+        return "gagos-o[bot]", "7+gagos-o[bot]@users.noreply.github.com"
+
+    monkeypatch.setattr(gha, "bot_identity", identity)
+    token, _identity, owner, repo = tool._github_app(tmp_path)
+    assert (token, owner, repo, asked) == ("ghs_secret", "o", "r", ["ghs_secret"])
+
+
 def test_a_refusal_from_github_is_an_error_not_a_token() -> None:
     _key, pem = _rsa_pem()
     creds = gha.AppCredentials(app_id="1", slug="s", private_key_pem=pem)
