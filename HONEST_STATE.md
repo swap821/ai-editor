@@ -43,6 +43,15 @@ earlier sections keep the commit they were measured on). The whole story, from t
   - claude-flow: both named removals are done (the `.mcp.json` entry and the Ruflo section of his global CLAUDE.md). Leftovers, outside what he named: `enabledMcpjsonServers: ["claude-flow"]` in `.claude/settings.local.json`, Ruflo's untracked `.claude/commands`, `.claude/agents` and `.claude/helpers`, and its skills tracked in `.claude/skills`. They are his to remove or keep.
 - **The frontend plan, measured:** F0-F6 are done. One file is still over the 40,000-character bound: `SovereignStatePanel.jsx` (42,448), deferred because organ 50 owns it. The poster phases B, M, O and R had not started, except Escape stopping a turn (GAGOS's goal for B's "Stop, always").
 - **Phase B started, #833:** at rest on a wide screen, the composer is the brainstem intake. It sits under the being's conus, below the cauda rings, and follows `funnelAnchorBus` each frame without re-rendering React. Every other layout is unchanged (`display: contents`). 7 new tests; the `src/workbench` and `src/livingMirror` suites (228 files) pass. It needs his eye. Still in the column: the status pills, the mode switch, the starter cards, Emergency stop and the thread (the next B PRs).
+- **~04:35 UTC, his "proceed": the rest of Phase B, in #833 (folded, not stacked, because every piece hangs off the intake):**
+  - **Status off the body:** the pills leave the screen but stay for screen readers. Sign in sits beside the intake. The connection line sits on its right, with no panel; its details start closed (a disclosure).
+  - **Stop at the brainstem:** level with the composer, on its left. Its inspection opens upward.
+  - **The being speaks, the transcript on demand:** the reply is BodySpeech. The transcript starts closed behind a Transcript toggle; a new receipt opens it. While it is closed, a polite reply voice reads each finished reply.
+  - **Expert:** no band and no brand. The Workspaces menu (the phone menu) sits at the being's base, and the scene gets the band's height back.
+  - **The new stylesheet** `livingMirror.being.css` is loaded last. Its guard test caught two of my own mistakes before review: an unscoped navigation selector, and Guided's hidden navigation coming back (seen on a screenshot).
+  - **Tests:** 236 files and 1,786 tests passed before the last CSS-only fix. `FixtureJourneyPage.decisions` times out under local load, and fails the same way on master.
+  - **Not done:** the mode switch is still at the top; the open transcript has no nerve tether; there is no 3D summon. Working, phones and short screens are unchanged. Phase B needs his eye and a recording before it is called done.
+- **The 03:50 hour:** 3 first tests, at most 2 agents at once; 2 accepted, 1 rejected over test names. Delivery waits on #830. Doorbell quiet; CI 30 runs, 0 failed.
 
 ## 2026-12-07, the first hour with width took the laptop to 0.74 GB free; width made conservative (branch `fix/width-conservative`)
 
