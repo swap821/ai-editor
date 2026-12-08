@@ -10,7 +10,8 @@ The brief is three short lists of facts, each read from GAGOS's own stores:
 * **did** -- since he last looked: the pull requests GAGOS delivered, its
   changes accepted, rejected and refused by their reviewers, the goals it took;
 * **waiting** -- now: GAGOS's pull requests not yet seen merged, an envelope
-  that has ended, organs whose evidence waits on his attestation;
+  that has ended, organs whose evidence waits on his attestation, council goals
+  the clerk escalated that run only on his word (2026-12-08);
 * **broke** -- now: the emergency stop engaged, an hour that was blocked or
   failed, the hourly job gone silent.
 
@@ -114,6 +115,9 @@ class Facts:
     #: ``failing_since``, ``failures``, ``detail`` (the ledger's
     #: ``plan_sign_in``).
     sign_in: tuple[Mapping[str, Any], ...] = ()
+    #: Council goals the clerk escalated, waiting for his word (``task let``):
+    #: ``task_id``, ``rel``, ``severity``, ``area``, oldest first.
+    escalated: tuple[Mapping[str, Any], ...] = ()
 
 
 def _when(value: Any) -> datetime | None:
@@ -175,6 +179,16 @@ def compose(facts: Facts) -> Brief:
             "No skill envelope is live"
             + (f" ({skill['reason']})" if skill.get("reason") else "")
             + ", so GAGOS activates no skills."
+        )
+    # 2026-12-08, his choice A: a council goal the clerk escalates runs only on
+    # his word. The self-critic's first two of that day waited unseen.
+    for goal in facts.escalated:
+        name = PurePosixPath(str(goal.get("rel") or "")).name
+        waiting.append(
+            f"Goal {goal['task_id']} on {name} waits for your word: the clerk "
+            f"escalated it ({goal.get('severity')}, {goal.get('area')}). "
+            f"`task let {goal['task_id']}` lets it run as a mission; "
+            f"`task cancel {goal['task_id']}` drops it."
         )
     for organ_id, name, reason in facts.organ_waits:
         waiting.append(
@@ -310,6 +324,7 @@ def ledger_facts(ledger_db: Path, since: datetime) -> dict[str, Any]:
             )
         except sqlite3.OperationalError:  # a ledger from before the record
             sign_in = ()
+        escalated = escalated_waiting(conn)
     finally:
         conn.close()
     return {
@@ -320,7 +335,41 @@ def ledger_facts(ledger_db: Path, since: datetime) -> dict[str, Any]:
         "hours": hours,
         "unjudged": unjudged,
         "sign_in": sign_in,
+        "escalated": escalated,
     }
+
+
+def escalated_waiting(conn: sqlite3.Connection) -> tuple[dict[str, Any], ...]:
+    """The open council goals the clerk escalated and the operator has not let
+    run, oldest first: the same set as the ledger's ``escalated_waiting``,
+    read here without writing (a ledger from before any of the three tables
+    has none)."""
+    try:
+        rows = conn.execute(
+            "SELECT t.task_id, t.rel, i.clerk FROM tasks t "
+            "JOIN council_goals c ON c.task_id = t.task_id "
+            "JOIN goal_intake i ON i.task_id = t.task_id "
+            "WHERE t.status = 'open' AND i.state = 'escalated' "
+            "AND t.task_id NOT IN (SELECT task_id FROM operator_lets) "
+            "ORDER BY t.created_at"
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return ()
+    out = []
+    for r in rows:
+        try:
+            triage = (json.loads(r["clerk"] or "{}") or {}).get("triage") or {}
+        except ValueError:
+            triage = {}
+        out.append(
+            {
+                "task_id": r["task_id"],
+                "rel": r["rel"],
+                "severity": triage.get("severity"),
+                "area": triage.get("area"),
+            }
+        )
+    return tuple(out)
 
 
 #: Who an organ that is not green waits on, by what its recorded reason asks
