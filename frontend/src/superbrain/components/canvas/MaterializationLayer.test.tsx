@@ -8,6 +8,7 @@ import {
   __resetTabStoreForTests,
   claimWorkMaterialization,
   getTabStoreSnapshot,
+  showContentSurface,
   type MaterializedTabRecord,
 } from '../../lib/tabStore';
 import MaterializationLayer from './MaterializationLayer';
@@ -24,6 +25,15 @@ vi.mock('./MaterializedTab', () => ({
 vi.mock('./ReabsorptionParticles', () => ({
   default: () => <div data-testid="reabsorption" />,
 }));
+vi.mock('./AttentionConductionPulse', () => ({
+  default: () => <div data-testid="attention-pulse" />,
+}));
+vi.mock('./CompletionMemoryBead', () => ({
+  default: () => <div data-testid="completion-bead" />,
+}));
+vi.mock('./AnatomicalConductorOverlay', () => ({
+  default: () => <div data-testid="anatomical-conductor" />,
+}));
 
 function emitCode(data: Record<string, unknown>): void {
   act(() => {
@@ -36,6 +46,17 @@ describe('MaterializationLayer', () => {
     __resetTabStoreForTests();
     __resetCompletionReflexForTests();
     setPendingApprovalState(null);
+  });
+
+  it('carries attention between tabs along the spine in the points being, and keeps the mesh-era overlays off (Phase O)', () => {
+    showContentSurface({ filepath: 'plan.md', code: '# plan', language: 'markdown', streaming: false }, { originLocal: [0, -1, 0], targetLocal: [1, -1, 0], seatIndex: 2 });
+    showContentSurface({ filepath: 'api.py', code: 'pass', language: 'python', streaming: false }, { originLocal: [0, -1.4, 0], targetLocal: [1, -1.4, 0], seatIndex: 3 });
+    render(<MaterializationLayer reducedMotion={false} />);
+    expect(screen.getByTestId('attention-pulse')).toBeInTheDocument();
+    // Their paths are body-local (the mesh spine; the slab's body-local
+    // target), where point-field slabs are not: they stay off here.
+    expect(screen.queryByTestId('completion-bead')).toBeNull();
+    expect(screen.queryByTestId('anatomical-conductor')).toBeNull();
   });
 
   afterEach(() => {
