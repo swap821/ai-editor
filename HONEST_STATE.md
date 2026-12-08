@@ -38,6 +38,11 @@ earlier sections keep the commit they were measured on). The whole story, from t
     - `goals.py` and `council_origination.py` join the fence, so GAGOS cannot change which goals become missions or forge his word.
     - `task let` takes no credential, like `task add` and `task cancel`; GAGOS's agents can reach only `run_tests`. An authenticated route is offered as a follow-up.
     - 18 new tests, plus the fence tests. 80 related test files and the 35 organ, evidence, ledger and spine files pass.
+- **~04:00 UTC, his question "everything decided in this chat done?", checked against the repo:**
+  - Done: the fence (#822), width (#823, made conservative in #827), the Codex probe (#824), the critic's open-work fix (#826), the type-only test rule (#829). Choice A is built (#832, open).
+  - claude-flow: both named removals are done (the `.mcp.json` entry and the Ruflo section of his global CLAUDE.md). Leftovers, outside what he named: `enabledMcpjsonServers: ["claude-flow"]` in `.claude/settings.local.json`, Ruflo's untracked `.claude/commands`, `.claude/agents` and `.claude/helpers`, and its skills tracked in `.claude/skills`. They are his to remove or keep.
+- **The frontend plan, measured:** F0-F6 are done. One file is still over the 40,000-character bound: `SovereignStatePanel.jsx` (42,448), deferred because organ 50 owns it. The poster phases B, M, O and R had not started, except Escape stopping a turn (GAGOS's goal for B's "Stop, always").
+- **Phase B started, #833:** at rest on a wide screen, the composer is the brainstem intake. It sits under the being's conus, below the cauda rings, and follows `funnelAnchorBus` each frame without re-rendering React. Every other layout is unchanged (`display: contents`). 7 new tests; the `src/workbench` and `src/livingMirror` suites (228 files) pass. It needs his eye. Still in the column: the status pills, the mode switch, the starter cards, Emergency stop and the thread (the next B PRs).
 
 ## 2026-12-07, the first hour with width took the laptop to 0.74 GB free; width made conservative (branch `fix/width-conservative`)
 
