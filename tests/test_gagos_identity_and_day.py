@@ -387,7 +387,11 @@ def day(tmp_path, monkeypatch):
         ),
     )
     monkeypatch.setattr(
-        tool, "cmd_review", lambda a: calls.append(("review", a.reviewer)) or 0
+        tool,
+        "cmd_review",
+        lambda a: (
+            calls.extend([("review", a.reviewer), ("model", a.reviewer, a.model)]) or 0
+        ),
     )
     monkeypatch.setattr(tool, "cmd_clerk", lambda a: calls.append(("clerk",)) or 0)
     monkeypatch.setattr(
@@ -457,8 +461,12 @@ def test_one_batch_an_hour_and_another_the_next(day, monkeypatch) -> None:
     monkeypatch.setattr(tool, "_pr_state", lambda url: "MERGED")
     assert tool.cmd_daily(args) == 0
     assert ("propose", tool.BATCH_PROPOSALS) in calls and ("deliver", True) in calls
-    assert ("review", "claude") in calls
-    assert ("review", "codex") not in calls, "Codex is no longer asked (2026-11-02)"
+    # Both top reviewers, each on its named model (2026-12-08).
+    assert ("review", "claude") in calls and ("review", "codex") in calls
+    assert {c[1]: c[2] for c in calls if c[0] == "model"} == {
+        "claude": "claude-opus-5-5",
+        "codex": "gpt-6.2-astra",
+    }
     calls.clear()
     tool.cmd_daily(args)
     assert not any(c[0] == "propose" for c in calls), "one batch an hour"

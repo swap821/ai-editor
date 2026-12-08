@@ -514,6 +514,18 @@ class DockerRunner:
             self.runtime,
             "run",
             "--rm",
+            # An init as PID 1 that reaps every orphan (2026-12-08). Without
+            # it the command is PID 1 -- `timeout`, which waits for its own
+            # child only -- so a process whose parent exits first (git detaches
+            # `gc --auto` / `maintenance --auto` after a commit) stays a zombie
+            # for the whole run, and each zombie holds one of --pids-limit's
+            # slots. Measured on the 12 test files a change to GAGOS's own
+            # pipeline runs: 259 git zombies, a peak of 286 processes against
+            # the limit of 128, so 24 tests failed with "can't start new
+            # thread" with or without the change and no such change could be
+            # verified STRONG. With it: a peak of 35 and none left. It narrows
+            # nothing: the limits below bound live processes as before.
+            "--init",
             "--network",
             "none",
             "--read-only",

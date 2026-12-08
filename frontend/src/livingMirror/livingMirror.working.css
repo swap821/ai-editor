@@ -1,7 +1,7 @@
 /* Frontend plan Phase B, carried into WORKING (poster phase 6, "working": the
    attended work is read in its plane; "status is read off the body: no top
    bar, no panels"). These rules apply only while work is open on a wide
-   screen (1200 x 700 or more), the same query as the rest face
+   screen (768 x 521 or more), the same query as the rest face
    (livingMirror.being.css, loaded after this file). Phones and short screens
    keep their own rules.
 
@@ -14,7 +14,7 @@
    The plane keeps its own header (title, Pin, Close), the workspace switcher
    above it stays the plain route between workspaces, and the composer stays
    under the plane. */
-@media (min-width: 1200px) and (min-height: 700px) {
+@media (min-width: 768px) and (min-height: 521px) {
   /* Status is read off the body, as at rest: the pills leave the screen and
      stay for the screen reader. The account (Sign in), the one a person acts
      on, stays where it is. */

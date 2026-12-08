@@ -23,6 +23,30 @@ from tools.gagos_daily_parts.goals import MISSION_WRITER
 from tools import gagos_daily as _g
 
 
+#: At most this many of the memory's lessons, each at most this long, go to a
+#: mission's writers.
+MAX_MEMORY_LESSONS = 3
+MAX_LESSON_CHARS = 600
+
+
+def memory_lessons(metadata) -> list[str]:
+    """The lessons the council's Memory queen gave the worker: its advisory
+    verdict's cautions, in the contract's ``council_verdicts``. A deferral or a
+    denial gives none: such a mission never reaches a worker."""
+    for verdict in (metadata or {}).get("council_verdicts") or []:
+        if not isinstance(verdict, dict) or verdict.get("queen") != "memory":
+            continue
+        meta = verdict.get("metadata") or {}
+        if verdict.get("verdict") != "allow_with_approval" or not meta.get("advisory"):
+            return []
+        return [
+            str(c)[:MAX_LESSON_CHARS]
+            for c in (meta.get("cautions") or [])[:MAX_MEMORY_LESSONS]
+            if str(c).strip()
+        ]
+    return []
+
+
 class MissionWork:
     """What GAGOS's writer does as a council mission's worker (move A3,
     2026-11-13): the workshop's own steps, recorded in the workshop's ledger
@@ -82,8 +106,19 @@ class MissionWork:
         #: The last change the sandbox verified, and its verdict: the local
         #: attempt's, verified once, not twice.
         self._verified: tuple[dict, SandboxVerdict] | None = None
-        self.reviewer = reviewer or functools.partial(
-            _g.run_claude, model=None, timeout_s=_g.MISSION_REVIEW_TIMEOUT_S
+        #: Who reviews the mission's change: every required reviewer on its
+        #: top model (2026-12-08); one given stands for each of them.
+        self.reviewers = (
+            {name: reviewer for name in _g.REQUIRED_REVIEWERS}
+            if reviewer
+            else {
+                name: functools.partial(
+                    _g.REVIEWER_RUNNERS[name],
+                    model=_g.REVIEWER_MODELS[name],
+                    timeout_s=_g.MISSION_REVIEW_TIMEOUT_S,
+                )
+                for name in _g.REQUIRED_REVIEWERS
+            }
         )
         self.admit = admit
         self.patterns = patterns
@@ -133,6 +168,14 @@ class MissionWork:
         metadata = getattr(contract, "metadata", None) or {}
         self.guided = [g for g in metadata.get("skill_guidance") or [] if g.get("line")]
         notes += tuple(_g.egress_redact(str(g["line"])) for g in self.guided)
+        # The lessons the council's memory weighed against this goal's code
+        # (2026-12-08, the operator: "three lessons to workers"): inside his
+        # envelope they advise, so the writer is told them.
+        notes += tuple(
+            "A lesson from an earlier failure on this code, which the council's "
+            f"memory holds; weigh it: {_g.egress_redact(lesson)}"
+            for lesson in memory_lessons(metadata)
+        )
         return dict(
             notes=notes, facts=_g.project_facts(self.root) + notes, intakes=intakes
         )
@@ -500,12 +543,18 @@ class MissionWork:
             prompt = _g.review_evidence(p, finding)
         except MaskingFailed as exc:
             return False, str(exc)
-        word, reason, used = self.reviewer(prompt)
-        for r in rows:
-            self.led.record_review(
-                r["proposal_id"], "claude", model=used, verdict=word, reason=reason
-            )
-        return word == "accept", reason
+        # Each reviewer reads it, and each verdict is recorded; it is accepted
+        # only when every one accepts.
+        said: list[tuple[str, str]] = []
+        for name, review in self.reviewers.items():
+            word, reason, used = review(prompt)
+            for r in rows:
+                self.led.record_review(
+                    r["proposal_id"], name, model=used, verdict=word, reason=reason
+                )
+            said.append((word, f"{name}: {reason}"))
+        refused = [reason for word, reason in said if word != "accept"]
+        return not refused, "; ".join(refused or [reason for _w, reason in said])
 
     def accepted_change(self) -> str:
         """The mission's change as its reviewer was shown it, masked the same

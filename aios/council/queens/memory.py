@@ -5,17 +5,44 @@ consults an injected retriever over the existing memory engine: it surfaces
 relevant prior verified failures and can DEFER (or DENY on a strong match) a
 mission that repeats a known failure. It can never grant anything it could not
 already — reasoning here only adds caution.
+
+Inside the operator's envelope a relevant prior failure ADVISES instead of
+deferring (2026-12-08, his word: "three lessons to workers"): the mission goes
+on to approval and its lessons go to the worker. A strong match still denies.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
+from typing import Any
 
 from aios import config
 from aios.council.reasoning import CouncilMemoryRetriever
 from aios.runtime.contracts import MissionContract, QueenVerdict
 
 _LOGGER = logging.getLogger(__name__)
+
+#: Who originates inside the operator's envelope, and the metadata key the slot
+#: it holds rides in (aios.operations.council_origination's GAGOS_ORIGINATOR
+#: and originate_goal's ``"envelope"``). Named here, not imported: the council
+#: does not import the operations layer. A test holds the two together.
+ENVELOPE_ORIGINATOR = "gagos"
+ENVELOPE_KEY = "envelope"
+
+
+def within_envelope(contract: Any) -> bool:
+    """True for a mission GAGOS originated inside the operator's envelope:
+    it carries the slot it holds. This only reads the slot; organ 9 checks it
+    again at approval and at the run."""
+    if getattr(contract, "created_by", None) != ENVELOPE_ORIGINATOR:
+        return False
+    slot = (getattr(contract, "metadata", None) or {}).get(ENVELOPE_KEY)
+    return (
+        isinstance(slot, Mapping)
+        and bool(slot.get("envelope_id"))
+        and bool(slot.get("slot_digest"))
+    )
 
 
 class MemoryQueen:
@@ -98,6 +125,26 @@ class MemoryQueen:
                 constraints=[*cautions, *hints],
                 confidence=0.9,
                 metadata=metadata,
+            )
+        if cautions and within_envelope(contract):
+            # The operator, 2026-12-08, on gt-0303a7fa7b: "three lessons to
+            # workers". Inside his envelope no one weighs a deferral: the slot
+            # was spent, the goal never tried again, and no hour named it. The
+            # lessons now go to the worker (the contract's council verdicts,
+            # which GAGOS's writers read as notes) and the mission goes on to
+            # approval, where the envelope, the sandbox, both reviewers and
+            # promotion judge it as any other. A strong match still denies.
+            return QueenVerdict(
+                queen=self.name,
+                verdict="allow_with_approval",
+                risk="YELLOW",
+                reason=(
+                    f"Advising: {len(cautions)} relevant prior failure(s), given "
+                    "to the worker as lessons to weigh."
+                ),
+                constraints=[*cautions, *hints],
+                confidence=0.8,
+                metadata={**metadata, "advisory": True},
             )
         if cautions:
             return QueenVerdict(

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 // screen the face keeps the being-only laws (no top bar, status off the body,
 // Stop at the being's base), and only there.
 
-const WIDE = '@media (min-width: 1200px) and (min-height: 700px) {';
+const WIDE = '@media (min-width: 768px) and (min-height: 521px) {';
 const css = readFileSync('src/livingMirror/livingMirror.working.css', 'utf8');
 const body = css.slice(css.indexOf(WIDE) + WIDE.length, css.lastIndexOf('}')).replace(/\/\*[\s\S]*?\*\//g, '');
 const selectors = (body.match(/[^{}]+(?=\{)/g) ?? []).flatMap((group) => group.split(',')).map((selector) => selector.trim());
