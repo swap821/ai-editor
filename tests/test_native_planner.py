@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
-
 from aios.core.confidence_filter import TaskStep
 from aios.core.native_planner import NativePlanner, NativePlanResult
 
