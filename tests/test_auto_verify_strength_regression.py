@@ -21,7 +21,6 @@ import shlex
 import subprocess
 import sys
 import uuid
-from pathlib import Path
 
 from aios import config
 from aios.agents.tool_agent import build_auto_verify_command
