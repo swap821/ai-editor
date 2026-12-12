@@ -1,6 +1,5 @@
 """Tests for the Structured Local Clerical Runtime."""
 
-import json
 import pytest
 from datetime import datetime, timezone
 

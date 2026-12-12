@@ -18,7 +18,6 @@ from aios.application.evidence.verification import VerificationAuthority
 from aios.domain.evidence import (
     VerificationObservation,
     VerificationPlanV1,
-    VerificationResult,
 )
 
 

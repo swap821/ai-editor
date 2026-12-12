@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import pytest
-
 from aios.council.participation import CouncilParticipationPolicy
 from aios.council.queens import CouncilMissionRequest
 
