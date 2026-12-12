@@ -119,9 +119,16 @@ export default function GagosChrome({
   const receiptInputRef = useRef(null);
   const clearPreviousRecoveryReceipt = useCallback(() => {
     const previous = receiptInputRef.current;
-    if (previous?.action !== 'reject' && !previous?.localRequestToEdit) return;
+    if (previous?.action !== 'reject' && !previous?.localRequestToEdit && !previous?.turnFailed) return;
     receiptInputRef.current = null;
     setReceipt(null);
+  }, []);
+  // A turn that ends in failure says so, and why, until the next turn starts.
+  const showTurnFailure = useCallback((failureReason) => {
+    receiptInputRef.current = { action: 'authorize', succeeded: false, target: 'your request', verification: 'unknown', failureReason, turnFailed: true };
+    const failed = deriveReceipt(receiptInputRef.current);
+    // No result exists to review; the reason is the receipt's own message.
+    setReceipt({ ...failed, actions: failed.actions.filter((action) => action !== 'See what failed') });
   }, []);
   const approvalRunsRef = useRef(new Map());
   // Organ 30: which message's human-state correction picker is open (at most
@@ -214,6 +221,7 @@ export default function GagosChrome({
     setMilestones,
     chatModelId,
     onTurnAdmitted: clearPreviousRecoveryReceipt,
+    onTurnFailed: showTurnFailure,
     localWork,
     emergencyStopped,
   });

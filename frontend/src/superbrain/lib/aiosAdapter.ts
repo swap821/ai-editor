@@ -68,6 +68,8 @@ export interface DirectiveResult {
   /** Final synthesized answer text (possibly empty when paused/offline). */
   answer: string;
   routeError?: string;
+  /** The backend's own reason from this turn's error frame, when it sent one. */
+  failureText?: string;
   /** Recognized Local-only refusal or terminal failure. */
   localFailureCode?: 'model_no_output' | 'model_timeout' | 'model_out_of_memory' | 'agent_loop' | 'approved_write_blocked'
     | 'approval_deferred' | 'security_encoder_busy' | 'reauthentication_required' | 'conversation_rate_limited'
@@ -295,6 +297,7 @@ async function streamTurn(
   let routeConfirmed = !localOnly;
   let controlledTurnId: string | undefined;
   let reportedError = false;
+  let failureText = '';
   let emittedCode: DirectiveResult['emittedCode'];
   const confirmedWrite = (writes: unknown) => localOnly && matchesApprovedWrite(writes, approval);
   const checkAborted = () => {
@@ -424,7 +427,8 @@ async function streamTurn(
               ...(emittedCode ? { emittedCode } : {}),
             };
           }
-          throw new Error(String(frame.data.text ?? 'the backend reported an error'));
+          failureText = typeof frame.data.text === 'string' ? frame.data.text.trim().slice(0, 300) : '';
+          throw new Error(failureText || 'the backend reported an error');
         }
         default:
           break;
@@ -446,6 +450,7 @@ async function streamTurn(
     
     return {
       ok: false, paused: false, answer, ...(emittedCode ? { emittedCode } : {}),
+      ...(failureText ? { failureText } : {}),
       ...(localOnly && !routeConfirmed ? { routeError: 'Local-only Work could not start. Check the backend and installed local model, then retry.' } : {}),
     };
   }
