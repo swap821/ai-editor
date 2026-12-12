@@ -1,6 +1,6 @@
 # Honest State of Sovereignty
 
-**Last updated:** 2026-12-12 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit; his two decisions on that outage, #858-#860 opened;
+**Last updated:** 2026-12-12 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit; his two decisions on that outage, #858-#861 opened;
 earlier sections keep the commit they were measured on). The whole story, from the first commit, is
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
@@ -61,11 +61,13 @@ earlier sections keep the commit they were measured on). The whole story, from t
     - **#860** gives such a goal back once instead.
     - The fallback itself only makes sense if a mission can wait for its review. It is not a GAGOS goal either way: `missions.py` and `goals.py` are gate files it may not edit (the 12-07 fence).
 - **The face after a failed turn:** **#858** shows the backend's reason, raises a failure receipt and stops "working" coming back after 3.6 s. Proof waits on ASK-01 re-run at his window.
+  - **My miss on #858:** CI failed `test_port_manifest.py` on Ubuntu and Windows. `aiosAdapter.ts` and its test are port files, and I hadn't recorded their new digests. I had run only frontend guards. Fixed in `19f6e6d7`; the 43 backend test files that name the frontend pass (785 tests).
+- **12-12, 17:50 UTC hour:** the first full hour with Claude back. Claude judged 6 changes and accepted 4; delivery waits for #856. Two more were `import X as X` from gpt-6.1-terra.
+- **#861:** GAGOS's checks now refuse an alias that renames nothing (ruff PLC0414) before review. That's 11 such changes since 12-08, each costing two top-model reviews.
 - **Not done yet (mine):**
   - the transcript tether and the Expert 3D summon;
-  - goals for GAGOS;
-  - a refusal before review for `import X as X`, which would save a review each time.
-- **Waiting on him:** his merge of #857-#860, and of GAGOS's #856; his browser sign-off on B, M, O, R, #840 and #851.
+  - goals for GAGOS.
+- **Waiting on him:** his merge of #857-#861, and of GAGOS's #856; his browser sign-off on B, M, O, R, #840 and #851.
 
 ## 2026-12-08, evening UTC: #849-#852 opened; #847's tests fixed; organ 50 waits on #850's merge (branch `state/2026-12-08-afternoon`)
 
