@@ -1,6 +1,6 @@
 # Honest State of Sovereignty
 
-**Last updated:** 2026-12-12 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours with no frontier writer and delivered nothing;
+**Last updated:** 2026-12-12 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit;
 earlier sections keep the commit they were measured on). The whole story, from the first commit, is
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
@@ -30,12 +30,22 @@ earlier sections keep the commit they were measured on). The whole story, from t
   - **The failures:** the same 4 tests on Ubuntu, Windows and macOS — 3 in `test_consistency_register.py` and `test_gagos_self_model.py::test_the_hour_reads_the_audit_the_operator_runs`.
   - **Who knew.** The doorbell rang "CI failed on master" at 12-09 06:14 UTC. I had read master's red as organ 50's, and nobody acted for three days.
   - **#855** restores the two lines and regenerates the doc (69 of 69 guarded); 102 tests pass locally.
-- **GAGOS, 12-09 to 12-12: 64 hours, 0 PRs, 0 pushes.**
-  - **Claude** hit its weekly limit (it reset 12-12 at 16:00 UTC), and Sonnet and Haiku were at a usage limit too.
-  - **Codex:** gpt-6-luna was refused on each try. **Bedrock** is out.
-  - **The self-critic:** 6 goals set, 0 delivered, 0 merged.
+- **GAGOS, 12-09 to 12-12: 64 hours, 0 PRs, 0 pushes. Codex worked; the rule that both reviewers must accept held it all back.**
+  - **Claude** was at its weekly limit from 12-09 06:11 to 12-12 16:00 UTC. Sonnet and Haiku as writers, Opus as reviewer and critic, and the mission agent all failed. **Bedrock** is out.
+  - **Codex as writer (gpt-6-luna, gpt-6.1-terra): 60 proposals** (12-09: 45, 12-10: 13, 12-11: 2). Of these:
+    - 35 were refused by GAGOS's own checks: one did not parse, others edited lines too far from the warning or renamed an import to itself;
+    - 13 were rejected by the reviewer;
+    - 10 passed both GAGOS's checks and Codex's review; 2 more wait for Claude's.
+
+    Codex also hit its own plan's limit for some hours on 12-09.
+  - **Codex as reviewer (gpt-6.2-astra): 116 reviews**, 34 accepting and 82 rejecting.
+  - **Nothing could be delivered.** Since #847 (12-08), `REQUIRED_REVIEWERS` is ("claude", "codex"), so every change needs both to accept.
+    - #856's 14 changes (written 12-08 evening) had Codex's accept on 12-09 and waited three days for Claude's, which came 12-12 16:17.
+    - The 10 Codex-written changes got Claude's accept at the same time, and now wait behind #856.
+  - **Codex as self-critic (gpt-6.2-astra):** it set 3 goals during the outage. The clerk's local triage escalated all three, and escalated goals wait for the operator.
+  - **The mission lane did not turn to Codex.** gt-d58d8e4bd0's mission failed twice on Claude's weekly limit (12-08 20:05, 12-09 05:53). The Codex agent lane's last work was 12-08 19:04.
+  - **Work ran out too:** by 12-11, every lint finding had been attempted ("0 findings not yet attempted"), so 12-11 had 2 proposals and 12-12 none before the reset.
   - **Its self-model** counts 127 refusals of its own work in 7 days "for other reasons".
-  - **In short:** with no frontier writer, the workshop does nothing.
 - **12-12, 12:19-16:10 UTC: the laptop slept.**
   - The hour's `daily_backend.py up` died with "timed out after -12,666 s": the clock jumped across the sleep, so the timeout went negative.
   - The doorbell rang "silent for 4 hours", and the 16:10 hour ran normally.
