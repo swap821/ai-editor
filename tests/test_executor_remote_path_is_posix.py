@@ -14,10 +14,8 @@ mattered. This test pins the production one.
 
 from __future__ import annotations
 
-import sys
 from pathlib import PurePosixPath, PureWindowsPath
 
-import pytest
 
 from aios.application.governance import runtime_proof as rp
 from tests.source_rules import executable_source
