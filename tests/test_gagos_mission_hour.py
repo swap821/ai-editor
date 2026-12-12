@@ -612,6 +612,48 @@ def test_a_model_error_raised_by_the_run_counts_too(led, tmp_path) -> None:
     assert led.originations()[tid]["state"] == tool.RETURNED
 
 
+def _review_could_not_run(said: str) -> str:
+    """The reason a mission ends with when its reviewer raised: the writer
+    backend's own ``f"{type(exc).__name__}: {exc}"`` (aios/runtime/gagos_writer.py)."""
+    from tools.gagos_daily_parts.review import ReviewUnavailable
+
+    exc = ReviewUnavailable(said)
+    return f"{type(exc).__name__}: {exc}"
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        # Claude Code's words on 2026-12-09, as its reviewer reports them.
+        "Claude Code is at a usage limit: You've hit your weekly limit · resets "
+        "Dec 12, 9:30pm (Asia/Kolkata) · out of usage credits",
+        # Codex's, the same day; it is asked second.
+        "ERROR: You’ve hit your usage limit. Upgrade to Pro or try again at 10:22 PM.",
+        "Claude Code timed out after 900s",
+    ],
+)
+def test_a_goal_whose_reviewer_gave_no_verdict_is_given_back_once(
+    led, tmp_path, capsys, said
+) -> None:
+    tid = _originated(led)
+    reason = _review_could_not_run(said)
+    tool.runs_hour(led, tmp_path, region="r", run=_run_failing(reason))
+    assert led.originations()[tid]["state"] == tool.RETURNED
+    assert led.task(tid)["status"] == "open"
+    assert "open again for a later slot" in capsys.readouterr().out
+
+
+def test_a_reviewer_that_rejects_is_a_verdict_not_given_back(led, tmp_path) -> None:
+    tid = _originated(led)
+    tool.runs_hour(
+        led,
+        tmp_path,
+        region="r",
+        run=_run_failing("the reviewer rejects: codex: it hides the warning"),
+    )
+    assert led.originations()[tid]["state"] == "run_failed"
+
+
 def test_a_run_that_failed_for_another_reason_is_not_given_back(led, tmp_path) -> None:
     tid = _originated(led)
     tool.runs_hour(
