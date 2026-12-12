@@ -31,6 +31,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from aios.maintenance.daily_work_parts.ledger import REQUIRED_REVIEWERS
+
 #: The hourly job runs every hour; this long without a recorded hour is silence.
 SILENT_AFTER = timedelta(hours=3)
 #: A change of GAGOS's still unjudged this long is a stall, said as broken.
@@ -112,8 +114,11 @@ class Facts:
     #: Its hours: ``day`` (slot), ``status``, ``reason``, ``updated_at``.
     hours: tuple[Mapping[str, Any], ...] = ()
     #: Its changes not yet judged (``proposed``): ``rel``, ``created_at``,
+    #: ``reviewed`` (the reviewers who have judged it, comma-separated),
     #: oldest first.
     unjudged: tuple[Mapping[str, Any], ...] = ()
+    #: Every change needs each of these to accept it before delivery.
+    required_reviewers: tuple[str, ...] = REQUIRED_REVIEWERS
     #: The plan CLIs that cannot sign in since their last answer: ``family``,
     #: ``failing_since``, ``failures``, ``detail`` (the ledger's
     #: ``plan_sign_in``).
@@ -203,6 +208,8 @@ def compose(facts: Facts) -> Brief:
         )
 
     broke: list[str] = []
+    #: Each plan reviewer that cannot judge now, and why, for the stall below.
+    out: dict[str, str] = {}
     # 2026-12-01 to 12-06 every Claude call of GAGOS's hours failed with "OAuth
     # session expired"; the brief said only that changes waited to be judged,
     # once. Said with its cause and what brings it back, again each day.
@@ -211,6 +218,7 @@ def compose(facts: Facts) -> Brief:
         if since is None:
             continue
         cli = _SIGN_IN_CLI.get(str(row.get("family")), str(row.get("family")))
+        out[str(row.get("family"))] = f"{cli[0]} cannot sign in until you {cli[1]}"
         days = (facts.now - since).days
         broke.append(
             f"GAGOS cannot sign in to {cli[0]} since "
@@ -229,6 +237,12 @@ def compose(facts: Facts) -> Brief:
         if since is None or last is None or facts.now - last > LIMIT_FRESH:
             continue
         cli = _SIGN_IN_CLI.get(str(row.get("family")), (str(row.get("family")), ""))
+        lifts = _lifts(str(row.get("detail") or ""))
+        out.setdefault(
+            str(row.get("family")),
+            f"{cli[0]} is at your plan's usage limit"
+            + (f" ({lifts})" if lifts else ", until it lifts"),
+        )
         broke.append(
             f"{cli[0]} has been at your plan's usage limit since "
             f"{since.strftime('%Y-%m-%d %H:%M')} UTC"
@@ -260,11 +274,29 @@ def compose(facts: Facts) -> Brief:
     ]
     if stuck:
         when, oldest = min(stuck, key=lambda pair: pair[0])
+        # 2026-12-09 to 12-12 Codex judged every change, and all of them waited
+        # three days for Claude Code's review at its weekly limit. The brief
+        # said the limit and the wait apart, never that one held the other.
+        reviewed_by = set(str(oldest.get("reviewed") or "").split(","))
+        held = [
+            out[r]
+            for r in facts.required_reviewers
+            if r not in reviewed_by and r in out
+        ]
+        names = " and ".join(
+            _SIGN_IN_CLI.get(r, (r, ""))[0] for r in facts.required_reviewers
+        )
         broke.append(
             f"GAGOS's changes have waited more than "
             f"{int(UNJUDGED_AFTER.total_seconds() // 3600)} hours to be judged "
             f"(the oldest, {PurePosixPath(str(oldest.get('rel'))).name}, since "
-            f"{when.strftime('%Y-%m-%d %H:%M')} UTC)."
+            f"{when.strftime('%Y-%m-%d %H:%M')} UTC)"
+            + (
+                f". Delivery is held: every change needs {names} to accept it, "
+                f"and {'; '.join(held)}."
+                if held
+                else "."
+            )
         )
     last = max(
         (w for h in facts.hours if (w := _when(h.get("updated_at"))) is not None),
@@ -332,8 +364,10 @@ def ledger_facts(ledger_db: Path, since: datetime) -> dict[str, Any]:
         unjudged = tuple(
             dict(r)
             for r in conn.execute(
-                "SELECT rel, created_at FROM proposals WHERE status = 'proposed' "
-                "ORDER BY created_at LIMIT 20"
+                "SELECT p.rel, p.created_at, (SELECT group_concat(r.reviewer) "
+                "FROM reviews r WHERE r.proposal_id = p.proposal_id) AS reviewed "
+                "FROM proposals p WHERE p.status = 'proposed' "
+                "ORDER BY p.created_at LIMIT 20"
             )
         )
         try:
@@ -451,6 +485,16 @@ def _cause(detail: str, limit: int = 90) -> str:
     OAuth session expired and could not be refreshed"."""
     said = _EXITED.sub("", detail.strip()).strip().rstrip(".")
     return said if len(said) <= limit else said[: limit - 1].rstrip() + "…"
+
+
+#: When a plan CLI says its limit lifts, in its own words: Claude Code's
+#: "resets Dec 12, 9:30pm (Asia/Kolkata)", Codex's "try again at 10:22 PM".
+_LIFTS = re.compile(r"\b(resets [^·]+?|try again at [^.]+?)\s*(?:·|\.(?:\s|$)|$)")
+
+
+def _lifts(detail: str) -> str:
+    match = _LIFTS.search(detail)
+    return match.group(1).strip() if match else ""
 
 
 def _first_clause(text: str, limit: int = 110) -> str:
