@@ -240,7 +240,11 @@ export function beingFactsFromStores(
   const failureObserved = currentTurnTypes.has('mission.failed')
     || currentTurnTypes.has('worker.failed')
     || currentTurnTypes.has('worker.killed')
-    || currentTurnTypes.has('worker.work_incomplete');
+    || currentTurnTypes.has('worker.work_incomplete')
+    // The started turn itself failed. Without this, the failure lasted only as
+    // long as the chat's 3.6 s error hold, and then any stale active worker or
+    // mission read as "working" again (ASK-01, 2026-12-08).
+    || (latestTurnStartedId !== null && currentTurnTypes.has('turn.failed'));
   const rollbackObserved = currentTurnTypes.has('mission.rolled_back')
     || currentTurnTypes.has('worker.rolled_back')
     || currentTurnTypes.has('rollback');
