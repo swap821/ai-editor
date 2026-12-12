@@ -1,13 +1,11 @@
 """Tests for the Local Workforce Registry."""
 
-import json
 import pytest
-from datetime import datetime
 from unittest.mock import MagicMock
 
 from aios.core.llm import OllamaClient
 from aios.domain.local_workforce.registry import LocalWorkforceRegistry
-from aios.domain.local_workforce.contracts import LocalWorkerModel, LocalJobProfile
+from aios.domain.local_workforce.contracts import LocalJobProfile
 from aios.memory.db import get_connection, init_memory_db
 
 
