@@ -1,6 +1,6 @@
 # Honest State of Sovereignty
 
-**Last updated:** 2026-12-12 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit;
+**Last updated:** 2026-12-12 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit; his two decisions on that outage, #858-#860 opened;
 earlier sections keep the commit they were measured on). The whole story, from the first commit, is
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
@@ -50,11 +50,22 @@ earlier sections keep the commit they were measured on). The whole story, from t
   - The hour's `daily_backend.py up` died with "timed out after -12,666 s": the clock jumped across the sleep, so the timeout went negative.
   - The doorbell rang "silent for 4 hours", and the 16:10 hour ran normally.
   - **Small defect:** a sleep is reported as a failure.
+- **12-12, 17:20 UTC:** he merged #855, so master's register is JSON again (`775f65ff`).
+- **12-12: his two decisions on the outage**
+  - **One reviewer during a plan outage? No:** both stay required.
+    - The doorbell now says delivery is held, for whom, and until when (**#859**).
+    - Evidence that the rule cost time, not quality: of the 10 changes Claude rejected when it came back, Codex had already rejected all 10. Seven were gpt-6.1-terra rewriting an unused import as `import X as X`.
+  - **Missions fall back to the Codex agent when Claude is out? Yes, but I did not build it.**
+    - A mission's review also needs both reviewers, Claude first, so a Codex-written mission would still stop at Claude's limit.
+    - Its `ReviewUnavailable` was not counted as "a model it needed could not be reached", so such a goal would have been **failed for good** and its passed change withdrawn. Codex, asked second, hit its limit three times on 12-09, so this could already happen.
+    - **#860** gives such a goal back once instead.
+    - The fallback itself only makes sense if a mission can wait for its review. It is not a GAGOS goal either way: `missions.py` and `goals.py` are gate files it may not edit (the 12-07 fence).
+- **The face after a failed turn:** **#858** shows the backend's reason, raises a failure receipt and stops "working" coming back after 3.6 s. Proof waits on ASK-01 re-run at his window.
 - **Not done yet (mine):**
-  - the face after a failed turn: show the backend's reason and a receipt, and leave "working";
   - the transcript tether and the Expert 3D summon;
-  - goals for GAGOS.
-- **Waiting on him:** his merge of #855; his browser sign-off on B, M, O, R, #840 and #851.
+  - goals for GAGOS;
+  - a refusal before review for `import X as X`, which would save a review each time.
+- **Waiting on him:** his merge of #857-#860, and of GAGOS's #856; his browser sign-off on B, M, O, R, #840 and #851.
 
 ## 2026-12-08, evening UTC: #849-#852 opened; #847's tests fixed; organ 50 waits on #850's merge (branch `state/2026-12-08-afternoon`)
 
