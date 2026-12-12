@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import os
 import sys
-import urllib.error
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -14,7 +12,6 @@ from fastapi.testclient import TestClient
 from aios import __version__
 from aios.api.main import app
 from aios.bootstrap import (
-    BootstrapCheck,
     BootstrapResult,
     _check_data_dir,
     _check_env_file,
