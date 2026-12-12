@@ -157,6 +157,7 @@ export function useWorkMaterialization({
   setMilestones,
   chatModelId,
   onTurnAdmitted = undefined,
+  onTurnFailed = undefined,
   localWork = false,
   emergencyStopped = false,
 }) {
@@ -639,10 +640,12 @@ export function useWorkMaterialization({
             } else {
               const failure = localFailure || result?.routeError || (localOnly
                 ? 'Local-only Work ended without a reply.'
+                : result?.failureText ? `GAGOS could not finish: ${result.failureText}`
                 : 'COGNITION FAULT: the stream ended before any code or reply arrived.');
-              const message = replyText
-                ? `${replyText}\n\n[${localFailure || 'response interrupted before completion'}]`
-                : failure;
+              const cut = localFailure || result?.failureText || 'response interrupted before completion';
+              const message = replyText ? `${replyText}\n\n[${cut}]` : failure;
+              // Local-only failures keep their own editable recovery in the log.
+              if (!localOnly) onTurnFailed?.(replyText ? `The reply stopped before it finished: ${cut}` : failure);
               const canRetry = result?.localFailureCode === 'security_encoder_busy'
                 || result?.localFailureCode === 'conversation_rate_limited'
                 || result?.localFailureCode === 'model_out_of_memory';
@@ -704,6 +707,7 @@ export function useWorkMaterialization({
         retireChatReply(token);
         if (!reply.trim()) {
           pushMessage('gagos', 'COGNITION FAULT: the stream ended before any reply arrived.');
+          onTurnFailed?.('The stream ended before any reply arrived.');
           setConversationPhase('error');
           publishCognition({ type: 'voice-speaking', source: 'gagos', intensity: 0.4, data: { phase: 'error' } });
           return;
@@ -743,6 +747,7 @@ export function useWorkMaterialization({
       } else {
         pushMessage('gagos', msg, { retry: text, retryLocalOnly: localOnly });
       }
+      if (!localOnly) onTurnFailed?.(msg);
       setConversationPhase('error');
       publishCognition({ type: 'voice-speaking', source: 'gagos', intensity: 0.4, data: { phase: 'error' } });
     } finally {
@@ -755,7 +760,7 @@ export function useWorkMaterialization({
         setStopStatus(null);
       }
     }
-  }, [pushMessage, updateMessage, setOnline, setMilestones, chatModelId, localWork, draftRequiresLocalWork, setDraft, onTurnAdmitted, settlePartialWork, retireChatReply, emergencyStopped, ownsWorkSurface, releaseOwnedSurface, claimSurface, workControl]);
+  }, [pushMessage, updateMessage, setOnline, setMilestones, chatModelId, localWork, draftRequiresLocalWork, setDraft, onTurnAdmitted, onTurnFailed, settlePartialWork, retireChatReply, emergencyStopped, ownsWorkSurface, releaseOwnedSurface, claimSurface, workControl]);
 
   return {
     messages,

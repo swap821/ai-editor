@@ -607,3 +607,33 @@ describe('presentation facts from admitted stores', () => {
     expect(currentTurn.route).toBe('local');
   });
 });
+
+describe('a started turn that failed (ASK-01, 2026-12-08)', () => {
+  // The chat's error phase lasts 3.6 s; afterwards the conversation reads
+  // idle, while a stale active mission can keep the mirror's phase active.
+  const failedTurn = (extra: Partial<CortexMirrorState> = {}) => mirror({
+    phase: 'active',
+    activeMissions: ['stale-mission'],
+    recentEvents: [event(10, 'turn.started'), event(11, 'plan'), event(12, 'turn.failed')],
+    lastTurnStartedEventId: 10,
+    ...extra,
+  });
+
+  it('stays failed after the chat error hold, never reading as working', () => {
+    expect(beingPresentationFromStores(failedTurn(), tabs, 'idle'))
+      .toMatchObject({ phase: 'recovering', taskState: 'failed' });
+  });
+
+  it('ends with the next turn', () => {
+    const next = failedTurn({
+      recentEvents: [event(10, 'turn.started'), event(12, 'turn.failed'), event(13, 'turn.started')],
+      lastTurnStartedEventId: 13,
+    });
+    expect(beingPresentationFromStores(next, tabs, 'idle')).toMatchObject({ taskState: 'working' });
+  });
+
+  it('does not take a failure no started turn owns', () => {
+    const unowned = failedTurn({ recentEvents: [event(12, 'turn.failed')], lastTurnStartedEventId: null });
+    expect(beingPresentationFromStores(unowned, tabs, 'idle').taskState).not.toBe('failed');
+  });
+});
