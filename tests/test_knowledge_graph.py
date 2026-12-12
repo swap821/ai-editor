@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from aios.memory.facts import SemanticFacts, WeightedEdge
+from aios.memory.facts import SemanticFacts
 from aios.memory.db import init_memory_db
 
 

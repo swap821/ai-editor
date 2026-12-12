@@ -25,7 +25,6 @@ Required coverage (items 1-15 from the spec):
 
 from __future__ import annotations
 
-import types
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch

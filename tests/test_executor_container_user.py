@@ -35,8 +35,6 @@ from __future__ import annotations
 
 import os
 
-import pytest
-
 from aios.core import executor as executor_module
 from aios.core.executor import _UNPRIVILEGED_FALLBACK_USER, _container_user
 
