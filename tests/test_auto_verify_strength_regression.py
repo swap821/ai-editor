@@ -17,10 +17,13 @@ real parser and the real strength taxonomy.
 
 from __future__ import annotations
 
+import os
 import shlex
 import subprocess
 import sys
 import uuid
+
+import pytest
 
 from aios import config
 from aios.agents.tool_agent import build_auto_verify_command
@@ -43,6 +46,13 @@ def test_real_pytest_auto_verify_reaches_strong(tmp_path_factory) -> None:
     # A unique sibling-test filename inside the REAL sandbox scope root — the
     # defect only reproduces under this repo's own pytest.ini inheritance, so a
     # tmp_path sandbox would not exercise the true chain.
+    if not os.access(scope_root, os.W_OK):
+        # GAGOS's sandbox mounts the tree read-only (2026-12-13): this test
+        # cannot place its file there, and a failure would be counted against
+        # every change it exercises. It runs wherever the tree is writable.
+        pytest.skip(
+            f"{scope_root} is read-only here; this test writes one file into it"
+        )
     test_file = scope_root / f"test_w4_strength_regress_{uuid.uuid4().hex[:8]}.py"
     test_file.write_text(_TRIVIAL_TEST, encoding="utf-8")
     try:

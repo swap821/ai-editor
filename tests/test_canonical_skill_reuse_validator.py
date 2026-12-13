@@ -110,6 +110,11 @@ def _build_real_service(
         mock_config.LOCAL_WORKFORCE_PROVENANCE_DB_PATH = (
             tmp_path / "local_workforce_provenance.db"
         )
+        # Left a MagicMock, DATA_DIR / "x" is a relative path named after the
+        # mock, made under the working directory: an empty `MagicMock/` in the
+        # checkout, and on GAGOS's read-only sandbox tree an OSError that
+        # failed 15 tests here and 3 in test_clerk_skill_selection.py.
+        mock_config.DATA_DIR = tmp_path / "data"
         service = get_learning_service()
 
         if service.local_workforce_service is not None:
