@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import urllib.error
 from io import BytesIO
-from typing import Any, Iterator, Optional
+from typing import Any, Optional
 from unittest.mock import patch
 
 import pytest
