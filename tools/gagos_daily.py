@@ -381,9 +381,11 @@ from tools.gagos_daily_parts.missions import (  # noqa: E402
     MAX_LESSON_CHARS,
     MAX_MEMORY_LESSONS,
     MissionWork,
+    _when,
     give_back_stranded,
     memory_lessons,
     model_unreachable,
+    reviewers_resting,
     runs_hour,
 )
 from tools.gagos_daily_parts.learning import (  # noqa: E402
