@@ -344,6 +344,7 @@ from tools.gagos_daily_parts.deliver import (  # noqa: E402
 )
 from tools.gagos_daily_parts.goals import (  # noqa: E402
     COLONY_LEG_TIMEOUT_S,
+    ESCALATED_WAIT_DAYS,
     GOALS_PER_HOUR,
     LEARNING_KEY,
     LOSSES,
@@ -364,12 +365,15 @@ from tools.gagos_daily_parts.goals import (  # noqa: E402
     colony_on,
     council_goals,
     credits,
+    drop_unlet,
     efficiency,
+    escalated_until,
     goals_hour,
     goals_through_clerk,
     lost_at,
     mission_keys_missing,
     missions_hour,
+    own_goal,
     skill_keys_missing,
     skills_hour,
 )

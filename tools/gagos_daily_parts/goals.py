@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from aios import config
 from aios.maintenance import goal_intake
@@ -175,6 +176,65 @@ def council_goals(led: DailyLedger) -> set[str]:
     }
 
 
+#: How long a goal GAGOS set itself waits for the operator's word once its
+#: clerk escalated it (2026-12-13, his yes to "a rule so escalated goals stop
+#: piling up"). The self-critic's goals of 2026-12-10 had waited three days,
+#: said every hour, with no end. A goal he or Claude wrote waits for him.
+ESCALATED_WAIT_DAYS = 7
+
+
+def own_goal(task: dict) -> bool:
+    """A goal GAGOS set itself: its self-critic's or its self-model's, by the
+    ``said_by`` each of them writes (aios.operations.self_critic.SAID_BY,
+    aios.operations.self_goals.SAID_BY)."""
+    from aios.operations import self_critic, self_goals
+
+    return str(task.get("said_by") or "").startswith(
+        (self_critic.SAID_BY, self_goals.SAID_BY)
+    )
+
+
+def escalated_until(task: dict) -> datetime | None:
+    """When an escalated goal of GAGOS's own is dropped without the operator's
+    word: ESCALATED_WAIT_DAYS after it was set. None for a goal that is not
+    GAGOS's own, or whose time cannot be read: that one waits for him."""
+    if not own_goal(task):
+        return None
+    try:
+        since = datetime.fromisoformat(str(task.get("created_at")))
+    except ValueError:
+        return None
+    if since.tzinfo is None:
+        since = since.replace(tzinfo=timezone.utc)
+    return since + timedelta(days=ESCALATED_WAIT_DAYS)
+
+
+def drop_unlet(led: DailyLedger, *, now: datetime | None = None) -> list[str]:
+    """Each escalated goal of GAGOS's own that the operator did not let run
+    within ESCALATED_WAIT_DAYS is dropped, and the hour says so. Its author may
+    set it again if its evidence still holds; nothing he wrote is dropped."""
+    now = now or datetime.now(timezone.utc)
+    dropped = []
+    for t in led.escalated_waiting():
+        until = escalated_until(t)
+        if until is None or now < until:
+            continue
+        tid = t["task_id"]
+        reason = (
+            f"dropped by GAGOS on {now:%Y-%m-%d}: its clerk escalated it and the "
+            f"operator did not let it run within {ESCALATED_WAIT_DAYS} days"
+        )
+        if led.drop_task(tid, reason):
+            dropped.append(tid)
+            print(
+                f"  goal {tid} is dropped: its clerk escalated it "
+                f"({t['severity']}, {t['area']}) and the operator did not let it "
+                f"run within {ESCALATED_WAIT_DAYS} days; its author may set it "
+                "again if it still holds"
+            )
+    return dropped
+
+
 def missions_hour(
     led: DailyLedger, root: Path, *, envelope=None, originate=None
 ) -> None:
@@ -200,12 +260,16 @@ def missions_hour(
     }
     # An escalated goal waiting for his word is said each hour: it was taken
     # by no one and seen by no one before (2026-12-08: the self-critic's two).
+    # One of GAGOS's own waits ESCALATED_WAIT_DAYS, then is dropped (12-13).
+    drop_unlet(led)
     for t in led.escalated_waiting():
+        until = escalated_until(t)
         print(
             f"  goal {t['task_id']} waits for the operator's word: the clerk "
             f"escalated it ({t['severity']}, {t['area']}); "
             f"`task let {t['task_id']}` lets it run as a mission, "
             f"`task cancel {t['task_id']}` drops it"
+            + (f"; without his word it is dropped on {until:%Y-%m-%d}" if until else "")
         )
     # Only a goal still open: a taken one already has the workshop's writer's
     # proposal, delivered or refused (TASK_STATUSES has no "delivered"), and a

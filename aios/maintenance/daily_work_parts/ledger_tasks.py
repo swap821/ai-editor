@@ -383,6 +383,13 @@ class _LedgerTasks:
         """The operator withdraws an open task. True when it was open."""
         return self._move_task(task_id, "cancelled", reason="withdrawn by the operator")
 
+    def drop_task(self, task_id: str, reason: str) -> bool:
+        """GAGOS drops an open goal of its own, *reason* said: a goal it set
+        itself, escalated by its clerk, that the operator did not let run in
+        time (2026-12-13). Not his withdrawal, so not said as one. True when
+        it was open."""
+        return self._move_task(task_id, "cancelled", reason=reason)
+
     def return_task(self, task_id: str, reason: str) -> bool:
         """A taken task goes back to open, *reason* said: its mission's sandbox
         could not run, so the change was never judged and the goal is not done
