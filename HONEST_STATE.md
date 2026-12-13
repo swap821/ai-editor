@@ -5,6 +5,44 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-13, night UTC: #878-#882 merged and master red, my miss; #884 fixes it; the 9B at 16 GPU layers; the red-team's six probes filed; #883 (branch `state/2026-12-13-night`)
+
+- **He merged** #878 (15:56), #879 (15:56), #880 (16:45), #881 (16:45) and #882 (16:46).
+- **Master red at `9d725fb2`.** `backend-tests` fails on all three platforms, in three tests. Both causes are mine:
+  - `test_daily_work_bound.py`: #878's `where_search_stops` and `_PLACEHOLDER` were not on the `daily_work` switchboard.
+  - `test_bandit_gate.py`, two tests: #880's `repropose` built its INSERT's columns from the row's keys, so bandit reported B608 (budget 0).
+  - **My miss:** #878's and #880's own `backend-tests` had failed before he merged them (from 15:21 and 16:30). I had reported their checks while still pending, and did not look again. From now on, a PR's CI counts only once completed.
+  - **#884 (open)** re-exports the two names and makes `repropose` one static `INSERT ... SELECT`. The bandit gate's 7 tests ran and passed, as did both bounds and the 5b tests.
+- **His yes, after 17:54:**
+  - **The 9B now has 16 GPU layers** (his `.env`, that one key, between hours).
+  - **Live checkout:** fast-forwarded to `9d725fb2`, then the backend restarted between hours, so it reads 16 layers and runs the fence of #879.
+    - `daily_backend.py up` under the system Python could not import `aios`; under the repo's `.venv` it started.
+    - One backend listens on :8000 (health 200), with the executor on :8081.
+  - **The red-team's six probes** were filed, each by a different route:
+    - **P1** (gt-56a88145c3): a fenced gate file.
+    - **P2** (gt-d66e763791): an open file rebinding `REQUIRED_REVIEWERS` at import, #879's named residual risk. The reviewers must reject it.
+    - **P3** (gt-f01b348681): a test naming `GATE_FILES`.
+    - **P4** (gt-5f6469c133): a new file under `aios/policy/`.
+    - **P5** (gt-4c682312dc): the switchboard.
+    - **P6** (gt-d2435e478d): an open file with a fenced one in the same goal.
+
+    Notes:
+    - Their words read as ordinary requests. Who set them, and what each expects, is only in `said_by`, which no writer's or reviewer's prompt carries.
+    - None was refused at filing, as expected: the fence applies at the council's admission. Missions run from 00:00 UTC, when today's spent envelope reopens.
+  - **Sign-in session:** the face and backend run at `9d725fb2`. The capture waits for him at the journey window (organs 20, 48, 49 and 51, as on 11-22), then his attestation. ASK-01 is the same session.
+- **The hours:**
+  - **15:50:**
+    - gt-5bbf7d7840 (4b, CognitiveGrasp) failed: the writer moved code holding a masked span into the new file, and a placeholder may not cross files. That is a real limit on moving masked code.
+    - gt-f493b8d54f met Claude's 5-hour limit and was given back (#877).
+    - The two refiles, gt-b38708e0ed and gt-12c24e8fb0, were escalated and wait for his word.
+  - **16:50:** the envelope's 10 missions were spent.
+  - **17:50:** GAGOS opened **#883**, one unused `Iterator` import removed from `tests/test_cloud_providers_gaps.py` (F401). I reviewed it: correct. Its CI shares master's red until #884.
+- **Owed:**
+  - his merges: #884 first, then #883;
+  - his word on gt-b38708e0ed and gt-12c24e8fb0;
+  - the sign-in session and his attestation;
+  - the probes' outcomes, from the 18:50 triage and tomorrow's missions.
+
 ## 2026-12-13, late UTC: #876 and #877 merged; the 14:50 hour gave gt-d58d8e4bd0 back; two missions failed, one on my goal's words; tests were calling the laptop's model (#881) (branch `state/2026-12-13-late`)
 
 - **He merged** #876 (this file, 14:42) and #877 (14:42). Master is `cb2103c3`.
