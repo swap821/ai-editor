@@ -251,10 +251,26 @@ def _job(led, tid):
     )
 
 
+class _NoKeystore:
+    def get(self, name):
+        return None
+
+
 @pytest.fixture()
 def workshop(led, monkeypatch):
     """The workshop's steps with no model, no linter and no container: the
     writer answers NEW, the static checks pass, the tests pass."""
+    # A real mission signs with organ 15's and 16's keys. These tests bring
+    # their own, as CI does, and an empty keystore. On the laptop they read
+    # the operator's keystore and left his keys in the test process; in
+    # GAGOS's sandbox, with no keystore, the hour waited for keys and three
+    # tests here failed (2026-12-13).
+    for name in tool.MISSION_KEYS:
+        monkeypatch.setenv(name, f"test-{name.lower()}-at-least-32-bytes")
+    monkeypatch.delenv(tool.LEARNING_KEY, raising=False)
+    monkeypatch.setattr(
+        "aios.operations.keystore.default_keystore", lambda: _NoKeystore()
+    )
     built = []
 
     def build(root, head, task, **kw):
