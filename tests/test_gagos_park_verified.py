@@ -1,0 +1,269 @@
+"""A change the sandbox passed is kept when a reviewer cannot answer (2026-12-13).
+
+5b of the operator's 12-13 plan. A mission needs every required reviewer
+(2026-12-08). When one could not answer (its plan at a usage limit, signed out,
+timed out), the run judged nothing and its goal is given back, once; until
+now the writer's change went with it, and the goal's next run asked a writer
+anew. Pinned here:
+
+- the change is parked only when the sandbox passed that very change, and
+  only for a goal that will run again;
+- the goal's next run judges it again unchanged, on the new base, with no
+  writer asked: the sandbox runs again, and every reviewer judges it anew;
+- it is set aside when its files changed since, and it is taken once;
+- a reviewer's rejection is a verdict and parks nothing.
+"""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from aios.maintenance import sandbox_tests as sb
+from aios.maintenance.daily_work import (
+    MISSING_TEST,
+    OP_CREATE,
+    TASK_RULE,
+    Finding,
+    StaticVerdict,
+)
+from tests import test_gagos_mission_hour as hour_tests
+from tests.test_gagos_council_origination import TEST
+from tools import gagos_daily as tool
+from tools.gagos_daily_parts.missions import MissionWork
+from tools.gagos_daily_parts.review import ReviewUnavailable
+
+led, workshop = hour_tests.led, hour_tests.workshop
+BASE, NEW = hour_tests.BASE, hour_tests.NEW
+LIMIT = "Claude Code is at a usage limit: You've hit your weekly limit"
+TIMED_OUT = "Claude Code timed out after 900s"
+CONTRACT = SimpleNamespace(mission_id="mission-0123456789ab", metadata={})
+
+
+@pytest.fixture()
+def hour(led, workshop, tmp_path, monkeypatch):
+    """The goal's file at its base in the hour's checkout; the council's run
+    as write, verify, review; reviewers answering in the order a test sets
+    ("accept", "reject", or no answer: "limit" or "timeout"); nothing learned
+    from a completed run."""
+    (tmp_path / TEST).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / TEST).write_bytes(BASE.encode("utf-8"))
+    monkeypatch.setattr(tool, "load_direction", lambda path: SimpleNamespace(notes=()))
+    for name in ("mission_trajectory", "mission_memory", "mission_skill"):
+        monkeypatch.setattr(tool, name, lambda *a, **k: None)
+    said: list[str] = []
+    wrote: list[str] = []
+
+    def complete(prompt, system, rid):
+        wrote.append(prompt)
+        return NEW
+
+    def reviewer(prompt):
+        word = said.pop(0)
+        if word in ("limit", "timeout"):
+            raise ReviewUnavailable(LIMIT if word == "limit" else TIMED_OUT)
+        return word, f"it says {word}", "claude-opus"
+
+    monkeypatch.setattr(
+        tool,
+        "MissionWork",
+        lambda led_, root, head, task, region: MissionWork(
+            led_, root, head, task, region=region, complete=complete, reviewer=reviewer
+        ),
+    )
+
+    def run(task, mission_id, work):
+        edits = work.write(CONTRACT)
+        verdict = work.verify(edits)
+        if verdict.outcome != sb.PASSED:
+            return {"state": "failed", "reason": verdict.reason}
+        try:
+            ok, why = work.review(edits, verdict)
+        except ReviewUnavailable as exc:
+            # The writer backend's own words for it (aios/runtime/gagos_writer.py).
+            return {"state": "failed", "reason": f"{type(exc).__name__}: {exc}"}
+        return {"state": "completed" if ok else "failed", "reason": None if ok else why}
+
+    return SimpleNamespace(said=said, wrote=wrote, run=run, tested=workshop[0])
+
+
+def _run(led, tmp_path, hour, *answers):
+    hour.said[:] = list(answers)
+    tool.runs_hour(led, tmp_path, region="r", run=hour.run)
+
+
+def _second_slot(led, tmp_path):
+    tool.missions_hour(
+        led,
+        tmp_path,
+        envelope=hour_tests._Live(),
+        originate=lambda task, seen: {
+            "state": "awaiting_approval",
+            "mission_id": "mission-second00000",
+        },
+    )
+
+
+def test_a_change_the_sandbox_passed_waits_out_a_reviewer_that_could_not_answer(
+    led, hour, tmp_path, capsys
+):
+    tid = hour_tests._originated(led)
+    # The first reviewer accepts; the second cannot answer.
+    _run(led, tmp_path, hour, "accept", "limit")
+    assert led.originations()[tid]["state"] == tool.RETURNED
+    assert led.task(tid)["status"] == "open"
+    (first,) = led.proposals()
+    # Withdrawn as before: nothing of it is delivered by this run.
+    assert first["status"] == "refused"
+    assert led.parked_change(tid)["proposal_ids"] == [first["proposal_id"]]
+    assert "kept for the goal's next run" in capsys.readouterr().out
+    assert len(hour.wrote) == 1 and len(hour.tested) == 1
+
+    _second_slot(led, tmp_path)
+    _run(led, tmp_path, hour, "accept", "accept")
+    assert led.originations()[tid]["state"] == "completed"
+    assert len(hour.wrote) == 1, "no writer is asked again"
+    assert len(hour.tested) == 2, "the sandbox runs again, on this run's base"
+    assert hour.said == [], "every reviewer judged it anew"
+    first, again = led.proposals()
+    assert again["new_text"] == first["new_text"] == NEW
+    assert again["base_digest"] == first["base_digest"]
+    assert again["status"] == "accepted"
+    # The first run's one accept does not carry over: each verdict is this run's.
+    assert set(led.reviews(again["proposal_id"])) == set(tool.REQUIRED_REVIEWERS)
+    assert led.task(tid)["status"] == "taken"
+    assert led.task(tid)["proposal_id"] == again["proposal_id"]
+    assert led.parked_change(tid) is None
+    assert "judged again, unchanged; no writer is asked" in capsys.readouterr().out
+
+
+def test_a_parked_change_whose_file_changed_since_is_written_anew(
+    led, hour, tmp_path, capsys
+):
+    tid = hour_tests._originated(led)
+    _run(led, tmp_path, hour, "limit")
+    (tmp_path / TEST).write_bytes(b"it('was changed by another merge', () => {});\n")
+    _second_slot(led, tmp_path)
+    _run(led, tmp_path, hour, "accept", "accept")
+    assert len(hour.wrote) == 2
+    assert led.parked_change(tid) is None
+    assert "set aside, its files changed since" in capsys.readouterr().out
+
+
+def test_a_goal_given_back_once_already_parks_nothing(led, hour, tmp_path, capsys):
+    tid = hour_tests._originated(led)
+    _run(led, tmp_path, hour, "timeout")
+    _second_slot(led, tmp_path)
+    # The parked change is judged again, and a reviewer times out again: the
+    # goal is not given back a second time, so nothing is kept for it.
+    _run(led, tmp_path, hour, "timeout")
+    assert led.originations()[tid]["state"] == "run_failed"
+    assert led.parked_change(tid) is None
+    assert len(hour.wrote) == 1
+    assert all(p["status"] == "refused" for p in led.proposals())
+    assert "given back once already" in capsys.readouterr().out
+
+
+def test_a_usage_limit_parks_the_change_each_time(led, hour, tmp_path):
+    """A goal a usage limit failed is given back each time (#877): its change
+    is kept each time too, to be judged when the limit lifts."""
+    tid = hour_tests._originated(led)
+    _run(led, tmp_path, hour, "limit")
+    _second_slot(led, tmp_path)
+    _run(led, tmp_path, hour, "accept", "limit")
+    parked = led.parked_change(tid)
+    assert parked is not None and LIMIT in parked["reason"]
+    assert parked["proposal_ids"] == [led.proposals()[-1]["proposal_id"]]
+    assert len(hour.wrote) == 1
+
+
+def test_a_reviewer_that_rejects_parks_nothing(led, hour, tmp_path):
+    tid = hour_tests._originated(led)
+    _run(led, tmp_path, hour, "reject", "accept")
+    assert led.originations()[tid]["state"] == "run_failed"
+    assert led.parked_change(tid) is None
+
+
+@pytest.mark.parametrize(
+    "outcome, edits",
+    [
+        (sb.BROKE, {TEST: NEW}),
+        (sb.UNAVAILABLE, {TEST: NEW}),
+        # The sandbox passed another change than the one under review.
+        (sb.PASSED, {TEST: "another change\n"}),
+    ],
+)
+def test_only_the_change_the_sandbox_passed_is_parked(led, tmp_path, outcome, edits):
+    tid = hour_tests._originated(led)
+    pid = led.record_proposal(
+        Finding(TEST, TASK_RULE, ()),
+        base_text=BASE,
+        base_commit="head",
+        facts=(),
+        model="m",
+        new_text=NEW,
+        verdict=StaticVerdict(True, "", 1),
+    )
+    work = MissionWork(led, tmp_path, "head", led.task(tid), region="r")
+    work.proposal_ids = [pid]
+    work._verified = (edits, sb.SandboxVerdict(outcome, "said", tests=(TEST,)))
+    assert tool.park_verified(work, LIMIT) is False
+    assert led.parked_change(tid) is None
+
+
+def test_a_parked_proposal_is_proposed_again_unjudged(led):
+    pid = led.record_proposal(
+        Finding(TEST, TASK_RULE, ()),
+        base_text=BASE,
+        base_commit="old",
+        facts=("a fact",),
+        model="claude-sonnet-5-5",
+        new_text=NEW,
+        verdict=StaticVerdict(True, "", 1),
+        group_id="gt-0123456789",
+    )
+    led.record_sandbox(pid, '{"outcome": "passed"}')
+    led.record_prescreen(pid, '{"word": "ok"}')
+    led.refuse(pid, "the council's mission: withdrawn")
+    (new,) = led.repropose([pid], base_commit="new")
+    old, p = sorted(led.proposals(), key=lambda r: r["proposal_id"] != pid)
+    assert p["proposal_id"] == new != pid
+    assert (p["status"], p["refusal"], p["sandbox"], p["prescreen"], p["credited"]) == (
+        "proposed",
+        None,
+        None,
+        None,
+        0,
+    )
+    assert p["base_commit"] == "new"
+    for kept in ("rel", "rule", "base_text", "base_digest", "new_text", "diff"):
+        assert p[kept] == old[kept]
+    assert (p["model"], p["group_id"], p["facts"]) == (
+        old["model"],
+        old["group_id"],
+        old["facts"],
+    )
+    assert led.reviews(new) == {}
+    assert old["status"] == "refused"
+
+
+def _proposal(rel, *, base=BASE, rule=TASK_RULE, op=None):
+    from aios.maintenance.daily_work import digest
+
+    return {"rel": rel, "rule": rule, "op": op, "base_digest": digest(base)}
+
+
+def test_a_parked_proposal_is_fresh_only_while_its_file_is_as_it_was(tmp_path):
+    crlf = "first line\r\nsecond line\r\n"
+    (tmp_path / "kept.py").write_bytes(crlf.encode("utf-8"))
+    (tmp_path / "there.py").write_bytes(b"already here\n")
+    fresh = tool._still_fresh
+    # Read as the writer read it: bytes, so a CRLF file matches its own base.
+    assert fresh(tmp_path, _proposal("kept.py", base=crlf))
+    assert not fresh(tmp_path, _proposal("kept.py", base="first line\nsecond line\n"))
+    assert not fresh(tmp_path, _proposal("gone.py"))
+    assert fresh(tmp_path, _proposal("new.py", base="", op=OP_CREATE))
+    assert not fresh(tmp_path, _proposal("there.py", base="", op=OP_CREATE))
+    # Only a task's proposal is parked; anything else is written anew.
+    assert not fresh(tmp_path, _proposal("kept.py", base=crlf, rule=MISSING_TEST))

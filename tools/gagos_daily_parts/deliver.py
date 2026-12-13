@@ -21,7 +21,11 @@ from aios.maintenance.daily_work import (
     is_python,
     subject_of,
 )
-from aios.maintenance.frontend_static import PORT_MANIFEST, port_manifest_after
+from aios.maintenance.frontend_static import (
+    PORT_MANIFEST,
+    StaticCheckUnavailable,
+    port_manifest_after,
+)
 from aios.maintenance.sandbox_tests import PASSED, SandboxVerdict
 from tools import gagos_daily as _g
 
@@ -512,6 +516,40 @@ def publish_pending(led: DailyLedger, root: Path) -> str | None:
     return None
 
 
+def outside_fence(root: Path, unit: list[dict], allowed=None) -> str | None:
+    """Why a unit may not be delivered from behind the fence, or None
+    (2026-12-13). Every route that makes a change (a mission's agent, a task, a
+    lint fix) refuses a file GAGOS may not change; delivery checks once more,
+    on the branch it commits to, so that a hole in any one of them never
+    reaches a pull request: each file must be one GAGOS may change, or a new
+    file a task may create, and a test's new text may name nothing that
+    judges GAGOS. *allowed* caches the editable lists across units."""
+    from aios.domain.capabilities.envelope import forbidden
+    from aios.maintenance.python_static import fence_refusal
+
+    allowed = {} if allowed is None else allowed
+    for p in unit:
+        rel = str(p["rel"])
+        if forbidden(rel):
+            return f"{rel} is behind the fence: GAGOS never changes it"
+        python = is_python(rel)
+        if python not in allowed:
+            allowed[python] = set(
+                _g.editable_python_files(root)
+                if python
+                else _g.editable_frontend_files(root)
+            )
+        if rel not in allowed[python] and not (
+            p.get("op") != OP_DELETE and _g.creatable(root, rel, allowed[python])
+        ):
+            return f"{rel} is not a file GAGOS may change, nor one it may create"
+        if python and p.get("op") != OP_DELETE:
+            why = fence_refusal(root, rel, str(p.get("new_text") or ""))
+            if why:
+                return why
+    return None
+
+
 def cmd_deliver(args: argparse.Namespace) -> int:
     """Apply what reviewers accepted to a daily branch, each change checked
     there and committed. A task over several files is one change: delivered only
@@ -612,6 +650,21 @@ def cmd_deliver(args: argparse.Namespace) -> int:
     _g._git(root, "fetch", "-q", "origin", "master")
     _g._git(root, "checkout", "-q", "-B", branch, "origin/master")
     committed: list[str] = []
+    # What GAGOS may change, read once on the branch's base: unread, nothing
+    # is delivered and nothing accepted is lost (it waits for the next hour).
+    fence_lists: dict[bool, set[str]] = {}
+    try:
+        for python in sorted({is_python(p["rel"]) for unit in units for p in unit}):
+            fence_lists[python] = set(
+                _g.editable_python_files(root)
+                if python
+                else _g.editable_frontend_files(root)
+            )
+    except StaticCheckUnavailable as exc:
+        print(
+            f"not delivered, still accepted: what GAGOS may change cannot be read ({exc})"
+        )
+        return 1
     for unit in units:
         currents: dict[str, str | None] = {}
         fresh: dict[str, bool] = {}
@@ -646,6 +699,15 @@ def cmd_deliver(args: argparse.Namespace) -> int:
                         f"  {p['proposal_id']} {p['rel']}: STALE with "
                         f"{first_stale['rel']}, the files of one task go together"
                     )
+            continue
+
+        outside = outside_fence(root, unit, fence_lists)
+        if outside is not None:
+            for p in unit:
+                led.record_delivery(
+                    p["proposal_id"], branch=branch, outcome=f"refused: {outside}"[:400]
+                )
+            print(f"  {', '.join(p['rel'] for p in unit)}: REFUSED, {outside}")
             continue
 
         manifest_before = manifest.read_bytes() if manifest.is_file() else None

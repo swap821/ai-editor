@@ -20,6 +20,7 @@ import pytest
 
 from aios.domain.capabilities.envelope import (
     GATE_FILES,
+    EnvelopeError,
     EnvelopeTerms,
     forbidden,
     is_test_file,
@@ -63,6 +64,14 @@ def test_every_fenced_file_is_a_tracked_file() -> None:
 def test_a_gate_is_never_inside_an_envelope(rel) -> None:
     assert forbidden(rel) and forbidden(rel.upper())
     folder = rel.rsplit("/", 1)[0] + "/"
+    if forbidden(folder):
+        # 2026-12-13: a folder of the operator's law is never signed at all;
+        # the file is still refused inside the top folder that holds it.
+        with pytest.raises(EnvelopeError):
+            EnvelopeTerms.build(
+                folders=[folder], kinds=["code"], max_missions=2, hours=8
+            )
+        folder = rel.split("/", 1)[0] + "/"
     terms = EnvelopeTerms.build(
         folders=[*PIPELINE, folder], kinds=["code"], max_missions=2, hours=8
     )

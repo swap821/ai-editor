@@ -436,6 +436,20 @@ def skill_keys_missing(store=None) -> list[str]:
     return _keys_missing(SKILL_KEYS, store)
 
 
+def _envelope_authority():
+    """Organ 9's envelope authority over the capabilities store, under the
+    operator's emergency stop: the one every mission, goal and self-goal is
+    checked against. It lives here, behind the fence (2026-12-13): in
+    ``learning.py``, a file GAGOS may change, a change could have handed the
+    gates an authority that refuses nothing."""
+    from aios.api.deps import get_emergency_stop
+    from aios.application.capabilities.envelope import EnvelopeAuthority
+
+    return EnvelopeAuthority(
+        db_path=config.CAPABILITY_DB_PATH, emergency_stop=get_emergency_stop()
+    )
+
+
 def _skill_envelope_authority():
     """The skill envelope authority over the capabilities store, under the
     operator's emergency stop, beside the mission envelope's."""
