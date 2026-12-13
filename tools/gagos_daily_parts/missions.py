@@ -263,6 +263,9 @@ class MissionWork:
 
     def write(self, contract) -> dict[str, str]:
         context = self._context(contract)
+        parked = _g.take_parked(self)
+        if parked is not None:
+            return parked
         local = self._local_first(contract, context)
         if local is not None:
             return local
@@ -549,7 +552,11 @@ class MissionWork:
         # only when every one accepts.
         said: list[tuple[str, str]] = []
         for name, review in self.reviewers.items():
-            word, reason, used = review(prompt)
+            try:
+                word, reason, used = review(prompt)
+            except _g.ReviewUnavailable as exc:
+                _g.park_verified(self, f"{name}: {exc}")
+                raise
             for r in rows:
                 self.led.record_review(
                     r["proposal_id"], name, model=used, verdict=word, reason=reason

@@ -188,6 +188,13 @@ CREATE TABLE IF NOT EXISTS plan_limit (
     calls INTEGER NOT NULL DEFAULT 0,
     detail TEXT
 );
+CREATE TABLE IF NOT EXISTS parked_changes (
+    task_id TEXT PRIMARY KEY,
+    proposal_ids TEXT NOT NULL,
+    base_commit TEXT NOT NULL,
+    reason TEXT,
+    parked_at TEXT NOT NULL
+);
 """
 
 #: A task the operator wrote (2026-11-03, asked for "bigger work" in GAGOS's
