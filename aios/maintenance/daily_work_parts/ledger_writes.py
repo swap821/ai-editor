@@ -365,38 +365,34 @@ class _LedgerWrites:
         """The parked proposals again, as new proposals awaiting review on
         *base_commit*: the same files, base texts and new texts, which passed
         the static checks once; the sandbox runs again, and every reviewer
-        judges anew. Returns the new ids, in order."""
+        judges anew. What judged the old proposal is not copied: its status,
+        refusal, sandbox verdict, the council's pre-screen and the playbook's
+        credit. Returns the new ids, in order."""
         new_ids: list[str] = []
         with self._db() as db:
             for pid in proposal_ids:
-                row = db.execute(
-                    "SELECT * FROM proposals WHERE proposal_id = ?", (pid,)
-                ).fetchone()
-                if row is None:
+                new_id = f"gd-{uuid.uuid4().hex[:10]}"
+                done = db.execute(
+                    "INSERT INTO proposals (proposal_id, day, created_at, rel, rule, "
+                    "warnings, base_digest, base_commit, base_text, model, status, "
+                    "refusal, new_text, new_digest, diff, changed_lines, facts, "
+                    "sandbox, group_id, prescreen, arm, playbook_seen, "
+                    "playbook_active, credited, op) "
+                    "SELECT ?, ?, ?, rel, rule, warnings, base_digest, ?, base_text, "
+                    "model, 'proposed', NULL, new_text, new_digest, diff, "
+                    "changed_lines, facts, NULL, group_id, NULL, arm, playbook_seen, "
+                    "playbook_active, 0, op FROM proposals WHERE proposal_id = ?",
+                    (
+                        new_id,
+                        datetime.now(timezone.utc).date().isoformat(),
+                        _dw._now(),
+                        base_commit,
+                        pid,
+                    ),
+                )
+                if done.rowcount != 1:
                     raise KeyError(f"no proposal {pid}")
-                fresh = dict(row)
-                fresh.update(
-                    proposal_id=f"gd-{uuid.uuid4().hex[:10]}",
-                    day=datetime.now(timezone.utc).date().isoformat(),
-                    created_at=_dw._now(),
-                    base_commit=base_commit,
-                    status="proposed",
-                    refusal=None,
-                    sandbox=None,
-                )
-                # The council's advisory pre-screen and the playbook's credit
-                # judged the old proposal; the new one earns its own.
-                if "prescreen" in fresh:
-                    fresh["prescreen"] = None
-                if "credited" in fresh:
-                    fresh["credited"] = 0
-                names = list(fresh)
-                db.execute(
-                    f"INSERT INTO proposals ({', '.join(names)}) "
-                    f"VALUES ({', '.join('?' for _ in names)})",
-                    [fresh[n] for n in names],
-                )
-                new_ids.append(fresh["proposal_id"])
+                new_ids.append(new_id)
         return new_ids
 
     def record_prescreen(self, proposal_id: str, prescreen: str) -> None:
