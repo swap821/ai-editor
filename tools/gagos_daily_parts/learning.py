@@ -242,17 +242,6 @@ def colony_trail(
         print(f"    the colony's trail was not laid: {type(exc).__name__}: {exc}"[:300])
 
 
-def _envelope_authority():
-    """Organ 9's envelope authority over the capabilities store, under the
-    operator's emergency stop."""
-    from aios.api.deps import get_emergency_stop
-    from aios.application.capabilities.envelope import EnvelopeAuthority
-
-    return EnvelopeAuthority(
-        db_path=config.CAPABILITY_DB_PATH, emergency_stop=get_emergency_stop()
-    )
-
-
 def understanding_hour(root: Path, *, understand=None) -> Any:
     """GAGOS's understanding of itself through organ 28 (2026-11-15, the
     operator: "honestly understand itself first"): its own code, as this hour's
@@ -316,7 +305,7 @@ def self_goals_hour(
     from aios.domain.capabilities.envelope import EnvelopeTerms, is_test_file
     from aios.operations import self_goals
 
-    envelope = envelope or _envelope_authority()
+    envelope = envelope or _g._envelope_authority()
     status = envelope.status()
     if not status.get("live"):
         print(
@@ -461,7 +450,7 @@ def self_model_now(
     since = (now - timedelta(days=SELF_MODEL_DAYS)).isoformat()
     if readings is None:
         readings = aliveness.pulse(Path(config.DATA_DIR), now=now)
-    envelope = envelope or _envelope_authority()
+    envelope = envelope or _g._envelope_authority()
     if consistency is True:
         consistency = consistency_summary(root)
     model = self_model.compose(
