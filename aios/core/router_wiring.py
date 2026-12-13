@@ -204,6 +204,11 @@ def _build_providers(
     except Exception as exc:  # noqa: BLE001 - discovery must never break a turn
         logger.warning("Local model discovery failed", exc_info=exc)
         local_models = []
+    # One local model for every local pick, when the operator says so and it is
+    # installed (config.ONE_LOCAL_MODEL, 2026-12-13): the 4 GB GPU holds one
+    # model, and each other one picked evicted and reloaded it.
+    if config.ONE_LOCAL_MODEL and config.LLM_MODEL in local_models:
+        local_models = [config.LLM_MODEL]
     local = router.provider_spec(router.PROVIDER_OLLAMA)
     providers = [
         router.Provider(
