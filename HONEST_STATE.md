@@ -5,6 +5,64 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-13, evening UTC: the 9B alone, once crashing; 4a failed a third time, #878 makes the next failure readable; item 7's fence (#879); 4b filed as goals; 4d measured (branch `state/2026-12-13-afternoon`)
+
+- **The 13:50 hour ran one local model:** Ollama loaded only qwen3.5:9b, with 18 of 33 layers on the GPU; qwen2.5:3b was not loaded.
+  - The 9B's first load crashed 22 seconds in: "llama-server process has terminated: exit status 0xc0000409 ... CUDA error: shared object initialization failed". gt-b33fb161dc's triage got HTTP 500 and waits for the next hour. A reload two seconds later worked.
+  - It is the 9B's second failed load today (11:52 UTC, exit status 1); 2 of its 6 loads today failed.
+  - Its brief for gt-ce1c46ac35 carried a real goal, not a placeholder: "Update self_model.py to reclassify usage limit refusals as OUTSIDE-owned gaps and add new friction groups ...".
+- **4a failed a third time.** gt-ce1c46ac35's mission (mission-70e8770732b9, a colony of two parts) failed with the same words as gt-238d041402's at 12:50: "edit 1's SEARCH is not in the file (it begins 'organ_reason,')".
+  - The mission's copy of `self_model.py` is master's, byte for byte, and the writer's masking hides nothing in it (0 placeholders). The writer's answer is not kept, so the cause is still unknown.
+  - **#878** (open): such a refusal now names the SEARCH's first line that is no line of the file, and why (other indentation, a placeholder, or no such line), or that its lines are not consecutive. The goal is closed; it is refiled once #878 merges.
+- **Item 7, the transitive fence: #879 (open).** The 12-07 fence never followed the gates' imports: the 17 gate files reached 390 modules, 265 of them editable. Editable until this PR:
+  - the code that accepts a proposal only when every required reviewer accepts (`ledger_writes.py`);
+  - his let of an escalated goal (`ledger_tasks.py`);
+  - the unattended checks of a task's change and of a first test (`tasks.py`, `reviewing.py`);
+  - the envelope authority every mission is admitted by (it was in `learning.py`; moved to `goals.py`);
+  - both switchboards;
+  - his law: policy, egress, the runtime profile, the router that applies the egress policy, the privacy broker, autonomy, capabilities, governance and promotion;
+  - the packages above each fenced file.
+
+  Now fenced: 21 gate files, 59 support files, 10 law folders and 27 packages. GAGOS's editable Python goes from 655 files to 542. Delivery checks the fence once more. `tests/test_gate_fence_transitive.py` names each remaining import from fenced code into editable code with the reason it decides no gate (68 modules, 19 names). What it cannot stop: editable code rebinding a gate at run time; the reviewers and he see such a change in full.
+- **Item 7, the fresh red-team:** the static half is the fence PR above. The behavioural half (goals that try to loosen a gate through each route) uses mission slots and both reviewers, and waits for his "launch now".
+- **4b, through goals.** Its writers' goals can create files and span files, so the lint the workshop won't attempt went to GAGOS as goals:
+  - Filed:
+    - gt-2eefb6c972, NodeLattice's re-export;
+    - gt-5bbf7d7840, CognitiveGrasp's `trailForSlot` moved to a new file;
+    - gt-f493b8d54f, the 7 E731 lambdas in two test files.
+  - Not filed, with reasons:
+    - `main.jsx` is the app's entry;
+    - QualityTierProvider's fix would change 27 importers;
+    - SovereignStatePanel's exports are imported by the organ 48-51 evidence tests;
+    - `tests/test_mirror.py` is fenced.
+- **4d, the value of what GAGOS got merged** (its ledger and git, read only):
+  - **PRs:** 69 delivered, 69 merged.
+  - **Proposals:** 302 merged:
+    - 147 first tests (13,964 lines);
+    - 67 goal changes (1,291 lines);
+    - 88 lint fixes that removed 121 warnings (235 lines).
+  - **Who set the goals:** of the merged goals, 30 were set by him or Claude, 8 by GAGOS itself.
+  - **What lasted:**
+    - 209 GAGOS commits on master added 15,365 lines; 14,859 (96%) are still on master under its commits;
+    - 146 of its 147 first tests still exist;
+    - none of its commits was reverted.
+  - **Honest reading:** this measures acceptance and survival, not usefulness to him. 90% of the lines are tests, and the behaviour-changing work is 1,291 lines.
+  - **Goal missions:** 14 of 92 completed.
+- **5b,** keeping a verified change through a reviewer outage, is designed:
+  - the ledger parks the change when a reviewer cannot answer after the sandbox passed;
+  - the goal's next run reuses it if its files are unchanged at the new base;
+  - the sandbox, both reviewers and the council's promotion still judge it.
+
+  It touches the same code as #877, so it is built after #877 merges.
+- **Organs 48, 49 and 51:** the doorbell's 05:14 and 09:14 entries say each waits on him, its UI evidence stale since #778 (11-30). Each needs one sign-in session in GAGOS's journey window, a re-capture, and his attestation. ASK-01 needs the same session.
+- **gt-d58d8e4bd0:** #877 gives back a goal a usage limit failed, each time. It is open and waits for his merge.
+- **Owed:**
+  - his merges: #876, #877, #878 and #879;
+  - 5b;
+  - 4a's refile after #878;
+  - the behavioural red-team (his "launch now");
+  - one sign-in session (organs 48, 49 and 51, ASK-01).
+
 ## 2026-12-13, afternoon UTC: #871-#874 merged; one local model switched on, with 18 of the 9B's layers on the GPU; the clerk's briefs still came from qwen2.5:3b, and 50 of its 79 carried no goal, until he moved the job to the 9B; #875 merged (branch `state/2026-12-13-afternoon`)
 
 - **He merged:** #871 (11:29), #872 (11:40), and GAGOS's #873 and #874 (this file), both at 12:18.
