@@ -12,8 +12,7 @@ Verifies:
 
 from __future__ import annotations
 
-import pytest
-from aios.agents.file_surgery import perform_file_surgery, SurgeryResult
+from aios.agents.file_surgery import perform_file_surgery
 
 
 SAMPLE_PYTHON_FILE = """import os

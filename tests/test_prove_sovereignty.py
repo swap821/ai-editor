@@ -10,8 +10,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PROVE_SOVEREIGNTY = REPO_ROOT / "prove_sovereignty.py"
 

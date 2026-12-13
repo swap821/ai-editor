@@ -470,7 +470,6 @@ def test_queen_service_start_stop(client, monkeypatch):
     monkeypatch.setattr(config, "QUEEN_SERVICES", True)
 
     from aios.council.queen_service import (
-        QUEEN_SERVICES,
         register_service,
         unregister_service,
     )

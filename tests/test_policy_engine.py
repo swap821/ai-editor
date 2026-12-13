@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from aios.policy.engine import Policy, PolicyEngine, PolicyStatus
+from aios.policy.engine import PolicyEngine, PolicyStatus
 
 
 @pytest.fixture()

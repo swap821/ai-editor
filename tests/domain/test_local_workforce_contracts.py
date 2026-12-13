@@ -1,11 +1,9 @@
 """Tests for the Local Workforce domain contracts."""
 
 import pytest
-from datetime import datetime, timezone
 
 from aios.domain.local_workforce.contracts import (
     LocalJobProfile,
-    LocalJobRequest,
     LocalJobResult,
     LocalWorkerModel,
 )

@@ -3,13 +3,10 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Optional
+from typing import Optional
 
-import pytest
-
-from aios.core.confidence_filter import TaskStep
-from aios.core.native_planner import NativePlanner, NativePlanResult
-from aios.core.planner import Planner, PlannerError
+from aios.core.native_planner import NativePlanner
+from aios.core.planner import Planner
 
 
 # ── Fakes ──────────────────────────────────────────────────────────────────
