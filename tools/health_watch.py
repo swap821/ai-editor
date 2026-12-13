@@ -18,6 +18,13 @@ One run (``--once``; a scheduled task runs it every 30 minutes):
   is reported ONCE per failed run;
   the reported run ids persist in a state file, so a red nightly is one alert,
   not one every half hour.
+* **CI that is stuck, on any branch** (2026-12-13). A run that is not failing
+  can still hold a PR for hours: on 2026-12-12 a Windows job crawled through
+  Hugging Face rate-limit retries for 2 h 47 min, and after a burst of merges
+  master's CI sat queued for an hour behind runs of branches already merged.
+  Both times this watch said "0 failed". A run still queued after 30 minutes,
+  or running past twice its workflow's usual time (the median of its recent
+  successful runs), rings once, with every stuck run named in one line.
 * **GAGOS's brief** (2026-11-24, the operator: GAGOS should behave like
   Jarvis; his choice of what rings). The same brief the face opens with, read
   from GAGOS's stores by the face's own providers. The doorbell rings once for
@@ -54,6 +61,7 @@ import json
 import os
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import time
@@ -75,6 +83,17 @@ STATE_KEEP = 500
 FIRST_RUN_LOOKBACK_H = 24.0
 #: How long a started Ollama gets to answer before the restart counts as failed.
 OLLAMA_START_WAIT_S = 45.0
+#: Run statuses that mean "no runner has it yet". A healthy run reports
+#: in_progress; GitHub keeps a run "queued" while any of its jobs waits.
+QUEUED_STATUSES = frozenset({"queued", "pending", "requested"})
+#: A run still queued after this long is stuck, whatever its workflow.
+STUCK_QUEUED_MIN = 30.0
+#: A run is stuck once it has taken this many times its workflow's usual time.
+STUCK_FACTOR = 2.0
+#: Successful recent runs needed before a workflow's usual time is trusted.
+STUCK_MIN_SAMPLES = 3
+#: The bound for a workflow whose usual time is not known.
+STUCK_UNKNOWN_MIN = 240.0
 
 
 def _default_data_dir() -> Path:
@@ -87,7 +106,7 @@ def _default_data_dir() -> Path:
 class Finding:
     """One thing the operator should know about."""
 
-    kind: str  # "ollama" | "ci" | "brief" | "sandbox"
+    kind: str  # "ollama" | "ci" | "stuck" | "brief" | "sandbox"
     title: str
     detail: str
 
@@ -97,6 +116,7 @@ class RunReport:
     ts: str
     ollama: dict = field(default_factory=dict)
     ci: dict = field(default_factory=dict)
+    stuck: dict = field(default_factory=dict)
     brief: dict = field(default_factory=dict)
     sandbox: dict = field(default_factory=dict)
     findings: list[Finding] = field(default_factory=list)
@@ -307,6 +327,112 @@ def check_ci(
         },
         findings,
         updated,
+    )
+
+
+def gh_recent_runs(limit: int = 60) -> list[dict]:
+    """Recent workflow runs on every branch, from the GitHub CLI."""
+    out = subprocess.run(  # noqa: S603, S607 - fixed argv, no shell
+        [
+            "gh",
+            "run",
+            "list",
+            "--limit",
+            str(limit),
+            "--json",
+            "databaseId,workflowName,status,conclusion,createdAt,startedAt,"
+            "updatedAt,headBranch,url",
+        ],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    return json.loads(out.stdout or "[]")
+
+
+def _when(stamp: object) -> Optional[datetime]:
+    try:
+        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def usual_minutes(listing: list[dict]) -> dict[str, float]:
+    """Each workflow's usual minutes from start to finish: the median over its
+    successful runs in *listing*, for workflows with enough of them."""
+    spans: dict[str, list[float]] = {}
+    for run in listing:
+        if run.get("status") != "completed" or run.get("conclusion") != "success":
+            continue
+        start, end = _when(run.get("startedAt")), _when(run.get("updatedAt"))
+        if start is None or end is None or end < start:
+            continue
+        name = str(run.get("workflowName", "?"))
+        spans.setdefault(name, []).append((end - start).total_seconds() / 60.0)
+    return {
+        name: statistics.median(minutes)
+        for name, minutes in spans.items()
+        if len(minutes) >= STUCK_MIN_SAMPLES
+    }
+
+
+def check_stuck_ci(
+    seen: dict,
+    *,
+    runs: Callable[[], list[dict]] = gh_recent_runs,
+    now: Optional[datetime] = None,
+) -> tuple[dict, list[Finding], dict]:
+    """Runs on any branch still queued after ``STUCK_QUEUED_MIN`` minutes, or
+    running past ``STUCK_FACTOR`` times their workflow's usual time.
+
+    One finding names every stuck run, and it rings only when a run is stuck
+    that was not stuck before: a jam that lasts all evening is one doorbell,
+    and *seen* keeps only runs that are still stuck."""
+    try:
+        listing = runs()
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        return {"checked": False, "error": str(exc)[:300]}, [], seen
+    moment = now or datetime.now(timezone.utc)
+    usual = usual_minutes(listing)
+    stuck: list[tuple[dict, str]] = []
+    for run in listing:
+        status = run.get("status")
+        created = _when(run.get("createdAt"))
+        if status == "completed" or created is None:
+            continue
+        age = (moment - created).total_seconds() / 60.0
+        normal = usual.get(str(run.get("workflowName", "?")))
+        if status in QUEUED_STATUSES and age > STUCK_QUEUED_MIN:
+            why = f"queued {age:.0f} min"
+        elif normal is not None and age > STUCK_FACTOR * normal:
+            why = f"{age:.0f} min, usually {normal:.0f}"
+        elif normal is None and age > STUCK_UNKNOWN_MIN:
+            why = f"{age:.0f} min, its usual time unknown"
+        else:
+            continue
+        stuck.append((run, why))
+    ids = [str(run.get("databaseId")) for run, _ in stuck]
+    new = [i for i in ids if i not in seen]
+    findings = []
+    if new:
+        findings.append(
+            Finding(
+                "stuck",
+                f"CI is stuck: {len(stuck)} run(s) far past their usual time",
+                "; ".join(
+                    f"{run.get('workflowName', '?')} on "
+                    f"{run.get('headBranch', '?')}: {why} {run.get('url', '')}"
+                    for run, why in stuck
+                ),
+            )
+        )
+    stamp = moment.isoformat(timespec="seconds")
+    return (
+        {"checked": True, "runs": len(listing), "stuck": len(stuck), "new": len(new)},
+        findings,
+        {i: seen.get(i, stamp) for i in ids},
     )
 
 
@@ -577,6 +703,7 @@ def run_once(
     quiet: bool = False,
     ollama_check: Callable[[], tuple[dict, list[Finding]]] = check_ollama,
     ci_runs: Callable[[], list[dict]] = gh_master_runs,
+    recent_runs: Callable[[], list[dict]] = gh_recent_runs,
     brief: Callable[[], dict] = gagos_brief,
     sandbox: Callable[[dict], tuple[dict, list[Finding], dict]] = check_sandbox,
 ) -> RunReport:
@@ -589,13 +716,23 @@ def run_once(
     report.ci, ci_findings, reported = check_ci(
         reported, runs=ci_runs, first_run=first_run
     )
+    stuck_path = data_dir / "stuck_seen.json"
+    report.stuck, stuck_findings, stuck_seen = check_stuck_ci(
+        load_seen(stuck_path), runs=recent_runs
+    )
     brief_path = data_dir / "brief_seen.json"
     report.brief, brief_findings, brief_seen = check_brief(
         load_seen(brief_path), read=brief
     )
     sandbox_path = data_dir / "sandbox_seen.json"
     report.sandbox, sandbox_findings, sandbox_seen = sandbox(load_seen(sandbox_path))
-    report.findings = ollama_findings + ci_findings + brief_findings + sandbox_findings
+    report.findings = (
+        ollama_findings
+        + ci_findings
+        + stuck_findings
+        + brief_findings
+        + sandbox_findings
+    )
 
     notified = []
     if not quiet:
@@ -604,6 +741,7 @@ def run_once(
     # The state is saved AFTER notifying: a run that died mid-way re-reports
     # rather than silently swallowing a failure it never showed anyone.
     save_reported(state_path, reported)
+    save_seen(stuck_path, stuck_seen)
     save_seen(brief_path, brief_seen)
     save_seen(sandbox_path, sandbox_seen)
 
@@ -615,6 +753,7 @@ def run_once(
                     "ts": report.ts,
                     "ollama": report.ollama,
                     "ci": report.ci,
+                    "stuck": report.stuck,
                     "brief": report.brief,
                     "sandbox": report.sandbox,
                     "findings": [f.__dict__ for f in report.findings],
@@ -685,6 +824,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             {
                 "ollama": report.ollama,
                 "ci": report.ci,
+                "stuck": report.stuck,
                 "brief": report.brief,
                 "sandbox": report.sandbox,
                 "findings": [f.title for f in report.findings],
