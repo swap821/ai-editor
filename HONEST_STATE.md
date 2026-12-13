@@ -1,11 +1,11 @@
 # Honest State of Sovereignty
 
-**Last updated:** 2026-12-13 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit; his two decisions on that outage, #858-#861 opened; 12-12 evening: #856-#859 merged, GAGOS delivering again (#862), ASK-01 not yet re-run; 12-13 early: #860-#864 merged, CI keeps the embedding model and runs the suite offline (#864), GAGOS delivered #865; 12-13 day: his yes to a 7-item plan, #867-#870 merged, four escalated goals let on his word, GAGOS delivered #873, 41 tests that fail only in GAGOS's sandbox found and fixed (#872), the laptop's memory measured and #871 opened; 12-13 afternoon: #871-#874 merged, one local model switched on (18 of the 9B's layers on the GPU), the clerk's briefs were still from qwen2.5:3b (50 of its 79 carried no goal) until he moved the job to the 9B at 13:16, #875 opened;
+**Last updated:** 2026-12-13 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit; his two decisions on that outage, #858-#861 opened; 12-12 evening: #856-#859 merged, GAGOS delivering again (#862), ASK-01 not yet re-run; 12-13 early: #860-#864 merged, CI keeps the embedding model and runs the suite offline (#864), GAGOS delivered #865; 12-13 day: his yes to a 7-item plan, #867-#870 merged, four escalated goals let on his word, GAGOS delivered #873, 41 tests that fail only in GAGOS's sandbox found and fixed (#872), the laptop's memory measured and #871 opened; 12-13 afternoon: #871-#874 merged, one local model switched on (18 of the 9B's layers on the GPU), the clerk's briefs were still from qwen2.5:3b (50 of its 79 carried no goal) until he moved the job to the 9B at 13:16, #875 merged;
 earlier sections keep the commit they were measured on). The whole story, from the first commit, is
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
-## 2026-12-13, afternoon UTC: #871-#874 merged; one local model switched on, with 18 of the 9B's layers on the GPU; the clerk's briefs still came from qwen2.5:3b, and 50 of its 79 carried no goal, until he moved the job to the 9B; #875 opened (branch `state/2026-12-13-afternoon`)
+## 2026-12-13, afternoon UTC: #871-#874 merged; one local model switched on, with 18 of the 9B's layers on the GPU; the clerk's briefs still came from qwen2.5:3b, and 50 of its 79 carried no goal, until he moved the job to the 9B; #875 merged (branch `state/2026-12-13-afternoon`)
 
 - **He merged:** #871 (11:29), #872 (11:40), and GAGOS's #873 and #874 (this file), both at 12:18.
 - **Master:** `0ed5cff9`. Master's CI on `a25780e4` and `0478a494` was cancelled by newer pushes. On `0ed5cff9` it is running.
@@ -38,7 +38,7 @@ earlier sections keep the commit they were measured on). The whole story, from t
   - A failed mission closes its goal, so I refiled it as **gt-ce1c46ac35**. Both new goals wait for tomorrow's envelope.
 - **#875** re-gathers the evidence for organs 34 and 53 at master's `a25780e4`.
   - Why: #871's evidence was gathered at its branch tip, which the squash merge left off master.
-  - 48 of 48 proofs passed, and its CI passed.
+  - 48 of 48 proofs passed, and its CI passed. He merged it at 13:11 (`d11dfb49`); the live checkout was fast-forwarded to it at 13:17, between hours, with no restart (evidence and docs only).
   - Before the fix, the two rows looked fine to CI only because CI's clone lacks the orphaned commit, so it passes them silently. A clone that has it, like this laptop, flags them: "not an ancestor".
 - **The 11:50 hour's clerk timed out.**
   - Ollama's GPU discovery timed out at 11:51, and the 9B loaded only at 11:53. Meanwhile I was running #875's evidence gather and 27 test files.
@@ -47,7 +47,6 @@ earlier sections keep the commit they were measured on). The whole story, from t
 - **Worktrees** f17, f18 and f19 removed (all clean, no junctions).
 - **Owed:**
   - the next hour's brief, measured: written by the 9B, with no second model loaded;
-  - his merge of #875;
   - ASK-01 (his sign-in to the journey window), and his daily use;
   - gt-d58d8e4bd0's stranding;
   - item 7 (the transitive fence, a fresh red-team).
