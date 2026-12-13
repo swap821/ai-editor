@@ -5,7 +5,7 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
-## 2026-12-13, evening UTC: the 9B alone, once crashing; 4a failed a third time, #878 makes the next failure readable; item 7's fence (#879); 4b filed as goals; 4d measured (branch `state/2026-12-13-afternoon`)
+## 2026-12-13, evening UTC: the 9B alone, once crashing; 4a failed a third time, #878 makes the next failure readable; item 7's fence (#879); 4b filed as goals; 4d measured; 5b built, #880 (branch `state/2026-12-13-afternoon`)
 
 - **The 13:50 hour ran one local model:** Ollama loaded only qwen3.5:9b, with 18 of 33 layers on the GPU; qwen2.5:3b was not loaded.
   - The 9B's first load crashed 22 seconds in: "llama-server process has terminated: exit status 0xc0000409 ... CUDA error: shared object initialization failed". gt-b33fb161dc's triage got HTTP 500 and waits for the next hour. A reload two seconds later worked.
@@ -48,17 +48,16 @@ earlier sections keep the commit they were measured on). The whole story, from t
     - none of its commits was reverted.
   - **Honest reading:** this measures acceptance and survival, not usefulness to him. 90% of the lines are tests, and the behaviour-changing work is 1,291 lines.
   - **Goal missions:** 14 of 92 completed.
-- **5b,** keeping a verified change through a reviewer outage, is designed:
-  - the ledger parks the change when a reviewer cannot answer after the sandbox passed;
-  - the goal's next run reuses it if its files are unchanged at the new base;
-  - the sandbox, both reviewers and the council's promotion still judge it.
-
-  It touches the same code as #877, so it is built after #877 merges.
+- **5b, #880 (open):** a mission's change that the sandbox passed is no longer lost when a reviewer cannot answer.
+  - The ledger parks it; the goal's next run takes it before any writer is asked, if its files are unchanged.
+  - Its proposals are proposed again unjudged: the sandbox runs again, both reviewers judge it anew, and the council's promotion decides.
+  - A goal given back once already parks nothing, unless a usage limit failed it (#877's rule).
+  - In the ledger it has not happened yet: every limit a mission met came at its writer. I had deferred it for that reason; he asked for it done.
+- **gt-a62530073d refiled as gt-b38708e0ed:** GAGOS's self-critic goal on `proposing.py`. Its change was accepted by both reviewers and lost to the sandbox-only test failures #872 fixed. If the clerk escalates it again, it waits for his let.
 - **Organs 48, 49 and 51:** the doorbell's 05:14 and 09:14 entries say each waits on him, its UI evidence stale since #778 (11-30). Each needs one sign-in session in GAGOS's journey window, a re-capture, and his attestation. ASK-01 needs the same session.
 - **gt-d58d8e4bd0:** #877 gives back a goal a usage limit failed, each time. It is open and waits for his merge.
 - **Owed:**
-  - his merges: #876, #877, #878 and #879;
-  - 5b;
+  - his merges: #876, #877, #878, #879 and #880;
   - 4a's refile after #878;
   - the behavioural red-team (his "launch now");
   - one sign-in session (organs 48, 49 and 51, ASK-01).
