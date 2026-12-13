@@ -1,11 +1,11 @@
 # Honest State of Sovereignty
 
-**Last updated:** 2026-12-13 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit; his two decisions on that outage, #858-#861 opened; 12-12 evening: #856-#859 merged, GAGOS delivering again (#862), ASK-01 not yet re-run; 12-13 early: #860-#864 merged, CI keeps the embedding model and runs the suite offline (#864), GAGOS delivered #865; 12-13 day: his yes to a 7-item plan, #867-#870 merged, four escalated goals let on his word, GAGOS delivered #873, 41 tests that fail only in GAGOS's sandbox found and fixed (#872), the laptop's memory measured and #871 opened; 12-13 afternoon: #871-#874 merged, one local model switched on (18 of the 9B's layers on the GPU), the clerk's briefs still from qwen2.5:3b (50 of its 79 carried no goal), #875 opened;
+**Last updated:** 2026-12-13 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit; his two decisions on that outage, #858-#861 opened; 12-12 evening: #856-#859 merged, GAGOS delivering again (#862), ASK-01 not yet re-run; 12-13 early: #860-#864 merged, CI keeps the embedding model and runs the suite offline (#864), GAGOS delivered #865; 12-13 day: his yes to a 7-item plan, #867-#870 merged, four escalated goals let on his word, GAGOS delivered #873, 41 tests that fail only in GAGOS's sandbox found and fixed (#872), the laptop's memory measured and #871 opened; 12-13 afternoon: #871-#874 merged, one local model switched on (18 of the 9B's layers on the GPU), the clerk's briefs were still from qwen2.5:3b (50 of its 79 carried no goal) until he moved the job to the 9B at 13:16, #875 opened;
 earlier sections keep the commit they were measured on). The whole story, from the first commit, is
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
-## 2026-12-13, afternoon UTC: #871-#874 merged; one local model switched on, with 18 of the 9B's layers on the GPU; the clerk's briefs still come from qwen2.5:3b, and 50 of its 79 carried no goal; #875 opened (branch `state/2026-12-13-afternoon`)
+## 2026-12-13, afternoon UTC: #871-#874 merged; one local model switched on, with 18 of the 9B's layers on the GPU; the clerk's briefs still came from qwen2.5:3b, and 50 of its 79 carried no goal, until he moved the job to the 9B; #875 opened (branch `state/2026-12-13-afternoon`)
 
 - **He merged:** #871 (11:29), #872 (11:40), and GAGOS's #873 and #874 (this file), both at 12:18.
 - **Master:** `0ed5cff9`. Master's CI on `a25780e4` and `0478a494` was cancelled by newer pushes. On `0ed5cff9` it is running.
@@ -27,7 +27,11 @@ earlier sections keep the commit they were measured on). The whole story, from t
     - All 79 were by qwen2.5:3b. Writers also read his words, so missions were not blind, but the council's planner read the placeholder.
     - qwen3.5:9b passed all 25 qualification tests on 11-12, briefing included, and has never been asked to brief.
   - **gt-b33fb161dc, filed through GAGOS:** the clerk's brief reader refuses a goal that restates the job, and the goal then waits for the clerk's next hour.
-  - **Asked him:** granting the briefing job to qwen3.5:9b is his act.
+  - **His grant, 13:16 UTC,** in his own terminal (`python -m aios clerk grant`, the model id typed back):
+    - qwen3.5:9b now takes all four clerk jobs: triage, prepare_briefing, select_skill and summarise_disagreement. Its qualification evidence backs each.
+    - qwen2.5:3b's approval was withdrawn (`clerk revoke`), so it takes none. This was needed because the clerk takes the first eligible model by name, and qwen2.5:3b sorts first.
+    - `clerk status`: 1 of 16 models may take a job.
+    - Not yet measured: the next brief, which should load no second model.
 - **gt-238d041402 (item 4's refusal groups):**
   - The clerk did not escalate it, so it ran without his word, as mission-aaed12843708 (slot 10 of today's 10).
   - Its writer, claude-sonnet-5-5, was refused: "edit 1's SEARCH is not in the file (it begins 'organ_reason,')". That line is in the file. What differed is unknown, because a refused writer's answer is not stored.
@@ -42,7 +46,7 @@ earlier sections keep the commit they were measured on). The whole story, from t
 - **WSL:** the VM now idles at 0.96 GB, against 3.40 GB before `dropCache`.
 - **Worktrees** f17, f18 and f19 removed (all clean, no junctions).
 - **Owed:**
-  - his grant of the briefing job to qwen3.5:9b;
+  - the next hour's brief, measured: written by the 9B, with no second model loaded;
   - his merge of #875;
   - ASK-01 (his sign-in to the journey window), and his daily use;
   - gt-d58d8e4bd0's stranding;
