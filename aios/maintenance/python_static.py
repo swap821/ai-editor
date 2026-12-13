@@ -314,6 +314,16 @@ def editable_python_files(project_root: Path) -> list[str]:
     return sorted(editable)
 
 
+#: Rules GAGOS's checks read beyond the project's own selection. PLC0414, an
+#: alias that does not rename (``import pytest as pytest``): ruff takes it for
+#: an explicit re-export and stops reporting the import unused, so it hides an
+#: F401 rather than fixing it. 2026-12-08 to 12-12 one Codex writer answered
+#: nine F401 findings that way; each passed GAGOS's checks and both reviewers
+#: had to reject it. Ruff does not report it in an ``__init__.py``, where the
+#: same form is a package's real re-export. None is in the project.
+_ALSO_SELECT = ("--extend-select", "PLC0414")
+
+
 def _ruff(project_root: Path, rel: str, text: str, *extra: str) -> list[dict]:
     try:
         proc = _run(
@@ -328,6 +338,7 @@ def _ruff(project_root: Path, rel: str, text: str, *extra: str) -> list[dict]:
                 "json",
                 "--stdin-filename",
                 rel,
+                *_ALSO_SELECT,
                 *extra,
                 "-",
             ],

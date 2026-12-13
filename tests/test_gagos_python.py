@@ -132,6 +132,39 @@ def test_the_unattended_checks_on_a_python_fix(tmp_path) -> None:
     assert not worse.passed and "adds warnings: F821" in worse.reason
 
 
+_BODY = "import sys\n\n\ndef where():\n    return sys.platform\n"
+
+
+@pytest.mark.parametrize(
+    ("unused", "hidden"),
+    [
+        # gpt-6.1-terra's answers, 2026-12-09 to 12-12 (gd-340b819750,
+        # gd-dbdb837072): each passed these checks, and both reviewers rejected it.
+        ("import pytest\n", "import pytest as pytest\n"),
+        ("from pathlib import Path\n", "from pathlib import Path as Path\n"),
+    ],
+)
+def test_an_alias_that_renames_nothing_hides_the_warning_and_is_refused(
+    tmp_path, unused, hidden
+) -> None:
+    root = _py_repo(tmp_path, {})
+    before, after = unused + _BODY, hidden + _BODY
+    [warning] = ps.check_python_texts(root, {PY_REL: after})[PY_REL].warnings()
+    assert warning.rule == "PLC0414"
+    refused = _verdict(root, before, after)
+    assert not refused.passed
+    assert "adds warnings: PLC0414 +1" in refused.reason
+    fixed = _verdict(root, before, _BODY)
+    assert fixed.passed, fixed.reason
+
+
+def test_a_packages_own_reexport_is_not_called_an_alias(tmp_path) -> None:
+    root = _py_repo(tmp_path, {})
+    text = "from pathlib import Path as Path\n"
+    [result] = ps.check_python_texts(root, {"tools/pkg/__init__.py": text}).values()
+    assert not result.warnings()
+
+
 def test_an_import_another_module_takes_from_here_stays(tmp_path) -> None:
     lib = "aios/lib.py"
     before = "import os\nfrom json import dumps\n"

@@ -118,6 +118,24 @@ describe('aiosAdapter session request shape', () => {
     const result = await sendDirective('verify the loop');
 
     expect(result.ok).toBe(false);
+    // The backend's own reason is kept, so the face can say why (ASK-01).
+    expect(result.failureText).toBe('provider unavailable');
+  });
+
+  it('keeps no reason when the stream ends without an error frame', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ authenticated: false }))
+      .mockResolvedValueOnce(jsonResponse({ authenticated: true }))
+      .mockResolvedValueOnce(jsonResponse({ authenticated: true }))
+      .mockResolvedValueOnce(sseResponseFromFrames('event: text_chunk\ndata: {"text":"cut off"}\n\n'));
+    vi.stubGlobal('fetch', fetchMock);
+    const { sendDirective } = await import('./aiosAdapter');
+
+    const result = await sendDirective('verify the loop');
+
+    expect(result.ok).toBe(false);
+    expect(result.failureText).toBeUndefined();
   });
 
   it('uses a generated body sessionId only when cookie setup fails', async () => {
