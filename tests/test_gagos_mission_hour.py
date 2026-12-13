@@ -39,6 +39,25 @@ def led(tmp_path, monkeypatch) -> DailyLedger:
     monkeypatch.setattr(tool, "ledger", lambda: ledger)
     monkeypatch.setattr(tool, "goals_through_clerk", lambda: True)
     monkeypatch.setattr(tool, "cloud_coding_allowed", lambda: (True, ""))
+    # The hour reads its checkout's HEAD, and most tests here hand it tmp_path.
+    # tmp_path is made a repository of its own, so no test borrows whatever
+    # repository happens to enclose it. Under the repo's own scratch (laptop,
+    # CI) one always did; in GAGOS's sandbox the scratch is /tmp with none, and
+    # 22 tests here failed there (2026-12-13). A run with tests failing anyway
+    # is graded WEAK, so every mission these tests exercise was refused, one of
+    # them after both reviewers accepted it.
+    run_tests._git(tmp_path, "init", "-q")
+    run_tests._git(
+        tmp_path,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "--allow-empty",
+        "-qm",
+        "the hour's checkout",
+    )
     return ledger
 
 
