@@ -1,9 +1,52 @@
 # Honest State of Sovereignty
 
-**Last updated:** 2026-12-13 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit; his two decisions on that outage, #858-#861 opened; 12-12 evening: #856-#859 merged, GAGOS delivering again (#862), ASK-01 not yet re-run; 12-13 early: #860-#864 merged, CI keeps the embedding model and runs the suite offline (#864), GAGOS delivered #865; 12-13 day: his yes to a 7-item plan, #867-#870 merged, four escalated goals let on his word, GAGOS delivered #873, 41 tests that fail only in GAGOS's sandbox found and fixed (#872), the laptop's memory measured and #871 opened;
+**Last updated:** 2026-12-13 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit; his two decisions on that outage, #858-#861 opened; 12-12 evening: #856-#859 merged, GAGOS delivering again (#862), ASK-01 not yet re-run; 12-13 early: #860-#864 merged, CI keeps the embedding model and runs the suite offline (#864), GAGOS delivered #865; 12-13 day: his yes to a 7-item plan, #867-#870 merged, four escalated goals let on his word, GAGOS delivered #873, 41 tests that fail only in GAGOS's sandbox found and fixed (#872), the laptop's memory measured and #871 opened; 12-13 afternoon: #871-#874 merged, one local model switched on (18 of the 9B's layers on the GPU), the clerk's briefs still from qwen2.5:3b (50 of its 79 carried no goal), #875 opened;
 earlier sections keep the commit they were measured on). The whole story, from the first commit, is
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
+
+## 2026-12-13, afternoon UTC: #871-#874 merged; one local model switched on, with 18 of the 9B's layers on the GPU; the clerk's briefs still come from qwen2.5:3b, and 50 of its 79 carried no goal; #875 opened (branch `state/2026-12-13-afternoon`)
+
+- **He merged:** #871 (11:29), #872 (11:40), and GAGOS's #873 and #874 (this file), both at 12:18.
+- **Master:** `0ed5cff9`. Master's CI on `a25780e4` and `0478a494` was cancelled by newer pushes. On `0ed5cff9` it is running.
+- **#871 switched on between hours (11:57-11:58), as he chose:**
+  - The live checkout was fast-forwarded to `a25780e4`.
+  - `.env`: `AIOS_LLM_MODEL` is now qwen3.5:9b (it was qwen2.5-coder:7b), and the three new settings are set: 18 GPU layers for the 9B, think off, and one local model.
+  - The hour's launcher is in his data directory, outside git, and its backup sits beside it. It now passes those four names, and only those, from `.env` to the hour, which reads no `.env` itself. It logs their names, never their values.
+  - The backend was restarted: healthy, one backend on :8000.
+- **Measured in the 12:50 hour:**
+  - The launcher logged the four names.
+  - **18 of 33 layers on the GPU.** Ollama loaded qwen3.5:9b that way; before #871 it had 2 or 3.
+  - **qwen2.5:3b still loads.**
+    - At 12:51:40 it evicted the 9B to write the clerk's brief. The 9B then reloaded beside it, and its next call took 65 s, its load included.
+    - The clerk takes its model from the local-workforce registry, not from the router.
+    - His grants of 11-12 (the lightest qualified model per job) give the briefing job to qwen2.5:3b alone, and #871's one-model setting does not reach it.
+    - **The previous section's "#871's single model is meant to end that" was wrong.**
+  - **50 of the clerk's 79 briefs since 11-12 had no goal.**
+    - Their goal was the job's own words ("Prepare a briefing for a stronger model from the given request."), and each became its mission's goal.
+    - All 79 were by qwen2.5:3b. Writers also read his words, so missions were not blind, but the council's planner read the placeholder.
+    - qwen3.5:9b passed all 25 qualification tests on 11-12, briefing included, and has never been asked to brief.
+  - **gt-b33fb161dc, filed through GAGOS:** the clerk's brief reader refuses a goal that restates the job, and the goal then waits for the clerk's next hour.
+  - **Asked him:** granting the briefing job to qwen3.5:9b is his act.
+- **gt-238d041402 (item 4's refusal groups):**
+  - The clerk did not escalate it, so it ran without his word, as mission-aaed12843708 (slot 10 of today's 10).
+  - Its writer, claude-sonnet-5-5, was refused: "edit 1's SEARCH is not in the file (it begins 'organ_reason,')". That line is in the file. What differed is unknown, because a refused writer's answer is not stored.
+  - A failed mission closes its goal, so I refiled it as **gt-ce1c46ac35**. Both new goals wait for tomorrow's envelope.
+- **#875** re-gathers the evidence for organs 34 and 53 at master's `a25780e4`.
+  - Why: #871's evidence was gathered at its branch tip, which the squash merge left off master.
+  - 48 of 48 proofs passed, and its CI passed.
+  - Before the fix, the two rows looked fine to CI only because CI's clone lacks the orphaned commit, so it passes them silently. A clone that has it, like this laptop, flags them: "not an ancestor".
+- **The 11:50 hour's clerk timed out.**
+  - Ollama's GPU discovery timed out at 11:51, and the 9B loaded only at 11:53. Meanwhile I was running #875's evidence gather and 27 test files.
+  - Heavy runs now stay out of the start of each hour. There was no discovery timeout in the 12:50 hour.
+- **WSL:** the VM now idles at 0.96 GB, against 3.40 GB before `dropCache`.
+- **Worktrees** f17, f18 and f19 removed (all clean, no junctions).
+- **Owed:**
+  - his grant of the briefing job to qwen3.5:9b;
+  - his merge of #875;
+  - ASK-01 (his sign-in to the journey window), and his daily use;
+  - gt-d58d8e4bd0's stranding;
+  - item 7 (the transitive fence, a fresh red-team).
 
 ## 2026-12-13, day UTC: his yes to the improvement plan; #867-#870 merged; four escalated goals let run: one delivered (#873), one lost to tests that fail only in the sandbox (#872); the laptop's memory measured, #871 opened (branch `state/2026-12-13-day`)
 
