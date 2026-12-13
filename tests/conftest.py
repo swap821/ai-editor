@@ -319,3 +319,79 @@ def _reset_constitution_singletons():
     _reset()
     yield
     _reset()
+
+
+#: The answer a test gets when it reaches for the laptop's own local model.
+NO_LIVE_MODEL = (
+    "tests may not reach the local model (opt in: AIOS_OLLAMA_INTEGRATION=1, "
+    "or an e2e_live test with AIOS_E2E_LIVE=1)"
+)
+
+
+def _opted_in(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in {"1", "true", "yes"}
+
+
+def live_model_allowed(node) -> bool:
+    """Whether the test *node* may reach a real local model: the run opted in
+    to the live local suites (``AIOS_OLLAMA_INTEGRATION=1``: CI's
+    local-clerk-live job, organs 35 and 37's integration proof, and the same
+    files run by hand), or the test is a live end-to-end one (``e2e_live``)
+    and ``AIOS_E2E_LIVE=1`` opts in."""
+    if _opted_in("AIOS_OLLAMA_INTEGRATION"):
+        return True
+    return bool(node.get_closest_marker("e2e_live")) and _opted_in("AIOS_E2E_LIVE")
+
+
+@pytest.fixture(autouse=True)
+def _no_live_local_model(request, monkeypatch):
+    """No test reaches a real local model unless the run opts in
+    (:func:`live_model_allowed`): every other test finds the Ollama port
+    closed, as the full suite's CI job does (it runs no Ollama).
+
+    2026-12-13: the first API test's ``TestClient`` enrols a test operator into
+    the session's data folder, and from then on every council deliberation in
+    the run builds a real Ollama client (``build_council_llm_client`` needs an
+    enrolled operator, nothing else). In CI the call fails and the council
+    falls back to its deterministic plan. On the operator's laptop, Ollama
+    answers: ``tests/test_gagos_mission_approval.py`` asked it five times per
+    run, 2.5 to 9 seconds each, and each run loaded qwen2.5:3b (the configured
+    default where no ``.env`` is read) onto the GPU beside the 9B his GAGOS
+    hour runs, at 14:03 and 14:11 UTC. Run in his checkout, whose ``.env``
+    config reads, it would have asked his 9B. The port is closed at the
+    socket, so no setting a test pins (``OLLAMA_HOST`` and its default)
+    changes."""
+    import socket
+    from urllib.parse import urlsplit
+
+    if live_model_allowed(request.node):
+        yield
+        return
+    from aios import config
+
+    ports = {11434}
+    try:
+        ports.add(urlsplit(config.OLLAMA_HOST).port or 11434)
+    except ValueError:
+        pass
+    real_connect, real_connect_ex = socket.socket.connect, socket.socket.connect_ex
+
+    def _closed(address) -> bool:
+        try:
+            return isinstance(address, tuple) and int(address[1]) in ports
+        except (TypeError, ValueError, IndexError):
+            return False
+
+    def connect(self, address):
+        if _closed(address):
+            raise ConnectionRefusedError(NO_LIVE_MODEL)
+        return real_connect(self, address)
+
+    def connect_ex(self, address):
+        if _closed(address):
+            return 111  # ECONNREFUSED
+        return real_connect_ex(self, address)
+
+    monkeypatch.setattr(socket.socket, "connect", connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
+    yield
