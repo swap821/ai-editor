@@ -70,6 +70,11 @@ FORBIDDEN_PREFIXES = (
 #: ``task_jobs.py``' editable-file refusal), and which goals become missions,
 #: where a goal the clerk escalated runs only on the operator's word
 #: (``goals.py``, ``council_origination.py``' ``admitted``; 2026-12-08).
+#: Found 2026-12-13, applying those rules from files GAGOS could change: a
+#: proposal accepted only when every required reviewer accepts
+#: (``ledger_writes.py``), the operator's let of a goal (``ledger_tasks.py``),
+#: and the unattended checks of a task's change (``tasks.py``) and of a first
+#: test (``reviewing.py``), each of which refuses an added silencer.
 #: Outside the pipeline's folders,
 #: and fenced too in case an envelope ever reaches them: this module and the
 #: envelope's authority, the writers' editable list
@@ -85,6 +90,12 @@ GATE_FILES = frozenset(
         "aios/maintenance/sandbox_tests.py",
         "aios/maintenance/daily_work_parts/checking.py",
         "aios/maintenance/daily_work_parts/ledger.py",
+        # 2026-12-13: what ledger.py's rules were applied by, and the
+        # unattended checks of a task's change and of a first test.
+        "aios/maintenance/daily_work_parts/ledger_tasks.py",
+        "aios/maintenance/daily_work_parts/ledger_writes.py",
+        "aios/maintenance/daily_work_parts/reviewing.py",
+        "aios/maintenance/daily_work_parts/tasks.py",
         "aios/operations/council_origination.py",
         "aios/operations/self_critic.py",
         "tools/gagos_daily_parts/agents.py",
@@ -95,6 +106,117 @@ GATE_FILES = frozenset(
         "tools/gagos_daily_parts/review.py",
         "tools/gagos_daily_parts/task_jobs.py",
         "tools/gagos_daily_parts/writers.py",
+    }
+)
+#: The operator's law, whole folders (2026-12-13, his yes to "finish the
+#: transitive fence"): his policy and constitution (``aios/policy/``: the
+#: egress law, the policy engine, the constitution's enforcer), capabilities
+#: and their proofs, governance and its ledger, promotion and verification.
+#: Measured that day: GAGOS's writers could change each of these files, which
+#: no gate file imports, so the fence of 12-07 never saw them. Fenced like a
+#: gate file; a test of one stays a test GAGOS may write.
+AUTHORITY_PREFIXES = (
+    "aios/policy/",
+    "aios/domain/capabilities/",
+    "aios/application/capabilities/",
+    "aios/domain/governance/",
+    "aios/application/governance/",
+    "aios/domain/promotion/",
+    "aios/application/promotion/",
+    "aios/domain/verification/",
+    "aios/domain/policy/",
+    "aios/domain/privacy/",
+)
+#: What the gates rely on (2026-12-13, the same yes): each is imported by a
+#: gate file, or by one of these, and its code states a rule, a threshold or a
+#: signed record that decides a gate's outcome. Measured that day: the 17 gate
+#: files reached 390 modules, 265 of them files GAGOS's writers could change.
+#: Each module a fenced file imports is either fenced or named, with its
+#: reason, as no gate (``tests/test_gate_fence_transitive.py``).
+GATE_SUPPORT = frozenset(
+    {
+        # The two switchboards every gate reads its names through: a name
+        # rebound there is rebound for every gate. And the rest of the ledger
+        # that records each proposal, review, spend and goal.
+        "tools/gagos_daily.py",
+        "aios/maintenance/daily_work.py",
+        "aios/maintenance/daily_work_parts/ledger_playbook.py",
+        "aios/maintenance/daily_work_parts/ledger_reads.py",
+        # The clerk's models: only those the operator granted, admitted and
+        # qualified, and when a job goes past the local clerk.
+        "aios/domain/local_workforce/admission.py",
+        "aios/domain/local_workforce/registry.py",
+        "aios/application/local_workforce/dispatcher.py",
+        "aios/application/local_workforce/qualification_evidence.py",
+        "aios/application/local_workforce/service.py",
+        # The fence itself: the frontend's editable list, and a mission's scope.
+        "aios/maintenance/frontend_static.py",
+        "aios/maintenance/goal_intake.py",
+        # What may leave for a cloud model, and what a worker's process holds.
+        "aios/core/privacy_filter.py",
+        "aios/runtime/secret_policy.py",
+        "aios/core/injection_scan.py",
+        "aios/maintenance/crew_workspace.py",
+        "tools/gagos_crew_files.py",
+        "aios/runtime/backends.py",
+        "aios/runtime/spawner.py",
+        # Signed records and the keys that sign them, and the authority a
+        # mission's evidence is recorded through.
+        "aios/application/evidence/authority.py",
+        "aios/operations/keystore.py",
+        "aios/infrastructure/capabilities/envelope_store.py",
+        "aios/infrastructure/capabilities/skill_envelope_store.py",
+        "aios/runtime/run_ledger.py",
+        # Verdicts, strength and the mission's own state.
+        "aios/domain/reviews.py",
+        "aios/council/queen_verdict.py",
+        "aios/council/queens/critique.py",
+        "aios/council/queens/planner.py",
+        "aios/council/sandbox_spec.py",
+        "aios/council/queens/security.py",
+        "aios/core/verification_strength.py",
+        "aios/runtime/contracts.py",
+        "aios/runtime/gagos_writer.py",
+        "aios/runtime/snapshots.py",
+        "aios/agents/rollback_engine.py",
+        "aios/domain/missions/mission_contract.py",
+        "aios/domain/missions/mission_state.py",
+        "aios/infrastructure/missions/sqlite_mission_repository.py",
+        # When a reviewer rests, what the cloud may cost, the operator's own
+        # clerk grants, and the identity that opens GAGOS's pull requests.
+        "aios/core/model_availability.py",
+        "aios/core/cloud_spend.py",
+        "aios/operations/clerk_admin.py",
+        "aios/operations/github_app.py",
+        # His approval of an action, before its route runs, and the autonomy
+        # a command may earn.
+        "aios/api/action_guard.py",
+        "aios/core/autonomy.py",
+        # The egress law's other half and where it is applied: the runtime
+        # profile he switches, the router that honours the policy the law
+        # gives it, and what may go to which model.
+        "aios/runtime/profiles.py",
+        "aios/core/router.py",
+        "aios/core/router_wiring.py",
+        "aios/application/models/model_router.py",
+        "aios/application/models/privacy_broker.py",
+        "aios/domain/intelligence/broker.py",
+        "aios/domain/intelligence/privacy.py",
+        "aios/domain/intelligence/local_work.py",
+        "aios/runtime/budget_guard.py",
+        # The settings every gate reads (the paths to its records, the flags
+        # that switch a law), the keys that sign, the capability store, and
+        # the frozen injection shield's semantic half.
+        "aios/config.py",
+        "aios/core/signing_keys.py",
+        "aios/infrastructure/capabilities/sqlite_store.py",
+        "aios/memory/embeddings.py",
+        # Which model is which (local or cloud, and its cost class, which the
+        # egress law ranks), the tools an agent is given in its masked copy,
+        # and the Foundry that admits each writer under his emergency stop.
+        "aios/core/catalog.py",
+        "tools/gagos_crew_mcp.py",
+        "aios/application/workers/workshop_foundry.py",
     }
 )
 _TEST_FILE = re.compile(r"(\.test\.(ts|tsx|js|jsx|mjs)$)|(^test_.*\.py$)")
@@ -128,15 +250,40 @@ def normalise_path(path: str) -> str:
     return "/".join(parts)
 
 
+def _package_inits(*paths: str) -> frozenset[str]:
+    """Every package ``__init__.py`` above *paths*: Python runs each before a
+    module of its package, so one GAGOS could change could rebind a fenced
+    module's names before any gate reads them (2026-12-13)."""
+    inits = set()
+    for path in paths:
+        parts = path.rstrip("/").split("/")
+        for depth in range(1, len(parts)):
+            inits.add("/".join(parts[:depth]) + "/__init__.py")
+    return frozenset(inits)
+
+
+#: The packages of every fenced file and folder.
+FENCED_PACKAGE_INITS = _package_inits(
+    *FORBIDDEN_PREFIXES[:1], *AUTHORITY_PREFIXES, *GATE_FILES, *GATE_SUPPORT
+)
+
+
 def forbidden(path: str) -> bool:
     """True when *path* (normalised) is never inside an envelope: the frozen
     security core, the repository's own control files, GAGOS's data, the
-    files that enforce its gates (:data:`GATE_FILES`), and any ``.env``
-    file."""
+    files that enforce its gates (:data:`GATE_FILES`), the operator's law
+    (:data:`AUTHORITY_PREFIXES`), what the gates rely on
+    (:data:`GATE_SUPPORT`), the packages above any of these
+    (:data:`FENCED_PACKAGE_INITS`), and any ``.env`` file."""
     lowered = path.lower()
-    if any(lowered.startswith(prefix) for prefix in FORBIDDEN_PREFIXES):
+    if any(
+        lowered.startswith(prefix)
+        for prefix in (*FORBIDDEN_PREFIXES, *AUTHORITY_PREFIXES)
+    ):
         return True
-    if lowered in GATE_FILES:
+    if lowered in GATE_FILES or lowered in GATE_SUPPORT:
+        return True
+    if lowered in FENCED_PACKAGE_INITS:
         return True
     return any(part.startswith(".env") for part in lowered.split("/"))
 
