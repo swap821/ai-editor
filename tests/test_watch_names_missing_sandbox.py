@@ -144,6 +144,7 @@ def test_a_cycle_rings_it_logs_it_and_remembers_it(tmp_path: Path) -> None:
             notify=lambda t, b: shown.append((t, b)) or True,
             ollama_check=lambda: ({"available": True}, []),
             ci_runs=lambda: [],
+            recent_runs=lambda: [],
             brief=lambda: {},
             sandbox=lambda seen: _check(seen, {PY: True, WEB: False}),
         )
