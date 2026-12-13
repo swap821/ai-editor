@@ -30,6 +30,7 @@ def _cycle(tmp_path: Path, told):
         notify=lambda t, b: shown.append((t, b)) or True,
         ollama_check=lambda: ({"available": True}, []),
         ci_runs=lambda: [],
+        recent_runs=lambda: [],
         brief=read,
         sandbox=lambda seen: ({}, [], seen),
     )
