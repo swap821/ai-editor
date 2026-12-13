@@ -50,6 +50,36 @@ def test_an_edit_that_does_not_match_exactly_one_place_is_refused(raw, why) -> N
         dw.parse_edits(raw, "x = 1\nx = 1\n" if "2 places" in why else "x = 1\n")
 
 
+@pytest.mark.parametrize(
+    ("search", "said"),
+    [
+        # 2026-12-13: a goal's writer failed three times with "edit 1's SEARCH
+        # is not in the file", and nothing kept said why.
+        (
+            "x = 1\nz = 9\n",
+            "its line 2 is not a line of the file (no line of the file is this): 'z = 9'",
+        ),
+        (
+            "x = 1\n  y = 2\n",
+            "its line 2 is not a line of the file (the file has it with other indentation)",
+        ),
+        (
+            "x = 1\ny = GAGOSMASKQ_0001\n",
+            "its line 2 is not a line of the file (it holds a placeholder)",
+        ),
+        (
+            "x = 1\nw = 3\n",
+            "each of its lines is in the file, but not one after another",
+        ),
+    ],
+)
+def test_a_search_not_in_the_file_says_where_it_stops_matching(search, said) -> None:
+    with pytest.raises(dw.ProposalRefused) as refused:
+        dw.parse_edits(_edit(search, "x = 0\n"), "x = 1\ny = 2\nw = 3\n")
+    assert "is not in the file (it begins 'x = 1')" in str(refused.value)
+    assert said in str(refused.value)
+
+
 def test_an_empty_search_writes_an_empty_file_whole() -> None:
     assert dw.parse_edits(_edit("", "new\n"), "") == "new\n"
 
