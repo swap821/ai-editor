@@ -159,7 +159,9 @@ def test_the_message_names_the_test_module_and_each_judge():
         judge_guard.ROOT / "tests" / "test_x.py", ["a.b.rule", "a.b.LIMIT"]
     )
 
-    assert text.startswith("tests/test_x.py left the judges of GAGOS changed")
+    assert text.startswith(
+        "tests/test_x.py left the judges of GAGOS, or what they rely on, changed"
+    )
     assert "a.b.rule, a.b.LIMIT" in text
 
 
@@ -179,7 +181,7 @@ def test_this_run_watches_every_judge_python_static_lists():
     assert not watch.relied_on & watch.names
 
 
-def test_what_the_judges_rely_on_left_changed_is_reported_not_failed(
+def test_what_the_judges_rely_on_left_changed_fails_and_is_put_back(
     tmp_path, monkeypatch
 ):
     pkg = f"fakejudges_{uuid.uuid4().hex[:8]}"
@@ -197,12 +199,9 @@ def test_what_the_judges_rely_on_left_changed_is_reported_not_failed(
         assert f"{pkg}.support" in watch.held
         support.LIMIT = 10
 
-        assert watch.left_changed() == [], "not a judge: nothing fails"
-        where = judge_guard.ROOT / "tests" / "test_x.py"
-        assert watch.relied_on_changed(where) == [f"{pkg}.support.LIMIT"]
-        assert watch.reports == [f"tests/test_x.py: {pkg}.support.LIMIT"]
-        assert support.LIMIT == 10, "measured, not put back: the run sees what it saw"
-        assert watch.relied_on_changed(where) == [], "reported once"
+        assert watch.left_changed() == [f"{pkg}.support.LIMIT"]
+        assert support.LIMIT == 3, "put back, as a judge is"
+        assert watch.left_changed() == [], "found once"
     finally:
         sys.meta_path.remove(watch)
         for name in [n for n in sys.modules if n == pkg or n.startswith(pkg + ".")]:
@@ -257,7 +256,8 @@ def _run_of_its_own(mode: str) -> subprocess.CompletedProcess:
 
 
 FOUND = (
-    "tests/test_judge_guard.py left the judges of GAGOS changed for the tests "
+    "tests/test_judge_guard.py left the judges of GAGOS, or what they rely on, "
+    "changed for the tests "
     "after it: aios.domain.capabilities.envelope.forbidden"
 )
 

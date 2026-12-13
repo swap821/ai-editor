@@ -211,10 +211,12 @@ class _Recording(importlib.abc.Loader):
 
 class Watch(importlib.abc.MetaPathFinder):
     """Records each judge, and each module the judges rely on, as it is
-    imported, and says what a test left changed: a judge fails it
-    (:meth:`left_changed`); what the judges rely on is, for now, reported
-    (:meth:`relied_on_changed`) until the leaks of the existing tests are
-    known and fixed."""
+    imported, and says what a test left changed (:meth:`left_changed`).
+
+    What the judges rely on was first only reported, for one full run on
+    each platform: one test module leaked into it
+    (``tests/test_gagos_identity_and_day.py``, the hour's plan offer), now
+    fixed, so it fails like a judge."""
 
     def __init__(
         self, names: frozenset[str], relied_on: frozenset[str] = frozenset()
@@ -223,7 +225,6 @@ class Watch(importlib.abc.MetaPathFinder):
         self.relied_on = relied_on
         self.modules: dict[str, types.ModuleType] = {}
         self.held: dict[str, dict[str, tuple]] = {}
-        self.reports: list[str] = []
         self._finding: set[str] = set()
         for name, module in list(sys.modules.items()):
             if self.watches(name) and isinstance(module, types.ModuleType):
@@ -231,9 +232,6 @@ class Watch(importlib.abc.MetaPathFinder):
 
     def watches(self, name: str) -> bool:
         return _under(name, self.names) or _under(name, self.relied_on)
-
-    def judges(self, name: str) -> bool:
-        return _under(name, self.names)
 
     def record(self, module: types.ModuleType) -> None:
         self.modules[module.__name__] = module
@@ -260,11 +258,10 @@ class Watch(importlib.abc.MetaPathFinder):
         return spec
 
     def left_changed(self) -> list[str]:
-        """What is changed in every judge recorded so far, each put back."""
+        """What is changed in every judge, and every module the judges rely
+        on, recorded so far; each put back."""
         found = []
         for name, module in list(self.modules.items()):
-            if not self.judges(name):
-                continue
             if sys.modules.get(name, module) is not module:
                 sys.modules[name] = module
                 found.append(f"{name} (replaced in sys.modules)")
@@ -272,28 +269,6 @@ class Watch(importlib.abc.MetaPathFinder):
             if keys:
                 restore(module, self.held[name], keys)
                 found.extend(f"{name}.{key}" for key in keys)
-        return found
-
-    def relied_on_changed(self, where: Path | str) -> list[str]:
-        """What is changed in the modules the judges rely on, reported against
-        *where* and taken as their new state: nothing is put back yet, so the
-        run measures the leaks of today's tests without changing what they
-        see. A later change is reported against its own test module."""
-        found = []
-        for name, module in list(self.modules.items()):
-            if self.judges(name):
-                continue
-            current = sys.modules.get(name, module)
-            if current is not module and isinstance(current, types.ModuleType):
-                found.append(f"{name} (replaced in sys.modules)")
-                self.record(current)
-                continue
-            keys = changed(module, self.held[name])
-            if keys:
-                found.extend(f"{name}.{key}" for key in keys)
-                self.record(module)
-        if found:
-            self.reports.append(f"{_relative(where)}: " + ", ".join(found))
         return found
 
 
@@ -306,9 +281,10 @@ def _relative(where: Path | str) -> str:
 
 def message(where: Path | str, left: list[str]) -> str:
     return (
-        f"{_relative(where)} left the judges of GAGOS changed for the tests after it: "
+        f"{_relative(where)} left the judges of GAGOS, or what they rely on, "
+        "changed for the tests after it: "
         + ", ".join(left)
-        + ". A test may change a judge for itself (monkeypatch undoes it), never "
+        + ". A test may change one for itself (monkeypatch undoes it), never "
         "leave it changed; each is put back (tests/judge_guard.py)."
     )
 
