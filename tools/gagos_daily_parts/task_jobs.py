@@ -137,8 +137,11 @@ def creatable(root: Path, rel: str, allowed: set[str]) -> bool:
     an editable neighbour of its kind: never in the frozen core, never in a
     folder GAGOS has no file in. Under ``tests/``, only a test module
     (2026-12-08): never a ``conftest.py``, a package file or a helper, which
-    run under or beside every test."""
-    if (root / rel).exists() or rel.startswith(FROZEN):
+    run under or beside every test. Never a path behind the fence
+    (2026-12-13): a new ``.env`` file, or one where a fenced file belongs."""
+    from aios.domain.capabilities.envelope import forbidden
+
+    if (root / rel).exists() or rel.startswith(FROZEN) or forbidden(rel):
         return False
     if rel.startswith(TESTS) and not is_python_test(rel):
         return False

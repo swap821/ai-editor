@@ -13,7 +13,9 @@ executes nothing a model wrote:
   and never an organ's production entrypoint or evidence test (a change there
   makes that organ's evidence stale until it is gathered again), never a file
   that enforces its gates (2026-12-07, the operator: "yes fence";
-  :data:`aios.domain.capabilities.envelope.GATE_FILES`), never a script that
+  :data:`aios.domain.capabilities.envelope.GATE_FILES`), nor his law or what
+  the gates rely on (2026-12-13; every path
+  :func:`aios.domain.capabilities.envelope.forbidden` refuses), never a script that
   judges changes (:func:`judge_scripts`: what CI runs, every checker and
   prover), and never a test that judges GAGOS rather than tests what it may
   change (:func:`fenced_test`);
@@ -41,7 +43,7 @@ from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
-from aios.domain.capabilities.envelope import GATE_FILES
+from aios.domain.capabilities.envelope import GATE_FILES, forbidden
 from aios.maintenance.frontend_static import (
     Comment,
     LintMessage,
@@ -297,7 +299,7 @@ def editable_python_files(project_root: Path) -> list[str]:
         if (
             not rel.endswith(".py")
             or rel.startswith(FROZEN)
-            or rel in GATE_FILES
+            or forbidden(rel)
             or rel in evidence
             or rel in ci
             or not (root / rel).is_file()

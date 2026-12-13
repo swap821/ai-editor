@@ -409,6 +409,40 @@ def _edits(chunk: str) -> list[tuple[str, str]]:
     return pairs
 
 
+#: Said of a line where a writer's copy holds a placeholder for a span the
+#: egress scrubbers hide (``GAGOSMASKQ_0003``): the masked text is what it saw.
+_PLACEHOLDER = re.compile(r"GAGOSMASKQ+_\d{4}")
+
+
+def where_search_stops(text: str, search: str) -> str:
+    """Where a SEARCH that is not in *text* stops matching it (2026-12-13):
+    its first line that is no line of *text* (each compared without trailing
+    spaces), and whether that line holds a placeholder; or, when each line is
+    there, that they are not there one after another. A writer's answer that
+    did not apply was kept nowhere, so the cause of 11 such refusals in 7 days
+    (three of them one goal's) could not be read; the refusal now says it."""
+    file_lines = text.split("\n")
+    lines = {line.rstrip() for line in file_lines}
+    stripped = {line.strip() for line in file_lines if line.strip()}
+    for k, line in enumerate(search.split("\n"), 1):
+        if line.rstrip() in lines:
+            continue
+        near = line.strip() in stripped
+        why = (
+            "the file has it with other indentation"
+            if near
+            else (
+                "it holds a placeholder"
+                if _PLACEHOLDER.search(line)
+                else "no line of the file is this"
+            )
+        )
+        return (
+            f"; its line {k} is not a line of the file ({why}): {line.strip()[:120]!r}"
+        )
+    return "; each of its lines is in the file, but not one after another"
+
+
 def apply_edits(original: str, pairs: Sequence[tuple[str, str]]) -> str:
     """*original* with each ``(search, replace)`` applied in order, each to the
     text the ones before left. A SEARCH must occur exactly once; an empty one
@@ -431,6 +465,7 @@ def apply_edits(original: str, pairs: Sequence[tuple[str, str]]) -> str:
                 f"edit {n}'s SEARCH "
                 + ("is not in the file" if not found else f"matches {found} places")
                 + (f" (it begins {first!r})" if first else "")
+                + (where_search_stops(text, search) if not found else "")
             )
         text = text.replace(search, replace, 1)
     return text.replace("\n", "\r\n") if crlf else text
