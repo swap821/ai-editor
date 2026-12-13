@@ -574,10 +574,21 @@ def model_unreachable(outcome: Mapping[str, Any]) -> bool:
     (an ``LLMError``): nothing was judged. 2026-11-24: the operator's Claude
     plan ran out of sessions mid-hour and both of the day's missions failed
     at the council's dissent call, before any writer wrote; the goals stayed
-    with the council for good, never to be worked."""
-    from aios.core.llm import LLMError
+    with the council for good, never to be worked.
 
-    return f"{LLMError.__name__}:" in str(outcome.get("reason") or "")
+    A reviewer that gave no verdict (a ``ReviewUnavailable``: its plan at a
+    usage limit, signed out, timed out) judged nothing either. Since
+    2026-12-08 a mission needs every required reviewer, and Codex, asked
+    second, met its plan's limit three times on 2026-12-09: a change the
+    sandbox passed would have been failed for good, its goal never run
+    again."""
+    from aios.core.llm import LLMError
+    from tools.gagos_daily_parts.review import ReviewUnavailable
+
+    reason = str(outcome.get("reason") or "")
+    return any(
+        f"{error.__name__}:" in reason for error in (LLMError, ReviewUnavailable)
+    )
 
 
 def give_back_stranded(led: DailyLedger) -> list[str]:
