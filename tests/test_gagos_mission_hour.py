@@ -107,6 +107,85 @@ def test_the_missions_wait_when_the_cloud_may_not_be_asked(
     assert ran == []
 
 
+# -- a reviewer that cannot answer now (2026-12-13) -----------------------------------
+# 2026-12-09 to 12-12 Claude was at its weekly limit: a mission started then
+# spent its writer, its sandbox and its slot on a change no reviewer could
+# judge. Now it waits, its slot held, until every required reviewer answers.
+
+CODEX_LIMIT = "You've hit your usage limit. Try again at 3:00 PM."
+CLAUDE_SIGNED_OUT = "OAuth token has expired. Please run /login"
+
+
+@pytest.mark.parametrize(
+    "family,said,why",
+    [
+        ("codex", CODEX_LIMIT, "codex has been at its plan's usage limit since"),
+        ("claude", CODEX_LIMIT, "claude has been at its plan's usage limit since"),
+        ("claude", CLAUDE_SIGNED_OUT, "claude cannot sign in since"),
+    ],
+)
+def test_the_missions_wait_while_a_required_reviewer_cannot_answer(
+    led, tmp_path, capsys, family, said, why
+) -> None:
+    tid = _originated(led)
+    led.record_plan_call(family, said)
+    ran = []
+    tool.runs_hour(led, tmp_path, region="r", run=lambda *a: ran.append(a))
+    assert ran == []
+    # Nothing was spent and nothing given back: the goal still holds its slot.
+    assert led.originations()[tid]["state"] == "awaiting_approval"
+    assert tid not in led.returned_goals()
+    out = capsys.readouterr().out
+    assert "missions wait: a mission's change needs every required reviewer" in out
+    assert why in out
+
+
+def test_an_answer_since_lets_the_missions_run(led, tmp_path) -> None:
+    _originated(led)
+    led.record_plan_call("codex", CODEX_LIMIT)
+    led.record_plan_call("codex", None)
+    ran = []
+
+    def run(task, mission_id, work):
+        ran.append(mission_id)
+        return {"state": "completed", "reason": ""}
+
+    tool.runs_hour(led, tmp_path, region="r", run=run)
+    assert ran == ["mission-0123456789ab"]
+
+
+def test_a_limit_not_heard_within_the_window_does_not_hold_them(led) -> None:
+    """Past the brief's window nothing has asked the plan lately: a mission's
+    own review asks again, rather than waiting on an old record for ever."""
+    from aios.application.observability.brief import LIMIT_FRESH
+    from datetime import datetime, timedelta, timezone
+
+    from tools.gagos_daily_parts.missions import reviewers_resting
+
+    led.record_plan_call("codex", CODEX_LIMIT)
+    now = datetime.now(timezone.utc)
+    assert reviewers_resting(led, now=now)
+    later = now + LIMIT_FRESH + timedelta(minutes=1)
+    assert reviewers_resting(led, now=later) == []
+
+
+def test_other_failures_of_a_reviewer_do_not_hold_the_missions(led, tmp_path) -> None:
+    """A timeout is one call's failure, not a plan at rest: #860 gives back a
+    goal whose review it stopped."""
+    _originated(led)
+    led.record_plan_call("claude", "timed out after 300s")
+    ran = []
+    tool.runs_hour(
+        led,
+        tmp_path,
+        region="r",
+        run=lambda task, mission_id, work: (
+            ran.append(mission_id) or {"state": "completed", "reason": ""}
+        ),
+    )
+    assert ran == ["mission-0123456789ab"]
+
+
 def test_the_batch_leaves_the_councils_goals_to_their_missions(
     led, tmp_path, monkeypatch
 ) -> None:

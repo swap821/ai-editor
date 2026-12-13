@@ -7,9 +7,11 @@ import shutil
 import tempfile
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 from aios import config
+from aios.application.observability.brief import LIMIT_FRESH
 from aios.maintenance import goal_intake
 from aios.maintenance.daily_work import (
     TASK_RULE,
@@ -591,6 +593,50 @@ def model_unreachable(outcome: Mapping[str, Any]) -> bool:
     )
 
 
+def _when(stamp: object) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(stamp))
+    except ValueError:
+        return None
+
+
+def reviewers_resting(led: DailyLedger, *, now: datetime | None = None) -> list[str]:
+    """Why a mission's change could not be reviewed now: each required
+    reviewer whose plan the ledger last heard at a usage limit, or failing to
+    sign in, within the window the brief trusts (``LIMIT_FRESH``). An answer
+    clears either record, and the hour's other calls ask each plan every
+    hour, so this says what is true now; past the window, a mission's own
+    review asks again.
+
+    2026-12-09 to 12-12: Claude was at its weekly limit, and every mission
+    started then spent its writer, its sandbox and its slot on a change no
+    reviewer could judge, then failed at the review."""
+    moment = now or datetime.now(timezone.utc)
+    limits, sign_in = led.plan_limit(), led.plan_sign_in()
+    resting = []
+    for name in _g.REQUIRED_REVIEWERS:
+        limit = limits.get(name) or {}
+        last = _when(limit.get("last_limited_at"))
+        if last is not None and moment - last <= LIMIT_FRESH:
+            resting.append(
+                f"{name} has been at its plan's usage limit since "
+                f"{str(limit.get('limited_since'))[:16]} UTC"
+            )
+            continue
+        signing = sign_in.get(name) or {}
+        failed = _when(signing.get("last_failed_at"))
+        if (
+            signing.get("failing_since")
+            and failed is not None
+            and moment - failed <= LIMIT_FRESH
+        ):
+            resting.append(
+                f"{name} cannot sign in since "
+                f"{str(signing.get('failing_since'))[:16]} UTC"
+            )
+    return resting
+
+
 def give_back_stranded(led: DailyLedger) -> list[str]:
     """Each goal still open whose last run failed because a model it needed
     could not be reached, and never given back, is given back now, once
@@ -652,6 +698,17 @@ def runs_hour(
     allowed, why = _g.cloud_coding_allowed()
     if not allowed:
         print(f"  missions wait: the '{_g.TASK}' task may not go to the cloud ({why})")
+        return
+    # A mission's change needs every required reviewer (2026-12-08). One that
+    # cannot answer now would leave the writer's work, the sandbox's run and
+    # the mission unjudged; the goal waits with its slot held instead.
+    resting = reviewers_resting(led)
+    if resting:
+        print(
+            "  missions wait: a mission's change needs every required reviewer, "
+            f"and {'; '.join(resting)}. None starts until it answers again; each "
+            "goal keeps its slot and is not given back"
+        )
         return
     head = _g._git(root, "rev-parse", "HEAD")
     if run is None:
