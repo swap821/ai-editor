@@ -180,6 +180,11 @@ class LLMClient(Protocol):
         ...
 
 
+#: An OllamaClient not told whether to think takes the operator's setting
+#: (config.LLM_THINK); one told None sends nothing, the model's own default.
+CONFIGURED = object()
+
+
 class OllamaClient:
     """:class:`LLMClient` backed by a local Ollama server via its HTTP API."""
 
@@ -191,19 +196,35 @@ class OllamaClient:
         timeout_s: int = config.LLM_REQUEST_TIMEOUT_S,
         temperature: float = config.LLM_TEMPERATURE,
         num_ctx: int = config.LLM_NUM_CTX,
-        think: Optional[bool] = None,
+        think: Optional[bool] | object = CONFIGURED,
     ) -> None:
         self.model = model
         self.host = host.rstrip("/")
         self.timeout_s = timeout_s
         self.temperature = temperature
         self.num_ctx = num_ctx
-        # Ollama's `think`. None sends nothing: the model's own default. A
-        # thinking model (qwen3.5) left at its default reasons silently before
-        # every answer -- measured 2026-10-12 at 51-64 s per clerical job that
-        # took 1.2-4.6 s with think=false, for the same correct answer.
-        self.think = think
+        # Ollama's `think`. A thinking model (qwen3.5) left at its default
+        # reasons silently before every answer -- measured 2026-10-12 at 51-64 s
+        # per clerical job that took 1.2-4.6 s with think=false, for the same
+        # correct answer. None sends nothing: the model's own default. Unsaid,
+        # it is config.LLM_THINK (2026-12-13), which is None unless the operator
+        # sets AIOS_LLM_THINK; a model that cannot think ignores think=false.
+        self.think = config.LLM_THINK if think is CONFIGURED else think
         self._local_opener: urllib.request.OpenerDirector | None = None
+
+    def _options(self, model: str) -> dict[str, object]:
+        """The options every call to *model* carries: its temperature, its
+        context, and the GPU layers the operator set for it
+        (config.OLLAMA_NUM_GPU, 2026-12-13). Every caller sends the same
+        layers for a model, so Ollama never reloads it for a change of caller."""
+        options: dict[str, object] = {
+            "temperature": self.temperature,
+            "num_ctx": self.num_ctx,
+        }
+        layers = config.OLLAMA_NUM_GPU.get(model)
+        if layers is not None:
+            options["num_gpu"] = layers
+        return options
 
     def for_local_work(self, model: str | None = None) -> OllamaClient:
         """Copy this client with a direct, pinned same-machine transport."""
@@ -333,7 +354,7 @@ class OllamaClient:
             "model": self.model,
             "prompt": prompt,
             "stream": False,
-            "options": {"temperature": self.temperature, "num_ctx": self.num_ctx},
+            "options": self._options(self.model),
         }
         if system:
             payload["system"] = system
@@ -398,10 +419,7 @@ class OllamaClient:
         output_tokens = max_tokens
         if output_tokens is not None and output_tokens <= 0:
             raise ValueError("max_tokens must be positive")
-        options: dict[str, object] = {
-            "temperature": self.temperature,
-            "num_ctx": self.num_ctx,
-        }
+        options = self._options(model or self.model)
         if output_tokens is not None:
             options["num_predict"] = output_tokens
         payload: dict[str, object] = {
@@ -536,7 +554,7 @@ class OllamaClient:
             "model": model or self.model,
             "prompt": prompt,
             "stream": True,
-            "options": {"temperature": self.temperature, "num_ctx": self.num_ctx},
+            "options": self._options(model or self.model),
         }
         if system:
             payload["system"] = system
