@@ -246,6 +246,12 @@ def missions_hour(
     if not _g.goals_through_clerk():
         return
     _g.give_back_stranded(led)
+    # A goal no one will take again is said, each hour (2026-12-13).
+    for tid, state, reason in _g.never_to_run(led):
+        print(
+            f"  goal {tid} will not run again: its mission ended {state} "
+            f"({reason[:160]}); `task cancel {tid}` withdraws it"
+        )
     from aios.operations import council_origination
 
     if envelope is None:
