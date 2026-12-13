@@ -46,6 +46,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    # A healthy run takes 25-60 minutes (Windows is the slowest). Without a
+    # bound, a stalled run held #863 for nearly three hours and would have
+    # held it for six, GitHub's default.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
         with:
@@ -79,11 +83,41 @@ jobs:
       - name: Audit Python dependencies
         run: python -m pip_audit -r requirements.txt
 
+      # The suite's embedder (aios/memory/embeddings.py, config.EMBEDDING_MODEL)
+      # was fetched from Hugging Face by every run, inside the tests. On
+      # 2026-12-12 Hugging Face answered the Windows runner 429 (rate limited):
+      # each test that needed the model crawled through retries, and one run
+      # stalled for hours and failed tests that had nothing wrong with them.
+      # The model is now fetched once per OS, kept in the Actions cache, and
+      # the suite runs with the Hub offline. Change the key's model name when
+      # EMBEDDING_MODEL changes.
+      - name: Restore the embedding model
+        id: hf-model
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/huggingface
+          key: hf-${{ runner.os }}-all-MiniLM-L6-v2-1
+
+      - name: Fetch the embedding model (cache miss only)
+        if: steps.hf-model.outputs.cache-hit != 'true'
+        timeout-minutes: 10
+        run: python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
+
+      - name: Keep the embedding model for later runs
+        if: steps.hf-model.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/huggingface
+          key: ${{ steps.hf-model.outputs.cache-primary-key }}
+
       - name: Run test suite with coverage gate
         env:
           AIOS_VERIFICATION_AUTHORITY_KEY: "ci-verification-authority-key-32-bytes-long!"
           AIOS_PROMOTION_AUTHORITY_KEY: "ci-promotion-authority-key-32-bytes-long!!"
           CHECKPOINT_AUTHORITY_KEY: "ci-checkpoint-authority-key-32-bytes-long!"
+          # The model is in the cache restored above; nothing in the suite
+          # may reach the Hub.
+          HF_HUB_OFFLINE: "1"
         run: python -m pytest -q --cov=aios --cov-report=term-missing --cov-report=xml --cov-fail-under=85
 
   backend:
