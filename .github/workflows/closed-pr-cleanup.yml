@@ -1,0 +1,45 @@
+name: Cancel a closed PR's runs
+
+# 2026-12-13: after five merges in five minutes, master's CI and GAGOS's next
+# PR sat queued for an hour. The runners were busy with CI for branches whose
+# PRs were already merged: an "Update branch" just before a merge starts runs
+# whose results nobody will read. When a PR closes, merged or not, every run
+# on its branch that has not finished is cancelled, so the runners go to
+# master and to the PRs still open.
+#
+# What it may touch: runs on the closed PR's own head branch, never the
+# default branch, and only for branches of this repository. The branch name
+# reaches the script through `env`, never pasted into it. The token can cancel
+# runs and nothing else.
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  actions: write
+
+jobs:
+  cancel:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Cancel the branch's unfinished runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          SELF: ${{ github.run_id }}
+        run: |
+          ids=$(for status in queued in_progress waiting pending requested; do
+            gh run list --repo "$REPO" --branch "$BRANCH" --status "$status" \
+              --limit 100 --json databaseId --jq '.[].databaseId' || true
+          done | sort -u)
+          for id in $ids; do
+            if [ "$id" = "$SELF" ]; then continue; fi
+            echo "cancelling run $id on $BRANCH"
+            gh run cancel "$id" --repo "$REPO" || echo "run $id could not be cancelled (it may have just finished)"
+          done
