@@ -1,9 +1,29 @@
 # Honest State of Sovereignty
 
-**Last updated:** 2026-12-12 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit; his two decisions on that outage, #858-#861 opened; 12-12 evening: #856-#859 merged, GAGOS delivering again (#862), ASK-01 not yet re-run;
+**Last updated:** 2026-12-13 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit; his two decisions on that outage, #858-#861 opened; 12-12 evening: #856-#859 merged, GAGOS delivering again (#862), ASK-01 not yet re-run; 12-13 early: #860-#864 merged, CI keeps the embedding model and runs the suite offline (#864), GAGOS delivered #865;
 earlier sections keep the commit they were measured on). The whole story, from the first commit, is
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
+
+## 2026-12-13, early UTC: #860-#864 merged; CI no longer asks Hugging Face for the embedder; GAGOS delivered #865 (branch `state/2026-12-13`)
+
+- **He merged** #860 (01:35), #861 and GAGOS's #862 (01:36), #863 (01:37) and #864 (01:40).
+- **A rate limit held a PR for hours; #864 removes the cause.**
+  - #863's Windows backend-tests had run 2 h 47 min when I cancelled it at 00:30. Its log: Hugging Face answered the runner 429. Tests that load the embedder (`all-MiniLM-L6-v2`) crawled through retries (70% at 22:43, 72% at 23:43), and 8 in `test_lesson_twin_withdrawal.py` failed with "couldn't connect to huggingface.co".
+  - Nothing in #863 caused it. Every backend-tests run fetched the model inside the tests, and the job had no time bound, so it would have held the PR for GitHub's default six hours.
+  - #864: backend-tests restores the model from the Actions cache, fetches it only on a miss, and runs the suite with `HF_HUB_OFFLINE=1`. The job is bounded at 120 minutes.
+  - #864's own run passed on all three OSes through the miss path. Master's first run with it (`ef03a9ad`) saved an entry for each OS on master, where every PR can restore it.
+- **Runner congestion after the merges.** Master's CI and #865's sat queued for an hour behind runs on branches already merged (#863, #864). I cancelled those four runs, each after checking in code that its PR was merged. Master's jobs started within a minute.
+- **Master:** `ef03a9ad` is green (CI and CodeQL).
+- **The live checkout:** fast-forwarded to `ef03a9ad` at 03:38, between hours. No backend restart: the changed runtime files (`missions.py`, `python_static.py`) run in GAGOS's hourly process, which starts fresh each hour. The backend is healthy.
+- **GAGOS:**
+  - The 01:50 hour opened **#865**: one F841 fix (an unused string in `test_file_surgery.py`), accepted by Codex. I reviewed it clean; CI passed 28 of 28.
+  - The 02:50 hour held its delivery behind #865, as it should.
+- **Worktrees:**
+  - Removed five whose PRs merged and which held nothing outside them.
+  - `C:\f10` is kept: it holds three commits (organ 50 evidence, a release manifest) that never reached #850. His word decides.
+  - `C:\f2` is unregistered, but its folder (629 MB of ignored files) remains. Deleting it was blocked, and I did not retry.
+- **Owed:** ASK-01, once he signs in to the journey window, between hours.
 
 ## 2026-12-12, evening UTC: #856-#859 merged; GAGOS delivers again; ASK-01 not yet re-run (branch `state/2026-12-12-night`)
 
