@@ -245,6 +245,8 @@ def test_delivery_checks_python_with_the_tests_that_import_it(
     work = py_origin_and_worktree
     led = dw.DailyLedger(tmp_path / "l.db")
     monkeypatch.setattr(tool, "ledger", lambda: led)
+    # This repository has no organ ledger: what GAGOS may change is given.
+    monkeypatch.setattr(tool, "editable_python_files", lambda root: [PY_REL])
     from aios.application.promotion import smoke
 
     checked: list = []
@@ -275,6 +277,33 @@ def test_delivery_checks_python_with_the_tests_that_import_it(
     message = _git(work, "log", "-1", "--format=%B")
     assert message.startswith(f"GAGOS: fix F401 in {PY_REL}")
     assert "it compiles, and the tests that import it pass" in message
+
+
+def test_delivery_that_cannot_read_the_fence_delivers_nothing_and_loses_nothing(
+    tmp_path, monkeypatch, py_origin_and_worktree, capsys
+) -> None:
+    """2026-12-13: delivery checks each change against what GAGOS may change.
+    Unread (here: no organ ledger), nothing is delivered and what reviewers
+    accepted stays accepted for the next hour."""
+    work = py_origin_and_worktree
+    led = dw.DailyLedger(tmp_path / "l.db")
+    monkeypatch.setattr(tool, "ledger", lambda: led)
+    root = Path(work)
+    [result] = ps.check_python_texts(root, {PY_REL: PY_BEFORE}).values()
+    [f] = dw.findings({PY_REL: result}, rules=["F401"])
+    pid = led.record_proposal(
+        f,
+        base_text=PY_BEFORE,
+        base_commit="c" * 40,
+        model="m",
+        new_text=PY_AFTER,
+        verdict=dw.StaticVerdict(True, "ok", 1),
+    )
+    _both(led, pid)
+    assert tool.cmd_deliver(_deliver_args(work)) == 1
+    assert "not delivered, still accepted" in capsys.readouterr().out
+    assert [p["status"] for p in led.proposals()] == ["accepted"]
+    assert (work / PY_REL).read_text(encoding="utf-8") == PY_BEFORE
 
 
 #: #598 (2026-11-04) failed the required format gate on exactly this: a correct

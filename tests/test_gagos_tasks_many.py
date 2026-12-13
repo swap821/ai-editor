@@ -888,6 +888,8 @@ def test_a_python_file_and_a_frontend_file_are_each_checked_by_their_own(
     _git(seed, "push", "-q", "origin", "master")
     led = dw.DailyLedger(tmp_path / "l.db")
     monkeypatch.setattr(tool, "ledger", lambda: led)
+    # This repository has no organ ledger: what GAGOS may change is given.
+    monkeypatch.setattr(tool, "editable_python_files", lambda root: ["aios/x.py"])
     from aios.application.promotion import smoke
 
     seen: dict = {}
