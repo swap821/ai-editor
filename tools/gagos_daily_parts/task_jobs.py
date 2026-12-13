@@ -568,3 +568,86 @@ def writers_at_once(free_mb: float | None = None) -> int:
             return _g.WRITERS_AT_ONCE
     room = int((free_mb - _g.SPARE_MB) // _g.WRITER_MB)
     return max(1, min(_g.WRITERS_AT_ONCE, room))
+
+
+# --------------------------------------------------------------------- parking
+
+
+def park_verified(work: Any, why: str) -> bool:
+    """A mission's change the sandbox passed, kept when a reviewer could not
+    answer (2026-12-13, 5b of the plan). Its goal comes back (the hour gives
+    back a goal no verdict judged), and :func:`take_parked` gives its next run
+    this change instead of a new writer's. Kept only when the change under
+    review is the one the sandbox passed; True when kept."""
+    from aios.maintenance.sandbox_tests import PASSED
+
+    verified = getattr(work, "_verified", None)
+    rows = work._rows()
+    if not rows or verified is None or verified[1].outcome != PASSED:
+        return False
+    if dict(verified[0]) != {r["rel"]: r["new_text"] for r in rows}:
+        return False
+    task_id = work.task["task_id"]
+    # A goal is given back once, or each time a usage limit failed it (a limit
+    # lifts by itself): one that will not run again keeps nothing.
+    from aios.core.model_availability import is_usage_limit_error
+
+    if task_id in work.led.returned_goals() and not is_usage_limit_error(why):
+        return False
+    work.led.park_change(
+        task_id,
+        [r["proposal_id"] for r in rows],
+        base_commit=work.head,
+        reason=str(why)[:400],
+    )
+    print(
+        f"    {task_id}: its change passed the sandbox and is kept for the goal's "
+        f"next run, since a reviewer could not answer ({str(why)[:160]})"
+    )
+    return True
+
+
+def _still_fresh(root: Path, p: dict) -> bool:
+    """Whether a parked proposal still applies on *root* as it stands: a new
+    file still absent, an edited or deleted file the same text the change was
+    written against (read as the writer read it). Only a task's proposal is
+    parked; anything else is written anew."""
+    from aios.maintenance.daily_work import digest
+
+    if p["rule"] != TASK_RULE:
+        return False
+    path = root / p["rel"]
+    if p.get("op") == OP_CREATE:
+        return not path.exists()
+    try:
+        return digest(path.read_bytes().decode("utf-8")) == p["base_digest"]
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
+def take_parked(work: Any) -> dict[str, str] | None:
+    """The goal's parked change for this run (:func:`park_verified`), proposed
+    again on this run's base, or None: nothing parked, or its files changed
+    since, when a writer writes anew. Taken once: parked again only if a
+    reviewer cannot answer again."""
+    task_id = work.task["task_id"]
+    parked = work.led.parked_change(task_id)
+    if parked is None:
+        return None
+    work.led.unpark(task_id)
+    by_id = {p["proposal_id"]: p for p in work.led.proposals()}
+    rows = [by_id[pid] for pid in parked["proposal_ids"] if pid in by_id]
+    if len(rows) != len(parked["proposal_ids"]) or not all(
+        _still_fresh(work.root, r) for r in rows
+    ):
+        print(f"    {task_id}: its parked change is set aside, its files changed since")
+        return None
+    for pid in work.led.repropose(parked["proposal_ids"], base_commit=work.head):
+        work.proposal_ids.append(pid)
+        work.led.take_task(task_id, pid)
+    work.wrote_with = rows[0]["model"]
+    print(
+        f"    {task_id}: the change the sandbox passed on {parked['parked_at'][:16]} "
+        "is judged again, unchanged; no writer is asked"
+    )
+    return work._edits()

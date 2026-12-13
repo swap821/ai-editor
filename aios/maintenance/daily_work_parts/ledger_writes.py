@@ -325,6 +325,80 @@ class _LedgerWrites:
                     (refusal, proposal_id),
                 )
 
+    def park_change(
+        self,
+        task_id: str,
+        proposal_ids: Sequence[str],
+        *,
+        base_commit: str,
+        reason: str,
+    ) -> None:
+        """Keep a mission's change the sandbox passed when a reviewer could not
+        answer (2026-12-13, 5b of the plan): the goal's next run reviews it
+        again instead of asking a writer anew. One parked change per goal."""
+        with self._db() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO parked_changes VALUES (?,?,?,?,?)",
+                (
+                    task_id,
+                    json.dumps(list(proposal_ids)),
+                    base_commit,
+                    reason,
+                    _dw._now(),
+                ),
+            )
+
+    def parked_change(self, task_id: str) -> dict | None:
+        with self._db() as db:
+            row = db.execute(
+                "SELECT * FROM parked_changes WHERE task_id = ?", (task_id,)
+            ).fetchone()
+        if row is None:
+            return None
+        return {**dict(row), "proposal_ids": json.loads(row["proposal_ids"])}
+
+    def unpark(self, task_id: str) -> None:
+        with self._db() as db:
+            db.execute("DELETE FROM parked_changes WHERE task_id = ?", (task_id,))
+
+    def repropose(self, proposal_ids: Sequence[str], *, base_commit: str) -> list[str]:
+        """The parked proposals again, as new proposals awaiting review on
+        *base_commit*: the same files, base texts and new texts, which passed
+        the static checks once; the sandbox runs again, and every reviewer
+        judges anew. Returns the new ids, in order."""
+        new_ids: list[str] = []
+        with self._db() as db:
+            for pid in proposal_ids:
+                row = db.execute(
+                    "SELECT * FROM proposals WHERE proposal_id = ?", (pid,)
+                ).fetchone()
+                if row is None:
+                    raise KeyError(f"no proposal {pid}")
+                fresh = dict(row)
+                fresh.update(
+                    proposal_id=f"gd-{uuid.uuid4().hex[:10]}",
+                    day=datetime.now(timezone.utc).date().isoformat(),
+                    created_at=_dw._now(),
+                    base_commit=base_commit,
+                    status="proposed",
+                    refusal=None,
+                    sandbox=None,
+                )
+                # The council's advisory pre-screen and the playbook's credit
+                # judged the old proposal; the new one earns its own.
+                if "prescreen" in fresh:
+                    fresh["prescreen"] = None
+                if "credited" in fresh:
+                    fresh["credited"] = 0
+                names = list(fresh)
+                db.execute(
+                    f"INSERT INTO proposals ({', '.join(names)}) "
+                    f"VALUES ({', '.join('?' for _ in names)})",
+                    [fresh[n] for n in names],
+                )
+                new_ids.append(fresh["proposal_id"])
+        return new_ids
+
     def record_prescreen(self, proposal_id: str, prescreen: str) -> None:
         """The council's advisory pre-screen of a proposal's tests, as JSON
         (``queen``, ``verdict`` in the review vocabulary, ``reason``). It
