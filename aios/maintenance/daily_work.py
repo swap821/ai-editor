@@ -270,6 +270,7 @@ from aios.maintenance.daily_work_parts.tasks import (  # noqa: E402
     _EDIT,
     _EDIT_MARK,
     _FILE_LABEL,
+    _PLACEHOLDER,
     _edits,
     apply_edits,
     file_label,
@@ -284,6 +285,7 @@ from aios.maintenance.daily_work_parts.tasks import (  # noqa: E402
     task_review_prompt,
     task_system,
     task_verdict,
+    where_search_stops,
 )
 from aios.maintenance.daily_work_parts.reviewing import (  # noqa: E402
     MAX_TEST_LINES,
