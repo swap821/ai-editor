@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
 
 from aios.council.queen_service import (
     QUEEN_SERVICES,
@@ -9,7 +8,6 @@ from aios.council.queen_service import (
     init_queen_services,
 )
 from aios.council.queens import (
-    CouncilMissionRequest,
     ProjectUnderstandingQueen,
     ReflectionQueen,
     RoutingQueen,

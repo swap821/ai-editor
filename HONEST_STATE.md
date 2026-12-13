@@ -1,9 +1,30 @@
 # Honest State of Sovereignty
 
-**Last updated:** 2026-12-12 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit; his two decisions on that outage, #858-#861 opened;
+**Last updated:** 2026-12-12 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit; his two decisions on that outage, #858-#861 opened; 12-12 evening: #856-#859 merged, GAGOS delivering again (#862), ASK-01 not yet re-run;
 earlier sections keep the commit they were measured on). The whole story, from the first commit, is
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
+
+## 2026-12-12, evening UTC: #856-#859 merged; GAGOS delivers again; ASK-01 not yet re-run (branch `state/2026-12-12-night`)
+
+- **He merged:**
+  - #856, GAGOS's 14 changes, at 18:23;
+  - #857 at 18:39;
+  - #858, the face after a failed turn, at 20:08;
+  - #859, the doorbell names a held delivery and until when, at 21:18.
+- **Master:** `996ca538` was green. `fbdccb2d`'s CI was cancelled when #859's merge superseded it, and `a8b1ba85`'s CI is running.
+- **The live checkout,** between hours each time:
+  - fast-forwarded to `996ca538` (tests only), then to `fbdccb2d` (frontend only); the face on :5173 serves the new turn-failure code;
+  - at 21:34, fast-forwarded to `a8b1ba85` and the backend restarted for #859's `brief.py`: one backend on :8000, healthy, and the executor back.
+- **GAGOS delivers again.**
+  - Its 18:50 hour opened **#862**: 11 unused-import removals in tests and one new frontend test, all real fixes with no `X as X`. CI is green.
+  - The 19:50 and 20:50 hours correctly held their delivery behind #862.
+- **ASK-01 on the merged face: not run yet.** He said yes at about 20:30.
+  - **My error:** I warmed qwen3.5:9b during the 20:50 hour. Available RAM fell to 0.2 GB, and the hour's process ran 12 minutes paged down to 0.05 GB. The 19:50 hour took about a minute. I unloaded the model and waited for the hour to end at 21:03.
+  - **The watch did not reach the request:** the journey window was not signed in, so "controls ready" timed out on the sign-in screen. I deleted that record, because a run that reached nothing is not a verdict.
+  - **Owed:** ASK-01, once he signs in to the journey window, between hours.
+  - **For any run:** with qwen3.5:9b loaded this laptop has about 0.3 GB available (llama-server 4 GB, WSL 1.7 GB). That is the condition ASK-01 must pass in.
+- **Open:** #860 (a mission whose reviewer gave no verdict is given back once), #861 (an alias that renames nothing is refused before review), and GAGOS's #862.
 
 ## 2026-12-08 night to 2026-12-12: master red for three days on a broken register (#855); ASK-01 failed; GAGOS starved of writers (branch `state/2026-12-12`)
 
