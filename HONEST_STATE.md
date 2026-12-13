@@ -5,6 +5,35 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-13, late UTC: #876 and #877 merged; the 14:50 hour gave gt-d58d8e4bd0 back; two missions failed, one on my goal's words; tests were calling the laptop's model (#881) (branch `state/2026-12-13-late`)
+
+- **He merged** #876 (this file, 14:42) and #877 (14:42). Master is `cb2103c3`.
+  - The live checkout was fast-forwarded to it at 14:45, before the 14:50 hour, with no restart: #877 changes only the hour's own code.
+  - Worktrees f22 and f23 were removed (f23's `node_modules` link first).
+- **#880 (5b)** was rebased onto #877 with no conflict. `missions.py` is 39,283 of its 40,000 characters. Its own tests, the hour's, local first's and both bounds passed; pushed.
+- **The 14:50 hour** ran at `cb2103c3`.
+  - **gt-d58d8e4bd0 was given back**, by #877's usage-limit rule. It had been stranded since 12-09.
+  - **gt-b33fb161dc** (the brief guard) was briefed by the 9B, then its mission failed in the sandbox: its new test imported `aios.maintenance.goal_jobs`, which does not exist.
+    - Applied to master, the test fails the same way, so the sandbox was right.
+    - The cause was my goal's words: "In goal_jobs.py", with no package, since goal text carries no slash paths.
+    - Refiled as **gt-12c24e8fb0**, naming the module in dotted form (checked against both egress scrubbers).
+  - **gt-2eefb6c972** (4b, NodeLattice) failed like 4a: "edit 1's SEARCH is not in the file (it begins "import type { RealLatticeData }...")".
+    - That line is in the file. The mission's copy differs from master only in line endings, which matching normalises.
+    - Masking hides nothing in the lines from 72 on.
+    - That makes three such refusals today, across two files. The cause is still unknown; #878 names the line next time.
+  - The 9B loaded once, with no crash.
+- **Tests were calling the laptop's own model: #881 (open).**
+  - Two qwen2.5:3b loads at 14:03 and 14:11, between hours, each with five `/api/generate` calls, came from my guard runs. The five tests were in `tests/test_gagos_mission_approval.py`.
+  - Once an API test enrols a test operator, every council deliberation in the run builds a real Ollama client. CI has no Ollama, so it never showed.
+  - `tests/conftest.py` now closes Ollama's port to every test but an opted-in live one.
+- **gt-a62530073d refiled** as gt-b38708e0ed (see the evening section).
+- **Owed:**
+  - his merges: #878, #879, #880 and #881;
+  - 4a's refile after #878;
+  - the behavioural red-team after #879 (his "launch now");
+  - his answer on the 9B's GPU layers;
+  - one sign-in session (organs 48, 49 and 51, ASK-01).
+
 ## 2026-12-13, evening UTC: the 9B alone, once crashing; 4a failed a third time, #878 makes the next failure readable; item 7's fence (#879); 4b filed as goals; 4d measured; 5b built, #880 (branch `state/2026-12-13-afternoon`)
 
 - **The 13:50 hour ran one local model:** Ollama loaded only qwen3.5:9b, with 18 of 33 layers on the GPU; qwen2.5:3b was not loaded.
