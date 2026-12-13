@@ -174,6 +174,39 @@ def test_this_run_watches_every_judge_python_static_lists():
     # python_static imports the fence's own module, so the run has recorded it.
     assert "aios.domain.capabilities.envelope" in watch.held
     assert "forbidden" in watch.held["aios.domain.capabilities.envelope"]
+    # What the judges rely on is watched too: the configuration, the law.
+    assert {"aios.config", "aios.policy"} <= watch.relied_on
+    assert not watch.relied_on & watch.names
+
+
+def test_what_the_judges_rely_on_left_changed_is_reported_not_failed(
+    tmp_path, monkeypatch
+):
+    pkg = f"fakejudges_{uuid.uuid4().hex[:8]}"
+    (tmp_path / pkg).mkdir()
+    (tmp_path / pkg / "__init__.py").write_text("", encoding="utf-8")
+    (tmp_path / pkg / "judge.py").write_text(JUDGE_SOURCE, encoding="utf-8")
+    (tmp_path / pkg / "support.py").write_text(JUDGE_SOURCE, encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    watch = judge_guard.Watch(
+        frozenset({f"{pkg}.judge"}), relied_on=frozenset({f"{pkg}.support"})
+    )
+    sys.meta_path.insert(0, watch)
+    try:
+        support = importlib.import_module(f"{pkg}.support")
+        assert f"{pkg}.support" in watch.held
+        support.LIMIT = 10
+
+        assert watch.left_changed() == [], "not a judge: nothing fails"
+        where = judge_guard.ROOT / "tests" / "test_x.py"
+        assert watch.relied_on_changed(where) == [f"{pkg}.support.LIMIT"]
+        assert watch.reports == [f"tests/test_x.py: {pkg}.support.LIMIT"]
+        assert support.LIMIT == 10, "measured, not put back: the run sees what it saw"
+        assert watch.relied_on_changed(where) == [], "reported once"
+    finally:
+        sys.meta_path.remove(watch)
+        for name in [n for n in sys.modules if n == pkg or n.startswith(pkg + ".")]:
+            del sys.modules[name]
 
 
 # ------------------------------------------------- the guard in a run of its own

@@ -298,6 +298,7 @@ def pytest_make_collect_report(collector):
     """A test module that changed a judge while it was imported fails, by name."""
     report = yield
     if isinstance(collector, pytest.Module):
+        _JUDGES.relied_on_changed(collector.path)
         left = _JUDGES.left_changed()
         if left:
             report.outcome = "failed"
@@ -311,10 +312,20 @@ def pytest_runtest_teardown(item, nextitem):
     ``monkeypatch`` among them, undone), every judge holds what it held."""
     result = yield
     if nextitem is None or nextitem.path != item.path:
+        _JUDGES.relied_on_changed(item.path)
         left = _JUDGES.left_changed()
         if left:
             raise AssertionError(_judge_guard.message(item.path, left))
     return result
+
+
+def pytest_terminal_summary(terminalreporter):
+    """What the judges rely on that a test module left changed: reported, not
+    yet failed, until today's leaks are fixed (tests/judge_guard.py)."""
+    if _JUDGES.reports:
+        terminalreporter.section("what the judges of GAGOS rely on, left changed")
+        for line in _JUDGES.reports:
+            terminalreporter.write_line(line)
 
 
 @pytest.fixture(autouse=True)
