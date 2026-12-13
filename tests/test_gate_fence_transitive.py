@@ -95,7 +95,6 @@ NOT_GATES: dict[str, str] = {
     "aios/council/council_memory.py": ADVICE,
     "aios/council/ganglia.py": ADVICE,
     "aios/council/participation.py": ADVICE,
-    "aios/council/queens/memory.py": ADVICE,
     "aios/council/queens/project_understanding.py": ADVICE,
     "aios/council/queens/reflection.py": ADVICE,
     "aios/council/queens/routing.py": ADVICE,
