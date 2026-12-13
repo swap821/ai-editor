@@ -271,7 +271,9 @@ def resolve_client(model_id: str, *, timeout_s: int):
         if tag.endswith(NOTHINK):
             tag = tag[: -len(NOTHINK)]
             return OllamaClient(model=tag, timeout_s=timeout_s, think=False), tag
-        return OllamaClient(model=tag, timeout_s=timeout_s), tag
+        # A plain spec is the model's own default, whatever the operator's
+        # AIOS_LLM_THINK: the two arms stay two (2026-12-13).
+        return OllamaClient(model=tag, timeout_s=timeout_s, think=None), tag
 
     prefixes = {
         "gemini.": deps.get_gemini_client,

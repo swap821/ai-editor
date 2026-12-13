@@ -534,6 +534,51 @@ LLM_REQUEST_TIMEOUT_S: Final[int] = _env_int("AIOS_LLM_TIMEOUT_S", 120)
 LLM_TEMPERATURE: Final[float] = _env_float("AIOS_LLM_TEMPERATURE", 0.1)
 LLM_NUM_CTX: Final[int] = _env_int("AIOS_LLM_NUM_CTX", 4096)
 
+
+def _env_gpu_layers(name: str) -> dict[str, int]:
+    """``"model=layers[,model=layers]"`` -> ``{model: layers}``; a malformed
+    entry is warned about and skipped, never guessed."""
+    raw = os.getenv(name) or ""
+    out: dict[str, int] = {}
+    for entry in (e.strip() for e in raw.split(",")):
+        if not entry:
+            continue
+        model, _, layers = entry.rpartition("=")
+        try:
+            count = int(layers)
+        except ValueError:
+            count = -1
+        if not model.strip() or count < 0:
+            _warn_unparseable(name, entry, "skipped")
+            continue
+        out[model.strip()] = count
+    return out
+
+
+#: GPU layers per local model, sent with every call to that model (2026-12-13,
+#: measured on the operator's RTX 3050 Laptop, 4 GB): left to itself Ollama put
+#: 3 of qwen3.5:9b's 33 layers on the GPU and 4.4 GB of it in pinned RAM; with
+#: 18 it answered at 10.1 tokens/s instead of 6.3 and held 2.7 GB of RAM; past
+#: 20 the driver spills into shared memory and it fell to 4-6. A model not named
+#: gets Ollama's own choice. Every caller of a model sends the same value, or
+#: Ollama reloads it on each change of caller.
+OLLAMA_NUM_GPU: Final[dict[str, int]] = _env_gpu_layers("AIOS_OLLAMA_NUM_GPU")
+#: Whether a thinking model (qwen3.5) thinks before it answers, for every
+#: OllamaClient not told otherwise (2026-12-13). Unset, nothing is sent: each
+#: model's own default, as before. Left at its default qwen3.5 reasoned
+#: silently for 51-64 s on clerical jobs that took 1.2-4.6 s without
+#: (2026-10-12); a model that cannot think ignores think=false.
+LLM_THINK: Final[Optional[bool]] = (
+    None if not os.getenv("AIOS_LLM_THINK") else _env_bool("AIOS_LLM_THINK", False)
+)
+#: One local model for every local pick (2026-12-13, the operator: "qwen3.5:9b
+#: for all"): the router's local routes and its route picker use LLM_MODEL when
+#: it is installed, instead of the best installed model per task (the smallest
+#: for "fast"). Four local models were in use and the 4 GB GPU holds one, so
+#: each evicted and reloaded the others; at 08:51 UTC that day the 3B pushed the
+#: 9B out with 295 MB of RAM free.
+ONE_LOCAL_MODEL: Final[bool] = _env_bool("AIOS_ONE_LOCAL_MODEL", False)
+
 INDEX_CHAT: Final[bool] = _env_bool("AIOS_INDEX_CHAT", True)
 REFLECT_ON_FAILURE: Final[bool] = _env_bool("AIOS_REFLECT_ON_FAILURE", True)
 INTERPRET_ALIGNMENT: Final[bool] = _env_bool("AIOS_INTERPRET_ALIGNMENT", True)
@@ -1037,6 +1082,9 @@ __all__ = [
     "LLM_REQUEST_TIMEOUT_S",
     "LLM_TEMPERATURE",
     "LLM_NUM_CTX",
+    "OLLAMA_NUM_GPU",
+    "LLM_THINK",
+    "ONE_LOCAL_MODEL",
     "INDEX_CHAT",
     "REFLECT_ON_FAILURE",
     "INTERPRET_ALIGNMENT",

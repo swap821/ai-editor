@@ -220,6 +220,14 @@ class ControlledSubprocessBackend(WorkerBackend):
             "AIOS_CONTAINER_PIDS_LIMIT",
             "AIOS_DATA_DIR",
             "AIOS_COUNCIL_RUNTIME_DIR",
+            # The operator's one local model, its GPU layers and its thinking
+            # (2026-12-13). Configuration, not secrets: without them a worker,
+            # which does not read .env, called qwen2.5:3b by default, and on a
+            # 4 GB GPU that evicted the model every other part had loaded.
+            "AIOS_LLM_MODEL",
+            "AIOS_OLLAMA_NUM_GPU",
+            "AIOS_LLM_THINK",
+            "AIOS_ONE_LOCAL_MODEL",
         }
         env = {
             name: value
