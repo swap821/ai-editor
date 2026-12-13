@@ -39,6 +39,25 @@ def led(tmp_path, monkeypatch) -> DailyLedger:
     monkeypatch.setattr(tool, "ledger", lambda: ledger)
     monkeypatch.setattr(tool, "goals_through_clerk", lambda: True)
     monkeypatch.setattr(tool, "cloud_coding_allowed", lambda: (True, ""))
+    # The hour reads its checkout's HEAD, and most tests here hand it tmp_path.
+    # tmp_path is made a repository of its own, so no test borrows whatever
+    # repository happens to enclose it. Under the repo's own scratch (laptop,
+    # CI) one always did; in GAGOS's sandbox the scratch is /tmp with none, and
+    # 22 tests here failed there (2026-12-13). A run with tests failing anyway
+    # is graded WEAK, so every mission these tests exercise was refused, one of
+    # them after both reviewers accepted it.
+    run_tests._git(tmp_path, "init", "-q")
+    run_tests._git(
+        tmp_path,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "--allow-empty",
+        "-qm",
+        "the hour's checkout",
+    )
     return ledger
 
 
@@ -232,10 +251,26 @@ def _job(led, tid):
     )
 
 
+class _NoKeystore:
+    def get(self, name):
+        return None
+
+
 @pytest.fixture()
 def workshop(led, monkeypatch):
     """The workshop's steps with no model, no linter and no container: the
     writer answers NEW, the static checks pass, the tests pass."""
+    # A real mission signs with organ 15's and 16's keys. These tests bring
+    # their own, as CI does, and an empty keystore. On the laptop they read
+    # the operator's keystore and left his keys in the test process; in
+    # GAGOS's sandbox, with no keystore, the hour waited for keys and three
+    # tests here failed (2026-12-13).
+    for name in tool.MISSION_KEYS:
+        monkeypatch.setenv(name, f"test-{name.lower()}-at-least-32-bytes")
+    monkeypatch.delenv(tool.LEARNING_KEY, raising=False)
+    monkeypatch.setattr(
+        "aios.operations.keystore.default_keystore", lambda: _NoKeystore()
+    )
     built = []
 
     def build(root, head, task, **kw):
