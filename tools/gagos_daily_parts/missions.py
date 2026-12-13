@@ -593,6 +593,43 @@ def model_unreachable(outcome: Mapping[str, Any]) -> bool:
     )
 
 
+def usage_limited(outcome: Mapping[str, Any]) -> bool:
+    """The run's model could not be reached because a plan was at its usage
+    limit, which lifts by itself (``is_usage_limit_error``). Such a goal is
+    given back every time, not once: its run judged nothing, and nothing about
+    the goal made it fail. 2026-12-08 and 12-09: gt-d58d8e4bd0, GAGOS's own
+    lint goal, met Claude's weekly limit twice, was given back the first time,
+    and then stayed open with the council, never run again and never said.
+    Missions wait while a required reviewer is at its limit (2026-12-13,
+    ``reviewers_resting``), so a goal given back this way waits too, rather
+    than spending slot after slot on the same limit."""
+    from aios.core.model_availability import is_usage_limit_error
+
+    return model_unreachable(outcome) and is_usage_limit_error(
+        str(outcome.get("reason") or "")
+    )
+
+
+#: Origination states of a goal that the hour never starts again: its
+#: origination or its run ended (``goals.SLOT_SPENT`` and ``goals.RUN_STATES``
+#: less the one still waiting and the one that delivered).
+ENDED = ("blocked", "failed", "run_failed", "run_refused")
+
+
+def never_to_run(led: DailyLedger) -> list[tuple[str, str, str]]:
+    """Each goal still open that the hour will never start again, as
+    ``(task_id, state, reason)``: its mission ended without delivering and it
+    was not given back. The council leaves it ended and the writers leave it
+    to the council, so nothing takes it. Said each hour, so it is seen: on
+    2026-12-13 gt-d58d8e4bd0 had waited five days unsaid."""
+    open_now = {t["task_id"] for t in led.tasks(status="open")}
+    return [
+        (tid, str(o.get("state")), str(o.get("reason") or "no reason was recorded"))
+        for tid, o in led.originations().items()
+        if tid in open_now and o.get("state") in ENDED
+    ]
+
+
 def _when(stamp: object) -> datetime | None:
     try:
         return datetime.fromisoformat(str(stamp))
@@ -645,7 +682,10 @@ def give_back_stranded(led: DailyLedger) -> list[str]:
     that ended that morning, when the operator's plan ran out of sessions,
     kept its goal with the council for good: gt-8639d9d8ce, GAGOS's own,
     briefed, open and never run again. A goal a writer took is left as it is:
-    its work was refused, or a newer goal replaced it."""
+    its work was refused, or a newer goal replaced it.
+
+    A run a usage limit failed is given back even when the goal was given back
+    before (2026-12-13, :func:`usage_limited`)."""
     open_now = {t["task_id"] for t in led.tasks(status="open")}
     returned = led.returned_goals()
     stranded = [
@@ -653,8 +693,8 @@ def give_back_stranded(led: DailyLedger) -> list[str]:
         for tid, o in led.originations().items()
         if o.get("state") == "run_failed"
         and tid in open_now
-        and tid not in returned
         and model_unreachable(o)
+        and (tid not in returned or usage_limited(o))
     ]
     for tid, o in stranded:
         led.record_origination(
@@ -670,8 +710,13 @@ def give_back_stranded(led: DailyLedger) -> list[str]:
         print(
             f"  {tid} is open again for a later slot of the envelope: its mission "
             f"{o.get('mission_id')} failed when a model it needed could not be "
-            "reached, before such a goal was given back (a goal is given back "
-            "once; the slot stays spent)"
+            "reached, and it was not given back for it ("
+            + (
+                "a usage limit lifts by itself, so such a goal is given back every time"
+                if usage_limited(o)
+                else "a goal is given back once"
+            )
+            + "; the slot stays spent)"
         )
     return [tid for tid, _ in stranded]
 
@@ -761,7 +806,9 @@ def runs_hour(
         unjudged = state == "run_failed" and (
             sandbox_down or model_unreachable(outcome)
         )
-        give_back = unjudged and tid not in led.returned_goals()
+        # Once, except for a usage limit, which lifts by itself (2026-12-13).
+        limited = unjudged and not sandbox_down and usage_limited(outcome)
+        give_back = unjudged and (limited or tid not in led.returned_goals())
         if give_back:
             state = _g.RETURNED
         if state != "completed":
@@ -803,8 +850,14 @@ def runs_hour(
         ):
             print(
                 f"    {tid} is open again for a later slot of the envelope: {why}, "
-                "so the change was never judged (a goal is given back once; the "
-                "slot stays spent)"
+                "so the change was never judged ("
+                + (
+                    "a usage limit lifts by itself, so such a goal is given back "
+                    "every time"
+                    if limited
+                    else "a goal is given back once"
+                )
+                + "; the slot stays spent)"
             )
         elif unjudged and not give_back:
             print(f"    {tid} is not given back again: it was given back once already")

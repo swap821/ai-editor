@@ -687,11 +687,32 @@ def _run_failing(reason):
     return run
 
 
+#: A model that could not be reached for a reason that is not a usage limit.
+TIMED_OUT = "LLMError: Claude Code timed out after 900s"
+#: GAGOS's own lint goal gt-d58d8e4bd0 failed with these words on 2026-12-08
+#: and again on 12-09.
+WEEKLY_LIMIT = (
+    "LLMError: the agent exited 1: You've hit your weekly limit · resets Dec 12, "
+    "9:30pm (Asia/Kolkata) · out of usage credits"
+)
+
+
+def _originate_again(led, tmp_path, tid) -> None:
+    sent = []
+
+    def originate(task, seen):
+        sent.append(task["task_id"])
+        return {"state": "awaiting_approval", "mission_id": f"mission-{len(sent)}again"}
+
+    tool.missions_hour(led, tmp_path, envelope=_Live(), originate=originate)
+    assert sent == [tid]
+
+
 def test_a_goal_whose_model_could_not_be_reached_is_given_back_once(
     led, tmp_path, capsys
 ) -> None:
     tid = _originated(led)
-    tool.runs_hour(led, tmp_path, region="r", run=_run_failing(OUT_OF_SESSIONS))
+    tool.runs_hour(led, tmp_path, region="r", run=_run_failing(TIMED_OUT))
 
     assert led.originations()[tid]["state"] == tool.RETURNED
     assert led.task(tid)["status"] == "open"
@@ -699,19 +720,52 @@ def test_a_goal_whose_model_could_not_be_reached_is_given_back_once(
     out = capsys.readouterr().out
     assert "open again for a later slot" in out
     assert "a model it needed could not be reached" in out
+    assert "given back once" in out
 
-    sent = []
+    _originate_again(led, tmp_path, tid)
 
-    def originate(task, seen):
-        sent.append(task["task_id"])
-        return {"state": "awaiting_approval", "mission_id": "mission-second00000"}
-
-    tool.missions_hour(led, tmp_path, envelope=_Live(), originate=originate)
-    assert sent == [tid]
-
-    tool.runs_hour(led, tmp_path, region="r", run=_run_failing(OUT_OF_SESSIONS))
+    tool.runs_hour(led, tmp_path, region="r", run=_run_failing(TIMED_OUT))
     assert led.originations()[tid]["state"] == "run_failed"
     assert "given back once already" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("limit", [OUT_OF_SESSIONS, WEEKLY_LIMIT])
+def test_a_goal_a_usage_limit_failed_is_given_back_every_time(
+    led, tmp_path, capsys, limit
+) -> None:
+    """A usage limit lifts by itself, and the run judged nothing: the goal is
+    given back each time, never closed by it (2026-12-13, gt-d58d8e4bd0)."""
+    tid = _originated(led)
+    for _ in range(3):
+        tool.runs_hour(led, tmp_path, region="r", run=_run_failing(limit))
+        assert led.originations()[tid]["state"] == tool.RETURNED
+        assert led.task(tid)["status"] == "open"
+        out = capsys.readouterr().out
+        assert "given back every time" in out
+        assert "given back once already" not in out
+        _originate_again(led, tmp_path, tid)
+    assert tool.never_to_run(led) == []
+
+
+def test_a_limit_after_another_give_back_still_gives_the_goal_back(
+    led, tmp_path
+) -> None:
+    tid = _originated(led)
+    tool.runs_hour(led, tmp_path, region="r", run=_run_failing(TIMED_OUT))
+    _originate_again(led, tmp_path, tid)
+    tool.runs_hour(led, tmp_path, region="r", run=_run_failing(WEEKLY_LIMIT))
+    assert led.originations()[tid]["state"] == tool.RETURNED
+    assert led.task(tid)["status"] == "open"
+
+
+def test_a_sandbox_that_could_not_run_is_still_given_back_once(led, tmp_path) -> None:
+    """The every-time rule is a usage limit's alone: a sandbox that could not
+    run twice closes the goal, as before."""
+    tid = _originated(led)
+    tool.runs_hour(led, tmp_path, region="r", run=_run_whose_sandbox(UNJUDGED))
+    _originate_again(led, tmp_path, tid)
+    tool.runs_hour(led, tmp_path, region="r", run=_run_whose_sandbox(UNJUDGED))
+    assert led.originations()[tid]["state"] == "run_failed"
 
 
 def test_a_model_error_raised_by_the_run_counts_too(led, tmp_path) -> None:
@@ -793,23 +847,77 @@ def test_a_goal_stranded_before_the_give_back_is_given_back_once(
     with led._db() as db:
         db.execute(
             "UPDATE goal_missions SET reason = ? WHERE task_id = ?",
-            (OUT_OF_SESSIONS, tid),
+            (TIMED_OUT, tid),
         )
-    sent = []
-
-    def originate(task, seen):
-        sent.append(task["task_id"])
-        return {"state": "awaiting_approval", "mission_id": "mission-second00000"}
-
-    tool.missions_hour(led, tmp_path, envelope=_Live(), originate=originate)
-    assert sent == [tid]
+    _originate_again(led, tmp_path, tid)
     assert tid in led.returned_goals()
     assert "open again for a later slot" in capsys.readouterr().out
 
-    tool.runs_hour(led, tmp_path, region="r", run=_run_failing(OUT_OF_SESSIONS))
+    tool.runs_hour(led, tmp_path, region="r", run=_run_failing(TIMED_OUT))
     assert led.originations()[tid]["state"] == "run_failed"
     assert "given back once already" in capsys.readouterr().out
     assert tool.give_back_stranded(led) == []
+
+
+def _ended_after_a_give_back(led, reason: str) -> str:
+    """gt-d58d8e4bd0's record: a run given back once, then a run that failed
+    and, under the rule of the time, was not given back again."""
+    tid = _originated(led)
+    for state, why in ((tool.RETURNED, WEEKLY_LIMIT), ("awaiting_approval", "")):
+        led.record_origination(
+            tid,
+            {
+                "state": state,
+                "reason": why,
+                "mission_id": "mission-0123456789ab",
+                "envelope_id": "envelope-1",
+                "slot": 1,
+            },
+        )
+    led.record_origination(
+        tid,
+        {
+            "state": "run_failed",
+            "reason": reason,
+            "mission_id": "mission-0123456789ab",
+            "envelope_id": "envelope-1",
+            "slot": 2,
+        },
+    )
+    assert tid in led.returned_goals()
+    return tid
+
+
+def test_a_goal_a_limit_stranded_after_its_give_back_is_given_back_now(
+    led, tmp_path, capsys
+) -> None:
+    tid = _ended_after_a_give_back(led, WEEKLY_LIMIT)
+    assert tool.never_to_run(led) == [(tid, "run_failed", WEEKLY_LIMIT)]
+
+    _originate_again(led, tmp_path, tid)
+    out = capsys.readouterr().out
+    assert f"{tid} is open again for a later slot" in out
+    assert "given back every time" in out
+    assert "will not run again" not in out
+    assert tool.never_to_run(led) == []
+
+
+def test_a_goal_that_will_not_run_again_is_said_each_hour(
+    led, tmp_path, capsys
+) -> None:
+    tid = _ended_after_a_give_back(led, TIMED_OUT)
+    for _ in range(2):
+        tool.missions_hour(led, tmp_path, envelope=_Live(), originate=None)
+        out = capsys.readouterr().out
+        assert f"goal {tid} will not run again: its mission ended run_failed" in out
+        assert f"`task cancel {tid}` withdraws it" in out
+
+
+def test_a_taken_or_waiting_goal_is_not_said_as_never_to_run(led) -> None:
+    taken = _originated(led, state="run_failed")
+    led.take_task(taken, "gd-0123456789")
+    _originated(led, mission_id="mission-waiting00000")
+    assert tool.never_to_run(led) == []
 
 
 def test_a_stranded_goal_a_writer_took_is_left_as_it_is(led, tmp_path) -> None:
