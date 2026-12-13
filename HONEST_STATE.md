@@ -1,9 +1,94 @@
 # Honest State of Sovereignty
 
-**Last updated:** 2026-12-13 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit; his two decisions on that outage, #858-#861 opened; 12-12 evening: #856-#859 merged, GAGOS delivering again (#862), ASK-01 not yet re-run; 12-13 early: #860-#864 merged, CI keeps the embedding model and runs the suite offline (#864), GAGOS delivered #865;
+**Last updated:** 2026-12-13 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit; his two decisions on that outage, #858-#861 opened; 12-12 evening: #856-#859 merged, GAGOS delivering again (#862), ASK-01 not yet re-run; 12-13 early: #860-#864 merged, CI keeps the embedding model and runs the suite offline (#864), GAGOS delivered #865; 12-13 day: his yes to a 7-item plan, #867-#870 merged, four escalated goals let on his word, GAGOS delivered #873, 41 tests that fail only in GAGOS's sandbox found and fixed (#872), the laptop's memory measured and #871 opened;
 earlier sections keep the commit they were measured on). The whole story, from the first commit, is
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
+
+## 2026-12-13, day UTC: his yes to the improvement plan; #867-#870 merged; four escalated goals let run: one delivered (#873), one lost to tests that fail only in the sandbox (#872); the laptop's memory measured, #871 opened (branch `state/2026-12-13-day`)
+
+- **His ratings question.**
+  - He showed outside ratings: cage 92, animal 83, Living Mirror 95, integration 86, V1 75.
+  - Mine were cage ~88, animal ~55, mirror ~70, integration ~70, V1 ~50, with a 7-item plan.
+  - He said yes to all seven.
+- **He merged:** #866 (this file, 04:25), #867 (07:33), and #868, #869 and #870 (~09:23).
+- **Master:** `1719301c`. Master's CI on the two commits in between was cancelled by CI's concurrency group when newer pushes landed.
+- **The live checkout,** fast-forwarded between hours each time:
+  - to `b4df9a7c` after the 07:50 hour;
+  - to `1719301c` at 09:43.
+
+  No backend restart: the changes run in the watch and in GAGOS's hourly process. Both start fresh, and the hour runs master in `C:\gdw`.
+- **Item 6, CI the watch could not see:**
+  - #867: the watch looks at every branch. It calls a run stuck when it has been queued over 30 minutes, or running over twice its workflow's usual time. It has run since 08:14 with nothing stuck.
+  - #868: a closed PR's unfinished runs are cancelled. Before it merged, #866's close left 2 runs and I cancelled them by hand. Since then it has worked on its own close and on #869's and #870's, 3 of 3.
+- **Item 5, a reviewer outage:**
+  - **#869:** missions wait while a required reviewer is at its plan limit or can't sign in (heard within 6 hours). The goal keeps its slot.
+    - **My error:** its first push failed CI on all three systems. I had not run `tests/test_gagos_pipeline_bound.py`, which requires every new top-level name of a pipeline part to be on the switchboard.
+    - Fixed in the second push. The guard set for any part now includes every test that reaches the pipeline.
+  - **The second half (reusing a change verified before a mid-mission limit) is deferred, measured:** of 80 `goal_missions` records, none lost a sandbox-passed change to an unanswered reviewer. All 5 model failures came before any change existed.
+- **Item 4, the animal:**
+  - **The 127 refusals the self-model counts as "other" (7 days), named:**
+
+    | Cause | Count |
+    |---|---|
+    | Plan limits (47 Claude weekly, 20 Codex, 7 Claude 5-hour, 2 agent weekly) | 76 |
+    | Over a change bound | 13 |
+    | Fixes that left their warning | 12 |
+    | Sandbox image missing | 8 |
+    | New tests that expect nothing or reach outside themselves | 6 |
+    | Envelope full | 5 |
+    | No test exercises the file | 2 |
+    | One-offs | 5 |
+
+    The self-model counted the plan limits as GAGOS's own failures. Filed **through GAGOS** as council goal gt-731546f476; the clerk escalated it. Refiled as gt-238d041402 (below).
+  - **#870:** an escalated goal GAGOS set itself waits 7 days for his word, then is dropped. Each hour shows the date. His goals and mine wait for him.
+  - **Two goals were stranded, unseen, since 12-08:**
+    - gt-0303a7fa7b, mine: blocked by the council's memory deferral an hour before that deferral became advice. It was already obsolete (the limit matcher it asked for exists), so I withdrew it, with a reason saying I did, not him.
+    - gt-d58d8e4bd0: failed twice on a plan limit after its one give-back. It will never run, and no hour names it. **Not fixed yet.**
+  - **File creation:** goals and agents can already create files. The 22 lint findings out of the workshop's reach are lint, so widening self-goals to them was not built.
+  - **His word, ~09:10:** "all 4 simultaneously", for gt-909d09f40e, gt-731546f476, gt-a62530073d and gt-dcace4c439. Recorded with his words. The council starts two per hour: 09:50 and 10:50.
+- **Item 2, the memory budget, measured on his laptop** (RTX 3050 Laptop 4 GB, 15.4 GB RAM):
+  - **The 9B barely uses the GPU.** Ollama put 3 of qwen3.5:9b's 33 layers on the GPU and 4.4 GB of it in *pinned* RAM, because Windows with CUDA turns mmap off. It ran at 6.3 tokens/s.
+  - **Layer sweep, one load each:** 18 layers gave 10.1 tokens/s in 2.7 GB of RAM; 20 gave 10.8 in 2.5 GB. From 22 the driver spills into shared memory, and 24 fell to 6.2, 28 to 4.0.
+  - **Four local models were in use; the GPU holds one:**
+    - the 9B: clerk and local writer;
+    - qwen2.5:3b: config's default, in every process without `.env`, which includes the hour (`C:\gdw` has none) and the council's workers;
+    - qwen2.5-coder:7b: the backend, from `.env`;
+    - qwen2.5:0.5b: the router's picker, which takes the smallest installed model.
+
+    At 08:51 UTC the 3B evicted the 9B with 295 MB of RAM free.
+  - **Docker's WSL VM holds 3.4 GB idle.** Resource Saver frees nothing on WSL 2.
+  - **His choices:** GPU layers set by me after merge; "qwen3.5:9b for all"; WSL reclaim, between hours.
+  - **#871 opened.** It adds three settings, all off until set: GPU layers per model, `think` for every client not told otherwise, and one local model for the router. Council workers get them through their environment allowlist. Ruled out:
+    - overriding the model tag in place: the digest changes, and the registry suspends the model's approval;
+    - CPU-only: slower, and more RAM;
+    - KV-cache quantization: the cache is only 128 MB.
+  - **`.wslconfig`:** `autoMemoryReclaim=dropCache` added, with a backup; applied at 10:24 (below).
+- **The 09:50 hour** (the first two let goals; exit 0) failed both missions:
+  - **gt-909d09f40e:** both reviewers rejected the change. It relied on a ledger method, `usage_limit_resets`, that it never added, behind a `getattr` fallback that would quietly do nothing. The rejection is right.
+  - **gt-a62530073d:** both reviewers **accepted** the change, and its tests passed, yet promotion rejected it at strength 1 against the 3 required.
+    - The sandbox counted 22 tests that fail without the change too, and `ledger_entry` grades any such run weak, by design.
+    - At master, 41 tests in four files fail only in GAGOS's sandbox (read-only tree, scratch under `/tmp`, no keystore). They pass on the laptop and in CI because there they borrow the enclosing git repository, a writable working directory, and the operator's keystore.
+    - Two of them read **his real signing keys** from Credential Manager into the test process.
+    - On 12-08 a proposal already listed 15 of them, unseen, because "not its doing" is right for the verdict while the grade still falls.
+    - **#872** (tests only) fixes all 41: in the sandbox, 88 passed, 1 skipped, 0 failed.
+- **The 10:50 hour** (the other two let goals; exit 0):
+  - **gt-dcace4c439:** mission completed, delivered as GAGOS's **#873**, a change in `RuntimeSurfaceHUD.jsx` that takes setState out of the mount effect. I reviewed it clean: nothing else calls the loader, the mount's initial state already says loading with no error, and the three manual refreshes reset both first.
+  - **gt-731546f476:** the writer was refused. **My filing error:** the goal named `tests/test_gagos_self_model.py` as its test, and that file imports `tools.gagos_daily`, which judges GAGOS, so the fence rightly bars GAGOS from it.
+    - The mission takes its files from the clerk's stored brief, so I withdrew the goal, with a reason saying I filed it wrongly, and refiled it as **gt-238d041402** with a new test file GAGOS may create.
+    - The new goal is not covered by his word on the first four, so it waits for him if the clerk escalates it.
+  - **The brief qwen2.5:3b wrote** for that goal had, as its "goal", the placeholder "Prepare a briefing for a stronger model from the given request" instead of the goal itself. #871's single model is meant to end that.
+- **#871's CI:** failed `test_no_green_organ_outside_the_spine_has_stale_evidence` for organs 34 and 53, whose entrypoints (`router_wiring.py`, `llm.py`) it changes. Live evidence was gathered at its tip (48 of 48 proofs passed) and attached to those two organs only. They need re-gathering at master's commit after the merge.
+- **WSL:** `autoMemoryReclaim=dropCache` applied at 10:24. Docker Desktop was stopped, WSL shut down, and Docker restarted in 41 s, with the sandbox images and the executor container healthy. The VM's private memory was 2.95 GB just after the restart, against 3.40 GB idle before; a fair comparison needs an idle hour.
+- **Doorbell, 09:14:** organs 49 and 51 newly named as waiting on him: stale since #778 (11-30).
+- **Owed:**
+  - ASK-01 (his sign-in to the journey window);
+  - his daily use;
+  - gt-d58d8e4bd0's stranding;
+  - item 7 (the transitive fence, a fresh red-team);
+  - #871's settings after it merges, and organs 34 and 53 re-gathered at master's commit;
+  - his word on gt-238d041402;
+  - his merges: #871, #872, #873.
 
 ## 2026-12-13, early UTC: #860-#864 merged; CI no longer asks Hugging Face for the embedder; GAGOS delivered #865 (branch `state/2026-12-13`)
 

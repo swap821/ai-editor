@@ -83,8 +83,6 @@ export default function RuntimeSurfaceHUD() {
   const [sweepBusy, setSweepBusy] = useState(false);
 
   const loadSurface = useCallback(async (signal) => {
-    setLoading(true);
-    setError('');
     try {
       const data = await fetchJson('/api/v1/runtime/surface', signal);
       setSignals(parseSurfacePayload(data));
@@ -96,6 +94,13 @@ export default function RuntimeSurfaceHUD() {
       setLoading(false);
     }
   }, []);
+
+  // Manual refreshes reset the status first; the initial load relies on the initial state.
+  const refreshSurface = () => {
+    setLoading(true);
+    setError('');
+    return loadSurface();
+  };
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -124,7 +129,7 @@ export default function RuntimeSurfaceHUD() {
         payload: parsed,
       });
       setEmitPayload('');
-      void loadSurface();
+      void refreshSurface();
     } catch (err) {
       setEmitError(err.message);
     } finally {
@@ -137,7 +142,7 @@ export default function RuntimeSurfaceHUD() {
     setSweepBusy(true);
     try {
       await postJson('/api/v1/runtime/surface/sweep');
-      void loadSurface();
+      void refreshSurface();
     } catch {
       alert('Sweep failed');
     } finally {
@@ -148,7 +153,7 @@ export default function RuntimeSurfaceHUD() {
   const handleDelete = async (signalId) => {
     try {
       await deleteJson(`/api/v1/runtime/surface/${encodeURIComponent(signalId)}`);
-      void loadSurface();
+      void refreshSurface();
     } catch {
       alert('Failed to delete signal');
     }
