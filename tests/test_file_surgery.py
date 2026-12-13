@@ -70,8 +70,6 @@ def test_tier_2_whitespace_crlf_and_trailing_spaces():
 
 def test_tier_3_fuzzy_small_typo_drift():
     # Model had a tiny comment or typo in variable name: 'item' vs 'item_obj'
-    drifted_old = """def print_receipt(total: float) -> None:
-    print(f"Receipt Total: ${total:.2f}")"""
     # Let's drift one character: "Total:" -> "TOTAL:"
     fuzzy_old = """def print_receipt(total: float) -> None:
     print(f"Receipt TOTAL: ${total:.2f}")"""
