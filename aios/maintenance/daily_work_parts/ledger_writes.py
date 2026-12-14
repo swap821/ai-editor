@@ -361,13 +361,23 @@ class _LedgerWrites:
         with self._db() as db:
             db.execute("DELETE FROM parked_changes WHERE task_id = ?", (task_id,))
 
-    def repropose(self, proposal_ids: Sequence[str], *, base_commit: str) -> list[str]:
+    def repropose(
+        self,
+        proposal_ids: Sequence[str],
+        *,
+        base_commit: str,
+        unpark: str | None = None,
+    ) -> list[str]:
         """The parked proposals again, as new proposals awaiting review on
-        *base_commit*: the same files, base texts and new texts, which passed
-        the static checks once; the sandbox runs again, and every reviewer
-        judges anew. What judged the old proposal is not copied: its status,
-        refusal, sandbox verdict, the council's pre-screen and the playbook's
-        credit. Returns the new ids, in order."""
+        *base_commit*: the same files, base texts and new texts, which the
+        caller has put through the static checks again; the sandbox runs again,
+        and every reviewer judges anew. What judged the old proposal is not
+        copied: its status, refusal, sandbox verdict, the council's pre-screen
+        and the playbook's credit. Returns the new ids, in order.
+
+        *unpark* names the goal whose parked change these are: its parking is
+        removed in the same transaction, so that a run stopped half way leaves
+        the change parked, never neither parked nor proposed (2026-12-13)."""
         new_ids: list[str] = []
         with self._db() as db:
             for pid in proposal_ids:
@@ -393,6 +403,8 @@ class _LedgerWrites:
                 if done.rowcount != 1:
                     raise KeyError(f"no proposal {pid}")
                 new_ids.append(new_id)
+            if unpark is not None:
+                db.execute("DELETE FROM parked_changes WHERE task_id = ?", (unpark,))
         return new_ids
 
     def record_prescreen(self, proposal_id: str, prescreen: str) -> None:
