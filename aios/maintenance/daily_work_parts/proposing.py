@@ -38,7 +38,11 @@ PROPOSER_SYSTEM = (
     "else. Your change must not alter behaviour, rendering, exports, public "
     "names or tests. Never add eslint-disable, @ts-ignore, @ts-nocheck or "
     "@ts-expect-error. Do not reformat, reorder or rename anything you were not "
-    "asked to fix. Reply with the complete corrected file in ONE fenced code "
+    "asked to fix. For a react-hooks/set-state-in-effect warning, trace the "
+    "synchronous calls from the flagged effect to the state setter, even "
+    "through wrappers such as Reflect.apply, and change the state update "
+    "itself while preserving the component's behaviour. "
+    "Reply with the complete corrected file in ONE fenced code "
     "block and nothing else. " + SCANNER_NAMES_NOTE
 )
 
