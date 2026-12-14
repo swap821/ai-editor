@@ -396,7 +396,9 @@ def test_with_claude_out_the_codex_writers_change_waits_for_claudes_review(
     assert first["model"] == tool.MISSION_FALLBACK_WRITER
     assert led.parked_change(tid)["proposal_ids"] == [first["proposal_id"]]
     assert led.originations()[tid]["state"] == tool.RETURNED
-    assert f"missions run with {tool.MISSION_FALLBACK_WRITER}" in capsys.readouterr().out
+    assert (
+        f"missions run with {tool.MISSION_FALLBACK_WRITER}" in capsys.readouterr().out
+    )
 
     _second_slot(led, tmp_path)  # Claude still out: not asked again
     assert led.originations()[tid]["state"] == tool.RETURNED
