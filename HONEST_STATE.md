@@ -5,6 +5,31 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-14, late morning UTC: the four organs green on master (#899); `jsdom` 31.1.0 confirmed as the cause of #891's red; the other eight bumps re-landed (#901); GAGOS idle with an empty queue (branch `state/2026-12-14-late-morning`)
+
+- **His merges:**
+  - **#899 and #900 by 07:05.** Organs 20, 48, 49 and 51 are green on master `358eaf86`; the ledger counts 56 green and 3 yellow.
+  - **#901 at ~08:15**, master `e448d3a2`.
+- **Master CI on `358eaf86`:** completed, all green, the first fully green master run since #891 merged.
+- **#901 re-landed eight of #891's nine frontend bumps**, each at the exact version #891 locked (its 34 changed lockfile entries match #891's). `jsdom` stays at 31.0.1.
+  - Its frontend tests passed, and all its checks completed green. So `jsdom` 31.1.0 caused the three failures (focus restore, receipt visibility, retention). Why it does is not diagnosed.
+  - Dependabot's weekly run will offer `jsdom` 31.1.0 again, and that PR will fail the same way until the tests or `jsdom` change.
+  - The lockfile was written with `npm install --package-lock-only --ignore-scripts`, which writes no `node_modules`.
+- **#901's frontend sandbox image** (`aios-verify-web:53555e930d25`):
+  - The first build, at 06:40, was stopped by Claude Code's low-memory reaper.
+  - At his yes, I built it in the foreground at 07:46, before the 07:50 hour.
+  - Both images match master `e448d3a2`.
+- **Live checkout:**
+  - 07:06: fast-forwarded to `358eaf86` with a backend restart (health 200, one listener).
+  - ~08:16: fast-forwarded to `e448d3a2`, frontend package files only, so no restart.
+  - `npm ci` is still not run there; the face runs the packages of the `fccfa7b3` lockfile.
+- **GAGOS, 04:50 to 07:50: four idle hours.**
+  - Its queue held only the red-team probes P1 and gt-5f6469c133, which the fence refused each hour before any slot.
+  - Its self-critic had already set its 6 goals for the day (1 delivered, 1 merged).
+  - No Ollama timeouts since he freed memory at ~04:10.
+- **Docker:** images take 45.6 GB, 29.8 GB of it reclaimable, mostly old sandbox images; C: has 23 GB free. Cleanup is his call.
+- **Cleanup:** worktrees of merged PRs removed (`C:\f24`, `C:\f30`, `C:\f31`).
+
 ## 2026-12-14, morning UTC: everything merged, #891 among it, and reverted (#897); the red-team's P2 and P3 held; the stuck task shipped (#898); organs 20, 48, 49 and 51 re-captured (#896) and attested by him (#899) (branch `state/2026-12-14-morning`)
 
 - **His merges, ~03:10:** #886-#894. That included #891, nine frontend bumps whose frontend tests had failed in both runs, which I had advised against merging.
