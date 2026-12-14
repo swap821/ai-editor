@@ -221,13 +221,27 @@ def _group_evidence(p: dict, facts: list) -> tuple[str, bool, bool]:
     task = led.task(p["group_id"])
     if task is None:
         raise MaskingFailed(f"{UNSHOWABLE}: the task of this proposal is unknown")
-    parts, floor, hidden, hid_added = [], 1, False, False
-    for m in led.current_members(p["group_id"]):
+    members = led.current_members(p["group_id"])
+    shown: dict[int, tuple[str, str, str]] = {}
+    shared: dict[str, str] = {}
+    floor, hidden, hid_added = 1, False, False
+    # A file the task creates may use its other files' placeholders
+    # (task_jobs.reusable_masks): masked last, under theirs, so a reviewer sees
+    # it import from the placeholder its neighbour imports from.
+    order = sorted(range(len(members)), key=lambda i: members[i].get("op") == OP_CREATE)
+    for i in order:
+        m = members[i]
         masked_base, mapping = _g.mask_lines(
             m["base_text"], _g.plan_mask_redact, min_width=floor
         )
         floor = _mask_floor(mapping, floor)
-        masked_new = mask_aligned(m["new_text"], m["base_text"], masked_base, mapping)
+        if m.get("op") == OP_CREATE:
+            masked_new = mask_like(m["new_text"], shared)
+        else:
+            masked_new = mask_aligned(
+                m["new_text"], m["base_text"], masked_base, mapping
+            )
+        shared.update(mapping)
         masked_new, added = _g.mask_lines(
             masked_new, _g.plan_mask_redact, min_width=floor
         )
@@ -237,8 +251,9 @@ def _group_evidence(p: dict, facts: list) -> tuple[str, bool, bool]:
             OP_CREATE: "This change creates the file.\n",
             OP_DELETE: "This change deletes the file.\n",
         }.get(m.get("op"), "")
-        parts.append((m["rel"], masked_base, said + diff))
+        shown[i] = (m["rel"], masked_base, said + diff)
         hidden, hid_added = hidden or bool(mapping), hid_added or bool(added)
+    parts = [shown[i] for i in range(len(members))]
     prompt = task_files_review_prompt(
         _g.egress_redact(task["text"]), parts, facts=facts
     )
