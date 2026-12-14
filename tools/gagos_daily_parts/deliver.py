@@ -637,9 +637,16 @@ def cmd_deliver(args: argparse.Namespace) -> int:
             units.append([p])
         elif gid not in seen:
             seen.add(gid)
-            members = led.group_members(gid)
+            # The task as it now stands: an earlier attempt at one of its
+            # files never holds back a later one (2026-12-14).
+            members = led.current_members(gid)
             if all(m["status"] == "accepted" for m in members):
                 units.append(members)
+            elif not any(m["status"] == "accepted" for m in members):
+                print(
+                    f"  {p['proposal_id']}: not delivered, a later attempt at "
+                    f"its file of task {gid} stands in its place"
+                )
             else:
                 print(
                     f"  {', '.join(m['proposal_id'] for m in members)}: waits, a "
