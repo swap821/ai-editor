@@ -120,7 +120,9 @@ def test_reason_king_fails_closed_on_llm_error() -> None:
 def test_orchestrator_stores_injected_king_complete(tmp_path) -> None:
     from aios.council.council_orchestrator import CouncilOrchestrator
 
-    fn = lambda _p: "RECOMMENDATION: reject\nRATIONALE: nope"
+    def fn(_p):
+        return "RECOMMENDATION: reject\nRATIONALE: nope"
+
     assert (
         CouncilOrchestrator(
             runtime_root=tmp_path, king_complete=fn, emergency_stop=UNGOVERNED_FIXTURE
