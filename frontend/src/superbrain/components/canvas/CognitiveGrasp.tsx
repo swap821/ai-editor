@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
-import { getKnownTrails, type TrailRow } from '@/lib/aiosAdapter';
+import { getKnownTrails } from '@/lib/aiosAdapter';
+
+import { trailForSlot } from './cognitiveGraspTrail';
 
 type Point = readonly [number, number, number];
 
@@ -23,20 +25,6 @@ const ABSORB_PHASE = 0.82;
 const ABSORB_PHASE_MAX = 0.92;
 /** The receive flare brightens ~20% for this long after absorption. */
 const ABSORB_PULSE_SECONDS = 0.5;
-
-/**
- * The glints are no longer lore: each cycle recalls a REAL trail from the
- * GAGOS pheromone map (the trail for a given absolute slot is a pure function
- * of the slot, so every sub-component agrees without shared state). The
- * absorb moment publishes a RECALL — a label-anchored cortical burst that
- * lights the matching anatomical region — never 'knowledge-acquired', which
- * is reserved for genuine trail reinforcement reported by the adapter.
- */
-export function trailForSlot(slot: number): TrailRow | null {
-  const trails = getKnownTrails();
-  if (trails.length === 0) return null;
-  return trails[slot % trails.length];
-}
 
 /** Quarantined trails wear the stain: a desaturated warning red. */
 const QUARANTINE_CAGE = new THREE.Color('#c2483f');

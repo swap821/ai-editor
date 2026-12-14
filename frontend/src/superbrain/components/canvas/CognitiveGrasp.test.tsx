@@ -1,6 +1,7 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import CognitiveGrasp, { trailForSlot } from './CognitiveGrasp';
+import CognitiveGrasp from './CognitiveGrasp';
+import { trailForSlot } from './cognitiveGraspTrail';
 import { useFrame } from '@react-three/fiber';
 
 const mocks = vi.hoisted(() => ({
