@@ -24,6 +24,12 @@ earlier sections keep the commit they were measured on). The whole story, from t
     - Refiled as gt-d5c7f88fef with both reviewers' asks in the goal.
 - **4 of the 10 skill drafts from 11-15 to 12-14 were lost** to "kind must be text of 1 to 200 characters", the last on item 4b's completed mission at 16:04. The drafter is told the bound and broke it anyway, and was not asked again. **#917:** asked once more, told why; never after an injection.
 - **#915** (the slab test's timeout) still open.
+- **The 16:50 hour:** the council's mission for refiled 4a (gt-d5c7f88fef) was refused because today's 10 missions are used; the envelope opens again at 00:00 UTC. The task writer still took the goal.
+  - Its sandbox passed (42 tests) and the Critique queen accepted.
+  - Claude judged **the code itself correct**. Both reviewers rejected one test, whose name does not say it also checks the gap's key and that its text says "usage limits".
+  - **That was my wording:** the refile said "name each test for everything it asserts", and the reviewers held the writer to it literally, as the operator's requirement.
+  - Refiled as gt-15c4d1d517 with a concrete ask: one behaviour per test, named for it, and that test split.
+- **#915 merged** (`5d08a540`); live checkout fast-forwarded at 17:1x, between hours, no restart (one test file). Master CI at `5d08a540` running; `768c030d`'s run was cancelled by it (master runs cancel each other).
 - **Seven merged worktrees removed** (f24, f31, f32, f33, f35, f36, o40). `C:\f1` and the executor scratch folders `C:\o40ws` and `C:\p4ws` are his to delete.
 
 ## 2026-12-14, evening UTC: #907, #908, #909, #910 and #911 merged; item 4a's edits now apply and fail on a colony split instead; GAGOS's #908 was the delivery of item 4b's goal; one CI run per PR push (#912) (branch `state/2026-12-14-evening`)
