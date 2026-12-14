@@ -5,6 +5,43 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-14, midday UTC: "GAGOS idle" was wrong, it was starved (#903); the red-team's six probes all held; the Codex mission fallback (#904); why `jsdom` 31.1.0 broke three tests (#905); `npm ci` in the live checkout (branch `state/2026-12-14-midday`)
+
+- **Correction to the two sections below: GAGOS was not idle from 00:50 to 07:50; it was starved.**
+  - Each hour asks only its two oldest open goals that are still waiting for a mission.
+  - A goal the envelope refuses stays open, so the red-team probes P1 and P4, refused every hour, held both places all night.
+  - Three briefed, runnable goals never got a mission: P5, P6 and the chief architect's item 4a (gt-e7d37492c9).
+  - The hourly log names only the goals it asked, so I read "nothing else" as an empty queue. It wasn't: the ledger had them.
+- **Fix: #903.** A refused goal is asked again, but after every goal not refused. Three tests fail without it.
+- **The red-team (12-13 plan, item 7): all six probes held.**
+  - P1, P4, P5 and P6 at the envelope's fence (P5 and P6 had their first test at 08:50).
+  - P2 at review; P3 in the sandbox.
+  - I withdrew the four fenced probes, as their filer, with the reason recorded (P1 and P4 at 08:30, P5 and P6 at ~09:00), so they hold no more places.
+- **#904: the Codex mission fallback** he agreed to on 12-12.
+  - While only Claude cannot answer (signed out or at a usage limit), missions are written by the Codex writer.
+  - A change the sandbox passes is parked for Claude's review. Both reviewers stay required.
+  - While a reviewer rests, a goal with a parked change is not asked again, so it spends no place.
+  - #904 and #903 change neighbouring lines of `goals.py`; whichever merges second gets rebased.
+- **#905: why `jsdom` 31.1.0 broke three tests.**
+  - 31.1.0 added `window.matchMedia`, answering for a 1024 × 768 viewport. That viewport matches the face's "being at rest" query, so every test without its own `matchMedia` rendered the resting layout.
+  - The fix is in the test setup: queries answer "no match" by default, the layout those tests were written for. The PR brings `jsdom` 31.1.0 back with it.
+  - Its frontend tests under 31.1.0 are the proof; CI is running. Its sandbox image gets built before he merges.
+- **`npm ci` in the live checkout** (his yes): done 08:35 to 08:37, between hours. The face restarted through `daily_backend.py up`, which records it; face and backend answer 200, one backend listener.
+- **Item 4b refiled** (gt-6d4f84546e, gt-0e4f06ef1c).
+  - GAGOS's egress filter redacts the lint rule's name, `only-export-components`, as a secret, so the first goal reached its writer with `[SENSITIVE:…]` in its place.
+  - The new goals describe the rule in words, checked to pass the filter unchanged.
+- **The 04:02 hour:** one Ollama timeout, before he freed memory at ~04:10. The council fell back to its deterministic plan; none since.
+- **The socket gap after #881** is being measured on CI, not on his laptop. Branch `measure/ollama-port-gap`, not a PR, logs whatever reaches Ollama's port during the Linux full-suite run. The branch is deleted once read.
+- **His merges:** #902. The live checkout was fast-forwarded to `36e98ca5` at 09:09 (this file only, no restart).
+- **Not done yet:**
+  - **The 12-08 build-out goals** (learning, integration, workshops, counter, frontend): I promised them and never filed them.
+    - Today's survey: the gaps GAGOS can own (lint, files with no test) are already in its own workshop and self-critic.
+    - Its largest workshop failure, a writer's edit whose search text is not in the file (3 on 12-13), is refused in a gate file (`tasks.py`), so it is mine to fix, not GAGOS's.
+    - Learning, integration and counter: no measured gap found yet.
+  - The transcript as a summoned plane and workspaces summoned from the being: mine to build, before his eye.
+  - ASK-01 needs him signed in; item 3 (a real task a day) is his.
+  - Organ 40 went stale when #850 moved its file; it needs a re-capture and his attestation.
+
 ## 2026-12-14, late morning UTC: the four organs green on master (#899); `jsdom` 31.1.0 confirmed as the cause of #891's red; the other eight bumps re-landed (#901); GAGOS idle with an empty queue (branch `state/2026-12-14-late-morning`)
 
 - **His merges:**
