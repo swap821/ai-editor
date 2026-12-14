@@ -10,7 +10,9 @@ anew. Pinned here:
   only for a goal that will run again;
 - the goal's next run judges it again unchanged, on the new base, with no
   writer asked: the sandbox runs again, and every reviewer judges it anew;
-- it is set aside when its files changed since, and it is taken once;
+- it is set aside when its files changed since, or when the checks a
+  writer's text meets refuse it now, and it is taken once;
+- its parking ends in the transaction that proposes it again;
 - a reviewer's rejection is a verdict and parks nothing.
 """
 
@@ -50,6 +52,9 @@ def hour(led, workshop, tmp_path, monkeypatch):
     (tmp_path / TEST).parent.mkdir(parents=True, exist_ok=True)
     (tmp_path / TEST).write_bytes(BASE.encode("utf-8"))
     monkeypatch.setattr(tool, "load_direction", lambda path: SimpleNamespace(notes=()))
+    # The workshop's static checks pass (hour_tests.workshop); so do they when a
+    # parked change is checked again (its own tests are below).
+    monkeypatch.setattr(tool, "_checked_again", lambda work, rows: None)
     for name in ("mission_trajectory", "mission_memory", "mission_skill"):
         monkeypatch.setattr(tool, name, lambda *a, **k: None)
     said: list[str] = []
@@ -267,3 +272,104 @@ def test_a_parked_proposal_is_fresh_only_while_its_file_is_as_it_was(tmp_path):
     assert not fresh(tmp_path, _proposal("there.py", base="", op=OP_CREATE))
     # Only a task's proposal is parked; anything else is written anew.
     assert not fresh(tmp_path, _proposal("kept.py", base=crlf, rule=MISSING_TEST))
+
+
+def test_a_parked_change_the_checks_refuse_now_is_written_anew(
+    led, hour, tmp_path, monkeypatch, capsys
+):
+    tid = hour_tests._originated(led)
+    _run(led, tmp_path, hour, "limit")
+    assert led.parked_change(tid) is not None
+    # While it waited, the rules moved: its file was fenced, say.
+    monkeypatch.setattr(
+        tool, "_checked_again", lambda work, rows: f"{TEST}: behind the fence now"
+    )
+    _second_slot(led, tmp_path)
+    _run(led, tmp_path, hour, "accept", "accept")
+    assert len(hour.wrote) == 2, "a writer writes anew"
+    assert led.parked_change(tid) is None
+    out = capsys.readouterr().out
+    assert "the checks a writer's text meets refuse it now" in out
+    assert "behind the fence now" in out
+
+
+def _parked(led, tid="gt-0123456789"):
+    pid = led.record_proposal(
+        Finding(TEST, TASK_RULE, ()),
+        base_text=BASE,
+        base_commit="old",
+        model="claude-sonnet-5-5",
+        new_text=NEW,
+        verdict=StaticVerdict(True, "", 1),
+        group_id=tid,
+    )
+    led.park_change(tid, [pid], base_commit="old", reason=LIMIT)
+    return tid, pid
+
+
+def test_its_parking_ends_in_the_transaction_that_proposes_it_again(led):
+    tid, pid = _parked(led)
+    (new,) = led.repropose([pid], base_commit="new", unpark=tid)
+    assert led.parked_change(tid) is None
+    assert new in {p["proposal_id"] for p in led.proposals()}
+
+
+def test_a_reproposal_stopped_half_way_leaves_it_parked_and_proposes_nothing(led):
+    tid, pid = _parked(led)
+    # The second proposal is not there: the first one's copy is rolled back
+    # with the parking's end.
+    with pytest.raises(KeyError):
+        led.repropose([pid, "gd-0000000000"], base_commit="new", unpark=tid)
+    assert led.parked_change(tid)["proposal_ids"] == [pid]
+    assert [p["proposal_id"] for p in led.proposals()] == [pid]
+
+
+def test_an_error_proposing_it_again_ends_its_parking(led, tmp_path, monkeypatch):
+    (tmp_path / TEST).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / TEST).write_bytes(BASE.encode("utf-8"))
+    tid, _pid = _parked(led)
+    monkeypatch.setattr(tool, "_checked_again", lambda work, rows: None)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("the disk is full")
+
+    monkeypatch.setattr(led, "repropose", broken)
+    work = SimpleNamespace(
+        task={"task_id": tid}, led=led, root=tmp_path, head="new", proposal_ids=[]
+    )
+    with pytest.raises(RuntimeError):
+        tool.take_parked(work)
+    assert led.parked_change(tid) is None, "taken once: an error never brings it back"
+
+
+def test_the_checks_a_writers_text_meets_are_run_again():
+    from pathlib import Path
+
+    root = Path(tool.__file__).resolve().parents[1]
+    rel = "tests/test_parked_change_checked_again.py"
+    assert not (root / rel).exists()
+    clean = {
+        "rel": rel,
+        "op": OP_CREATE,
+        "base_text": "",
+        "new_text": "def test_it():\n    assert 1 + 1 == 2\n",
+    }
+    work = SimpleNamespace(root=root, _agent_refusal=lambda files: None)
+    assert tool._checked_again(work, [clean]) is None
+
+    # The fence on the tests GAGOS writes, as at writing time.
+    naming = dict(
+        clean,
+        new_text="from tools import gagos_daily\n\n\ndef test_it():\n    assert gagos_daily\n",
+    )
+    why = tool._checked_again(work, [naming])
+    assert why is not None and "names tools.gagos_daily" in why
+
+    # Which files GAGOS may change, as they stand now.
+    bounded = SimpleNamespace(
+        root=root,
+        _agent_refusal=lambda files: f"{files[0]} is not a file GAGOS may edit",
+    )
+    assert (
+        tool._checked_again(bounded, [clean]) == f"{rel} is not a file GAGOS may edit"
+    )

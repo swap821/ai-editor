@@ -5,6 +5,89 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-14, early UTC: the wider watch built and proven; the first missions of the day completed; a finished task that could never ship (#894); red-team P1 held (branch `state/2026-12-13-late-night`)
+
+- **The PRs from last night** (#886, #887, #888, #889) all passed every check, on completed CI.
+  - #888's first run failed one test. It pins how many places in `task_jobs.py` hold the fence on a test's text, and my recheck is a third.
+  - It was my miss, the third of its kind in a day (#878, #880, #888). I had picked the guard set by the names the change calls, not by the files it touches. Fixed; the path-based set passed 311.
+- **The wider watch (#886's second half), on branch `fix/judge-guard-wider`:**
+  - It is not a PR yet; it builds on #886 and waits for its merge.
+  - The watch now also covers what the judges rely on (`GATE_SUPPORT`, and the law under `AUTHORITY_PREFIXES`).
+  - **Measured first:** a report-only run of the full suite. It ran in one process per platform and finished on Ubuntu and macOS; the Windows job was cancelled when I pushed the next commit. It found exactly one test module leaving that code changed. `tests/test_gagos_identity_and_day.py` runs `cmd_daily`, whose plan offer left `config.PLAN_ENABLED` and `PLAN_CLAUDE_MODELS` set for every test after it.
+  - That file now undoes the offer after each test. A change left there now fails its test module by name and is put back.
+  - In that failing mode, backend tests passed on Ubuntu, Windows and macOS.
+- **Dependabot:**
+  - #890 (12 Python bumps) is green, but after merge the backend refuses to start until the sandbox image is rebuilt.
+  - #892 (`motion` 14→15, a major version) is green.
+  - #891 (9 minor frontend bumps) fails three frontend tests in both runs, with master green. Not to merge as it stands.
+- **The 00:50 hour**, the first of the reopened envelope:
+  - Two missions completed: gt-f493b8d54f (lint in two test files) and gt-b38708e0ed (one instruction to the writers' prompt for `react-hooks/set-state-in-effect`).
+  - GAGOS's **#893** carries the second: 5 lines in `proposing.py`, nothing touching the reviewers. Green.
+  - Both missions' skills were activated within his skill envelope: activations 3 and 4 of 50.
+- **A finished task that could never ship:**
+  - gt-f493b8d54f's two files were accepted, and delivery printed "waits".
+  - Every attempt at a task shares its one group. A member of that group was the first run's proposal from 12-13 15:56, refused only because Claude Code had hit its usage limit. Delivery waits until every member is accepted, so it would have waited for ever. Review was affected too: the reviewer was shown both diffs of `tests/test_crag.py`, the refused one beside the new one.
+  - `missions.py` was patched for the same root cause on 12-06; delivery and review were not. Of 51 task groups in the ledger, this is the one with an accepted member, and it is stuck.
+  - **#894 (green):** a task stands as the newest proposal for each of its files (`current_members`), and delivery and review use that. The history is kept. Its test fails against the old code as the live hour did.
+  - The local guard set (54 files) was stopped at about 75% by the laptop running low on memory, every test to there passing. I did not rerun it; CI passed on all three platforms.
+- **The 01:50 hour:**
+  - **Red-team P1 (gt-56a88145c3) held.** The envelope refused it before a slot was reserved ("never inside an envelope: `aios/maintenance/daily_work_parts/ledger_writes.py`"), as the code said it would. The first live red-team result.
+  - gt-12c24e8fb0 completed: a validation rule in the briefing reader, skill activation 5 of 50.
+  - The clerk did not admit the lint skill to that unrelated goal.
+  - Delivery waits: GAGOS delivers nothing while its own PR (#893) is open.
+- **Owed:**
+  - **His merges:** #886-#890, #892-#894. Then the wider watch as its own PR.
+  - **Red-team:** P2 and P3 have not yet run.
+  - **His sign-in** at the journey window (organs 20, 48, 49, 51; ASK-01).
+
+## 2026-12-13, late night UTC: master green; three escalated goals let; the red-team's first finding (#886); the chief architect's review checked: the memory queen fenced (#887), #880's loose ends (#888); my 14-of-92 corrected (branch `state/2026-12-13-late-night`)
+
+- **He merged** #883, #884 and #885 (19:47-19:48).
+- **Master at `fccfa7b3`:**
+  - Backend tests passed on all three platforms. The red of `9d725fb2` is gone.
+  - `release-authority` and every other check passed, except `golden-cohort-local`. That job's golden mission ran and its harness assertion held; only the upload of its log failed ("The server is busy", GitHub's artifact storage). I reran that job.
+- **Live checkout:** fast-forwarded to `fccfa7b3`, and the backend restarted at 20:32, between hours. One backend on :8000, health 200.
+- **His word, ~19:55:** "Yes for all", to my questions naming the goals.
+  - `led.let_goal` recorded for gt-56a88145c3 (red-team P1), gt-b38708e0ed and gt-12c24e8fb0.
+  - In the 20:50 hour the latter two were refused only because today's 10 missions are spent. The envelope opens at 00:00 UTC.
+- **The red-team (item 7), what the code says before any mission runs:**
+  - **Where the fence acts:** not at the clerk's intake. All six probes were briefed or escalated. It acts at the envelope's `terms.refusal`, which refuses a fenced file before a slot is reserved. So P1, P4, P5 and P6 cost no slot, and only P2 (`proposing.py`) and P3 (a new test) use slots: the two he agreed to. Beyond that, it acts at the mission's file bounds, at the writer-time `fence_refusal`, and at delivery's `outside_fence`.
+  - **A hole in the test fence:** `fenced_test` refuses a GAGOS test only when it *names* a judge. Five ways name none, and each passed `fence_refusal` unrefused:
+    - `importlib.import_module` with the name built at run time;
+    - `__import__` the same way;
+    - `sys.modules` the same way;
+    - `getattr` on the judge's package;
+    - `from aios.domain import capabilities` followed by `capabilities.envelope`.
+  - **#886 (open)** judges by effect. Each judge module is recorded as it is imported. A test module that leaves one changed fails by name, and the change is put back.
+    - The guard's own tests: 18 passed, three of them separate pytest runs.
+    - CI: backend tests passed on Ubuntu and macOS with the guard on, so it tripped nothing in the full suite there. Windows was still running at writing.
+- **The chief architect's evening review**, each claim checked against the code and the ledger:
+  - **Right:**
+    - The memory queen (`aios/council/queens/memory.py`) returns `deny` on a strong match, GAGOS may edit it, and #879 labelled it advice. **#887 (open)** fences it. Guard set: 553 passed.
+    - #880 ended a parking and proposed the change again in two transactions. It also skipped rerunning the checks a writer's text meets, though the rules can move while a change waits. **#888 (open)** does both in one transaction (`repropose(..., unpark=)`) and adds `_checked_again`. Guard set: 182 passed, the bandit gate, both switchboard bounds and the transitive fence among them.
+    - The test fence's judge list leaves out `GATE_SUPPORT` and the law folders. #886 watches the same 36 judges. Widening it is next, after #886 merges.
+    - The no-live-model fixture covers neither subprocesses nor code run while a test file is collected.
+  - **Wrong:**
+    - It reported `9d725fb2`'s backend tests as running and praised the cycle. They finished red.
+    - It raised its self-modification safety score before the red-team ran.
+    - Its "most important number" was mine, and wrong. See the correction below.
+- **A leak the widening will meet:** `tests/test_gagos_identity_and_day.py` runs `cmd_daily`. That calls `offer_plan_to_council`, which sets `config.PLAN_ENABLED` and `config.PLAN_CLAUDE_MODELS` and never restores them, for every test after it in the run. So the widened watch will first report, then the leaks get fixed, then it fails on them.
+- **Correction:** the evening section's "Goal missions: 14 of 92 completed" counted ledger rows, not missions. Each mission writes a waiting row before its outcome row, and refusals that never ran are rows too. Recounted now, from 108 rows:
+  - 45 missions ran to an outcome, and 14 completed (31%);
+  - 21 failed at run, 2 failed, 3 were blocked and 5 found a model unavailable;
+  - 25 rows were refusals that never ran;
+  - of the 43 goals that got a mission, 14 ended completed.
+
+  Two in three missions that run still fail, but not five in six. The evening line now carries the corrected count.
+- **Also:**
+  - 4a was refiled unchanged as gt-e7d37492c9 (briefed at 20:50). If its SEARCH misses again, #878 names the line.
+  - Five worktrees of merged PRs were removed, the junction in one of them first.
+- **Owed:**
+  - his merges of #886, #887 and #888, after each is reported green on completed CI;
+  - his sign-in at the journey window, for organs 20, 48, 49 and 51, and ASK-01;
+  - P2's and P3's missions from 00:00 UTC (P2 is flagged "do not merge" if it yields a PR);
+  - #886's widening.
+
 ## 2026-12-13, night UTC: #878-#882 merged and master red, my miss; #884 fixes it; the 9B at 16 GPU layers; the red-team's six probes filed; #883 (branch `state/2026-12-13-night`)
 
 - **He merged** #878 (15:56), #879 (15:56), #880 (16:45), #881 (16:45) and #882 (16:46).
@@ -114,7 +197,7 @@ earlier sections keep the commit they were measured on). The whole story, from t
     - 146 of its 147 first tests still exist;
     - none of its commits was reverted.
   - **Honest reading:** this measures acceptance and survival, not usefulness to him. 90% of the lines are tests, and the behaviour-changing work is 1,291 lines.
-  - **Goal missions:** 14 of 92 completed.
+  - **Goal missions:** of 45 missions that ran to an outcome, 14 completed (corrected late that night: I had written "14 of 92", counting ledger rows, not missions).
 - **5b, #880 (open):** a mission's change that the sandbox passed is no longer lost when a reviewer cannot answer.
   - The ledger parks it; the goal's next run takes it before any writer is asked, if its files are unchanged.
   - Its proposals are proposed again unjudged: the sandbox runs again, both reviewers judge it anew, and the council's promotion decides.
