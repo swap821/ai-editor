@@ -290,8 +290,18 @@ def missions_hour(
     ]
     # The goals queued for the council alone first, each group oldest first:
     # the writers would take any other goal, the council's would wait a day.
+    # A goal the envelope refused is asked again, but after every goal not
+    # refused (2026-12-14): two red-team probes it refuses every hour, the
+    # oldest open goals, took both places from 00:50 to 07:50 and three
+    # runnable goals never had a mission.
     theirs = led.held_for_council()
-    todo = sorted(todo, key=lambda t: t["task_id"] not in theirs)[:MISSIONS_PER_HOUR]
+    todo = sorted(
+        todo,
+        key=lambda t: (
+            done.get(t["task_id"], {}).get("state") == "refused",
+            t["task_id"] not in theirs,
+        ),
+    )[:MISSIONS_PER_HOUR]
     if not todo:
         return
     status = envelope.status()

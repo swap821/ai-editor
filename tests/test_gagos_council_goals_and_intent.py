@@ -103,6 +103,67 @@ def test_the_councils_goals_take_the_envelopes_slots_first(led, tmp_path) -> Non
     assert asked == theirs  # two slots an hour, the older plain goal waits
 
 
+def _refused(led, tid):
+    led.record_origination(
+        tid,
+        {
+            "state": "refused",
+            "reason": "outside the operator's envelope: never inside an envelope",
+        },
+    )
+
+
+def _ask(led, tmp_path):
+    asked = []
+    tool.missions_hour(
+        led,
+        tmp_path,
+        envelope=Live(),
+        originate=lambda task, seen: (
+            asked.append(task["task_id"]) or {"state": "awaiting_approval"}
+        ),
+    )
+    return asked
+
+
+def test_goals_the_envelope_refused_do_not_hold_the_hours_places(led, tmp_path) -> None:
+    # 2026-12-14: two probes the envelope refuses every hour were the oldest
+    # open goals and took both places; P5, P6 and 4a never had a mission.
+    refused = [led.add_task(OTHER, "probe", said_by="Claude") for _ in range(2)]
+    fresh = [
+        led.add_task(TEST, WORDS, said_by="Claude"),
+        led.add_task("frontend/src/workbench/a.ts", "y", said_by="Claude"),
+    ]
+    for tid in (*refused, *fresh):
+        _brief(led, tid)
+    for tid in refused:
+        _refused(led, tid)
+    assert _ask(led, tmp_path) == fresh
+
+
+def test_a_refused_goal_is_still_asked_when_a_place_is_free(led, tmp_path) -> None:
+    refused = led.add_task(OTHER, "probe", said_by="Claude")
+    fresh = led.add_task(TEST, WORDS, said_by="Claude")
+    for tid in (refused, fresh):
+        _brief(led, tid)
+    _refused(led, refused)
+    assert _ask(led, tmp_path) == [fresh, refused]
+
+
+def test_a_council_goal_the_envelope_refused_waits_behind_a_plain_one(
+    led, tmp_path
+) -> None:
+    theirs = led.add_task(TEST, WORDS, said_by="operator", council=True)
+    plain = [
+        led.add_task(OTHER, "x", said_by="operator"),
+        led.add_task("frontend/src/workbench/a.ts", "y", said_by="operator"),
+    ]
+    for tid in (theirs, *plain):
+        _brief(led, tid)
+    _refused(led, theirs)
+    assert _ask(led, tmp_path) == plain
+
+
 def test_the_command_line_queues_a_goal_for_the_council(led, capsys) -> None:
     assert tool.main(["task", "add", "--file", TEST, "--council", WORDS]) == 0
     tid = capsys.readouterr().out.strip()
