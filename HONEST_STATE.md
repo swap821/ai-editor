@@ -26,6 +26,17 @@ earlier sections keep the commit they were measured on). The whole story, from t
   - Master's required checks come from the PR run. Nothing in the health watch, production readiness or GAGOS's delivery reads branch-push runs.
   - The 150 tests that read `ci.yml` pass.
 
+- **13:10-14:10:**
+  - **#914, opened at his choice:** a colony keeps a test file in the part with the code it tests (`swarm.keep_tests_with_code`), for fresh and remembered splits. The decomposer is also asked to keep a new file with its source, as a prompt line only.
+    - 20 new tests; the swarm and colony guard set passed 382.
+    - 4a and gt-0e4f06ef1c are refiled after it merges.
+    - Its PR run's macOS job never got a runner (cancelled after 24 minutes, no step); it is rerun when the run completes.
+  - **He saw #914's frontend CI fail.** It was the branch-push duplicate run, not #914's PR run, which passed frontend. A heavy renderer test (`materializedWorkPlaneOwnership.test.tsx`, the background slabs, waiting=11) took 5181 ms against vitest's 5000 ms default.
+    - The timed-out case kept running after `afterEach` reset the shared tab store, and the next case failed on bounds.
+    - The only failed frontend-tests job in the last 30 runs. **#915** gives it the repo's 15000 ms; locally 18 of 18, about 1 s.
+  - **#912 merged** (`9c442d7c`): CI now runs once per PR push. Its `release-authority` failure is a cancellation at the merge.
+  - **Master CI:** `4e2145dc`'s run passed backend tests on all three systems and the frontend, then was cancelled by #912's merge with only `release-authority` left. The run on `9c442d7c` is the one that covers the day; not yet complete at 14:06.
+  - **The 13:50 hour skipped its Python lint work:** a single-file ruff check timed out at 60 s. That is the first time in 43 days of logs; it is watched, not yet fixed.
 ## 2026-12-14, afternoon UTC: #903 to #906 merged; item 4a ran at last and failed on a misquoted edit (#907 now covers colony parts); organ 40 re-proven (#909); the journal left as it is; the Ollama-port gap measured (branch `state/2026-12-14-afternoon`)
 
 - **His merges:** #903, #904, #905 and #906.
