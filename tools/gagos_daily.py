@@ -296,6 +296,8 @@ from tools.gagos_daily_parts.task_jobs import (  # noqa: E402
     park_verified,
     record_one_file,
     record_task_files,
+    reusable_masks,
+    reuse_masks,
     search_miss,
     search_retry_note,
     take_parked,
