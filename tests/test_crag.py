@@ -254,8 +254,12 @@ def test_recall_memory_crag_refines_and_preserves_trust(monkeypatch) -> None:
 
 
 def test_external_retrieve_aggregates_sources_in_order() -> None:
-    cloud = lambda _q: ["cloud doc one", "cloud doc two"]
-    web = lambda _q: ["web doc one"]
+    def cloud(_q):
+        return ["cloud doc one", "cloud doc two"]
+
+    def web(_q):
+        return ["web doc one"]
+
     docs = external_retrieve("q", [cloud, web])
     assert docs == ["cloud doc one", "cloud doc two", "web doc one"]
 
@@ -264,23 +268,31 @@ def test_external_retrieve_skips_failing_source() -> None:
     def boom(_q: str):
         raise RuntimeError("search api down")
 
-    web = lambda _q: ["survivor doc"]
+    def web(_q):
+        return ["survivor doc"]
+
     docs = external_retrieve("q", [boom, web])
     assert docs == ["survivor doc"]  # one source failing never sinks the rest
 
 
 def test_external_retrieve_dedupes_and_drops_blank() -> None:
-    a = lambda _q: ["Same Doc", "  ", ""]
-    b = lambda _q: [
-        "same doc",
-        "unique doc",
-    ]  # case/space-insensitive dup of "Same Doc"
+    def a(_q):
+        return ["Same Doc", "  ", ""]
+
+    def b(_q):
+        return [
+            "same doc",
+            "unique doc",
+        ]  # case/space-insensitive dup of "Same Doc"
+
     docs = external_retrieve("q", [a, b])
     assert docs == ["Same Doc", "unique doc"]
 
 
 def test_external_retrieve_caps_per_source() -> None:
-    flood = lambda _q: [f"doc {i}" for i in range(10)]
+    def flood(_q):
+        return [f"doc {i}" for i in range(10)]
+
     docs = external_retrieve("q", [flood], per_source_limit=3)
     assert docs == ["doc 0", "doc 1", "doc 2"]
 
