@@ -18,6 +18,8 @@ from aios.maintenance.daily_work import (
     DailyLedger,
     Finding,
     MaskingFailed,
+    missed_search,
+    nearest_lines,
     StaticVerdict,
     ProposalRefused,
     first_test_verdict,
@@ -34,6 +36,7 @@ from aios.maintenance.daily_work import (
     task_system,
     task_verdict,
     unmask,
+    where_search_stops,
 )
 from aios.maintenance.frontend_static import StaticCheckUnavailable
 from aios.maintenance.python_static import (
@@ -709,3 +712,66 @@ def take_parked(work: Any) -> dict[str, str] | None:
         "is judged again, unchanged; no writer is asked"
     )
     return work._edits()
+
+
+#: How many more times a mission's writer is asked when its answer's edit
+#: quotes text its file does not have (2026-12-14, the operator's yes).
+SEARCH_RETRIES = 1
+
+
+def search_miss(text: str, search: str) -> str:
+    """Why an edit whose SEARCH is not in *text* does not apply, in the words
+    :func:`apply_edits` refuses it with."""
+    first = search.strip().splitlines()[0][:80] if search.strip() else ""
+    return (
+        "an edit's SEARCH is not in the file"
+        + (f" (it begins {first!r})" if first else "")
+        + where_search_stops(text, search)
+    )
+
+
+def search_retry_note(text: str, search: str) -> str:
+    """What the writer is told when it is asked again: why its answer would
+    not apply, and the lines of the file (as it was shown them, masked)
+    nearest the text it quoted."""
+    near = nearest_lines(text, search)
+    return (
+        f"\n\nYour last answer could not be applied: {search_miss(text, search)}. "
+        "A SEARCH must copy lines of the file exactly as they are shown above, "
+        "indentation and placeholders included."
+        + (
+            f" The file's lines nearest what you quoted are:\n\n{near}\n\n"
+            if near
+            else " "
+        )
+        + "Answer again, whole, in the same form."
+    )
+
+
+def ask_writer(
+    work: Any, contract, job: tuple, who: str = "the writer", lint=None
+) -> None:
+    """A mission's writer asked for *job*, and its answer recorded. When an
+    edit of the answer quotes text its file does not have, the writer is
+    asked once more (:data:`SEARCH_RETRIES`), told why and shown the file's
+    nearest lines, and only that answer is recorded (2026-12-14, the
+    operator's yes: four missions failed on a first answer so, three on
+    12-13, and gt-e7d37492c9's colony part again that day). Checked before
+    recording, so a colony's parts, recorded side by side in one group, are
+    each asked again on their own. The check itself stays exact: the answer
+    recorded is read as any is."""
+    raw, started = work._ask(contract, job[4], job[5], who)
+    originals = [p[2] for p in job[8]] if job[8] else [job[2]]
+    for _ in range(SEARCH_RETRIES):
+        missed = (
+            missed_search(raw, originals, labelled=bool(job[8]))
+            if is_edit_answer(raw)
+            else None
+        )
+        if missed is None:
+            break
+        print(f"    {who}: {search_miss(*missed)[:200]}; asked again")
+        raw, started = work._ask(
+            contract, job[4] + search_retry_note(*missed), job[5], f"{who}, again"
+        )
+    work._record(job, raw, started, lint or threading.Lock())
