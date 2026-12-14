@@ -323,6 +323,13 @@ def task_files_prompt(
             "placeholders of its own; keep every placeholder you keep exactly as "
             "written, in the file it is in; never invent one.",
         ]
+        if new:
+            # Restored on the laptop (task_jobs.reusable_masks, 2026-12-14).
+            lines.append(
+                "A file that does not exist yet may also use a placeholder of the "
+                "other files, exactly as written, where it needs what that "
+                "placeholder hides: an import from the same module, say."
+            )
     for n, (rel, text) in enumerate(files, 1):
         lines += ["", f"{file_label(n, rel)}"]
         if rel in new:

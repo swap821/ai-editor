@@ -295,6 +295,38 @@ def build_task_job(
     )
 
 
+def reusable_masks(parts: list) -> dict[str, str]:
+    """The placeholders a file the task creates may use besides its own (it has
+    none): each of the task's other files' placeholders, by what it finally
+    hides, save one hiding a secret (2026-12-14, the operator's yes).
+
+    gt-0e4f06ef1c moved a function out of a component into a new file beside
+    it, and the new file had to import what the component imports. The module
+    path was behind the component's placeholder, which belongs to that file
+    alone, so the writer could write no import and made no edit. Restored here,
+    on the laptop, nothing more leaves it: the writer was shown the same
+    placeholder in the component. A secret is never copied into a new file: its
+    placeholder stays and the answer is refused (record_task_files). In a
+    colony, a part's writer has only its part's files: the files the
+    decomposer put beside the new one."""
+    from aios.runtime.secret_policy import SecretPolicy
+
+    policy = SecretPolicy()
+    shared: dict[str, str] = {}
+    for part in parts:
+        mapping = part[3]
+        for token in mapping:
+            hidden = unmask(token, mapping, masked=token)
+            if not policy.inspect_text(hidden).detected:
+                shared[token] = hidden
+    return shared
+
+
+def reuse_masks(text: str, shared: dict[str, str]) -> str:
+    """*text* with each placeholder in *shared* restored; any other left as is."""
+    return MASK_TOKEN.sub(lambda m: shared.get(m.group(0), m.group(0)), text)
+
+
 def record_task_files(
     led: DailyLedger,
     root: Path,
@@ -332,11 +364,16 @@ def record_task_files(
             else parse_task_files(raw, [p[1] or "\n" for p in parts])
         )
         changed: dict[int, str] = {}
+        shared = reusable_masks(parts)
         for i, new in sorted(answered.items()):
             rel, text, masked, mapping, _facts = parts[i]
             # Each file's own placeholders may repeat, as in a task over one
             # file (record_one_file); another file's are refused just below.
             new_text = unmask(new, mapping, masked=masked, repeat=True)
+            if not text and not (root / rel).exists():
+                # A file the task creates may also use its other files'
+                # placeholders (reusable_masks); a secret's stays, refused below.
+                new_text = reuse_masks(new_text, shared)
             # A placeholder of another file's mask stays in the text, unrestored:
             # the writer moved it, and it would be written into the file.
             strange = set(MASK_TOKEN.findall(new_text)) - set(MASK_TOKEN.findall(text))
