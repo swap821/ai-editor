@@ -16,7 +16,7 @@ import {
   EDGE_K,
   hubKeyForTool,
   hubIndexForEvent,
-} from './NodeLattice';
+} from './nodeLatticeData';
 import type { QualityTier } from '@/components/QualityTierProvider';
 
 const TIERS: QualityTier[] = ['high', 'medium', 'low'];
