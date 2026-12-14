@@ -110,7 +110,7 @@ def test_the_hour_captures_the_trajectory_of_a_mission_it_completed(
     monkeypatch.setattr(
         tool,
         "MissionWork",
-        lambda led_, root_, head, task, region: hour_tests._work(
+        lambda led_, root_, head, task, region, model: hour_tests._work(
             led_, task["task_id"], root_
         ),
     )
@@ -221,7 +221,7 @@ def test_the_hour_remembers_a_mission_it_completed(
     monkeypatch.setattr(
         tool,
         "MissionWork",
-        lambda led_, root_, head, task, region: hour_tests._work(
+        lambda led_, root_, head, task, region, model: hour_tests._work(
             led_, task["task_id"], root_
         ),
     )

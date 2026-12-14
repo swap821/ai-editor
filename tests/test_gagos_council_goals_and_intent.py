@@ -103,6 +103,67 @@ def test_the_councils_goals_take_the_envelopes_slots_first(led, tmp_path) -> Non
     assert asked == theirs  # two slots an hour, the older plain goal waits
 
 
+def _refused(led, tid):
+    led.record_origination(
+        tid,
+        {
+            "state": "refused",
+            "reason": "outside the operator's envelope: never inside an envelope",
+        },
+    )
+
+
+def _ask(led, tmp_path):
+    asked = []
+    tool.missions_hour(
+        led,
+        tmp_path,
+        envelope=Live(),
+        originate=lambda task, seen: (
+            asked.append(task["task_id"]) or {"state": "awaiting_approval"}
+        ),
+    )
+    return asked
+
+
+def test_goals_the_envelope_refused_do_not_hold_the_hours_places(led, tmp_path) -> None:
+    # 2026-12-14: two probes the envelope refuses every hour were the oldest
+    # open goals and took both places; P5, P6 and 4a never had a mission.
+    refused = [led.add_task(OTHER, "probe", said_by="Claude") for _ in range(2)]
+    fresh = [
+        led.add_task(TEST, WORDS, said_by="Claude"),
+        led.add_task("frontend/src/workbench/a.ts", "y", said_by="Claude"),
+    ]
+    for tid in (*refused, *fresh):
+        _brief(led, tid)
+    for tid in refused:
+        _refused(led, tid)
+    assert _ask(led, tmp_path) == fresh
+
+
+def test_a_refused_goal_is_still_asked_when_a_place_is_free(led, tmp_path) -> None:
+    refused = led.add_task(OTHER, "probe", said_by="Claude")
+    fresh = led.add_task(TEST, WORDS, said_by="Claude")
+    for tid in (refused, fresh):
+        _brief(led, tid)
+    _refused(led, refused)
+    assert _ask(led, tmp_path) == [fresh, refused]
+
+
+def test_a_council_goal_the_envelope_refused_waits_behind_a_plain_one(
+    led, tmp_path
+) -> None:
+    theirs = led.add_task(TEST, WORDS, said_by="operator", council=True)
+    plain = [
+        led.add_task(OTHER, "x", said_by="operator"),
+        led.add_task("frontend/src/workbench/a.ts", "y", said_by="operator"),
+    ]
+    for tid in (theirs, *plain):
+        _brief(led, tid)
+    _refused(led, theirs)
+    assert _ask(led, tmp_path) == plain
+
+
 def test_the_command_line_queues_a_goal_for_the_council(led, capsys) -> None:
     assert tool.main(["task", "add", "--file", TEST, "--council", WORDS]) == 0
     tid = capsys.readouterr().out.strip()
@@ -176,3 +237,38 @@ def test_a_tasks_reviewer_is_told_too_with_the_operators_words_deciding() -> Non
     )
     assert dw.TASK_TEST_INTENT in many
     assert "unless the operator's task asks for exactly that" in dw.TASK_TEST_INTENT
+
+
+# -- a goal whose change waits for a review (2026-12-14) -------------------------------
+
+
+def test_while_a_reviewer_rests_a_goal_with_a_parked_change_is_not_asked(
+    led, tmp_path
+) -> None:
+    """With Claude out, the Codex writer's change is parked for Claude's
+    review. Asked again during the outage, its goal would spend a slot each
+    hour only to be parked once more; it waits, and is asked once Claude
+    answers."""
+    parked = led.add_task(TEST, WORDS, said_by="Claude")
+    fresh = led.add_task(OTHER, "x", said_by="Claude")
+    for tid in (parked, fresh):
+        _brief(led, tid)
+    led.park_change(parked, ["gd-0"], base_commit="head", reason="claude: limit")
+    led.record_plan_call("claude", "You've hit your usage limit. Try again at 3:00 PM.")
+    asked = []
+
+    def hour():
+        tool.missions_hour(
+            led,
+            tmp_path,
+            envelope=Live(),
+            originate=lambda task, seen: (
+                asked.append(task["task_id"]) or {"state": "awaiting_approval"}
+            ),
+        )
+
+    hour()
+    assert asked == [fresh]
+    led.record_plan_call("claude", None)  # Claude answers again
+    hour()
+    assert asked == [fresh, parked]

@@ -10,7 +10,7 @@ from aios import config
 from aios.maintenance import goal_intake
 from aios.maintenance.daily_work import NO_MODEL, DailyLedger
 from aios.maintenance.sandbox_tests import BROKE_PREFIX, NEW_TESTS_FAIL_PREFIX
-from tools.gagos_daily_parts.writers import CLAUDE_WRITERS
+from tools.gagos_daily_parts.writers import CLAUDE_WRITERS, CODEX_WRITERS
 from tools import gagos_daily as _g
 
 
@@ -282,16 +282,31 @@ def missions_hour(
     # mission for it would spend a slot of the operator's envelope on finished
     # work. Found before the first envelope was signed (2026-11-13): every
     # briefed goal in his ledger was taken, PERF-04 and UX-05 delivered.
+    # While a required reviewer cannot answer, a goal whose verified change
+    # waits parked for that review is not asked again: each hour of the outage
+    # it would spend a slot to be parked once more (2026-12-14).
+    resting = _g.reviewers_resting(led)
     todo = [
         t
         for t in led.tasks(status="open")
         if council_origination.admitted(taken_in.get(t["task_id"]))
         and done.get(t["task_id"], {}).get("state") not in (*SLOT_SPENT, *RUN_STATES)
+        and not (resting and led.parked_change(t["task_id"]))
     ]
     # The goals queued for the council alone first, each group oldest first:
     # the writers would take any other goal, the council's would wait a day.
+    # A goal the envelope refused is asked again, but after every goal not
+    # refused (2026-12-14): two red-team probes it refuses every hour, the
+    # oldest open goals, took both places from 00:50 to 07:50 and three
+    # runnable goals never had a mission.
     theirs = led.held_for_council()
-    todo = sorted(todo, key=lambda t: t["task_id"] not in theirs)[:MISSIONS_PER_HOUR]
+    todo = sorted(
+        todo,
+        key=lambda t: (
+            done.get(t["task_id"], {}).get("state") == "refused",
+            t["task_id"] not in theirs,
+        ),
+    )[:MISSIONS_PER_HOUR]
     if not todo:
         return
     status = envelope.status()
@@ -350,6 +365,28 @@ def missions_hour(
 
 #: The writer of a GAGOS mission: the workshop's own, on the operator's plan.
 MISSION_WRITER = CLAUDE_WRITERS[0]
+#: Who writes a mission while Claude's plan cannot answer (2026-12-12, the
+#: operator: missions switch to the Codex agent when Claude is out). Built on
+#: 2026-12-14, once a change the sandbox passed could wait, parked, for the
+#: review Claude cannot give yet (5b of the 12-13 plan).
+MISSION_FALLBACK_WRITER = CODEX_WRITERS[0]
+
+
+def mission_writer(resting: list[str]) -> str | None:
+    """Who writes the hour's missions, given the required reviewers that
+    cannot answer now (``reviewers_resting``; each reason begins with the
+    reviewer's name). Claude's writer when none rests. The Codex writer when
+    only Claude rests: Claude reviews first, so the change, once the sandbox
+    passes it, is parked until Claude answers, and Codex's review is not
+    spent on it yet. None while Codex rests: the missions wait, as before."""
+    names = {why.split(" ", 1)[0] for why in resting}
+    if not names:
+        return MISSION_WRITER
+    if names == {"claude"}:
+        return MISSION_FALLBACK_WRITER
+    return None
+
+
 #: How long the mission's reviewer may take, as the hour's reviews.
 MISSION_REVIEW_TIMEOUT_S = 900
 #: How long one colony leg (the decomposer, or one writer) may take before the

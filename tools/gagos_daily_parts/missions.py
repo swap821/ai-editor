@@ -754,14 +754,22 @@ def runs_hour(
     # A mission's change needs every required reviewer (2026-12-08). One that
     # cannot answer now would leave the writer's work, the sandbox's run and
     # the mission unjudged; the goal waits with its slot held instead.
+    # Only Claude out: the Codex writer writes and the change waits parked
+    # for Claude's review (_g.mission_writer, 2026-12-14).
     resting = reviewers_resting(led)
-    if resting:
+    model = _g.mission_writer(resting)
+    if model is None:
         print(
             "  missions wait: a mission's change needs every required reviewer, "
             f"and {'; '.join(resting)}. None starts until it answers again; each "
             "goal keeps its slot and is not given back"
         )
         return
+    if resting:
+        print(
+            f"  missions run with {model}: {'; '.join(resting)}; a change the "
+            "sandbox passes is kept for that review"
+        )
     head = _g._git(root, "rev-parse", "HEAD")
     if run is None:
         missing = _g.mission_keys_missing()
@@ -796,7 +804,7 @@ def runs_hour(
     }
     for tid, o in waiting:
         task = led.task(tid)
-        work = _g.MissionWork(led, root, head, task, region=region)
+        work = _g.MissionWork(led, root, head, task, region=region, model=model)
         try:
             outcome = run(task, o["mission_id"], work)
         except Exception as exc:  # said, never hidden; the goal stays with the council
