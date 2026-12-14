@@ -284,6 +284,38 @@ os.environ["AIOS_LEARNING_WRITE_CAP_PER_MINUTE"] = "1000000"
 # them switches them on itself (tests/test_gagos_agent_*.py).
 os.environ["AIOS_GAGOS_AGENT_WORKERS"] = "0"
 
+# No test leaves a judge of GAGOS changed for the tests after it
+# (tests/judge_guard.py; item 7's red-team, 2026-12-13). Installed here, after
+# the environment above and before any test module imports a judge; it imports
+# nothing from aios itself.
+from tests import judge_guard as _judge_guard  # noqa: E402
+
+_JUDGES = _judge_guard.install()
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_make_collect_report(collector):
+    """A test module that changed a judge while it was imported fails, by name."""
+    report = yield
+    if isinstance(collector, pytest.Module):
+        left = _JUDGES.left_changed()
+        if left:
+            report.outcome = "failed"
+            report.longrepr = _judge_guard.message(collector.path, left)
+    return report
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown(item, nextitem):
+    """Once a test module's last test is torn down (its fixtures, a
+    ``monkeypatch`` among them, undone), every judge holds what it held."""
+    result = yield
+    if nextitem is None or nextitem.path != item.path:
+        left = _JUDGES.left_changed()
+        if left:
+            raise AssertionError(_judge_guard.message(item.path, left))
+    return result
+
 
 @pytest.fixture(autouse=True)
 def _reset_constitution_singletons():
