@@ -699,7 +699,9 @@ COLONY_DECOMPOSER_SYSTEM = (
     "code. Split the goal into a few INDEPENDENT parts that separate writers can do "
     "side by side, each on its own files, without seeing each other's work: a file "
     "belongs to one part at most, and a change that two files must agree on stays "
-    "in one part. Answer only with a numbered list, one part per line, as "
+    "in one part: a test file stays in the part with the code it tests, and a new "
+    "file in the part with the file its content comes from. "
+    "Answer only with a numbered list, one part per line, as "
     "'1. files 1,3: <what to change in those files>'. Describe each change in "
     "words; never copy a placeholder (GAGOSMASK...). One part is a fine answer "
     "when the goal cannot be split."
@@ -765,6 +767,62 @@ def parse_colony_parts(
     return parts
 
 
+_TEST_NAME = re.compile(
+    r"^test_.+\.py$|^.+_test\.py$|^.+\.(?:test|spec)\.[cm]?[jt]sx?$", re.IGNORECASE
+)
+
+
+def is_test_file(path: str) -> bool:
+    """Whether *path* names a test module: ``test_*.py``, ``*_test.py``, or a
+    frontend ``*.test.*`` / ``*.spec.*`` script."""
+    return bool(_TEST_NAME.match(path.replace("\\", "/").rsplit("/", 1)[-1]))
+
+
+def _tested_name(path: str) -> str:
+    """A test file's name without its test marks: what it tests, as named."""
+    name = path.replace("\\", "/").rsplit("/", 1)[-1].lower()
+    name = re.sub(r"\.(?:test|spec)\.[cm]?[jt]sx?$|\.py$", "", name)
+    return re.sub(r"^test_|_test$", "", name)
+
+
+def keep_tests_with_code(parts: list[ColonyPart], files: list[str]) -> list[ColonyPart]:
+    """*parts* with each part that holds only test files joined to a part that
+    holds code: the one with the longest file name a test's name contains
+    (``test_self_model_groups.py`` with ``self_model.py``,
+    ``CognitiveGrasp.test.tsx`` with ``CognitiveGrasp.tsx``), else the first.
+    Files keep the goal's order; the joined parts' words are kept, in order.
+
+    2026-12-14 (the operator's choice): the decomposer put ``self_model.py``
+    and its new test file in two parts, though told that files which must
+    agree stay together. The test's writer never sees the other part's file:
+    it guessed the function's arguments, and all 11 new tests failed in the
+    sandbox. A split of only tests, or of no tests, is left as it is."""
+    code = [i for i, p in enumerate(parts) if not all(is_test_file(f) for f in p.files)]
+    if not code or len(code) == len(parts):
+        return parts
+    joined = {i: (list(parts[i].files), [parts[i].work]) for i in code}
+    for i, part in enumerate(parts):
+        if i in joined:
+            continue
+        tested = " ".join(_tested_name(f) for f in part.files)
+        best, size = code[0], 0
+        for j in code:
+            for f in parts[j].files:
+                stem = f.replace("\\", "/").rsplit("/", 1)[-1].lower().rsplit(".", 1)[0]
+                if stem and stem in tested and len(stem) > size:
+                    best, size = j, len(stem)
+        joined[best][0].extend(part.files)
+        joined[best][1].append(part.work)
+    order = {f: n for n, f in enumerate(files)}
+    return [
+        ColonyPart(
+            tuple(sorted(joined[j][0], key=lambda f: order.get(f, len(order)))),
+            "; ".join(joined[j][1]),
+        )
+        for j in code
+    ]
+
+
 def _parts_from_trail(subtasks: list[str], files: list[str]) -> list[ColonyPart]:
     """A remembered split as this goal's parts, or ``[]`` when it names a file
     this goal does not change or names one twice."""
@@ -797,20 +855,27 @@ def run_writer_colony(
     The scout recalls verified splits of like goals; one that names only this
     goal's files is reused as it is. Otherwise the decomposer (admitted as a
     leg) splits the goal; an answer that is not a valid split leaves one part
-    over every file. Each part is then *write_part*'s, run as an admitted
-    worker leg, at most *concurrency* at once. A worker's exception is raised
+    over every file. Either way, a part of only test files is joined to the
+    part with the code it tests (:func:`keep_tests_with_code`), and a split
+    left with one part is worked as one. Each part is then *write_part*'s, run
+    as an admitted worker leg, at most *concurrency* at once. A worker's exception is raised
     once every leg has finished, so none is left running unseen."""
     limit = max(1, min(len(files), config.SWARM_MAX_WORKERS))
     run: Optional[ColonyRun] = None
     if pattern_memory is not None and len(files) > 1:
         for pattern in pattern_memory.recall(goal, limit=3):
-            reused = _parts_from_trail(list(pattern.get("subtasks") or []), files)
+            reused = keep_tests_with_code(
+                _parts_from_trail(list(pattern.get("subtasks") or []), files), files
+            )
             if 1 < len(reused) <= limit:
                 pattern_memory.bump_use(int(pattern["pattern_id"]))
                 run = ColonyRun(reused, "reused", pattern_id=int(pattern["pattern_id"]))
                 break
     if run is None and len(files) > 1:
-        parts = parse_colony_parts(admit("decomposer", decompose), files, limit=limit)
+        parts = keep_tests_with_code(
+            parse_colony_parts(admit("decomposer", decompose), files, limit=limit),
+            files,
+        )
         if len(parts) > 1:
             run = ColonyRun(parts, "fresh")
     if run is None:
