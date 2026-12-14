@@ -136,18 +136,27 @@ CLAUDE_SIGNED_OUT = "OAuth token has expired. Please run /login"
 
 
 @pytest.mark.parametrize(
-    "family,said,why",
+    "calls,why",
     [
-        ("codex", CODEX_LIMIT, "codex has been at its plan's usage limit since"),
-        ("claude", CODEX_LIMIT, "claude has been at its plan's usage limit since"),
-        ("claude", CLAUDE_SIGNED_OUT, "claude cannot sign in since"),
+        ([("codex", CODEX_LIMIT)], "codex has been at its plan's usage limit since"),
+        (
+            [("codex", CODEX_LIMIT), ("claude", CODEX_LIMIT)],
+            "claude has been at its plan's usage limit since",
+        ),
+        (
+            [("codex", CODEX_LIMIT), ("claude", CLAUDE_SIGNED_OUT)],
+            "claude cannot sign in since",
+        ),
     ],
 )
-def test_the_missions_wait_while_a_required_reviewer_cannot_answer(
-    led, tmp_path, capsys, family, said, why
+def test_the_missions_wait_while_codex_cannot_answer(
+    led, tmp_path, capsys, calls, why
 ) -> None:
+    # Claude out alone, the Codex writer writes (below); with Codex out too,
+    # nothing could review its change, so the missions wait.
     tid = _originated(led)
-    led.record_plan_call(family, said)
+    for family, said in calls:
+        led.record_plan_call(family, said)
     ran = []
     tool.runs_hour(led, tmp_path, region="r", run=lambda *a: ran.append(a))
     assert ran == []
@@ -157,6 +166,69 @@ def test_the_missions_wait_while_a_required_reviewer_cannot_answer(
     out = capsys.readouterr().out
     assert "missions wait: a mission's change needs every required reviewer" in out
     assert why in out
+
+
+def _writers_of_the_hour(led, tmp_path) -> list[str]:
+    writers = []
+
+    def run(task, mission_id, work):
+        writers.append(work.model)
+        return {"state": "completed", "reason": ""}
+
+    tool.runs_hour(led, tmp_path, region="r", run=run)
+    return writers
+
+
+@pytest.mark.parametrize(
+    "said,why",
+    [
+        (CODEX_LIMIT, "claude has been at its plan's usage limit since"),
+        (CLAUDE_SIGNED_OUT, "claude cannot sign in since"),
+    ],
+)
+def test_while_only_claude_cannot_answer_the_codex_writer_writes(
+    led, tmp_path, capsys, said, why
+) -> None:
+    """2026-12-12, the operator: missions switch to the Codex agent when
+    Claude is out. Claude reviews first, so the change the sandbox passes is
+    parked for Claude's review (5b) rather than judged by Codex alone."""
+    _originated(led)
+    led.record_plan_call("claude", said)
+    assert _writers_of_the_hour(led, tmp_path) == [tool.MISSION_FALLBACK_WRITER]
+    assert tool.MISSION_FALLBACK_WRITER in tool.CODEX_WRITERS
+    assert tool.REQUIRED_REVIEWERS[0] == "claude"  # Claude's review is asked first
+    out = capsys.readouterr().out
+    assert f"missions run with {tool.MISSION_FALLBACK_WRITER}: " in out
+    assert why in out
+
+
+def test_with_every_reviewer_answering_claudes_writer_writes(led, tmp_path) -> None:
+    _originated(led)
+    assert _writers_of_the_hour(led, tmp_path) == [tool.MISSION_WRITER]
+
+
+@pytest.mark.parametrize(
+    "resting,writer",
+    [
+        ([], "MISSION_WRITER"),
+        (
+            ["claude has been at its plan's usage limit since x"],
+            "MISSION_FALLBACK_WRITER",
+        ),
+        (["claude cannot sign in since x"], "MISSION_FALLBACK_WRITER"),
+        (["codex has been at its plan's usage limit since x"], None),
+        (
+            [
+                "claude has been at its plan's usage limit since x",
+                "codex has been at its plan's usage limit since x",
+            ],
+            None,
+        ),
+    ],
+)
+def test_who_writes_given_who_rests(resting, writer) -> None:
+    expected = getattr(tool, writer) if writer else None
+    assert tool.mission_writer(resting) == expected
 
 
 def test_an_answer_since_lets_the_missions_run(led, tmp_path) -> None:
@@ -328,7 +400,9 @@ def test_the_hour_runs_a_real_mission_and_its_change_is_delivered(
     monkeypatch.setattr(
         tool,
         "MissionWork",
-        lambda led_, root_, head, task, region: _work(led_, task["task_id"], root_),
+        lambda led_, root_, head, task, region, model: _work(
+            led_, task["task_id"], root_
+        ),
     )
     tool.runs_hour(led, root, region="r", envelope=envelope)
     assert led.originations()[tid]["state"] == "completed"
@@ -358,7 +432,7 @@ def test_a_rejected_change_is_withdrawn_and_the_mission_fails(
     monkeypatch.setattr(
         tool,
         "MissionWork",
-        lambda led_, root_, head, task, region: _work(
+        lambda led_, root_, head, task, region, model: _work(
             led_, task["task_id"], root_, word="reject"
         ),
     )
@@ -397,7 +471,7 @@ def test_a_missions_change_needs_both_top_reviewers(
     monkeypatch.setattr(
         tool,
         "MissionWork",
-        lambda led_, root_, head, task, region: MissionWork(
+        lambda led_, root_, head, task, region, model: MissionWork(
             led_,
             root_,
             "head",
