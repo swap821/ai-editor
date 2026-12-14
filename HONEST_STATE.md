@@ -5,6 +5,33 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-14, late UTC: item 4b completed as GAGOS's #916; item 4a passed its sandbox and was rejected by both reviewers on its tests; master CI green; 4 of 10 skill drafts lost to an over-long kind (#917) (branch `state/2026-12-14-late`)
+
+- **Master CI green at `9c442d7c`:** every job passed, macOS backend tests included, over all of today's merges (#903 to #912).
+  - The four macOS jobs cancelled earlier without a runner were GitHub's: "The job was not acquired by Runner of type hosted even after multiple attempts", with a notice of capacity constraints on macOS arm64 runners. They block no merge: the required checks are `backend`, `frontend` and `format-gate`.
+- **His merges:** #913 and #914 (`768c030d`). Live checkout fast-forwarded at 15:21, between hours. No restart: the hour loads the colony fresh.
+- **Refiled after #914:** item 4a as gt-24164d09e6, and item 4b's other goal as gt-b247031374. The 14:50 hour had no open goal at all: idle, not starved.
+- **The 15:50 hour, both missions:**
+  - **Item 4b (gt-b247031374) completed** and is GAGOS's **#916**.
+    - `trailForSlot` moved into the new `cognitiveGraspTrail.ts`. Its import from `@/lib/aiosAdapter` was written through the component's placeholder and restored on the laptop: **#911 worked on its first real goal.**
+    - The colony worked it as one part.
+    - I checked #916: the component still uses `getKnownTrails`, and nothing still imports `TrailRow` from it. The manifest's new entry is appended unsorted, as GAGOS's manifest writer does by design (a test pins it).
+  - **Item 4a (gt-24164d09e6)** was worked as one part (**#914 worked**), passed its static checks and its sandbox, and was **rejected by both reviewers on its tests**:
+    - two test names do not say they also check each group's owner;
+    - the plan-limit test replaces `is_usage_limit_error` with one that always says yes, so the real recognizer is never tried.
+    - Codex also asked why a withheld refusal is skipped before the usage-limit check. That is by design: the withheld marks ("privacy filter would redact", "secret policy would scrub") are said with the withheld files, and no plan-limit refusal carries one.
+    - Claude worried the detector is given lowercased text. It ignores case.
+    - Refiled as gt-d5c7f88fef with both reviewers' asks in the goal.
+- **4 of the 10 skill drafts from 11-15 to 12-14 were lost** to "kind must be text of 1 to 200 characters", the last on item 4b's completed mission at 16:04. The drafter is told the bound and broke it anyway, and was not asked again. **#917:** asked once more, told why; never after an injection.
+- **#915** (the slab test's timeout) still open.
+- **The 16:50 hour:** the council's mission for refiled 4a (gt-d5c7f88fef) was refused because today's 10 missions are used; the envelope opens again at 00:00 UTC. The task writer still took the goal.
+  - Its sandbox passed (42 tests) and the Critique queen accepted.
+  - Claude judged **the code itself correct**. Both reviewers rejected one test, whose name does not say it also checks the gap's key and that its text says "usage limits".
+  - **That was my wording:** the refile said "name each test for everything it asserts", and the reviewers held the writer to it literally, as the operator's requirement.
+  - Refiled as gt-15c4d1d517 with a concrete ask: one behaviour per test, named for it, and that test split.
+- **#915 merged** (`5d08a540`); live checkout fast-forwarded at 17:1x, between hours, no restart (one test file). Master CI at `5d08a540` running; `768c030d`'s run was cancelled by it (master runs cancel each other).
+- **Seven merged worktrees removed** (f24, f31, f32, f33, f35, f36, o40). `C:\f1` and the executor scratch folders `C:\o40ws` and `C:\p4ws` are his to delete.
+
 ## 2026-12-14, evening UTC: #907, #908, #909, #910 and #911 merged; item 4a's edits now apply and fail on a colony split instead; GAGOS's #908 was the delivery of item 4b's goal; one CI run per PR push (#912) (branch `state/2026-12-14-evening`)
 
 - **His merges:** #907 (~11:46), #908 (12:22), #909, #910 and #911 (~12:48).
