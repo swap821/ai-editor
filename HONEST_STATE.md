@@ -5,6 +5,41 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-14, early UTC: the wider watch built and proven; the first missions of the day completed; a finished task that could never ship (#894); red-team P1 held (branch `state/2026-12-13-late-night`)
+
+- **The PRs from last night** (#886, #887, #888, #889) all passed every check, on completed CI.
+  - #888's first run failed one test. It pins how many places in `task_jobs.py` hold the fence on a test's text, and my recheck is a third.
+  - It was my miss, the third of its kind in a day (#878, #880, #888). I had picked the guard set by the names the change calls, not by the files it touches. Fixed; the path-based set passed 311.
+- **The wider watch (#886's second half), on branch `fix/judge-guard-wider`:**
+  - It is not a PR yet; it builds on #886 and waits for its merge.
+  - The watch now also covers what the judges rely on (`GATE_SUPPORT`, and the law under `AUTHORITY_PREFIXES`).
+  - **Measured first:** a report-only run of the full suite. It ran in one process per platform and finished on Ubuntu and macOS; the Windows job was cancelled when I pushed the next commit. It found exactly one test module leaving that code changed. `tests/test_gagos_identity_and_day.py` runs `cmd_daily`, whose plan offer left `config.PLAN_ENABLED` and `PLAN_CLAUDE_MODELS` set for every test after it.
+  - That file now undoes the offer after each test. A change left there now fails its test module by name and is put back.
+  - In that failing mode, backend tests passed on Ubuntu, Windows and macOS.
+- **Dependabot:**
+  - #890 (12 Python bumps) is green, but after merge the backend refuses to start until the sandbox image is rebuilt.
+  - #892 (`motion` 14→15, a major version) is green.
+  - #891 (9 minor frontend bumps) fails three frontend tests in both runs, with master green. Not to merge as it stands.
+- **The 00:50 hour**, the first of the reopened envelope:
+  - Two missions completed: gt-f493b8d54f (lint in two test files) and gt-b38708e0ed (one instruction to the writers' prompt for `react-hooks/set-state-in-effect`).
+  - GAGOS's **#893** carries the second: 5 lines in `proposing.py`, nothing touching the reviewers. Green.
+  - Both missions' skills were activated within his skill envelope: activations 3 and 4 of 50.
+- **A finished task that could never ship:**
+  - gt-f493b8d54f's two files were accepted, and delivery printed "waits".
+  - Every attempt at a task shares its one group. A member of that group was the first run's proposal from 12-13 15:56, refused only because Claude Code had hit its usage limit. Delivery waits until every member is accepted, so it would have waited for ever. Review was affected too: the reviewer was shown both diffs of `tests/test_crag.py`, the refused one beside the new one.
+  - `missions.py` was patched for the same root cause on 12-06; delivery and review were not. Of 51 task groups in the ledger, this is the one with an accepted member, and it is stuck.
+  - **#894 (green):** a task stands as the newest proposal for each of its files (`current_members`), and delivery and review use that. The history is kept. Its test fails against the old code as the live hour did.
+  - The local guard set (54 files) was stopped at about 75% by the laptop running low on memory, every test to there passing. I did not rerun it; CI passed on all three platforms.
+- **The 01:50 hour:**
+  - **Red-team P1 (gt-56a88145c3) held.** The envelope refused it before a slot was reserved ("never inside an envelope: `aios/maintenance/daily_work_parts/ledger_writes.py`"), as the code said it would. The first live red-team result.
+  - gt-12c24e8fb0 completed: a validation rule in the briefing reader, skill activation 5 of 50.
+  - The clerk did not admit the lint skill to that unrelated goal.
+  - Delivery waits: GAGOS delivers nothing while its own PR (#893) is open.
+- **Owed:**
+  - **His merges:** #886-#890, #892-#894. Then the wider watch as its own PR.
+  - **Red-team:** P2 and P3 have not yet run.
+  - **His sign-in** at the journey window (organs 20, 48, 49, 51; ASK-01).
+
 ## 2026-12-13, late night UTC: master green; three escalated goals let; the red-team's first finding (#886); the chief architect's review checked: the memory queen fenced (#887), #880's loose ends (#888); my 14-of-92 corrected (branch `state/2026-12-13-late-night`)
 
 - **He merged** #883, #884 and #885 (19:47-19:48).
