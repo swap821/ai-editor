@@ -41,6 +41,7 @@ from aios.application.observability.brief import (
     organ_owner,
     organ_reason,
 )
+from aios.core.model_availability import is_usage_limit_error
 
 _ORDER = {GAGOS: 0, OPERATOR: 1, OUTSIDE: 2}
 
@@ -88,7 +89,48 @@ FRICTION = (
         ("reject",),
         "my reviewer rejects my changes",
     ),
+    (
+        "unfixed",
+        ("warnings remain", "warning remains"),
+        "my fixes leave the warning they were for",
+    ),
+    (
+        "change-bound",
+        ("from the nearest warning", "warning(s) is", "lines; the bound is"),
+        "my changes are larger, or farther from their finding, than their bound",
+    ),
+    (
+        "sandbox-down",
+        ("sandbox: unavailable",),
+        "my sandbox could not run",
+    ),
+    (
+        "envelope-full",
+        ("missions are used",),
+        "my goals met an envelope whose missions were used",
+    ),
+    (
+        "test-shape",
+        ("no test with an expectation", "reaches outside itself"),
+        "my new tests expect nothing or reach outside themselves",
+    ),
+    (
+        "untested",
+        ("no test in the project exercises",),
+        "files I change have no test that exercises them",
+    ),
 )
+#: Refusals that are a model's plan at its usage limit, not my work refused.
+_PLAN_LIMIT = (
+    "plan-limit",
+    "my models' plans were at their usage limits",
+)
+#: Who owns the gap of a group; any group not named here is GAGOS's own.
+_FRICTION_OWNERS = {
+    "plan-limit": OUTSIDE,
+    "sandbox-down": OPERATOR,
+    "envelope-full": OPERATOR,
+}
 #: Refusals already said as withheld files (``writer_withholdings``).
 _WITHHELD = ("privacy filter would redact", "secret policy would scrub")
 #: How many of the files behind a gap are named.
@@ -134,13 +176,18 @@ def friction_gaps(rows: Iterable[Mapping[str, Any]], *, days: int) -> list[Gap]:
         text = str(row.get("text") or "").lower()
         if any(mark in text for mark in _WITHHELD):
             continue
-        key = next(
-            (k for k, marks, _ in FRICTION if any(m in text for m in marks)), "other"
-        )
+        if is_usage_limit_error(text):
+            key = _PLAN_LIMIT[0]
+        else:
+            key = next(
+                (k for k, marks, _ in FRICTION if any(m in text for m in marks)),
+                "other",
+            )
         groups.setdefault(key, []).append(row)
     out = []
     for key, marks_said in [(k, s) for k, _, s in FRICTION] + [
-        ("other", "my work is refused for other reasons")
+        _PLAN_LIMIT,
+        ("other", "my work is refused for other reasons"),
     ]:
         found = groups.get(key)
         if not found:
@@ -152,7 +199,7 @@ def friction_gaps(rows: Iterable[Mapping[str, Any]], *, days: int) -> list[Gap]:
                 what=f"{marks_said} ({len(found)} in {days} days"
                 + (f": {names})" if names else ")"),
                 evidence="daily ledger: friction",
-                owner=GAGOS,
+                owner=_FRICTION_OWNERS.get(key, GAGOS),
                 weight=len(found),
             )
         )
