@@ -311,6 +311,21 @@ def mission_skill_prompt(goal: str, files: Sequence[str], evidence: str) -> str:
     )
 
 
+#: How :func:`read_skill_draft` begins a refusal for an injection: the one
+#: refusal :func:`draft_mission_skill` never asks the drafter again about.
+INJECTION_REFUSAL = "the draft fails the injection check"
+
+
+def skill_retry_note(why: str) -> str:
+    """What the drafter is told when its answer was refused: why, and to
+    answer again whole, within the bounds its instructions state."""
+    return (
+        f"\n\nYour last answer could not be read: {why}. Answer again, whole: one "
+        "JSON object with exactly the four fields, each within the bounds your "
+        "instructions state."
+    )
+
+
 def read_skill_draft(raw: str) -> dict[str, Any]:
     """The drafter's answer, or ``ValueError`` saying why it is not one: exactly
     the four fields, within their bounds, and no injection in any of them --
@@ -354,7 +369,7 @@ def read_skill_draft(raw: str) -> dict[str, Any]:
     for part in (kind, procedure, *lists["not_when"], *lists["escalate_when"]):
         why = detect_injection(part)
         if why:
-            raise ValueError(f"the draft fails the injection check: {why}")
+            raise ValueError(f"{INJECTION_REFUSAL}: {why}")
     return {
         "kind": " ".join(kind.split()),
         "procedure": procedure.strip(),
@@ -409,12 +424,20 @@ def draft_mission_skill(
         raise ValueError(f"no trajectory {trajectory_id}")
     record = missions.repository.get(trajectory.mission_id)
     files = list(record.contract.allowed_files)
-    drafted = read_skill_draft(
-        draft(
-            mission_skill_prompt(record.contract.goal, files, evidence),
-            MISSION_SKILL_SYSTEM,
+    prompt = mission_skill_prompt(record.contract.goal, files, evidence)
+    raw = draft(prompt, MISSION_SKILL_SYSTEM)
+    try:
+        drafted = read_skill_draft(raw)
+    except ValueError as exc:
+        if str(exc).startswith(INJECTION_REFUSAL):
+            raise
+        # Asked once more, told why (2026-12-14): 4 of the 10 drafts from
+        # 11-15 to 12-14 were refused for a kind over MAX_KIND_CHARS though the
+        # system prompt states it, and each completed mission's lesson was
+        # lost. A draft refused for an injection is never asked again.
+        drafted = read_skill_draft(
+            draft(prompt + skill_retry_note(str(exc)), MISSION_SKILL_SYSTEM)
         )
-    )
     scope = skill_scope(files)
     candidate = SkillCandidateSpec(
         skill_id=f"gagos-{trajectory.mission_id}",
