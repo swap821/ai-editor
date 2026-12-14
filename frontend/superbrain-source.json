@@ -17,8 +17,8 @@
     "components/canvas/BrainModel.tsx": "3d41671ca3be4f72de20934bf0b5d9fd39d1e128cdd7cda6bb0bbd3d29f9ffbe",
     "components/canvas/BrainPointField.test.tsx": "dde7ad16664a707f36b4e5c6604064d33e1aa01ebb5be828350922d0f863f2b7",
     "components/canvas/BrainPointField.tsx": "2643e49985d77798b03d75ce37ad76702d9250bfa871a063cff88fb1fb230ab6",
-    "components/canvas/CognitiveGrasp.test.tsx": "09bfb0919a9f56ece9fde90c21ec6a1a205be4ca87059e6670cd6d0f3481e9da",
-    "components/canvas/CognitiveGrasp.tsx": "5d1ba6a9816b9d66c4c6e6c6d8354b2790c028ac0ca1081d8ccdfbc90d7a7a82",
+    "components/canvas/CognitiveGrasp.test.tsx": "4d1d31d7de727cb08684a4d6da043be2e68a5d19d115da5a62a160044a3ad79f",
+    "components/canvas/CognitiveGrasp.tsx": "7cf0ce9a85b56c9b79f1aab930f412d6cd0fddfecb0d5a1e07db4007d3231bae",
     "components/canvas/CommandNerve3D.test.tsx": "67339f12ad5c4d271ad54762a900b890147ee3025c4ae43736deeddd09994f85",
     "components/canvas/CommandNerve3D.tsx": "8568b4f1900ce0bcf238ef9aa3649241dc4d1c23d0331a223a4c3e02cf2b96f7",
     "components/canvas/CompletionMemoryBead.test.tsx": "51c9bb4b97a018fa29ab1e5ba7f088a3c9c9efdcff10c28130f427164dec436d",
@@ -326,6 +326,7 @@
     "lib/websocketAdapter.js": "5821f95e3d845d891e9db0f9348e7ee75b539b88ba1c3420f5cb8f25f5c04e5e",
     "lib/websocketAdapter.test.js": "6864ae45e4bcdf7eb0299caae975c1aa1886d30c0ceeef51f3d9ec5a7db0fd73",
     "superbrain.css": "8796c74585d416b45bbaf692b3dfbf3afa9d64609f03619c383b3f6fd1d0b63b",
-    "superbrain.panels.css": "dba8d9bc0b20313f746879553a2b19846b1936941c755ba02c44d984b9092962"
+    "superbrain.panels.css": "dba8d9bc0b20313f746879553a2b19846b1936941c755ba02c44d984b9092962",
+    "components/canvas/cognitiveGraspTrail.ts": "f644dcf79360147dc2286a81bd2303c889b8bb21c58a5020b95cc770261a9360"
   }
 }
