@@ -42,6 +42,11 @@ earlier sections keep the commit they were measured on). The whole story, from t
   - **Integration:** the journal is left as it is (his choice).
   - **Workshop:** the misquoted-edit failure is in a gate file, so I built it (#907).
   - **Frontend:** item 4b, and GAGOS's own #908.
+- **Item 4b's other goal: a new file may now reuse the task's masks** (his choice, 11:00): **#911**.
+  - gt-0e4f06ef1c failed because the module path its new file had to import from is behind the component's placeholder, and a placeholder belonged to its own file. The filter masks slash-path imports in 338 of 737 frontend files.
+  - Now a file a task creates may use the task's other files' placeholders, restored on the laptop. One hiding a secret never is; the answer is refused.
+  - Reviewers see the new file under its neighbour's placeholders. Guard set: 655 passed, 1 skipped.
+  - The goal is refiled after #911 merges; its old record will not run again.
 - **Worktrees:** six of seven removed. `C:\f1` only partly: a safety check blocked my removing the rest, so it is his to remove.
 
 ## 2026-12-14, midday UTC: "GAGOS idle" was wrong, it was starved (#903); the red-team's six probes all held; the Codex mission fallback (#904); why `jsdom` 31.1.0 broke three tests (#905); `npm ci` in the live checkout (branch `state/2026-12-14-midday`)
