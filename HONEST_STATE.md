@@ -5,6 +5,23 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-14, night UTC: item 4a accepted on its fourth try, GAGOS's #919; master CI green at `6d7c1e13` over #915 to #918; a writer guesses a new test's import (branch `state/2026-12-14-night`)
+
+- **His merges at 17:47:** #916 (`705a187a`, GAGOS's item 4b), #917 (`2044bd27`, the skill drafter asked once more) and #918 (`6d7c1e13`, state). Live checkout fast-forwarded at 17:47:56, before the 17:50 hour, so that hour ran with them. No restart: the drafter runs in the hour.
+- **Master CI green at `6d7c1e13`:** the run completed, every job passed. It is the first full run over #915 to #918: the runs of `5d08a540`, `705a187a` and `2044bd27` were each cancelled by the next push.
+- **Item 4a, tries 3 and 4.** The council's missions were refused both hours (today's 10 are used; the envelope opens again at 00:00 UTC). The task writer took the goal both times.
+  - **Try 3 (17:50, gt-15c4d1d517)** failed in its sandbox: its new test imported `aios.application.operations.self_model`, which does not exist.
+    - Cause: a writer is shown each file by its name only ("File 1: self_model.py"), never its folder, since the egress filter hides paths. So it guesses a new test's import from the file's own imports, which in `self_model.py` begin `aios.application`.
+    - Tries 1 and 2 guessed right. The ledger shows the same failure in 2 of the last 50 new Python test files (the other on 12-13: `aios.maintenance.goal_jobs`).
+    - Refiled as gt-7a8cf1206b with the import named in the goal; dotted module names pass the egress filter unchanged.
+  - **Try 4 (18:50) accepted by both reviewers:** 49 tests passed in its sandbox, and it is GAGOS's **#919**.
+    - Plan limits are found by `is_usage_limit_error` after the withheld skip, and owned by OUTSIDE.
+    - Six new groups appended; sandbox-down and envelope-full owned by OPERATOR; every other group keeps its owner.
+    - Codex counted 122 of the 127 refusals in the goal's breakdown now accounted for.
+    - I checked it: the 59 tests that touch the self-model pass on its head. It is not organ evidence or a gate file.
+- **Open question for him:** show the writer each Python file's import name next to its file name (in `tasks.py`, a gate file). It would end the guessing, but it changes what cloud writers are told about where files are, so it waits for his word.
+- **GAGOS's own missing-test proposal** for the new `cognitiveGraspTrail.ts` (17:50) added 2 TypeScript errors and was refused. **Crew agents waited** both hours for want of free memory.
+
 ## 2026-12-14, late UTC: item 4b completed as GAGOS's #916; item 4a passed its sandbox and was rejected by both reviewers on its tests; master CI green; 4 of 10 skill drafts lost to an over-long kind (#917) (branch `state/2026-12-14-late`)
 
 - **Master CI green at `9c442d7c`:** every job passed, macOS backend tests included, over all of today's merges (#903 to #912).
