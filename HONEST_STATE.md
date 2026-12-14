@@ -5,6 +5,27 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-14, evening UTC: #907, #908, #909, #910 and #911 merged; item 4a's edits now apply and fail on a colony split instead; GAGOS's #908 was the delivery of item 4b's goal; one CI run per PR push (#912) (branch `state/2026-12-14-evening`)
+
+- **His merges:** #907 (~11:46), #908 (12:22), #909, #910 and #911 (~12:48).
+  - The checks shown failed on #907 and #911 are runs cancelled at the merge, none a test failure. But both merged before their backend tests finished on CI.
+  - Master's own runs since `275898e6` (10:09) were each cancelled by the next merge (`cancel-in-progress` on master). The one run that covers all of today's merges is on `4e2145dc`: at 13:05 every job but the three backend-test jobs had passed. **It is not green until those three complete.**
+  - Live checkout fast-forwarded to `3e31317f` at 12:06 and to `2b5119f1` at 12:32, between hours. No restart: pipeline code, tests, ledger and docs, and a frontend fix the dev server reloads.
+- **Item 4a, refiled as gt-1a31fecbd3 after #907, ran at 12:50** (mission-c22a98716247).
+  - Both parts' edits applied and passed the static checks: the misquoted-edit failure did not recur.
+  - It failed in the sandbox: 11 of the new tests it adds fail. The colony split the goal in two, `self_model.py` in one part and its new test file in the other, each written by a writer that never sees the other's file.
+  - The test writer guessed the API. It called `friction_gaps` with plain strings and without its required `days=`, where the function takes rows with a `text` and `days`. Every test fails before it checks anything.
+  - The decomposer's instructions already say a change two files must agree on stays in one part; it split a module from its test anyway.
+- **Item 4b's escalated goal gt-6d4f84546e: I was wrong twice.**
+  - It never waited for his word: the clerk's escalation holds only goals for the council alone, and this was a writers' goal.
+  - It was not a duplicate of GAGOS's #908 either: the task writer took it at 10:05, and #908 *is* its delivery (proposals gd-898c56d1e0 and gd-ee018c4bfc). He merged it at 12:22, and nothing is left to cancel.
+- **#911 merged:** a file a task creates may use the task's other files' placeholders, save a secret's (his choice).
+  - It had a conflict with #907 in the switchboard's import list. Rebased, the guard set passed 669, 1 skipped.
+  - Item 4b's other goal (gt-0e4f06ef1c) is not refiled yet. A colony could split its new file from the component, or its test from both: the same split that sank 4a.
+- **#912, opened at his yes:** CI runs on pushes to master and on every PR, no longer twice for each push to a PR's branch.
+  - Master's required checks come from the PR run. Nothing in the health watch, production readiness or GAGOS's delivery reads branch-push runs.
+  - The 150 tests that read `ci.yml` pass.
+
 ## 2026-12-14, afternoon UTC: #903 to #906 merged; item 4a ran at last and failed on a misquoted edit (#907 now covers colony parts); organ 40 re-proven (#909); the journal left as it is; the Ollama-port gap measured (branch `state/2026-12-14-afternoon`)
 
 - **His merges:** #903, #904, #905 and #906.
