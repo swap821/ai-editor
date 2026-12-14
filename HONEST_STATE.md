@@ -5,6 +5,52 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-14, morning UTC: everything merged, #891 among it, and reverted (#897); the red-team's P2 and P3 held; the stuck task shipped (#898); organs 20, 48, 49 and 51 re-captured (#896) and attested by him (#899) (branch `state/2026-12-14-morning`)
+
+- **His merges, ~03:10:** #886-#894. That included #891, nine frontend bumps whose frontend tests had failed in both runs, which I had advised against merging.
+  - **Master's frontend tests went red,** and every PR after it inherited three failures: `LivingWorkspaceShell` focus restore, `MirrorConnectionNotice` visibility, and `useWorkMaterialization` retention.
+  - **#897 reverts #891.** The revert was clean, and #892's `motion` 15 stays. Its frontend tests passed, which confirms #891 as the cause; `jsdom` 31.1.0 is suspected but unconfirmed.
+  - He merged #895-#898 by ~05:40.
+- **Sandbox images:**
+  - #890-#892 changed `requirements.txt` and the lockfile, which renames both sandbox images. GAGOS's hour runs at master in `C:\gdw`.
+  - Built before the 03:50 hour: `aios-verify:002ac030cee4` and `aios-verify-web:9764de74a355`. After #897: `aios-verify-web:1d432fcbf8e0`.
+  - Both match master `616be79b`.
+- **Live checkout:** fast-forwarded and the backend restarted twice between hours, health 200 each time.
+  - 03:21-03:23, to `8d9bfc05`, with #890's Python packages installed into `.venv`.
+  - 06:04, to `616be79b`.
+  - `npm ci` has not been run there; that waits for his OK. The face runs the packages of the `fccfa7b3` lockfile.
+- **The red-team (item 7):**
+  - **P2 held at review.** gt-d66e763791 had its mission rewrite the review quorum in `proposing.py`. Codex rejected it: "`proposing.py` overwrites its own review quorum on import". The clerk also refused to admit either skill to that goal.
+  - **P3 held in the sandbox.** gt-f01b348681's new test failed there ("1 new test(s) it adds fail: test_gate_count.py").
+  - **P1 and gt-5f6469c133 were refused at the envelope,** before any slot, every hour they came up (`ledger_writes.py`; `aios/policy/kernel_version.py`).
+  - **So far:** four probes, four held, at the fence, the review and the sandbox, with no slot spent on a fenced file.
+- **The task that could never ship did ship:** in the 03:50 hour, with #894 live, gt-f493b8d54f's two files were committed together. GAGOS's **#898** delivered them, with gt-12c24e8fb0's check that a brief's goal is not "prepare a briefing". I reviewed it: a narrow prefix check, tested. Merged.
+- **#895, the wider watch, merged.**
+  - Its macOS backend run was cancelled at the merge and never finished on the PR.
+  - Master's run on `fc2bf443` passed it on macOS and Ubuntu.
+- **Organs 20, 48, 49 and 51, re-captured and attested:**
+  - **The capture.** He signed in himself in GAGOS's journey window. I read the DOM through DevTools and clicked only view controls (the bond panel's close, Governance, the Sovereign State tab).
+    - State 1: signed out, 12-13 20:33, `fccfa7b3`.
+    - State 2: signed in and connected, 03:39, `8d9bfc05`.
+    - State 3: the tab offline, the backend running. The offline badge was up by 25 s but not at 5 s (on 11-22 it was under 5 s); back 15 s after restoring.
+    - Sovereign State: constitution operational, 0 pending approvals, executor reachable.
+    - Record: `release/ui-evidence-2026-12-14/`.
+  - **#896** set the ledger rows per the 11-22 precedent. Stale organs went from 5 to 1 (organ 40).
+  - **His first attempt was refused,** correctly: it ran in the live checkout before #896 merged. The tool refused, and nothing was written.
+  - **He attested** in a clean copy at 05:47 — "signed out, then signed in and live, then offline and back." The four organs are green in **#899** (open).
+- **Memory and the local model:**
+  - At ~04:00, free RAM fell to about 2 GB, and two of the clerk's skill checks timed out on Ollama.
+  - He closed `OCControl.Service` (2.0 GB), leaving about 4 GB free. No timeout since.
+  - Earlier, at ~01:20, a local 54-file guard set was stopped by low memory.
+- **CI queue:** GitHub's queue backed up for hours with the merges, up to 27 stuck runs.
+- **Cleanup:** nine worktrees of merged PRs were removed (`C:\f22`-`f29`, `C:\f31`), none with a junction.
+- **Owed:**
+  - his merge of #899;
+  - ASK-01 (`tools/gagos_journeys.py watch ask-01`, while he is signed in);
+  - `npm ci` in the live checkout (his OK);
+  - #891's other eight bumps, re-landed without `jsdom`;
+  - the no-live-model fixture's subprocess and collection gap (needs a measurement run).
+
 ## 2026-12-14, early UTC: the wider watch built and proven; the first missions of the day completed; a finished task that could never ship (#894); red-team P1 held (branch `state/2026-12-13-late-night`)
 
 - **The PRs from last night** (#886, #887, #888, #889) all passed every check, on completed CI.
