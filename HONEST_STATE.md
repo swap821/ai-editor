@@ -5,6 +5,22 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-14, close UTC: #919 and #920 merged; task 8 of 12-08 done at last, with 3 goals from measured weak points; two of them already GAGOS's #921; organ 46's envelope friction found blind since 11-24 (branch `state/2026-12-14-close`)
+
+- **His merges at ~21:05:** #919 (`9c677cbb`, GAGOS's item 4a: the self-model names its refusals) and #920 (`089f0fd9`, state). Live checkout fast-forwarded at 21:06, between hours. No restart: only the hour reads the self-model.
+- **His question, "is everything decided in this chat done?": no.** My task 8 of 12-08 had never been done ("file GAGOS's goals for learning, integration, workshops, counter and frontend from measured weak points"). I had named it open this morning and still not filed it. Done now, measured first:
+  - **Learning:** this month the clerk refused all 26 skills offered to missions. The refusals I read were right: the goal was of another kind. No mission was guided by a skill, and `reuse_outcomes` holds 0 rows ever. That is because few goals repeat, not a defect in the code, so **no goal**.
+  - **Counter:** his turns are 1 this month (12-08, the ASK-01 journey) and 2 in November; aliveness has the counter stale since 11-22. GAGOS's code cannot fix use, which is plan item 3, his, so **no goal**.
+  - **Integration:** aliveness is 33 live, 10 recent, 10 stale and 4 never (12-06: 12, 22, 19, 4); the stale parts are mostly those only turns wake.
+    - **Defect found:** organ 46's envelope-slots-used friction matches only "the envelope's N missions are used". Since 11-24 the standing envelope refuses with "today's N missions are used; ...", so 26 refusals went uncounted and the friction has matched none since 11-14. The self-model and `checking.py` already match the shared words.
+    - Goal gt-34227fb7b8. Its 21:50 attempt passed its sandbox, and Codex rightly rejected it: it matched the whole new sentence, which a reworded notice would lose again. Refiled as gt-4a604ba5ae, asking for the shared words.
+  - **Workshops:** the self-model said "I cannot create files", false since #916. Goal gt-68033db06b was accepted by both reviewers at 21:50.
+  - **Frontend:** `trailForSlot`'s comment said "a pure function of the slot" though it also reads the known trails, and that led a reviewer to reject a correct first test at 19:50. Goal gt-10a072450e (comment fixed, the file's first test, 4 tests) was accepted by both.
+  - Both accepted goals are **GAGOS's #921**, which I checked: the diffs are as asked.
+- **For him:** organ 46's three proposed lessons (privacy-withheld files, names scrubbed as secrets, envelope slots used) have waited for his decision since 11-15; `tools/gagos_daily.py lessons` shows them.
+- **Still his:** ASK-01 and the daily journeys (plan item 1); one real task a day (item 3); the import-name question; deleting `C:\f1`, `C:\o40ws` and `C:\p4ws`.
+- **Master CI at `089f0fd9`** still running at 22:1x.
+
 ## 2026-12-14, night UTC: item 4a accepted on its fourth try, GAGOS's #919; master CI green at `6d7c1e13` over #915 to #918; a writer guesses a new test's import (branch `state/2026-12-14-night`)
 
 - **His merges at 17:47:** #916 (`705a187a`, GAGOS's item 4b), #917 (`2044bd27`, the skill drafter asked once more) and #918 (`6d7c1e13`, state). Live checkout fast-forwarded at 17:47:56, before the 17:50 hour, so that hour ran with them. No restart: the drafter runs in the hour.
