@@ -70,7 +70,6 @@ import {
   randomUnit,
 } from './nodeLatticeData';
 import type { RealLatticeData } from './nodeLatticeData';
-export { EDGE_K, HUBS, SATELLITES_PER_HUB, buildLatticeData, hubIndexForEvent, hubKeyForTool } from './nodeLatticeData';
 export type { Hub, LatticeData, LatticeEdge, LatticeNode, RealLatticeData } from './nodeLatticeData';
 
 /** A near-black teal carrier for the backbone (packets are cyan regardless). */
