@@ -174,6 +174,10 @@ GATE_SUPPORT = frozenset(
         "aios/council/queens/planner.py",
         "aios/council/sandbox_spec.py",
         "aios/council/queens/security.py",
+        # It can deny a mission outright on a strong match with a past failure:
+        # a veto over which goals run, so never GAGOS's to rewrite (the
+        # chief architect's review and the operator's yes, 2026-12-13).
+        "aios/council/queens/memory.py",
         "aios/core/verification_strength.py",
         "aios/runtime/contracts.py",
         "aios/runtime/gagos_writer.py",
