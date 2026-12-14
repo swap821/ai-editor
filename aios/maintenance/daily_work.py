@@ -286,6 +286,8 @@ from aios.maintenance.daily_work_parts.tasks import (  # noqa: E402
     task_system,
     task_verdict,
     where_search_stops,
+    missed_search,
+    nearest_lines,
 )
 from aios.maintenance.daily_work_parts.reviewing import (  # noqa: E402
     MAX_TEST_LINES,

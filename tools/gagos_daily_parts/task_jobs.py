@@ -18,6 +18,8 @@ from aios.maintenance.daily_work import (
     DailyLedger,
     Finding,
     MaskingFailed,
+    missed_search,
+    nearest_lines,
     StaticVerdict,
     ProposalRefused,
     first_test_verdict,
@@ -709,3 +711,60 @@ def take_parked(work: Any) -> dict[str, str] | None:
         "is judged again, unchanged; no writer is asked"
     )
     return work._edits()
+
+
+#: How many more times a mission's writer is asked when its answer's edit
+#: quotes text its file does not have (2026-12-14, the operator's yes).
+SEARCH_RETRIES = 1
+#: The refusal a writer is asked again for (:func:`apply_edits`).
+SEARCH_MISSED = "SEARCH is not in the file"
+
+
+def search_retry_note(refusal: str, text: str, search: str) -> str:
+    """What the writer is told when it is asked again: why its answer did not
+    apply, and the lines of the file (as it was shown them) nearest the text
+    it quoted."""
+    near = nearest_lines(text, search)
+    return (
+        f"\n\nYour last answer could not be applied: {refusal}. A SEARCH must "
+        "copy lines of the file exactly as they are shown above, indentation "
+        "and placeholders included."
+        + (
+            f" The file's lines nearest what you quoted are:\n\n{near}\n\n"
+            if near
+            else " "
+        )
+        + "Answer again, whole, in the same form."
+    )
+
+
+def ask_writer(work: Any, contract, job: tuple) -> None:
+    """A mission's writer asked for *job* and its answer recorded; asked once
+    more (:data:`SEARCH_RETRIES`) when the answer was refused because an edit
+    quotes text its file does not have, with the refusal and the file's
+    nearest lines (2026-12-14, the operator's yes: four missions failed so,
+    three on 12-13, each on its first answer). The check stays exact. The
+    first answer's refused proposals stay recorded, set aside as an earlier
+    attempt's (``work._earlier``), so only the last answer is the change."""
+    prompt, who = job[4], "the writer"
+    originals = [p[2] for p in job[8]] if job[8] else [job[2]]
+    for attempt in range(SEARCH_RETRIES + 1):
+        raw, started = work._ask(contract, prompt, job[5], who)
+        work._record(job, raw, started, threading.Lock())
+        if attempt == SEARCH_RETRIES:
+            return
+        rows = work._rows()
+        refusal = next(
+            (r.get("refusal") or "" for r in rows if r["status"] != "proposed"), ""
+        )
+        missed = (
+            missed_search(raw, originals, labelled=bool(job[8]))
+            if SEARCH_MISSED in refusal
+            else None
+        )
+        if missed is None:
+            return
+        print("    the writer's edit quotes text the file does not have; asked again")
+        work._earlier |= {r["proposal_id"] for r in rows}
+        work.proposal_ids.clear()
+        prompt, who = job[4] + search_retry_note(refusal, *missed), "the writer, again"

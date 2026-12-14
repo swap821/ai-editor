@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+import difflib
 import re
 from collections import Counter
 from collections.abc import Collection, Sequence
@@ -441,6 +442,63 @@ def where_search_stops(text: str, search: str) -> str:
             f"; its line {k} is not a line of the file ({why}): {line.strip()[:120]!r}"
         )
     return "; each of its lines is in the file, but not one after another"
+
+
+def missed_search(
+    raw: str, originals: Sequence[str], *, labelled: bool
+) -> tuple[str, str] | None:
+    """The first SEARCH of a writer's answer that is not in the text it
+    applies to, and that text, as :func:`parse_edits` (one file) or
+    :func:`parse_task_edits` (*labelled*, ``File N``) apply them; ``None``
+    when every SEARCH is found, or the answer fails another way first
+    (2026-12-14: what a mission's writer asked once more is shown)."""
+    text = (raw or "").replace("\r\n", "\n")
+    if labelled:
+        labels = list(_FILE_LABEL.finditer(text))
+        ends = [m.start() for m in labels[1:]] + [len(text)]
+        chunks = [
+            (int(m.group(1)) - 1, text[m.end() : end]) for m, end in zip(labels, ends)
+        ]
+    else:
+        chunks = [(0, text)]
+    for i, chunk in chunks:
+        if not 0 <= i < len(originals):
+            return None
+        body = originals[i].replace("\r\n", "\n")
+        try:
+            pairs = _edits(chunk)
+        except _dw.ProposalRefused:
+            return None
+        for search, replace in pairs:
+            found = body.count(search) if search else 1
+            if not found:
+                return body, search
+            if found > 1 or (not search and body):
+                return None
+            body = body.replace(search, replace, 1) if search else replace
+    return None
+
+
+def nearest_lines(text: str, search: str, *, around: int = 3) -> str:
+    """The lines of *text* around the one most like a SEARCH not in it: like
+    its first line that is no line of *text*, or its first line with text
+    when each is one (2026-12-14). Unnumbered, so a writer shown them copies
+    them as they are."""
+    lines = text.split("\n")
+    have = {line.rstrip() for line in lines}
+    quoted = [line for line in search.split("\n") if line.strip()]
+    if not quoted:
+        return ""
+    anchor = next((q for q in quoted if q.rstrip() not in have), quoted[0]).strip()
+    best, at = -1.0, None
+    for k, line in enumerate(lines):
+        if line.strip():
+            ratio = difflib.SequenceMatcher(None, anchor, line.strip()).ratio()
+            if ratio > best:
+                best, at = ratio, k
+    if at is None:
+        return ""
+    return "\n".join(lines[max(0, at - around) : at + around + 1])
 
 
 def apply_edits(original: str, pairs: Sequence[tuple[str, str]]) -> str:
