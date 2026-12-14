@@ -514,7 +514,7 @@ def test_the_hour_drafts_a_candidate_from_the_trajectory_it_captured(
     monkeypatch.setattr(
         tool,
         "MissionWork",
-        lambda led_, root_, head, task, region: hour_tests._work(
+        lambda led_, root_, head, task, region, model: hour_tests._work(
             led_, task["task_id"], root_
         ),
     )
