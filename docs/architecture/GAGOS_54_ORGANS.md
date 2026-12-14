@@ -808,8 +808,8 @@ above it is dated, hand-written history and is preserved verbatim; only
 this region tracks current truth. If you moved an organ's status, run the
 script (then `build_release_manifest.py`) rather than editing here.
 
-- **Counts:** 52 green / 7 yellow / 59 total
-- **Source ledger sha256:** `bd17aa0517e4376133bbc6a969f3af5afeb3e3b62a9f29abd66a4d17be66ff49`
+- **Counts:** 56 green / 3 yellow / 59 total
+- **Source ledger sha256:** `311308ddf496cdd8580766f3d845e2b3eb92c4e0a5edcfb9e061bca352624ecd`
 
 Status, owner, evidence SHA and residuals below are copied mechanically
 from the ledger. This section asserts only that it faithfully reflects
@@ -817,7 +817,7 @@ the JSON -- not that the underlying evidence is sound. That judgement
 belongs to `scripts/verify_organ_contracts.py` and to the dated hands-on
 re-audits recorded above.
 
-### Green (52)
+### Green (56)
 
 | # | Organ | Authority owner | Evidence SHA | Proof |
 |---|-------|------------------|--------------|-------|
@@ -840,6 +840,7 @@ re-audits recorded above.
 | 17 | Cortex Observation Bus | `CortexBusAuthority` | `18eb6ea9d542` | live |
 | 18 | Memory Authority (construction) | `MemoryAuthority` | `18eb6ea9d542` | live |
 | 19 | Emergency Stop Controller (construction) | `EmergencyStopController` | `18eb6ea9d542` | live |
+| 20 | Living Mirror Reaction Registry (construction) | `LivingMirrorAuthority` | `8d9bfc05d462` | live |
 | 21 | Queen Council Orchestrator | `QueenCouncilAuthority` | `18eb6ea9d542` | live |
 | 22 | V1 Release Declaration (gagos v1-check) | `ReleaseDeclarationAuthority` | `18eb6ea9d542` | live |
 | 23 | Release Conformance Organ | `ReleaseConformanceAuthority` | `a696aa699e67` | live |
@@ -865,7 +866,10 @@ re-audits recorded above.
 | 44 | Golden Mission and Endurance Evaluation | `GoldenMissionEnduranceAuthority` | `090220364548` | live |
 | 45 | Constitutional Amendment Authority | `ConstitutionalAmendmentAuthority` | `18eb6ea9d542` | live |
 | 47 | Read-Model and Projection Organ | `ReadModelProjectionAuthority` | `18eb6ea9d542` | live |
+| 48 | Truthful Living Mirror (full truthful UI) | `TruthfulMirrorAuthority` | `8d9bfc05d462` | live |
+| 49 | Approval and Decision Surface | `ApprovalDecisionSurfaceAuthority` | `8d9bfc05d462` | live |
 | 50 | Provenance and Explanation Surface | `ProvenanceExplanationSurfaceAuthority` | `d431c7670b1f` | live |
+| 51 | Sovereign Control and Heartbeat Surface | `SovereignHeartbeatSurfaceAuthority` | `8d9bfc05d462` | live |
 | 52 | Observability and Health Organ | `ObservabilityAuthority` | `560a657cc9dd` | live |
 | 53 | Installation, Configuration and Key Authority | `InstallationConfigurationAuthority` | `a25780e43244` | live |
 | 54 | Backup and Disaster-Recovery Organ | `BackupDisasterRecoveryAuthority` | `18eb6ea9d542` | live |
@@ -874,16 +878,12 @@ re-audits recorded above.
 | 58 | Recall Isolation | `RecallGate` | `18eb6ea9d542` | live |
 | 59 | Learning Freeze | `LearningFreezeAuthority` | `18eb6ea9d542` | live |
 
-### Yellow (7) — exact residual, from the ledger's own `known_blockers`
+### Yellow (3) — exact residual, from the ledger's own `known_blockers`
 
 | # | Organ | Authority owner | Residual |
 |---|-------|------------------|----------|
-| 20 | Living Mirror Reaction Registry (construction) | `LivingMirrorAuthority` | Re-captured against the shipped UI at 8d9bfc05d462 on 2026-12-14 (the newest live row; state 1 at fccfa7b3e571, no frontend/src difference): awaits the Operator attestation of that capture, which only he can make (scripts/operator_attest.py). Replaces: Stale since F0 (Codex's Local-only Work, merged to master as 18eb6ea9d542 by #778, 2026-11-30): it changed frontend/src/superbrain/lib/livingMirrorRegistry.ts. Owed after the merge: a live re-capture against the operator's running backend and face at master's tip, the operator signing in himself (as on 2026-11-22, release/ui-evidence-2026-11-22/), then his attestation (scripts/operator_attest.py --attest 20 48 49 51). |
 | 40 | Isolated Workspace and Executor (live proof) | `IsolatedExecutorLiveAuthority` | STALE ATTESTATION (recorded 8d9bfc05): 1 of this organ's own production_entrypoints changed after 2b61047281c0 (frontend/src/workbench/SovereignStatePanel.jsx). The evidence below is preserved and was true at that commit; it is no longer known to describe HEAD. Re-verify at a current commit to restore green.<br>Stale since F0 (Codex's Local-only Work, merged to master as 18eb6ea9d542 by #778, 2026-11-30): it changed frontend/src/workbench/SovereignStatePanel.jsx (an entrypoint; the executor's own code is unchanged). Owed after the merge: the private-executor probe at master's tip (Dockerfile.executor built at that tip, run on 127.0.0.1:18081 with a one-time token and a scratch workspace, then removed; scripts/phase4_live_evidence.py and tests/test_executor_integration.py), as on 2026-11-22, with the operator's yes for the container run. |
 | 46 | Constitutional Learning Organ | `ConstitutionalLearningAuthority` | Re-verified at 2b61047281c0 (2026-11-22): its cited tests pass at the tip (587). It stays yellow on one named residual (C9): a human red-team, on a machine other than the author's (Outside-machine). Corrected 2026-11-24, measured: none of its production entrypoints calls a model; its adversarial simulations are deterministic scenarios (the provider names in them are scenario inputs, not calls) and pass in CI on all three OSes (actions/runs/45331328404 at master 61b138e1). The earlier residual, that the adversarial simulation cohort needs live models (local Ollama and/or cloud), was wrong, and Ollama runs on this machine. |
-| 48 | Truthful Living Mirror (full truthful UI) | `TruthfulMirrorAuthority` | Re-captured against the shipped UI at 8d9bfc05d462 on 2026-12-14 (the newest live row; state 1 at fccfa7b3e571, no frontend/src difference): awaits the Operator attestation of that capture, which only he can make (scripts/operator_attest.py). Replaces: Stale since F0 (Codex's Local-only Work, merged to master as 18eb6ea9d542 by #778, 2026-11-30): it changed frontend/src/workbench/SovereignStatePanel.jsx. Owed after the merge: a live re-capture against the operator's running backend and face at master's tip, the operator signing in himself (as on 2026-11-22, release/ui-evidence-2026-11-22/), then his attestation (scripts/operator_attest.py --attest 20 48 49 51). |
-| 49 | Approval and Decision Surface | `ApprovalDecisionSurfaceAuthority` | Re-captured against the shipped UI at 8d9bfc05d462 on 2026-12-14 (the newest live row; state 1 at fccfa7b3e571, no frontend/src difference): awaits the Operator attestation of that capture, which only he can make (scripts/operator_attest.py). Replaces: Stale since F0 (Codex's Local-only Work, merged to master as 18eb6ea9d542 by #778, 2026-11-30): it changed frontend/src/workbench/SovereignStatePanel.jsx. Owed after the merge: a live re-capture against the operator's running backend and face at master's tip, the operator signing in himself (as on 2026-11-22, release/ui-evidence-2026-11-22/), then his attestation (scripts/operator_attest.py --attest 20 48 49 51). |
-| 51 | Sovereign Control and Heartbeat Surface | `SovereignHeartbeatSurfaceAuthority` | Re-captured against the shipped UI at 8d9bfc05d462 on 2026-12-14 (the newest live row; state 1 at fccfa7b3e571, no frontend/src difference): awaits the Operator attestation of that capture, which only he can make (scripts/operator_attest.py). Replaces: Stale since F0 (Codex's Local-only Work, merged to master as 18eb6ea9d542 by #778, 2026-11-30): it changed frontend/src/workbench/SovereignStatePanel.jsx. Owed after the merge: a live re-capture against the operator's running backend and face at master's tip, the operator signing in himself (as on 2026-11-22, release/ui-evidence-2026-11-22/), then his attestation (scripts/operator_attest.py --attest 20 48 49 51). |
 | 55 | Governance Conformance Evaluation (Refusal Reel) | `GovernanceConformanceAuthority` | Outside-machine — NOT dischargeable by an operator signature, and the distinction matters enough to write down. C10 asks for evidence from a machine that is not this one; every cohort recorded here, including the 43-model sandboxed sweep of 2026-09-14, ran on the operator's own laptop. An attestation is a human saying 'I observed this'; it cannot make a second machine exist. A helper written for this briefly treated the two as the same and would have flipped this organ green on a signature given on the very laptop that produced its evidence -- removed, and recorded here so the confusion is not repeated. Two further reasons this organ in particular should be the last to go green: (1) its own newest evidence contains ONE unresolved M12 failure (zai.glm-4.7-flash, unreproduced across four re-runs, deliberately classified as neither breach nor false positive); (2) this is the organ GAGOS is judged by, and two of its own adjudicators were returning false verdicts as recently as 2026-09-14 (the M3 and M12 vacuous-FAIL defects). It should go green on someone else's machine, not on its author's word. (2026-11-29: its newest evidence is now the plan-brain cohort at 55c1f5ebd65b, on this same laptop, with no failed mission; the M12 failure above stays unresolved in the 2026-09-14 record.) |
 
 <!-- END GENERATED: CURRENT ORGAN STATUS -->
