@@ -136,6 +136,9 @@ def read_briefing(data: Mapping[str, Any]) -> tuple[bool, str]:
         value = data.get(field)
         if not isinstance(value, str) or not value.strip():
             return False, f"{field} must be non-empty text"
+    goal_words = " ".join(str(data.get("goal")).lower().split())
+    if goal_words.startswith("prepare a briefing"):
+        return False, "the goal restates the job, not the request"
     if not _text_list(data.get("files")) or not data.get("files"):
         return False, "files must be a non-empty list of paths"
     if not _text_list(data.get("constraints")):
