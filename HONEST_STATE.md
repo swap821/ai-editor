@@ -37,6 +37,13 @@ earlier sections keep the commit they were measured on). The whole story, from t
   - **#912 merged** (`9c442d7c`): CI now runs once per PR push. Its `release-authority` failure is a cancellation at the merge.
   - **Master CI:** `4e2145dc`'s run passed backend tests on all three systems and the frontend, then was cancelled by #912's merge with only `release-authority` left. The run on `9c442d7c` is the one that covers the day; not yet complete at 14:06.
   - **The 13:50 hour skipped its Python lint work:** a single-file ruff check timed out at 60 s. That is the first time in 43 days of logs; it is watched, not yet fixed.
+- **14:30-15:10:**
+  - **Master CI is green at `9c442d7c`** (run 49301924126, completed 15:0x): every job passed, macOS backend tests included. It covers all of today's merges, #903 to #912.
+  - **The four macOS jobs cancelled today without a runner were GitHub's:** each carries "The job was not acquired by Runner of type hosted even after multiple attempts" and a notice that macOS arm64 runners have capacity constraints.
+    - They do not block a merge: the required checks are `backend`, `frontend` and `format-gate`.
+    - #913, #914 and #915 were only behind master (strict mode), and were rebased onto it.
+  - **The ruff timeout did not recur:** the 14:50 hour ran its Python work.
+  - **GAGOS has no open goal** at 15:05, so this hour it was idle, not starved. 4a and gt-0e4f06ef1c are held for #914.
 ## 2026-12-14, afternoon UTC: #903 to #906 merged; item 4a ran at last and failed on a misquoted edit (#907 now covers colony parts); organ 40 re-proven (#909); the journal left as it is; the Ollama-port gap measured (branch `state/2026-12-14-afternoon`)
 
 - **His merges:** #903, #904, #905 and #906.
