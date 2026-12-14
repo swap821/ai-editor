@@ -276,9 +276,7 @@ class MissionWork:
             with _g.agent_in_seat(seat):
                 self._agent_part(contract, context, self.task["files"])
             return self._edits()
-        job = self._job(self.task, context)
-        raw, started = self._ask(contract, job[4], job[5], "the writer")
-        self._record(job, raw, started, threading.Lock())
+        _g.ask_writer(self, contract, self._job(self.task, context))
         return self._edits()
 
     def _local_first(self, contract, context: dict) -> dict[str, str] | None:

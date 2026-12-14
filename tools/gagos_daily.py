@@ -283,8 +283,11 @@ from tools.gagos_daily_parts.writers import (  # noqa: E402
     would_be_altered,
 )
 from tools.gagos_daily_parts.task_jobs import (  # noqa: E402
+    SEARCH_MISSED,
+    SEARCH_RETRIES,
     _checked_again,
     _still_fresh,
+    ask_writer,
     both_routes,
     build_task_job,
     cortex_bus,
@@ -294,6 +297,7 @@ from tools.gagos_daily_parts.task_jobs import (  # noqa: E402
     park_verified,
     record_one_file,
     record_task_files,
+    search_retry_note,
     take_parked,
     task_jobs,
     writers_at_once,
