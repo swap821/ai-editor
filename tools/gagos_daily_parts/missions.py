@@ -374,10 +374,8 @@ class MissionWork:
                     f"own files: {part.work}",
                 )
             job = self._job(task, context, grouped=True)
-            raw, started = self._ask(
-                contract, job[4], job[5], f"a colony writer on {', '.join(part.files)}"
-            )
-            self._record(job, raw, started, lint)
+            who = f"a colony writer on {', '.join(part.files)}"
+            _g.ask_writer(self, contract, job, who, lint)
 
         self.patterns = self.patterns or SwarmPatternMemory()
         self.colony = run_writer_colony(

@@ -151,23 +151,22 @@ def writer(led, workshop, tmp_path, monkeypatch):
 
 
 def test_a_writer_whose_search_missed_is_asked_once_more_and_its_answer_is_the_change(
-    led, writer
+    led, writer, capsys
 ):
     writer.answers[:] = [MISS, GOOD]
     assert writer.work.write(CONTRACT) == {hour_tests.TEST: NEW}
     first, again = writer.prompts
     assert first == "the prompt"
     assert again.startswith("the prompt\n\nYour last answer could not be applied: ")
-    assert "edit 1's SEARCH is not in the file" in again
+    assert "an edit's SEARCH is not in the file (it begins" in again
+    # Where the quote stops matching, as apply_edits says it.
+    assert "its line 1 is not a line of the file" in again
     # The file's line it misquoted, as it was shown it.
     assert "it('starts', () => {});" in again
-    # The first answer stays recorded, refused, and set aside.
-    refused, proposed = sorted(led.proposals(), key=lambda p: p["status"] == "proposed")
-    assert refused["new_text"] is None and "SEARCH is not in the file" in (
-        refused["refusal"] or ""
-    )
-    assert proposed["new_text"] == NEW
-    assert writer.work.proposal_ids == [proposed["proposal_id"]]
+    # The miss is said in the hour's log; the answer recorded is the second.
+    assert "the writer: an edit's SEARCH is not in the file" in capsys.readouterr().out
+    (proposed,) = led.proposals()
+    assert proposed["status"] == "proposed" and proposed["new_text"] == NEW
 
 
 def test_it_is_asked_once_more_only(writer):
@@ -188,3 +187,35 @@ def test_an_answer_that_applies_is_asked_once(writer):
     writer.answers[:] = [GOOD]
     assert writer.work.write(CONTRACT) == {hour_tests.TEST: NEW}
     assert writer.prompts == ["the prompt"]
+
+
+# -- a colony's part ---------------------------------------------------------------
+
+
+def test_a_colony_part_whose_search_missed_is_asked_again_on_its_own(
+    tmp_path, monkeypatch
+):
+    """gt-e7d37492c9, 12-14 09:50: a colony of two parts, one part's writer
+    misquoted its file. Each part is asked again on its own; the other part
+    is asked once, and the colony's change is both parts'."""
+    from tests import test_gagos_colony as colony
+    from tests.test_gagos_daily import AFTER
+
+    good = "<<<<<<< SEARCH\n  const unused = 1;\n=======\n>>>>>>> REPLACE\n"
+    miss = "<<<<<<< SEARCH\n  const unused = 2;\n=======\n>>>>>>> REPLACE\n"
+    asked: dict[str, int] = {}
+
+    def complete(prompt, system, request_id):
+        if system == colony.swarm.COLONY_DECOMPOSER_SYSTEM:
+            return colony.SPLIT
+        name = colony._name(prompt)
+        asked[name] = asked.get(name, 0) + 1
+        again = "Your last answer could not be applied" in prompt
+        edit = miss if name == "Other.jsx" and not again else good
+        return f"File 1: {name}\n{edit}"
+
+    led, tid, work, _memory = colony._mission(tmp_path, monkeypatch, complete=complete)
+    assert work.write(colony.CONTRACT) == {colony.REL: AFTER, colony.OTHER: AFTER}
+    assert asked == {"Panel.jsx": 1, "Other.jsx": 2}
+    members = led.group_members(tid)
+    assert len(members) == 2 and all(r["status"] == "proposed" for r in members)
