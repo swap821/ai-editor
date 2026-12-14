@@ -5,6 +5,45 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-14, evening UTC: #907, #908, #909, #910 and #911 merged; item 4a's edits now apply and fail on a colony split instead; GAGOS's #908 was the delivery of item 4b's goal; one CI run per PR push (#912) (branch `state/2026-12-14-evening`)
+
+- **His merges:** #907 (~11:46), #908 (12:22), #909, #910 and #911 (~12:48).
+  - The checks shown failed on #907 and #911 are runs cancelled at the merge, none a test failure. But both merged before their backend tests finished on CI.
+  - Master's own runs since `275898e6` (10:09) were each cancelled by the next merge (`cancel-in-progress` on master). The one run that covers all of today's merges is on `4e2145dc`: at 13:05 every job but the three backend-test jobs had passed. **It is not green until those three complete.**
+  - Live checkout fast-forwarded to `3e31317f` at 12:06 and to `2b5119f1` at 12:32, between hours. No restart: pipeline code, tests, ledger and docs, and a frontend fix the dev server reloads.
+- **Item 4a, refiled as gt-1a31fecbd3 after #907, ran at 12:50** (mission-c22a98716247).
+  - Both parts' edits applied and passed the static checks: the misquoted-edit failure did not recur.
+  - It failed in the sandbox: 11 of the new tests it adds fail. The colony split the goal in two, `self_model.py` in one part and its new test file in the other, each written by a writer that never sees the other's file.
+  - The test writer guessed the API. It called `friction_gaps` with plain strings and without its required `days=`, where the function takes rows with a `text` and `days`. Every test fails before it checks anything.
+  - The decomposer's instructions already say a change two files must agree on stays in one part; it split a module from its test anyway.
+- **Item 4b's escalated goal gt-6d4f84546e: I was wrong twice.**
+  - It never waited for his word: the clerk's escalation holds only goals for the council alone, and this was a writers' goal.
+  - It was not a duplicate of GAGOS's #908 either: the task writer took it at 10:05, and #908 *is* its delivery (proposals gd-898c56d1e0 and gd-ee018c4bfc). He merged it at 12:22, and nothing is left to cancel.
+- **#911 merged:** a file a task creates may use the task's other files' placeholders, save a secret's (his choice).
+  - It had a conflict with #907 in the switchboard's import list. Rebased, the guard set passed 669, 1 skipped.
+  - Item 4b's other goal (gt-0e4f06ef1c) is not refiled yet. A colony could split its new file from the component, or its test from both: the same split that sank 4a.
+- **#912, opened at his yes:** CI runs on pushes to master and on every PR, no longer twice for each push to a PR's branch.
+  - Master's required checks come from the PR run. Nothing in the health watch, production readiness or GAGOS's delivery reads branch-push runs.
+  - The 150 tests that read `ci.yml` pass.
+
+- **13:10-14:10:**
+  - **#914, opened at his choice:** a colony keeps a test file in the part with the code it tests (`swarm.keep_tests_with_code`), for fresh and remembered splits. The decomposer is also asked to keep a new file with its source, as a prompt line only.
+    - 20 new tests; the swarm and colony guard set passed 382.
+    - 4a and gt-0e4f06ef1c are refiled after it merges.
+    - Its PR run's macOS job never got a runner (cancelled after 24 minutes, no step); it is rerun when the run completes.
+  - **He saw #914's frontend CI fail.** It was the branch-push duplicate run, not #914's PR run, which passed frontend. A heavy renderer test (`materializedWorkPlaneOwnership.test.tsx`, the background slabs, waiting=11) took 5181 ms against vitest's 5000 ms default.
+    - The timed-out case kept running after `afterEach` reset the shared tab store, and the next case failed on bounds.
+    - The only failed frontend-tests job in the last 30 runs. **#915** gives it the repo's 15000 ms; locally 18 of 18, about 1 s.
+  - **#912 merged** (`9c442d7c`): CI now runs once per PR push. Its `release-authority` failure is a cancellation at the merge.
+  - **Master CI:** `4e2145dc`'s run passed backend tests on all three systems and the frontend, then was cancelled by #912's merge with only `release-authority` left. The run on `9c442d7c` is the one that covers the day; not yet complete at 14:06.
+  - **The 13:50 hour skipped its Python lint work:** a single-file ruff check timed out at 60 s. That is the first time in 43 days of logs; it is watched, not yet fixed.
+- **14:30-15:10:**
+  - **Master CI is green at `9c442d7c`** (run 49301924126, completed 15:0x): every job passed, macOS backend tests included. It covers all of today's merges, #903 to #912.
+  - **The four macOS jobs cancelled today without a runner were GitHub's:** each carries "The job was not acquired by Runner of type hosted even after multiple attempts" and a notice that macOS arm64 runners have capacity constraints.
+    - They do not block a merge: the required checks are `backend`, `frontend` and `format-gate`.
+    - #913, #914 and #915 were only behind master (strict mode), and were rebased onto it.
+  - **The ruff timeout did not recur:** the 14:50 hour ran its Python work.
+  - **GAGOS has no open goal** at 15:05, so this hour it was idle, not starved. 4a and gt-0e4f06ef1c are held for #914.
 ## 2026-12-14, afternoon UTC: #903 to #906 merged; item 4a ran at last and failed on a misquoted edit (#907 now covers colony parts); organ 40 re-proven (#909); the journal left as it is; the Ollama-port gap measured (branch `state/2026-12-14-afternoon`)
 
 - **His merges:** #903, #904, #905 and #906.
