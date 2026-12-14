@@ -372,6 +372,19 @@ def test_a_clerk_with_no_admitted_model_is_recorded_not_hidden(
 # --------------------------------------------------------------------- the day
 
 
+@pytest.fixture(autouse=True)
+def _the_plan_offer_is_undone(monkeypatch):
+    """The hour offers the council the operator's plan by setting
+    ``config.PLAN_ENABLED`` and ``config.PLAN_CLAUDE_MODELS``
+    (``offer_plan_to_council``): right for the hour's own process, a leak into
+    every test after this file. Held here so each test's offer is undone
+    (tests/judge_guard.py found it, 2026-12-13)."""
+    monkeypatch.setattr(tool.config, "PLAN_ENABLED", tool.config.PLAN_ENABLED)
+    monkeypatch.setattr(
+        tool.config, "PLAN_CLAUDE_MODELS", tool.config.PLAN_CLAUDE_MODELS
+    )
+
+
 @pytest.fixture()
 def day(tmp_path, monkeypatch):
     led = dw.DailyLedger(tmp_path / "l.db")
