@@ -47,6 +47,12 @@ earlier sections keep the commit they were measured on). The whole story, from t
   - Now a file a task creates may use the task's other files' placeholders, restored on the laptop. One hiding a secret never is; the answer is refused.
   - Reviewers see the new file under its neighbour's placeholders. Guard set: 655 passed, 1 skipped.
   - The goal is refiled after #911 merges; its old record will not run again.
+- **12:00-12:10: #907 merged** (rebased, `3e31317f`).
+  - The four checks shown failed on #907 were runs cancelled at the merge, not test failures. The macOS failure shown on #909 is a job that waited 53 minutes for a runner and was cancelled without a step; the same commit's pull-request run passed macOS.
+  - Master CI at `3e31317f` was still running at 12:06.
+  - Live checkout fast-forwarded to `3e31317f` between hours. No restart: pipeline code and tests.
+  - Item 4a refiled as gt-1a31fecbd3, same text and files; its egress check is unchanged.
+  - The 11:50 hour ran at `3e31317f` and exited 12:03: delivery waits on #908.
 - **Worktrees:** six of seven removed. `C:\f1` only partly: a safety check blocked my removing the rest, so it is his to remove.
 
 ## 2026-12-14, midday UTC: "GAGOS idle" was wrong, it was starved (#903); the red-team's six probes all held; the Codex mission fallback (#904); why `jsdom` 31.1.0 broke three tests (#905); `npm ci` in the live checkout (branch `state/2026-12-14-midday`)
