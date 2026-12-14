@@ -3,11 +3,19 @@ name: CI
 # Cross-suite CI gate: backend pytest with coverage floor + marker discipline,
 # frontend typecheck + unit tests + production build. Mirrors AGENTS.md.
 # pytest.ini enforces strict markers (fast / slow / cloud); this workflow runs
-# the full suite on every push/PR and applies the --cov-fail-under=85 gate.
+# the full suite on every push to master and every PR, and applies the
+# --cov-fail-under=85 gate.
+#
+# Pushes to other branches do not run it (2026-12-14, the operator's yes): a
+# branch with a PR was run twice per push, once for the push and once for the
+# PR, and the two never cancel each other (their refs differ). With five PRs
+# open, jobs waited 30 to 53 minutes for a runner and the health watch rang
+# "CI is stuck". The PR's run tests the same commit merged with master. A
+# branch without a PR runs it by hand: `gh workflow run ci.yml --ref <branch>`.
 
 on:
   push:
-    branches: ["**"]
+    branches: [master]
   pull_request:
   workflow_dispatch:
 
