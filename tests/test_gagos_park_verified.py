@@ -73,8 +73,15 @@ def hour(led, workshop, tmp_path, monkeypatch):
     monkeypatch.setattr(
         tool,
         "MissionWork",
-        lambda led_, root, head, task, region: MissionWork(
-            led_, root, head, task, region=region, complete=complete, reviewer=reviewer
+        lambda led_, root, head, task, region, model: MissionWork(
+            led_,
+            root,
+            head,
+            task,
+            region=region,
+            model=model,
+            complete=complete,
+            reviewer=reviewer,
         ),
     )
 
@@ -373,3 +380,30 @@ def test_the_checks_a_writers_text_meets_are_run_again():
     assert (
         tool._checked_again(bounded, [clean]) == f"{rel} is not a file GAGOS may edit"
     )
+
+
+def test_with_claude_out_the_codex_writers_change_waits_for_claudes_review(
+    led, hour, tmp_path, capsys
+):
+    """2026-12-12, the operator: with Claude out, missions switch to the Codex
+    writer. Claude, asked first, cannot answer: the change the sandbox passed
+    is kept, its goal is not asked again while Claude is out (no slot spent),
+    and once Claude answers it is judged, with no writer asked anew."""
+    tid = hour_tests._originated(led)
+    led.record_plan_call("claude", LIMIT)
+    _run(led, tmp_path, hour, "limit")
+    (first,) = led.proposals()
+    assert first["model"] == tool.MISSION_FALLBACK_WRITER
+    assert led.parked_change(tid)["proposal_ids"] == [first["proposal_id"]]
+    assert led.originations()[tid]["state"] == tool.RETURNED
+    assert f"missions run with {tool.MISSION_FALLBACK_WRITER}" in capsys.readouterr().out
+
+    _second_slot(led, tmp_path)  # Claude still out: not asked again
+    assert led.originations()[tid]["state"] == tool.RETURNED
+
+    led.record_plan_call("claude", None)  # Claude answers again
+    _second_slot(led, tmp_path)
+    _run(led, tmp_path, hour, "accept", "accept")
+    assert led.originations()[tid]["state"] == "completed"
+    assert len(hour.wrote) == 1, "the Codex writer's change is the one judged"
+    assert led.parked_change(tid) is None

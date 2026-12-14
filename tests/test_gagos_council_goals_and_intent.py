@@ -237,3 +237,38 @@ def test_a_tasks_reviewer_is_told_too_with_the_operators_words_deciding() -> Non
     )
     assert dw.TASK_TEST_INTENT in many
     assert "unless the operator's task asks for exactly that" in dw.TASK_TEST_INTENT
+
+
+# -- a goal whose change waits for a review (2026-12-14) -------------------------------
+
+
+def test_while_a_reviewer_rests_a_goal_with_a_parked_change_is_not_asked(
+    led, tmp_path
+) -> None:
+    """With Claude out, the Codex writer's change is parked for Claude's
+    review. Asked again during the outage, its goal would spend a slot each
+    hour only to be parked once more; it waits, and is asked once Claude
+    answers."""
+    parked = led.add_task(TEST, WORDS, said_by="Claude")
+    fresh = led.add_task(OTHER, "x", said_by="Claude")
+    for tid in (parked, fresh):
+        _brief(led, tid)
+    led.park_change(parked, ["gd-0"], base_commit="head", reason="claude: limit")
+    led.record_plan_call("claude", "You've hit your usage limit. Try again at 3:00 PM.")
+    asked = []
+
+    def hour():
+        tool.missions_hour(
+            led,
+            tmp_path,
+            envelope=Live(),
+            originate=lambda task, seen: (
+                asked.append(task["task_id"]) or {"state": "awaiting_approval"}
+            ),
+        )
+
+    hour()
+    assert asked == [fresh]
+    led.record_plan_call("claude", None)  # Claude answers again
+    hour()
+    assert asked == [fresh, parked]
