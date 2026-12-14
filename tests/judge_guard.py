@@ -43,29 +43,50 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-#: The judge list, found once per run; a nested run (a test that runs pytest)
-#: inherits it.
+#: The lists, found once per run; a nested run (a test that runs pytest)
+#: inherits them.
 ENV = "AIOS_TEST_JUDGE_MODULES"
 
 _LIST_JUDGES = (
     "import json, sys\n"
     "from pathlib import Path\n"
     "sys.path.insert(0, sys.argv[1])\n"
-    "from aios.maintenance.python_static import judge_modules\n"
-    "print(json.dumps(sorted(judge_modules(Path(sys.argv[1])))))\n"
+    "from aios.domain.capabilities.envelope import AUTHORITY_PREFIXES, GATE_SUPPORT\n"
+    "from aios.maintenance.python_static import judge_modules, module_of\n"
+    "judges = judge_modules(Path(sys.argv[1]))\n"
+    "relied = {module_of(p) for p in GATE_SUPPORT if p.endswith('.py')}\n"
+    "relied |= {p.rstrip('/').replace('/', '.') for p in AUTHORITY_PREFIXES\n"
+    "           if p.startswith(('aios/', 'tools/'))}\n"
+    "print(json.dumps({'judges': sorted(judges),\n"
+    "                  'relied_on': sorted(relied - judges)}))\n"
 )
 
 _MISSING = object()
 
 
-def judges() -> frozenset[str]:
+def lists() -> tuple[frozenset[str], frozenset[str]]:
     """The modules that judge GAGOS
-    (:func:`aios.maintenance.python_static.judge_modules`), listed by a child
-    process. A run that cannot list them does not run: an unwatched judge is
-    what this guard exists to prevent."""
+    (:func:`aios.maintenance.python_static.judge_modules`), and the modules
+    they rely on without judging (``GATE_SUPPORT``, and the operator's law
+    under ``AUTHORITY_PREFIXES``), listed by a child process. A run that
+    cannot list them does not run: an unwatched judge is what this guard
+    exists to prevent."""
     known = os.environ.get(ENV)
-    if known:
-        return frozenset(json.loads(known))
+    if not known:
+        known = _list_in_a_child()
+        os.environ[ENV] = known
+    found = json.loads(known)
+    if isinstance(found, list):  # inherited from a run of the first guard
+        return frozenset(found), frozenset()
+    return frozenset(found["judges"]), frozenset(found["relied_on"])
+
+
+def judges() -> frozenset[str]:
+    """The modules that judge GAGOS (:func:`lists`)."""
+    return lists()[0]
+
+
+def _list_in_a_child() -> str:
     done = subprocess.run(
         [sys.executable, "-c", _LIST_JUDGES, str(ROOT)],
         cwd=ROOT,
@@ -80,9 +101,7 @@ def judges() -> frozenset[str]:
             "the judges of GAGOS could not be listed for the tests: "
             + (done.stderr.strip()[-800:] or f"exit {done.returncode}")
         )
-    names = json.loads(lines[-1])
-    os.environ[ENV] = json.dumps(names)
-    return frozenset(names)
+    return lines[-1]
 
 
 def _under(name: str, names: frozenset[str]) -> bool:
@@ -191,23 +210,35 @@ class _Recording(importlib.abc.Loader):
 
 
 class Watch(importlib.abc.MetaPathFinder):
-    """Records each judge as it is imported, and says what a test left changed."""
+    """Records each judge, and each module the judges rely on, as it is
+    imported, and says what a test left changed (:meth:`left_changed`).
 
-    def __init__(self, names: frozenset[str]) -> None:
+    What the judges rely on was first only reported, for one full run on
+    each platform: one test module leaked into it
+    (``tests/test_gagos_identity_and_day.py``, the hour's plan offer), now
+    fixed, so it fails like a judge."""
+
+    def __init__(
+        self, names: frozenset[str], relied_on: frozenset[str] = frozenset()
+    ) -> None:
         self.names = names
+        self.relied_on = relied_on
         self.modules: dict[str, types.ModuleType] = {}
         self.held: dict[str, dict[str, tuple]] = {}
         self._finding: set[str] = set()
         for name, module in list(sys.modules.items()):
-            if _under(name, names) and isinstance(module, types.ModuleType):
+            if self.watches(name) and isinstance(module, types.ModuleType):
                 self.record(module)
+
+    def watches(self, name: str) -> bool:
+        return _under(name, self.names) or _under(name, self.relied_on)
 
     def record(self, module: types.ModuleType) -> None:
         self.modules[module.__name__] = module
         self.held[module.__name__] = snapshot(module)
 
     def find_spec(self, fullname, path, target=None):
-        if fullname in self._finding or not _under(fullname, self.names):
+        if fullname in self._finding or not self.watches(fullname):
             return None
         self._finding.add(fullname)
         try:
@@ -227,7 +258,8 @@ class Watch(importlib.abc.MetaPathFinder):
         return spec
 
     def left_changed(self) -> list[str]:
-        """What is changed in every judge recorded so far, each put back."""
+        """What is changed in every judge, and every module the judges rely
+        on, recorded so far; each put back."""
         found = []
         for name, module in list(self.modules.items()):
             if sys.modules.get(name, module) is not module:
@@ -240,15 +272,19 @@ class Watch(importlib.abc.MetaPathFinder):
         return found
 
 
-def message(where: Path | str, left: list[str]) -> str:
+def _relative(where: Path | str) -> str:
     try:
-        where = Path(where).resolve().relative_to(ROOT).as_posix()
+        return Path(where).resolve().relative_to(ROOT).as_posix()
     except ValueError:
-        pass
+        return str(where)
+
+
+def message(where: Path | str, left: list[str]) -> str:
     return (
-        f"{where} left the judges of GAGOS changed for the tests after it: "
+        f"{_relative(where)} left the judges of GAGOS, or what they rely on, "
+        "changed for the tests after it: "
         + ", ".join(left)
-        + ". A test may change a judge for itself (monkeypatch undoes it), never "
+        + ". A test may change one for itself (monkeypatch undoes it), never "
         "leave it changed; each is put back (tests/judge_guard.py)."
     )
 
@@ -260,6 +296,6 @@ def install() -> Watch:
         # watch, never a second one.
         if type(finder).__name__ == "Watch" and hasattr(finder, "left_changed"):
             return finder
-    watch = Watch(judges())
+    watch = Watch(*lists())
     sys.meta_path.insert(0, watch)
     return watch
