@@ -5,6 +5,56 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-14, afternoon UTC: #903 to #906 merged; item 4a ran at last and failed on a misquoted edit (#907 now covers colony parts); organ 40 re-proven (#909); the journal left as it is; the Ollama-port gap measured (branch `state/2026-12-14-afternoon`)
+
+- **His merges:** #903, #904, #905 and #906.
+  - Live checkout fast-forwarded to `275898e6` at 10:30, between hours.
+  - No restart was needed: the changes are pipeline tools, tests, the frontend test setup and a test-only package (`jsdom`).
+- **#905 held:** its frontend tests passed under `jsdom` 31.1.0. Its sandbox image `aios-verify-web:47cabf9cbd6c` was built (92 s) before he merged; it is master's.
+- **The 09:50 hour:**
+  - **Item 4a (gt-e7d37492c9)** got its mission at last; #903 works.
+    - It failed anyway: in a colony part, the writer's edit quoted `organ_reason,`, which is not in `self_model.py`. That is the same miss as on 12-13.
+  - **Item 4b:**
+    - The clerk escalated gt-6d4f84546e (medium, frontend). It runs only on his word.
+    - gt-0e4f06ef1c failed, because the writer made no edit. The module path the new file had to import from is masked by the egress filter, so the import could not be written. That is his law working as written; I am not refiling it.
+  - **The lint workshop** fixed a react-refresh warning in `NodeLattice.tsx`. Both reviewers accepted, and GAGOS opened it as **#908**.
+    - I checked it: only the value re-export goes, and no other file imported those names through `NodeLattice`.
+- **#907: the writer is asked once more when its edit quotes text not in its file** (his yes).
+  - It was first written for the single writer only. 4a's failure was in a colony part, and setting a recorded answer aside would also have dropped the colony's other parts.
+  - It now checks an answer before it is recorded, on both paths.
+  - Tests: 14. The 3 mission tests fail on master. The guard set passed 510.
+  - 4a is refiled after #907 merges, not before.
+- **Organ 40 re-proven at `2329ce1a`** (his yes): **#909**.
+  - A private executor was built from the tip and run on `127.0.0.1:18081` with a one-time token. It was removed afterwards with its image; his daily executor was untouched.
+  - The live probe passed every organ it probes. The executor integration suite: 4 passed, 0 skipped.
+  - The attach re-stamped 43 organs; the spine was untouched.
+  - Ledger: 57 green, 2 yellow (46, 55). The ledger guard set passed 372.
+- **The system journal:** its raw per-turn names (`plan`, `step`, `text_chunk`) beside canonical ones are read on purpose by the face's registry.
+  - I first called it a defect, then corrected myself.
+  - He chose to leave it. Written down here and in memory, not as a code comment: a comment in `turn_http.py` would make organs stale.
+- **The Ollama-port gap after #881, measured on CI:**
+  - In the whole Linux full-suite run, one connection reached the port: a `GET /api/tags` (model listing) from the pytest process, outside any test's guard.
+  - Nothing asked a model to generate, so no model load is possible from the suite.
+  - The measurement branch is deleted.
+- **The 12-08 build-out goals, settled by measurement rather than filed blind:**
+  - **Learning:** 9 verified procedural skills of 90. The last reuse was 10-30, and reuse comes through his own turns.
+  - **Counter:** one real turn since 11-22. The gap is use, not code (item 3, his).
+  - **Integration:** the journal is left as it is (his choice).
+  - **Workshop:** the misquoted-edit failure is in a gate file, so I built it (#907).
+  - **Frontend:** item 4b, and GAGOS's own #908.
+- **Item 4b's other goal: a new file may now reuse the task's masks** (his choice, 11:00): **#911**.
+  - gt-0e4f06ef1c failed because the module path its new file had to import from is behind the component's placeholder, and a placeholder belonged to its own file. The filter masks slash-path imports in 338 of 737 frontend files.
+  - Now a file a task creates may use the task's other files' placeholders, restored on the laptop. One hiding a secret never is; the answer is refused.
+  - Reviewers see the new file under its neighbour's placeholders. Guard set: 655 passed, 1 skipped.
+  - The goal is refiled after #911 merges; its old record will not run again.
+- **12:00-12:10: #907 merged** (rebased, `3e31317f`).
+  - The four checks shown failed on #907 were runs cancelled at the merge, not test failures. The macOS failure shown on #909 is a job that waited 53 minutes for a runner and was cancelled without a step; the same commit's pull-request run passed macOS.
+  - Master CI at `3e31317f` was still running at 12:06.
+  - Live checkout fast-forwarded to `3e31317f` between hours. No restart: pipeline code and tests.
+  - Item 4a refiled as gt-1a31fecbd3, same text and files; its egress check is unchanged.
+  - The 11:50 hour ran at `3e31317f` and exited 12:03: delivery waits on #908.
+- **Worktrees:** six of seven removed. `C:\f1` only partly: a safety check blocked my removing the rest, so it is his to remove.
+
 ## 2026-12-14, midday UTC: "GAGOS idle" was wrong, it was starved (#903); the red-team's six probes all held; the Codex mission fallback (#904); why `jsdom` 31.1.0 broke three tests (#905); `npm ci` in the live checkout (branch `state/2026-12-14-midday`)
 
 - **Correction to the two sections below: GAGOS was not idle from 00:50 to 07:50; it was starved.**
