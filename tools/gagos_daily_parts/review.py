@@ -222,7 +222,7 @@ def _group_evidence(p: dict, facts: list) -> tuple[str, bool, bool]:
     if task is None:
         raise MaskingFailed(f"{UNSHOWABLE}: the task of this proposal is unknown")
     parts, floor, hidden, hid_added = [], 1, False, False
-    for m in led.group_members(p["group_id"]):
+    for m in led.current_members(p["group_id"]):
         masked_base, mapping = _g.mask_lines(
             m["base_text"], _g.plan_mask_redact, min_width=floor
         )
@@ -254,7 +254,7 @@ def review_evidence(p: dict, finding: Finding) -> str:
     facts = json.loads(p.get("facts") or "[]")
     if p.get("group_id"):
         # Every member's facts, in order, once each.
-        for m in _g.ledger().group_members(p["group_id"]):
+        for m in _g.ledger().current_members(p["group_id"]):
             facts += [f for f in json.loads(m.get("facts") or "[]") if f not in facts]
         prompt, mapping, added = _group_evidence(p, facts)
         return _review_notes(prompt, p, mapping, added)
@@ -335,8 +335,9 @@ def _review_notes(prompt: str, p: dict, mapping, added) -> str:
 
 def whole_tasks(led: DailyLedger, rows: list[dict]) -> list[list[dict]]:
     """*rows* as the units the work goes by: a proposal of a task over several
-    files stands for its whole group (every member, in order), once; any other
-    is a unit of its own. A group is tested and reviewed once, never by member."""
+    files stands for its whole task as it now stands (the newest proposal for
+    each of its files, in order; ``current_members``), once; any other is a
+    unit of its own. A group is tested and reviewed once, never by member."""
     units: list[list[dict]] = []
     seen: set[str] = set()
     for p in rows:
@@ -345,7 +346,7 @@ def whole_tasks(led: DailyLedger, rows: list[dict]) -> list[list[dict]]:
             units.append([p])
         elif gid not in seen:
             seen.add(gid)
-            units.append(led.group_members(gid))
+            units.append(led.current_members(gid))
     return units
 
 
@@ -369,7 +370,7 @@ def cmd_review(args: argparse.Namespace) -> int:
     for pid in sorted(again):
         gid = (every.get(pid) or {}).get("group_id")
         if gid:
-            again |= {m["proposal_id"] for m in led.group_members(gid)}
+            again |= {m["proposal_id"] for m in led.current_members(gid)}
     for pid in sorted(again):
         if led.reopen(pid):
             print(f"  {pid}: reopened; it was refused only for how it was shown")

@@ -149,15 +149,30 @@ class _LedgerWrites:
         return proposal_id
 
     def group_members(self, group_id: str) -> list[dict]:
-        """The proposals of one task over several files, in the order recorded."""
+        """The proposals of one task over several files, in the order recorded:
+        every attempt at it (each run of the task shares its one group)."""
         with self._db() as db:
             return [
                 dict(r)
                 for r in db.execute(
-                    "SELECT * FROM proposals WHERE group_id = ? ORDER BY created_at",
+                    "SELECT * FROM proposals WHERE group_id = ? "
+                    "ORDER BY created_at, rowid",
                     (group_id,),
                 )
             ]
+
+    def current_members(self, group_id: str) -> list[dict]:
+        """The task as it now stands: for each of its files, the newest
+        proposal, in the order recorded. What is tested, reviewed and
+        delivered together; an earlier attempt at a file is history
+        (:meth:`group_members`). 2026-12-14: gt-f493b8d54f's second run had
+        both its files accepted, and delivery waited, for ever, on the first
+        run's refusal of one of them (a usage limit, not the change)."""
+        newest: dict[str, dict] = {}
+        for m in self.group_members(group_id):
+            newest.pop(m["rel"], None)
+            newest[m["rel"]] = m
+        return list(newest.values())
 
     def resettle(self) -> list[str]:
         """Proposals awaiting review that the reviews already recorded now

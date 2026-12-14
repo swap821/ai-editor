@@ -949,6 +949,103 @@ def test_nothing_is_delivered_until_every_file_is_accepted(
     assert (work / REL).read_text(encoding="utf-8") == BEFORE
 
 
+def _retried_group(led):
+    """A task run twice: the first run's writer refused at REL (a usage limit,
+    as gt-f493b8d54f's was on 2026-12-13), the second run's two files both
+    accepted."""
+    tid = led.add_task(REL, WORDS, said_by="operator", also=[OTHER])
+    earlier = led.record_proposal(
+        dw.Finding(REL, dw.TASK_RULE, ()),
+        base_text=BEFORE,
+        base_commit="c" * 40,
+        model="writer-a",
+        new_text=AFTER,
+        verdict=dw.StaticVerdict(True, "ok", 2),
+        refusal="the council's mission: Claude Code exited 1: a usage limit",
+        group_id=tid,
+    )
+    ids = [
+        led.record_proposal(
+            dw.Finding(rel, dw.TASK_RULE, ()),
+            base_text=BEFORE,
+            base_commit="c" * 40,
+            model="writer-a",
+            new_text=AFTER,
+            verdict=dw.StaticVerdict(True, "ok", 2),
+            group_id=tid,
+        )
+        for rel in (REL, OTHER)
+    ]
+    led.take_task(tid, ids[0])
+    for pid in ids:
+        for who in dw.REQUIRED_REVIEWERS:
+            led.record_review(
+                pid, who, model=who, verdict="accept", reason="both agree"
+            )
+    return tid, earlier, ids
+
+
+def test_a_task_stands_as_its_newest_proposal_for_each_file(tmp_path) -> None:
+    led = dw.DailyLedger(tmp_path / "l.db")
+    tid, earlier, ids = _retried_group(led)
+    assert [m["proposal_id"] for m in led.group_members(tid)] == [earlier, *ids], (
+        "every attempt is kept"
+    )
+    assert [m["proposal_id"] for m in led.current_members(tid)] == ids
+    # Reviewed and tested as it now stands: the earlier attempt is not shown.
+    units = tool.whole_tasks(led, [led.current_members(tid)[0]])
+    assert [[m["proposal_id"] for m in unit] for unit in units] == [ids]
+
+
+def test_an_earlier_attempt_at_a_file_never_holds_back_a_later_one(
+    tmp_path, monkeypatch, project
+) -> None:
+    """2026-12-14: gt-f493b8d54f's second run had both its files accepted, and
+    delivery waited, for ever, on the first run's refusal of one of them."""
+    _seed, work = project
+    led = dw.DailyLedger(tmp_path / "l.db")
+    monkeypatch.setattr(tool, "ledger", lambda: led)
+    from aios.application.promotion import smoke
+
+    monkeypatch.setattr(smoke, "frontend_smoke", lambda *a, **k: None)
+    tid, earlier, ids = _retried_group(led)
+    assert tool.cmd_deliver(_deliver_args(work)) == 0
+    assert _commits(work) == 1, "ONE commit"
+    assert sorted(_git(work, "show", "--name-only", "--format=", "HEAD").split()) == (
+        sorted([OTHER, REL])
+    )
+    assert {m["status"] for m in led.current_members(tid)} == {"committed"}
+    assert led.group_members(tid)[0]["status"] == "refused", "history unchanged"
+
+
+def test_an_accepted_file_a_later_attempt_replaced_is_not_delivered(
+    tmp_path, monkeypatch, project, capsys
+) -> None:
+    """An accepted proposal whose file a later attempt replaced, and that
+    later attempt not accepted: nothing of the task is delivered, and the
+    hour says why."""
+    _seed, work = project
+    led = dw.DailyLedger(tmp_path / "l.db")
+    monkeypatch.setattr(tool, "ledger", lambda: led)
+    tid, (first, _other) = _group(led, accept=(True, False))
+    later = led.record_proposal(
+        dw.Finding(REL, dw.TASK_RULE, ()),
+        base_text=BEFORE,
+        base_commit="c" * 40,
+        model="writer-a",
+        new_text=AFTER,
+        verdict=dw.StaticVerdict(True, "ok", 2),
+        refusal="refused by its checks",
+        group_id=tid,
+    )
+    head = _git(work, "rev-parse", "HEAD")
+    assert tool.cmd_deliver(_deliver_args(work)) == 0
+    assert _git(work, "rev-parse", "HEAD") == head
+    assert later in [m["proposal_id"] for m in led.current_members(tid)]
+    assert first not in [m["proposal_id"] for m in led.current_members(tid)]
+    assert f"{first}: not delivered, a later attempt" in capsys.readouterr().out
+
+
 def test_a_task_goes_stale_when_any_one_file_changed(
     tmp_path, monkeypatch, project
 ) -> None:
