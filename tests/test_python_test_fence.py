@@ -148,7 +148,9 @@ def test_in_the_repository_no_judge_is_gagos_to_change() -> None:
     ("rel", "holds", "times"),
     [
         ("tools/gagos_daily_parts/task_jobs.py", "is_python_test(rel)", 1),
-        ("tools/gagos_daily_parts/task_jobs.py", "or fence_refusal(", 2),
+        # A task's files, a single file, and a parked change checked again
+        # (_checked_again, 2026-12-13).
+        ("tools/gagos_daily_parts/task_jobs.py", "or fence_refusal(", 3),
         (
             "tools/gagos_daily_parts/writers.py",
             "or fence_refusal(root, rel, texts[rel])",

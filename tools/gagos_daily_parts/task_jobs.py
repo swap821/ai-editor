@@ -12,6 +12,7 @@ from aios.maintenance import goal_intake
 from aios.maintenance.daily_work import (
     MISSING_TEST,
     OP_CREATE,
+    OP_DELETE,
     MASK_TOKEN,
     TASK_RULE,
     DailyLedger,
@@ -625,24 +626,81 @@ def _still_fresh(root: Path, p: dict) -> bool:
         return False
 
 
+def _checked_again(work: Any, rows: list[dict]) -> str | None:
+    """Why a parked change fails, on this run's tree, the checks a writer's
+    text meets when it is written; None when it passes them. Its files are as
+    it found them (:func:`_still_fresh`), but the rules may have moved while it
+    waited: which files GAGOS may change, what judges it, what other modules
+    take from a file, the linters' settings (2026-12-13, the chief architect's
+    review)."""
+    why = work._agent_refusal([r["rel"] for r in rows])
+    if why:
+        return why
+    root = work.root
+    for r in rows:
+        if r.get("op") == OP_DELETE:
+            continue
+        rel, text, new_text = r["rel"], r["base_text"] or "", r["new_text"] or ""
+        check = check_python_texts if is_python(rel) else _g.check_texts
+        try:
+            before = check(root, {rel: text}, inline_off=True)[rel]
+            after = check(root, {rel: new_text}, inline_off=True)[rel]
+        except StaticCheckUnavailable as exc:
+            return f"static checks unavailable: {exc}"
+        verdict = task_verdict(rel, text, new_text, before, after)
+        if verdict.passed and is_python(rel):
+            verdict_why = (
+                import_refusal(root, rel, text, new_text)
+                if (root / rel).is_file()
+                else None
+            ) or fence_refusal(root, rel, new_text)
+            if verdict_why:
+                return f"{rel}: {verdict_why}"
+        if not verdict.passed:
+            return f"{rel}: {verdict.reason}"
+    return None
+
+
 def take_parked(work: Any) -> dict[str, str] | None:
     """The goal's parked change for this run (:func:`park_verified`), proposed
     again on this run's base, or None: nothing parked, or its files changed
-    since, when a writer writes anew. Taken once: parked again only if a
-    reviewer cannot answer again."""
+    since, or it fails the checks a writer's text meets
+    (:func:`_checked_again`), when a writer writes anew. Taken once: parked
+    again only if a reviewer cannot answer again. Its parking ends in the
+    transaction that proposes it again, so a run stopped between the two
+    leaves it parked."""
     task_id = work.task["task_id"]
     parked = work.led.parked_change(task_id)
     if parked is None:
         return None
-    work.led.unpark(task_id)
     by_id = {p["proposal_id"]: p for p in work.led.proposals()}
     rows = [by_id[pid] for pid in parked["proposal_ids"] if pid in by_id]
     if len(rows) != len(parked["proposal_ids"]) or not all(
         _still_fresh(work.root, r) for r in rows
     ):
+        work.led.unpark(task_id)
         print(f"    {task_id}: its parked change is set aside, its files changed since")
         return None
-    for pid in work.led.repropose(parked["proposal_ids"], base_commit=work.head):
+    try:
+        why = _g._checked_again(work, rows)
+    except Exception as exc:  # noqa: BLE001 -- a change that cannot be checked is not taken
+        why = f"its checks could not run: {type(exc).__name__}: {exc}"
+    if why:
+        work.led.unpark(task_id)
+        print(
+            f"    {task_id}: its parked change is set aside; the checks a writer's "
+            f"text meets refuse it now: {why[:200]}"
+        )
+        return None
+    try:
+        new_ids = work.led.repropose(
+            parked["proposal_ids"], base_commit=work.head, unpark=task_id
+        )
+    except Exception:
+        # Not a stopped run: an error. Taken once, so it never comes back.
+        work.led.unpark(task_id)
+        raise
+    for pid in new_ids:
         work.proposal_ids.append(pid)
         work.led.take_task(task_id, pid)
     work.wrote_with = rows[0]["model"]
