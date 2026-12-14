@@ -400,6 +400,10 @@ it.each(['reaching', 'retracting'] as const)('keeps the partial nerve reveal on 
   } finally { await view.close(); }
 });
 
+// Its own timeout, as the repo's other heavy renderer tests have: on a loaded
+// CI runner (2026-12-14, #914's push run) the waiting=11 case took 5181 ms against
+// the 5000 ms default. A timed-out case keeps running after afterEach has reset
+// the shared tab store and restored performance.now, so the next case failed too.
 it.each([[false, 3], [true, 3], [false, 11], [true, 11]] as const)('fits and separates background slab vertices through current camera pane, focus and resize (reduced=%s, waiting=%s)', async (reducedMotion, backgroundCount) => {
   // This case observes the still-painted closing slab as well as its eventual
   // disappearance. Async renderer work must not choose that lifecycle instant.
@@ -519,4 +523,4 @@ it.each([[false, 3], [true, 3], [false, 11], [true, 11]] as const)('fits and sep
       }
     }
   } finally { await view.close(); }
-});
+}, 15000);
