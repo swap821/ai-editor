@@ -5,6 +5,23 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-15, morning UTC: #923 to #925 merged and master CI green at `eb3bddb9`; organ 46's envelope friction counts again, live; the 11 lint findings beyond the workshop measured, and no goal filed for them (branch `state/2026-12-15-morning`)
+
+- **His merges:** #923 at 05:36 (`7d09c30c`, organ 46's envelope fix), #924 at 05:58 (`bb965ffc`, every writer told the reviewers' test rule) and #925 at 05:59 (`eb3bddb9`, state).
+  - #924's run on its fix `f028b8b8` passed every job, backend tests on all three systems included, before the branch update cancelled `release-authority`.
+  - Live checkout fast-forwarded at 06:02:45, between hours. No restart: both changes are code only the hour loads.
+- **Master CI green at `eb3bddb9`:** the run completed, every job passed. It is the first full run over #921 to #925.
+- **Organ 46's fix, proven live:**
+  - The 05:50 and 06:50 hours report "gagos-friction-envelope-slots-used: already with organ 46 (proposed) (approval_friction, 20 in 7 days)". The friction matched none from 11-14 to 12-14.
+  - The lesson proposed on 11-15 was not proposed twice. It waits for his decision, now with 20 fresh occurrences.
+- **The 11 lint findings beyond the workshop, measured with ESLint:**
+  - `main.jsx`, 2: the entry file's lazy components; fast refresh never reloads the entry, so a new file would buy nothing.
+  - `QualityTierProvider.tsx`, 4: `useQualityTier` alone has more than ten importers in the being's renderer, to clear a development-only fast-refresh warning.
+  - `SovereignStatePanel.jsx`, 4, plus an unused `eslint-disable`: its four exported classes are the referents of organs 48 to 51's evidence.
+  - **No goal filed:** each fix costs more, or risks more, than the warning. The self-model's "a goal over those files can do them" stays true but is not worth acting on for these.
+- **GAGOS is idle until its self-critic's next run at 00:50 UTC.** It has no open goal, nothing awaits delivery, and its other gaps are in its own fenced pipeline. The 04:50, 05:50 and 06:50 hours did nothing new, rightly.
+- **Still his:** organ 46's three lessons (`tools/gagos_daily.py lessons`); ASK-01 and one real task a day; the import-name question; deleting `C:\f1`, `C:\o40ws` and `C:\p4ws`.
+
 ## 2026-12-15, early UTC: #921 and #922 merged; GAGOS's #923 is organ 46's envelope fix; the self-critic's test-writing goal, let run by him, could not reach its fenced prompts, so it is my #924 (branch `state/2026-12-15-early`)
 
 - **The hours 23:50 to 02:50 were idle, rightly.** The ledger held no goal GAGOS could work (from 00:50 its one open goal waited for his word), and delivery waited on #921.
