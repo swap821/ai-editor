@@ -5,6 +5,26 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-15, early UTC: #921 and #922 merged; GAGOS's #923 is organ 46's envelope fix; the self-critic's test-writing goal, let run by him, could not reach its fenced prompts, so it is my #924 (branch `state/2026-12-15-early`)
+
+- **The hours 23:50 to 02:50 were idle, rightly.** The ledger held no goal GAGOS could work (from 00:50 its one open goal waited for his word), and delivery waited on #921.
+- **The self-critic's goal (00:50), gt-b3f3b15623, on `proposing.py`:** give writers a test-writing note.
+  - Its evidence was real: reviewers reject new tests whose names leave out what they assert, and 7 of GAGOS's own new tests failed in 7 days. The clerk escalated it.
+  - Its second goal, on `self_model.py`, was not taken, correctly: #921 still held that file.
+- **His merges at 03:29:** #921 (`c91632a6`, GAGOS's workshop and frontend goals) and #922 (`5cc7ec78`, state).
+  - Live checkout fast-forwarded at 03:31:50, between hours. No restart: the hour reads the self-model.
+  - From the 03:50 hour the self-model says "it does not attempt rules whose fix spans files or needs a new file", not "I cannot create files".
+- **His word at 03:35:** `task let gt-b3f3b15623`, run by me as his message named it.
+- **The 03:50 hour:**
+  - **The mission ran, and its writer made no edit, rightly.** `proposing.py` holds only lint-fix prompts. The prompts that ask for tests are in `tasks.py`, `reviewing.py` and `tools/gagos_daily_parts/writers.py`, all inside his fence, so no GAGOS writer may change them. The goal is closed as taken, its mission failed; no hour retries it.
+  - **GAGOS's #923 is organ 46's envelope fix, held since 22:50.** Its two files equal the texts both reviewers accepted. The 24 tests touching `governance_lessons` pass at its head.
+- **My #924 does that goal's work in the fenced prompts.**
+  - Every writer that writes tests is now told the rule its reviewers hold tests to: a test's name says what its assertions check, one behaviour per test, every test asserts something, and nothing the code's own documentation rules out.
+  - This covers task writers (one file and several, missions included), the first-test writer, and agents.
+  - Its 9 new tests pass, and so does a guard set of 190 tests over these prompts. The notes pass the egress filter unchanged.
+  - The goal's wording "a name must state every thing the test asserts" came from my own 12-14 refile. #924 says "one behaviour per test" instead.
+- **Still his:** merging #923 and #924; organ 46's three lessons, proposed 11-15 (`tools/gagos_daily.py lessons`); ASK-01 and daily use; the import-name question; deleting `C:\f1`, `C:\o40ws` and `C:\p4ws`.
+
 ## 2026-12-14, close UTC: #919 and #920 merged; task 8 of 12-08 done at last, with 3 goals from measured weak points; two of them already GAGOS's #921; organ 46's envelope friction found blind since 11-24, its fix accepted at 22:50 and held behind #921 (branch `state/2026-12-14-close`)
 
 - **His merges at ~21:05:** #919 (`9c677cbb`, GAGOS's item 4a: the self-model names its refusals) and #920 (`089f0fd9`, state). Live checkout fast-forwarded at 21:06, between hours. No restart: only the hour reads the self-model.
