@@ -110,15 +110,15 @@ FRICTIONS: tuple[Friction, ...] = (
     Friction(
         key="envelope-slots-used",
         problem_class="approval_friction",
-        pattern=re.compile(r"the envelope's \d+ missions are used"),
+        pattern=re.compile(r"missions are used"),
         source="goal_mission",
         subjects="goals",
         current_rule=(
-            "Each envelope the operator signs admits a fixed number of missions; "
-            "a briefed goal that finds every slot used is refused, and waits for "
-            "his next signature."
+            "Each envelope the operator signs admits a fixed number of missions "
+            "in all and a number each day; a briefed goal that finds the total "
+            "or daily slots used is refused."
         ),
-        harm="A briefed goal was refused because every mission slot of the operator's envelope was used",
+        harm="A briefed goal was refused because the envelope's total or daily mission slots were used",
         improvement=(
             "When the operator signs his next envelope, show him how many briefed "
             "goals waited for a slot and since when, so that he can size it to the "
