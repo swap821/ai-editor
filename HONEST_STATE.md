@@ -5,6 +5,39 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-15, evening UTC: #926 merged, master green at `dc3c54d1`; the operator's exhaustive audit read 28 of 98 chunks before the plan's limits; 14 hand-verified findings filed as goals, none fixed: 10 outside GAGOS's editable files (my check was too weak), 2 scrubbed, 2 rightly rejected (branch `state/2026-12-15-evening`)
+
+- **His merge:** #926 at 11:22 (`dc3c54d1`). CI and CodeQL on it completed, every job passed. Live checkout fast-forwarded at about 11:55, between hours, HONEST_STATE.md only, no restart.
+- **The 13:50 hour retried one workshop finding:** `react-hooks/set-state-in-effect` in `RuntimeSurfaceHUD.jsx`. The writer wrapped the call in `Promise.resolve().then(...)`; both reviewers rejected it as a disguised suppression. That was the third attempt on the file's current base, so it is not tried again until the file changes.
+- **The operator's audit (his word, about 14:00): "find each and every flaw ... all of them will be GAGOS goals".**
+  - **Plan:** a read-only snapshot at `dc3c54d1`; 98 chunks; 73 sonnet readers, 27 haiku sweeps, 21 haiku test audits, 1 haiku check of the vendored skills.
+  - **Limits:** the plan's 5-hour limit stopped it after 28 agents. My resume re-ran 30 finished agents, because my edit to the script changed every cache key. That cost about 10% of the week, and my guard paused it at 95% weekly at 18:19.
+  - **Covered:** 28 of 98 chunks, each read twice, roughly the first half of the backend. Not read: the rest of the backend, the frontend, tools, scripts, CI, the tests and every sweep.
+  - **Found:** 715 raw findings, none verified by the agents.
+- **Hand verification, his yes, of the 38 critical and high:** 25 distinct, 17 real.
+  - **Filed:** 14 goals at 18:48.
+  - **Refuted or lowered:** the streaming private-key leak (the entropy pass redacts the body lines), one operator casting every vote (the console's design), and the cloud dissent prompt (the client's own privacy filter scrubs it).
+- **The 18:50 hour (finished 19:00): none of the 14 fixed, all closed.**
+  - **10 refused:** they name files outside `editable_python_files`, the hour's real gate (frozen core and organ entrypoints). I had checked only `envelope.forbidden`. Those ten are mine to fix as PRs.
+  - **2 scrubbed:** the writers' answers came back scrubbed as HIGH_ENTROPY by the secret scanner: the scheduler's emergency stop, and the policy quorum.
+  - **2 rejected, rightly:**
+    - `file_surgery.py`: Claude accepted; Codex found an empty replacement still drops a newline and CR-only input still joins lines.
+    - `voice.py`: both reviewers rejected it; it rewrote an existing test instead of adding one.
+- **Confirmed and still open:**
+  - **Critical:**
+    - the emergency stop never cancels a running worker.
+  - **High:**
+    - a second token rotation revives the retired env token;
+    - self-apply's one-file check misses rename-only and mode-only diff sections;
+    - failover splices two answers into one stream;
+    - the launcher's liveness probe sends Ctrl+C on Windows;
+    - an approved repair blocks the event loop for up to 300 s;
+    - in fenced files, the security queen accepts doubled-slash paths, and the privacy filter rewrites its caller's tool calls.
+  - **His decision:**
+    - **Boot attestation:** a tampered spine becomes the next boot's baseline. Fixing that needs a re-baseline step from him after legitimate changes.
+- **Plan usage:** 97% of the week, which resets 2026-12-19 16:00 UTC. The audit stays paused until then. After the reset: my PRs for the 12 findings GAGOS cannot reach; the 4 attempted goals refiled with the reviewers' asks; the rest of the audit as a new workflow.
+- **GAGOS:** idle with no open goal. Every hour from 14:50 to 22:50 exited 0; the health watch stayed clean.
+
 ## 2026-12-15, morning UTC: #923 to #925 merged and master CI green at `eb3bddb9`; organ 46's envelope friction counts again, live; the 11 lint findings beyond the workshop measured, and no goal filed for them (branch `state/2026-12-15-morning`)
 
 - **His merges:** #923 at 05:36 (`7d09c30c`, organ 46's envelope fix), #924 at 05:58 (`bb965ffc`, every writer told the reviewers' test rule) and #925 at 05:59 (`eb3bddb9`, state).
