@@ -242,8 +242,9 @@ def measure_gaps(values: Mapping[str, Any] | None) -> list[Gap]:
             Gap(
                 key="measure:waiting",
                 what=(
-                    f"{waiting} lint findings are beyond my workshop: their fix "
-                    "spans files or needs a new file, and I cannot create files"
+                    f"{waiting} lint findings are beyond my workshop: it does not "
+                    "attempt rules whose fix spans files or needs a new file; "
+                    "a goal over those files can do them"
                 ),
                 evidence="daily ledger: measures.waiting",
                 owner=GAGOS,
