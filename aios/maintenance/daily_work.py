@@ -273,6 +273,7 @@ from aios.maintenance.daily_work_parts.tasks import (  # noqa: E402
     _EDIT_MARK,
     _FILE_LABEL,
     _PLACEHOLDER,
+    _TEST_WRITING,
     _edits,
     apply_edits,
     file_label,
