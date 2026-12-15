@@ -23,6 +23,8 @@ earlier sections keep the commit they were measured on). The whole story, from t
   - This covers task writers (one file and several, missions included), the first-test writer, and agents.
   - Its 9 new tests pass, and so does a guard set of 190 tests over these prompts. The notes pass the egress filter unchanged.
   - The goal's wording "a name must state every thing the test asserts" came from my own 12-14 refile. #924 says "one behaviour per test" instead.
+  - **My slip:** its first CI run failed on all three systems in `test_daily_work_bound`. That test requires the `daily_work` switchboard to hold every name of its parts, and my new private `_TEST_WRITING` was not there. My guard set (tests naming the changed prompts) missed that test. Fixed in `f028b8b8`: the switchboard holds it, and that test and 14 other switchboard and fence files pass. CI is running again.
+- **Master CI green at `5cc7ec78`:** the run completed, every job passed, over #921 and #922. The 04:50 hour was idle, rightly: delivery waits on #923.
 - **Still his:** merging #923 and #924; organ 46's three lessons, proposed 11-15 (`tools/gagos_daily.py lessons`); ASK-01 and daily use; the import-name question; deleting `C:\f1`, `C:\o40ws` and `C:\p4ws`.
 
 ## 2026-12-14, close UTC: #919 and #920 merged; task 8 of 12-08 done at last, with 3 goals from measured weak points; two of them already GAGOS's #921; organ 46's envelope friction found blind since 11-24, its fix accepted at 22:50 and held behind #921 (branch `state/2026-12-14-close`)
