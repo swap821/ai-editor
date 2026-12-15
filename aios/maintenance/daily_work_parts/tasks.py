@@ -36,6 +36,26 @@ EDIT_FORMAT = (
     "edit small. Write nothing outside the edits."
 )
 
+#: What every writer is told of the tests it writes (2026-12-15): the rule its
+#: reviewers hold each test to (:data:`TEST_INTENT`, :data:`TASK_TEST_INTENT`),
+#: which no writer had been told. GAGOS's self-critic found new tests rejected
+#: because their names left out what they asserted (its goal gt-b3f3b15623,
+#: let run by the operator; the mission's writer rightly found it could not
+#: reach these prompts from the file the goal named).
+_TEST_WRITING = (
+    "Any test you add or change says in its name what its assertions check: "
+    "one behaviour per test, so split a test rather than let it assert "
+    "something its name leaves out. Every test asserts something, and asserts "
+    "nothing the code's own comments and documentation rule out"
+)
+#: For a first test: its reviewer reads :data:`TEST_INTENT`.
+TEST_WRITING_NOTE = _TEST_WRITING + "."
+#: For a task's writer: its reviewers read :data:`TASK_TEST_INTENT`, where the
+#: operator's words may ask for the behaviour a test pins.
+TASK_TEST_WRITING_NOTE = (
+    _TEST_WRITING + ", unless the operator's task asks for exactly that behaviour."
+)
+
 TASK_SYSTEM = (
     "You are GAGOS's frontend maintainer. The operator has asked for one change "
     "to one file of a React + TypeScript codebase. Make exactly that change and "
@@ -44,6 +64,8 @@ TASK_SYSTEM = (
     "change must add no ESLint warning or error. Never add eslint-disable, "
     "@ts-ignore, @ts-nocheck or @ts-expect-error. If the task cannot be done "
     "in this file alone, reply with no edit at all. "
+    + TASK_TEST_WRITING_NOTE
+    + " "
     + SCANNER_NAMES_NOTE
     + " "
     + EDIT_FORMAT
@@ -57,7 +79,12 @@ PYTHON_TASK_SYSTEM = (
     "every public name other modules import from this file. Your change must "
     "add no ruff warning or error. Never add noqa, type: ignore, nosec or "
     "pragma comments. If the task cannot be done in this file alone, reply "
-    "with no edit at all. " + SCANNER_NAMES_NOTE + " " + EDIT_FORMAT
+    "with no edit at all. "
+    + TASK_TEST_WRITING_NOTE
+    + " "
+    + SCANNER_NAMES_NOTE
+    + " "
+    + EDIT_FORMAT
 )
 
 
@@ -284,7 +311,12 @@ def task_files_system(rels: Sequence[str]) -> str:
         + ". For each file you change, write a line `File N: name` exactly as "
         "the file is labelled, then that file's edits. Leave out every file you "
         "do not change. If the task cannot be done in these files, reply with no "
-        "edit at all. " + _dw.SCANNER_NAMES_NOTE + " " + EDIT_FORMAT
+        "edit at all. "
+        + TASK_TEST_WRITING_NOTE
+        + " "
+        + _dw.SCANNER_NAMES_NOTE
+        + " "
+        + EDIT_FORMAT
     )
 
 

@@ -10,6 +10,7 @@ from aios.domain.reviews import REVIEW_SCHEMA as _REVIEW_SCHEMA
 from aios.domain.reviews import parse_review as _parse_review
 from aios.maintenance.frontend_static import StaticResult
 from aios.maintenance.daily_work_parts.proposing import SCANNER_NAMES_NOTE
+from aios.maintenance.daily_work_parts.tasks import TEST_WRITING_NOTE
 from aios.maintenance import daily_work as _dw
 
 if TYPE_CHECKING:
@@ -55,7 +56,9 @@ TESTER_SYSTEM = (
     "must be used. Keep it to a few focused tests, under "
     f"{MAX_TEST_LINES} lines. A placeholder (GAGOSMASK...) stands for a hidden "
     "span of the module: use it only where that span could appear, never as a "
-    "name of your own. Reply with the complete test file in ONE fenced code "
+    "name of your own. "
+    + TEST_WRITING_NOTE
+    + " Reply with the complete test file in ONE fenced code "
     "block and nothing else. " + SCANNER_NAMES_NOTE
 )
 
