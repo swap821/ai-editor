@@ -27,6 +27,7 @@ from aios.maintenance.daily_work import (
     set_direction,
     Finding,
     StaticVerdict,
+    TASK_TEST_WRITING_NOTE,
     is_python,
     is_edit_answer,
     task_verdict,
@@ -645,6 +646,7 @@ def agent_prompt(
         "works, call the run_tests tool; fix what it reports and call it again, "
         "until it answers PASSED or you can say exactly why not. Finish with a "
         "short summary of what you changed and the last run_tests answer.",
+        TASK_TEST_WRITING_NOTE,
     ]
     if others:
         lines += ["", "Other workers change, in parallel (never touch their files):"]
