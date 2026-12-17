@@ -5,6 +5,24 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-16 UTC: #927 merged, master green at `6f0e0747`; the self-critic's one goal rightly rejected, because it merged two writers' reply formats; the laptop slept from 02:57 to 15:38, the operator's choice while away (branch `state/2026-12-16`)
+
+- **His merge:** #927 at 08:19 (`6f0e0747`, the 12-15 evening state). CI and Nightly on it completed, and every job passed.
+  - Live checkout fast-forwarded at 15:39, between hours. Only `HONEST_STATE.md` changed, so no restart was needed.
+- **The self-critic's goal, 00:50 hour:** `gt-176f0e2794` on `proposing.py` asked the lint-fix writer for exactly one code block, with SEARCH text copied word for word from the file.
+  - **Triage:** the clerk's triage timed out on the local model at 00:54, the sixth such timeout in four days. The 01:50 hour triaged it and ran the mission.
+  - **Writer:** claude-sonnet-5-5's change passed static checks.
+  - **Rejected, rightly:** the Claude reviewer found that the change swapped the lint writer's whole-file reply for SEARCH/REPLACE blocks. Meanwhile `unmask` and `mask_aligned`, in the same file, still read a whole file.
+  - **Where the goal went wrong:** the file asks for "the complete corrected file" (lines 45 and 57). SEARCH blocks are the task writer's format, in `tasks.py`, so the goal merged two writers' formats.
+  - **A second goal was not taken:** it named `self_model.py`, outside GAGOS's editable files.
+  - **Self-critic tally so far:** 8 goals set, 1 delivered, 1 merged.
+- **The laptop slept from 02:57 to 15:38:** the operator put it to sleep while away.
+  - The 02:57 fetch failure was the network dropping as it slept.
+  - GAGOS ran a catch-up hour at 15:44, and every hour since exited 0.
+  - The health watch resumed at 15:39, clean.
+- **Plan usage:** 99% of the week until the reset on 2026-12-19 at 16:00 UTC. No new work was sent, and the audit stays paused.
+- **Still his:** the boot-attestation re-baseline decision; organ 46's three lessons; ASK-01 and one real task a day; the import-name question; deleting `C:\f1`, `C:\o40ws` and `C:\p4ws`.
+
 ## 2026-12-15, evening UTC: #926 merged, master green at `dc3c54d1`; the operator's exhaustive audit read 28 of 98 chunks before the plan's limits; 14 hand-verified findings filed as goals, none fixed: 10 outside GAGOS's editable files (my check was too weak), 2 scrubbed, 2 rightly rejected (branch `state/2026-12-15-evening`)
 
 - **His merge:** #926 at 11:22 (`dc3c54d1`). CI and CodeQL on it completed, every job passed. Live checkout fast-forwarded at about 11:55, between hours, HONEST_STATE.md only, no restart.
