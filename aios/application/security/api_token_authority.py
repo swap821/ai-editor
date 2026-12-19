@@ -115,11 +115,20 @@ class InstallationConfigurationAuthority:
         state = self._state()
         if state is None:
             return False
-        if state.previous_token_digest is None or state.previous_expires_at is None:
-            return False
-        if self.clock() < state.previous_expires_at:
-            return False  # still inside its grace window
-        return hmac.compare_digest(token_digest(candidate), state.previous_token_digest)
+        superseded = list(state.retired)
+        if state.previous_token_digest is not None and (
+            state.previous_expires_at is not None
+        ):
+            superseded.append((state.previous_token_digest, state.previous_expires_at))
+        now = self.clock()
+        candidate_digest = token_digest(candidate)
+        retired = False
+        # No early return: every digest is compared, so timing does not reveal
+        # which one matched.
+        for digest, expires_at in superseded:
+            if now >= expires_at and hmac.compare_digest(candidate_digest, digest):
+                retired = True
+        return retired
 
     def rotate(
         self, *, grace_period_seconds: float = 3600.0, current_env_token: str = ""
@@ -129,7 +138,8 @@ class InstallationConfigurationAuthority:
         The very first rotation retires ``current_env_token`` (the live
         ``config.API_TOKEN`` at the moment of this call, if any) after the
         grace period; every rotation after that retires whatever the
-        previous rotation issued. Returns the new RAW token -- shown exactly
+        previous rotation issued. Every superseded digest is kept (with its
+        grace expiry) so a token, once retired, never comes back. Returns the new RAW token -- shown exactly
         once, never persisted or logged in plaintext, matching
         IdentityService.enroll_operator()'s convention for one-time-visible
         credentials.
@@ -142,6 +152,18 @@ class InstallationConfigurationAuthority:
             if current is not None
             else (token_digest(current_env_token) if current_env_token else None)
         )
+        # Carry forward everything earlier rotations superseded, including the
+        # previous slot that this rotation is about to overwrite.
+        retired: list[tuple[str, float]] = []
+        if current is not None:
+            retired.extend(current.retired)
+            if (
+                current.previous_token_digest is not None
+                and current.previous_expires_at is not None
+            ):
+                retired.append(
+                    (current.previous_token_digest, current.previous_expires_at)
+                )
         new_token = secrets.token_urlsafe(32)
         now = self.clock()
         self.store.save(
@@ -152,6 +174,7 @@ class InstallationConfigurationAuthority:
                 previous_expires_at=(
                     now + grace_period_seconds if previous_digest is not None else None
                 ),
+                retired=tuple(retired),
             )
         )
         return new_token
