@@ -809,7 +809,7 @@ this region tracks current truth. If you moved an organ's status, run the
 script (then `build_release_manifest.py`) rather than editing here.
 
 - **Counts:** 57 green / 2 yellow / 59 total
-- **Source ledger sha256:** `714c9ebcbac3e0a50dd2c6cc779f1aa71ece1831cc0ab6cdf2a57865417e719e`
+- **Source ledger sha256:** `4235b0e89fdd6af83c0f0dbd50055af568c8bf90e69dca2930678dc47dde798f`
 
 Status, owner, evidence SHA and residuals below are copied mechanically
 from the ledger. This section asserts only that it faithfully reflects
@@ -872,7 +872,7 @@ re-audits recorded above.
 | 50 | Provenance and Explanation Surface | `ProvenanceExplanationSurfaceAuthority` | `2329ce1aa259` | live |
 | 51 | Sovereign Control and Heartbeat Surface | `SovereignHeartbeatSurfaceAuthority` | `8d9bfc05d462` | live |
 | 52 | Observability and Health Organ | `ObservabilityAuthority` | `2329ce1aa259` | live |
-| 53 | Installation, Configuration and Key Authority | `InstallationConfigurationAuthority` | `2329ce1aa259` | live |
+| 53 | Installation, Configuration and Key Authority | `InstallationConfigurationAuthority` | `b73b2e96320d` | live |
 | 54 | Backup and Disaster-Recovery Organ | `BackupDisasterRecoveryAuthority` | `2329ce1aa259` | live |
 | 56 | Learning Integrity and Provenance | `ProvenanceWriter` | `2329ce1aa259` | live |
 | 57 | Reflex Authority | `Cerebellum` | `2329ce1aa259` | live |
