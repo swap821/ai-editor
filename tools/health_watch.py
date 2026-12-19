@@ -690,10 +690,19 @@ def check_sandbox(
 # --------------------------------------------------------------------------- #
 def attestation_reading(root: Path) -> dict:
     """*root*'s boot attestation read without writing, with how its last
-    baseline came to be (``baseline_began``)."""
-    from aios.boot_attestation import attestation_state, baseline_began
+    baseline came to be (``baseline_began``). That is read every run but
+    consulted only when the log's baseline differs from the trusted one; its
+    backward read stops at 2 MiB (about 0.2 s on the live 79 MB log, 12-20).
+    If it fails, the reading still stands and the origin counts as
+    unexplained, so a changed baseline rings with its own alarm."""
+    from aios import boot_attestation
 
-    return {**attestation_state(root), "baseline_began": baseline_began(root)}
+    state = boot_attestation.attestation_state(root)
+    try:
+        began = boot_attestation.baseline_began(root)
+    except Exception as exc:  # noqa: BLE001 - unexplained, and so rung
+        began = f"unreadable: {type(exc).__name__}"
+    return {**state, "baseline_began": began}
 
 
 def boot_attestation_state() -> dict:

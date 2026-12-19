@@ -462,3 +462,24 @@ def test_log_write_failure_rings_once_a_day(tmp_path: Path) -> None:
     later = DAY + timedelta(days=1)
     _cycle(tmp_path, lambda t, b: shown.append(t) or True, attestation=quiet, now=later)
     assert len(shown) == 2
+
+
+def test_origin_read_failure_keeps_the_reading(tmp_path: Path, monkeypatch) -> None:
+    """The fourth review: a failed origin read once discarded the whole
+    reading, so a changed baseline rang only as "could not be checked"."""
+    from aios import boot_attestation
+
+    root = _project(tmp_path)
+    attest_boot(root)
+
+    def locked(_root):
+        raise PermissionError("the log is locked")
+
+    monkeypatch.setattr(boot_attestation, "baseline_began", locked)
+    reading = hw.attestation_reading(root)
+    assert reading["baseline_began"] == "unreadable: PermissionError"
+    assert reading["current_hash"] == attestation_state(root)["current_hash"]
+    findings = hw.check_attestation({"trusted": GOOD}, read=lambda: reading, now=DAY)[1]
+    assert [f.title for f in findings] == [
+        "GAGOS: the boot attestation trusts a new baseline"
+    ]
