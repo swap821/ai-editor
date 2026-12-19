@@ -40,6 +40,14 @@ One run (``--once``; a scheduled task runs it every 30 minutes):
   change was never judged, and only the hour's log said so. A missing image
   rings once a day while it lasts, with the command that builds it; Docker
   not answering rings the same way.
+* **The security spine's boot attestation** (2026-12-19, the operator: "make
+  health watch alert me on TAMPERED"). The backend hashes ``aios/security/``
+  at every start and logs the verdict (``aios/boot_attestation.py``); a
+  TAMPERED verdict stays until he re-baselines with
+  ``scripts/rebaseline_boot.py``. It rings when the last boot read TAMPERED,
+  and sooner, when the spine no longer hashes to its trusted baseline, so the
+  next start will: on first sight, once a day while it lasts, and again when
+  the spine changes again. It only reads the attestation log.
 * **Notify.** A Windows notification for anything that needs him, and one
   JSON line per run in the log either way -- the log is the record, the
   notification is only the doorbell.
@@ -106,7 +114,7 @@ def _default_data_dir() -> Path:
 class Finding:
     """One thing the operator should know about."""
 
-    kind: str  # "ollama" | "ci" | "stuck" | "brief" | "sandbox"
+    kind: str  # "ollama" | "ci" | "stuck" | "brief" | "sandbox" | "attestation"
     title: str
     detail: str
 
@@ -119,6 +127,7 @@ class RunReport:
     stuck: dict = field(default_factory=dict)
     brief: dict = field(default_factory=dict)
     sandbox: dict = field(default_factory=dict)
+    attestation: dict = field(default_factory=dict)
     findings: list[Finding] = field(default_factory=list)
 
 
@@ -667,6 +676,103 @@ def check_sandbox(
     return state, findings, {"rang": now_rang}
 
 
+# --------------------------------------------------------------------------- #
+# The security spine's boot attestation
+# --------------------------------------------------------------------------- #
+def boot_attestation_state() -> dict:
+    """The backend's boot attestation as of now, read without writing: the
+    same root and log its startup attests (``config.PROJECT_ROOT``)."""
+    from aios import config
+    from aios.boot_attestation import attestation_state
+
+    return attestation_state(Path(config.PROJECT_ROOT))
+
+
+def _rebaseline_hint() -> str:
+    from aios.boot_attestation import REBASELINE_COMMAND
+
+    return (
+        "Check what changed: git log -p -- aios/security. If every change is "
+        f"one you trust, run {REBASELINE_COMMAND} in a terminal of your own at "
+        "the repository root."
+    )
+
+
+def check_attestation(
+    seen: dict,
+    *,
+    read: Callable[[], dict] = boot_attestation_state,
+    now: Optional[datetime] = None,
+) -> tuple[dict, list[Finding], dict]:
+    """(state, findings, seen now). Rings when the last boot read TAMPERED (it
+    stays so until the operator re-baselines), and when the spine no longer
+    hashes to its trusted baseline (the next boot will read TAMPERED): on
+    first sight, once a day while it lasts, and again whenever the spine's
+    hash changes. No log yet (no boot since it was created) is quiet. A
+    check that fails rings once a day: a security check that cannot look
+    must not read as one that looked and saw nothing."""
+    day = (now or datetime.now(timezone.utc)).date().isoformat()
+    rang = set(seen.get("rang") or ())
+    try:
+        st = read()
+    except Exception as exc:  # noqa: BLE001 - rung, never hidden
+        error = f"{type(exc).__name__}: {exc}"[:300]
+        key = f"error@{day}"
+        findings = (
+            []
+            if key in rang
+            else [
+                Finding(
+                    "attestation",
+                    "GAGOS: the security spine could not be checked",
+                    f"The boot attestation could not be read: {error}",
+                )
+            ]
+        )
+        return {"read": False, "error": error}, findings, {"rang": [key]}
+    current = str(st.get("current_hash") or "")
+    baseline = st.get("baseline_hash")
+    baseline_short = str(baseline)[:16] if baseline else None
+    last = st.get("last_integrity")
+    state = {
+        "read": True,
+        "last_integrity": last,
+        "tampered": bool(st.get("tampered")),
+        "spine_hash": current[:16],
+        "baseline_hash": baseline_short,
+    }
+    if state["tampered"]:
+        what, title = "tampered", "GAGOS: the security spine reads TAMPERED"
+        if last == "unreadable":
+            seen_as = "The last line of the boot attestation log cannot be read"
+        else:
+            when = st.get("last_ts") or "an unknown time"
+            seen_as = f"The backend's boot at {when} read {last}"
+        if baseline and current == baseline:
+            now_is = "aios/security/ matches the baseline again, but a tamper"
+        else:
+            now_is = (
+                f"aios/security/ hashes to {current[:16]}, the trusted baseline "
+                f"is {baseline_short or 'unknown'}; a tamper"
+            )
+        detail = (
+            f"{seen_as}. {now_is} stays TAMPERED until you re-baseline. "
+            + _rebaseline_hint()
+        )
+    elif baseline and current != baseline:
+        what, title = "changed", "GAGOS: the security spine changed"
+        detail = (
+            f"aios/security/ hashes to {current[:16]}, not the trusted baseline "
+            f"{baseline_short}: the backend's next start will read TAMPERED and "
+            "stay so until you re-baseline. " + _rebaseline_hint()
+        )
+    else:
+        return state, [], {"rang": []}
+    key = f"{what}:{current[:16]}@{day}"
+    findings = [] if key in rang else [Finding("attestation", title, detail)]
+    return state, findings, {"rang": [key]}
+
+
 def load_seen(path: Path) -> dict:
     try:
         seen = json.loads(path.read_text(encoding="utf-8"))
@@ -706,6 +812,7 @@ def run_once(
     recent_runs: Callable[[], list[dict]] = gh_recent_runs,
     brief: Callable[[], dict] = gagos_brief,
     sandbox: Callable[[dict], tuple[dict, list[Finding], dict]] = check_sandbox,
+    attestation: Callable[[dict], tuple[dict, list[Finding], dict]] = check_attestation,
 ) -> RunReport:
     """One watch cycle. Returns what it saw; writes the log and state."""
     state_path = data_dir / "state.json"
@@ -726,12 +833,17 @@ def run_once(
     )
     sandbox_path = data_dir / "sandbox_seen.json"
     report.sandbox, sandbox_findings, sandbox_seen = sandbox(load_seen(sandbox_path))
+    attestation_path = data_dir / "attestation_seen.json"
+    report.attestation, attestation_findings, attestation_seen = attestation(
+        load_seen(attestation_path)
+    )
     report.findings = (
         ollama_findings
         + ci_findings
         + stuck_findings
         + brief_findings
         + sandbox_findings
+        + attestation_findings
     )
 
     notified = []
@@ -744,6 +856,7 @@ def run_once(
     save_seen(stuck_path, stuck_seen)
     save_seen(brief_path, brief_seen)
     save_seen(sandbox_path, sandbox_seen)
+    save_seen(attestation_path, attestation_seen)
 
     data_dir.mkdir(parents=True, exist_ok=True)
     with (data_dir / "health_watch.jsonl").open("a", encoding="utf-8") as log:
@@ -756,6 +869,7 @@ def run_once(
                     "stuck": report.stuck,
                     "brief": report.brief,
                     "sandbox": report.sandbox,
+                    "attestation": report.attestation,
                     "findings": [f.__dict__ for f in report.findings],
                     "notified": notified,
                 }
@@ -827,6 +941,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 "stuck": report.stuck,
                 "brief": report.brief,
                 "sandbox": report.sandbox,
+                "attestation": report.attestation,
                 "findings": [f.title for f in report.findings],
             },
             indent=2,

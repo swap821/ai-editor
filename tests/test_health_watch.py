@@ -181,6 +181,7 @@ def _cycle(tmp_path: Path, runs, *, quiet=False, ollama=(True,)):
         recent_runs=lambda: [],
         brief=lambda: {},
         sandbox=lambda seen: ({}, [], seen),
+        attestation=lambda seen: ({}, [], seen),
     )
     return report, shown
 
