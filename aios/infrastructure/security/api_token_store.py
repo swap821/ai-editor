@@ -96,13 +96,18 @@ def _row_tag(state: ApiTokenRotationState, key: str) -> str:
     JSON with sorted keys and fixed separators, so the material cannot drift
     with dict ordering or float formatting between writer and verifier.
     """
+    fields: dict[str, object] = {
+        "current_token_digest": state.current_token_digest,
+        "current_issued_at": state.current_issued_at,
+        "previous_token_digest": state.previous_token_digest,
+        "previous_expires_at": state.previous_expires_at,
+    }
+    # Only present when non-empty, so rows stored before the retired list
+    # existed keep the exact tag they were signed with and still verify.
+    if state.retired:
+        fields["retired"] = [[d, e] for d, e in state.retired]
     material = json.dumps(
-        {
-            "current_token_digest": state.current_token_digest,
-            "current_issued_at": state.current_issued_at,
-            "previous_token_digest": state.previous_token_digest,
-            "previous_expires_at": state.previous_expires_at,
-        },
+        fields,
         sort_keys=True,
         separators=(",", ":"),
     )
@@ -132,7 +137,8 @@ class ApiTokenStore:
                     current_issued_at REAL NOT NULL,
                     previous_token_digest TEXT,
                     previous_expires_at REAL,
-                    row_hmac TEXT
+                    row_hmac TEXT,
+                    retired_json TEXT
                 )
                 """
             )
@@ -145,6 +151,10 @@ class ApiTokenStore:
             }
             if "row_hmac" not in existing:
                 conn.execute("ALTER TABLE api_token_rotation ADD COLUMN row_hmac TEXT")
+            if "retired_json" not in existing:
+                conn.execute(
+                    "ALTER TABLE api_token_rotation ADD COLUMN retired_json TEXT"
+                )
             conn.commit()
 
     def current(self) -> ApiTokenRotationState | None:
@@ -157,11 +167,19 @@ class ApiTokenStore:
         with closing(self._connect()) as conn:
             row = conn.execute(
                 "SELECT current_token_digest, current_issued_at, "
-                "previous_token_digest, previous_expires_at, row_hmac "
+                "previous_token_digest, previous_expires_at, row_hmac, retired_json "
                 "FROM api_token_rotation WHERE singleton_id = 1"
             ).fetchone()
         if row is None:
             return None
+
+        try:
+            retired_raw = json.loads(row["retired_json"] or "[]")
+            retired = tuple((str(d), float(e)) for d, e in retired_raw)
+        except (TypeError, ValueError) as exc:
+            raise ApiTokenRotationTampered(
+                "api token rotation row has an unreadable retired-token list"
+            ) from exc
 
         state = ApiTokenRotationState(
             current_token_digest=str(row["current_token_digest"]),
@@ -176,6 +194,7 @@ class ApiTokenStore:
                 if row["previous_expires_at"] is not None
                 else None
             ),
+            retired=retired,
         )
 
         stored_tag = row["row_hmac"]
@@ -210,14 +229,15 @@ class ApiTokenStore:
                 """
                 INSERT INTO api_token_rotation (
                     singleton_id, current_token_digest, current_issued_at,
-                    previous_token_digest, previous_expires_at, row_hmac
-                ) VALUES (1, ?, ?, ?, ?, ?)
+                    previous_token_digest, previous_expires_at, row_hmac, retired_json
+                ) VALUES (1, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(singleton_id) DO UPDATE SET
                     current_token_digest = excluded.current_token_digest,
                     current_issued_at = excluded.current_issued_at,
                     previous_token_digest = excluded.previous_token_digest,
                     previous_expires_at = excluded.previous_expires_at,
-                    row_hmac = excluded.row_hmac
+                    row_hmac = excluded.row_hmac,
+                    retired_json = excluded.retired_json
                 """,
                 (
                     state.current_token_digest,
@@ -225,6 +245,7 @@ class ApiTokenStore:
                     state.previous_token_digest,
                     state.previous_expires_at,
                     _row_tag(state, key),
+                    json.dumps([[d, e] for d, e in state.retired]),
                 ),
             )
             conn.commit()
