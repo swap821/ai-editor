@@ -9,8 +9,11 @@ It refuses unless BOTH its input and its output are a terminal: a re-baseline
 is his act, and a captured output or a fed input means something other than
 him at the keyboard is running it. A heuristic, worth what heuristics are
 worth: it stops scripts and agents that pipe or redirect, not one that drives
-a real console by UI automation. There is no environment switch around it;
-the tests pass their own terminal check and prompt to :func:`main`.
+a real console by UI automation (and Windows reports a NUL stream as a
+terminal; input() then fails and nothing is written). There is no environment
+switch around it; the tests pass their own terminal check and prompt to
+:func:`main` -- a seam that reaches no further than importing rebaseline(),
+which any code able to write the log could already do.
 
 Usage, in a plain terminal at the repository root:
 
@@ -79,6 +82,10 @@ def main(
         )
     except ValueError as exc:
         print(f"not re-baselined: {exc}", file=sys.stderr)
+        return 1
+    except RuntimeError as exc:
+        # A boot appended in the instant after the entry was written.
+        print(f"re-baseline written, but check it: {exc}", file=sys.stderr)
         return 1
     print(f"re-baselined at {entry['ts']}: {entry['baseline_hash']}")
     return 0

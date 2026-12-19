@@ -229,6 +229,15 @@ class TestStickyTamper:
         assert attest_boot(root)["integrity"] == "valid"
         assert attest_boot(root)["integrity"] == "valid"
 
+    def test_deep_nesting_is_tampered(self, tmp_path: Path) -> None:
+        """A forged line of nested brackets fails closed (review of #929)."""
+        root = _project(tmp_path)
+        attest_boot(root)
+        with _log(root).open("a", encoding="utf-8") as fh:
+            fh.write("[" * 100_000 + "\n")
+
+        assert attest_boot(root)["integrity"] == "TAMPERED"
+
     def test_blank_last_line_ignored(self, tmp_path: Path) -> None:
         root = _project(tmp_path)
         attest_boot(root)

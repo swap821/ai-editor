@@ -13,8 +13,9 @@ became the next boot's "previous hash", so one TAMPERED line was followed by
 "valid" ones and the tampered spine was trusted from the second boot on.
 
 Residuals, by design of a local, unsigned log: anything that can write the log
-can deceive it -- deleting it starts again at "first_boot", and a forged or
-truncated last entry carries whatever baseline it names. Two boots at the same
+can deceive it -- deleting it, or emptying it to blank lines, starts again at
+"first_boot", and a forged or truncated last entry carries whatever baseline
+it names. Two boots at the same
 instant both read the same last entry before either appends. Only a signature
 anchored outside this machine would close these.
 """
@@ -100,7 +101,9 @@ def _read_last(log_path: Path) -> tuple[Optional[str], Optional[dict]]:
         return None, None
     try:
         parsed = json.loads(line)
-    except ValueError:
+    except (ValueError, RecursionError):
+        # RecursionError: a forged line of deeply nested brackets. Unreadable
+        # is TAMPERED, never a crash that skips the boot's own entry.
         return line, None
     return line, parsed if isinstance(parsed, dict) else None
 
@@ -153,7 +156,9 @@ def attest_boot(project_root: Path) -> dict:
     dict with keys:
         hash          — current spine Merkle hash (hex)
         previous_hash — last recorded hash (hex) or None on first boot
-        baseline_hash — the trusted hash this boot was compared against
+        baseline_hash — the trusted hash this boot was compared against (its
+                        own hash on first_boot; None when the last entry was
+                        unreadable)
         integrity     — "valid" | "first_boot" | "TAMPERED"
     """
     spine_dir, audit_dir, log_path = _paths(project_root)
@@ -190,7 +195,7 @@ def attest_boot(project_root: Path) -> dict:
         logger.warning(
             "boot_attestation_tampered",
             spine_hash=current_hash[:16],
-            baseline_hash=(baseline_hash or "none")[:16],
+            baseline_hash=str(baseline_hash or "none")[:16],
             remedy=f"check aios/security/, then run {REBASELINE_COMMAND} in a terminal",
         )
 
