@@ -85,6 +85,55 @@ def test_transcribe_413_when_audio_too_large(client, monkeypatch):
     assert response.status_code == 413
 
 
+def test_over_not_called(client, monkeypatch):
+    class _FakeSTT:
+        def transcribe(self, payload):
+            raise AssertionError("called")
+
+    monkeypatch.setattr(config, "VOICE_STT_ENABLED", True)
+    monkeypatch.setattr(config, "VOICE_MAX_AUDIO_BYTES", 4)
+    app.dependency_overrides[voice_routes._get_stt_service] = lambda: _FakeSTT()
+    response = client.post("/api/v1/voice/transcribe", files=_wav_upload(b"12345"))
+    assert response.status_code == 413
+
+
+def test_under_transcribed(client, monkeypatch):
+    class _FakeSTT:
+        def __init__(self):
+            self.called = False
+
+        def transcribe(self, payload):
+            self.called = True
+            return type(
+                "Result",
+                (),
+                {"text": "ok", "language": "en", "confidence": 1.0},
+            )()
+
+    monkeypatch.setattr(config, "VOICE_STT_ENABLED", True)
+    monkeypatch.setattr(config, "VOICE_MAX_AUDIO_BYTES", 4)
+    stt = _FakeSTT()
+    app.dependency_overrides[voice_routes._get_stt_service] = lambda: stt
+    client.post("/api/v1/voice/transcribe", files=_wav_upload(b"123"))
+    assert stt.called
+
+
+def test_at_limit_accepted(client, monkeypatch):
+    class _FakeSTT:
+        def transcribe(self, payload):
+            return type(
+                "Result",
+                (),
+                {"text": "ok", "language": "en", "confidence": 1.0},
+            )()
+
+    monkeypatch.setattr(config, "VOICE_STT_ENABLED", True)
+    monkeypatch.setattr(config, "VOICE_MAX_AUDIO_BYTES", 4)
+    app.dependency_overrides[voice_routes._get_stt_service] = lambda: _FakeSTT()
+    response = client.post("/api/v1/voice/transcribe", files=_wav_upload(b"1234"))
+    assert response.status_code == 200
+
+
 def test_speak_501_when_tts_disabled(client, monkeypatch):
     monkeypatch.setattr(config, "VOICE_TTS_ENABLED", False)
     response = client.post("/api/v1/voice/speak", json={"text": "hi"})
