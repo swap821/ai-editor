@@ -15,7 +15,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from aios.boot_attestation import attest_boot, attestation_state
+from aios.boot_attestation import attest_boot, attestation_state, rebaseline
 from tests.test_health_watch import hw
 
 DAY = datetime(2026, 12, 19, 18, 0, tzinfo=timezone.utc)
@@ -183,12 +183,39 @@ def test_lost_log_rings_daily() -> None:
     assert seen["trusted"] == GOOD  # kept while the log is gone
 
 
-def test_restarted_log_rings_once() -> None:
-    restarted = _state(current_hash=BAD, last_integrity="first_boot", baseline_hash=BAD)
+def test_restarted_log_rings_daily() -> None:
+    restarted = _state(
+        current_hash=BAD,
+        last_integrity="first_boot",
+        baseline_hash=BAD,
+        baseline_began="first_boot",
+    )
     _s, findings, seen = _check({"trusted": GOOD}, restarted)
     assert [f.title for f in findings] == ["GAGOS: the boot attestation started again"]
-    assert seen["trusted"] == BAD
-    assert _check(seen, restarted, DAY + timedelta(days=1))[1] == []
+    assert seen["trusted"] == GOOD  # not adopted: only his re-baseline moves it
+    assert _check(seen, restarted)[1] == []
+    assert len(_check(seen, restarted, DAY + timedelta(days=1))[1]) == 1
+
+
+def test_unseen_first_boot_still_rings() -> None:
+    """Two boots between two runs: the log's last line already reads valid."""
+    later = _state(current_hash=BAD, baseline_hash=BAD, baseline_began="first_boot")
+    findings = _check({"trusted": GOOD}, later)[1]
+    assert [f.title for f in findings] == ["GAGOS: the boot attestation started again"]
+
+
+def test_unknown_origin_rings() -> None:
+    odd = _state(current_hash=BAD, baseline_hash=BAD)  # baseline_began missing
+    findings = _check({"trusted": GOOD}, odd)[1]
+    assert [f.title for f in findings] == [
+        "GAGOS: the boot attestation trusts a new baseline"
+    ]
+
+
+def test_rebaselined_is_adopted() -> None:
+    his = _state(current_hash=BAD, baseline_hash=BAD, baseline_began="rebaselined")
+    _s, findings, seen = _check({"trusted": GOOD}, his)
+    assert findings == [] and seen["trusted"] == BAD
 
 
 def test_restart_same_hash_quiet() -> None:
@@ -224,7 +251,33 @@ def test_production_reader_uses_project_root(tmp_path: Path, monkeypatch) -> Non
     root = _project(tmp_path)
     attest_boot(root)
     monkeypatch.setattr(config, "PROJECT_ROOT", root)
-    assert hw.boot_attestation_state() == attestation_state(root)
+    reading = hw.boot_attestation_state()
+    assert reading == {**attestation_state(root), "baseline_began": "first_boot"}
+    assert reading == hw.attestation_reading(root)
+
+
+def test_real_two_boots_between_runs(tmp_path: Path) -> None:
+    """A tamper, a deleted log and two boots before the next run: rung, not
+    adopted; his re-baseline at that hash then quiets it."""
+    root = _project(tmp_path)
+    attest_boot(root)
+    read = lambda: hw.attestation_reading(root)  # noqa: E731
+    _s, _f, seen = hw.check_attestation({}, read=read, now=DAY)
+    (root / "aios" / "security" / "gate.py").write_text("ALLOW = 2\n", encoding="utf-8")
+    (root / ".aios" / "audit" / "boot-attestation.jsonl").unlink()
+    assert attest_boot(root)["integrity"] == "first_boot"
+    assert attest_boot(root)["integrity"] == "valid"
+
+    _s, findings, seen = hw.check_attestation(seen, read=read, now=DAY)
+    assert [f.title for f in findings] == ["GAGOS: the boot attestation started again"]
+
+    rebaseline(
+        root, by="operator", expected_hash=attestation_state(root)["current_hash"]
+    )
+    later = DAY + timedelta(days=1)
+    _s, findings, seen = hw.check_attestation(seen, read=read, now=later)
+    assert findings == []
+    assert seen["trusted"] == attestation_state(root)["current_hash"]
 
 
 TAMPERED = _state(current_hash=BAD, last_integrity="TAMPERED", tampered=True)
@@ -329,7 +382,10 @@ def test_unwritable_state_still_rings(tmp_path: Path) -> None:
     blocked.write_text("a file where the state directory should be\n")
     shown = []
     report = _cycle(blocked, lambda t, b: shown.append(t) or True)
-    assert shown == ["GAGOS: the security spine reads TAMPERED"]
+    assert shown == [
+        "GAGOS: the security spine reads TAMPERED",
+        "GAGOS's health watch could not save its state",
+    ]
     assert "log" in report.crashed and "saving attestation" in report.crashed
 
 
@@ -372,3 +428,37 @@ def test_gone_log_says_if_files_changed() -> None:
     moved = _check({"trusted": GOOD}, _state(current_hash=BAD, **NO_LOG))[1][0].detail
     assert "still hashes to that trusted value" in same
     assert "NOT the trusted value" in moved
+
+
+# --------------------------------------------------------------------------- #
+# The 2026-12-20 third review
+# --------------------------------------------------------------------------- #
+def test_crash_rings_again_after_recovery(tmp_path: Path) -> None:
+    calls = iter([RuntimeError("one"), None, RuntimeError("two")])
+
+    def flaky(seen):
+        error = next(calls)
+        if error:
+            raise error
+        return {}, [], seen
+
+    shown = []
+    for _ in range(3):
+        _cycle(tmp_path, lambda t, b: shown.append(t) or True, attestation=flaky)
+    failed = "GAGOS's health watch: its attestation check failed"
+    assert shown == [failed, failed]
+
+
+def test_log_write_failure_rings_once_a_day(tmp_path: Path) -> None:
+    (tmp_path / "health_watch.jsonl").mkdir()  # the log cannot be opened
+    quiet = lambda seen: ({}, [], seen)  # noqa: E731
+    shown = []
+    for _ in range(2):
+        report = _cycle(
+            tmp_path, lambda t, b: shown.append(t) or True, attestation=quiet
+        )
+        assert "log" in report.crashed
+    assert shown == ["GAGOS's health watch could not save its state"]
+    later = DAY + timedelta(days=1)
+    _cycle(tmp_path, lambda t, b: shown.append(t) or True, attestation=quiet, now=later)
+    assert len(shown) == 2

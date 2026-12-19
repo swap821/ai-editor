@@ -688,13 +688,20 @@ def check_sandbox(
 # --------------------------------------------------------------------------- #
 # The security spine's boot attestation
 # --------------------------------------------------------------------------- #
-def boot_attestation_state() -> dict:
-    """The backend's boot attestation as of now, read without writing: the
-    same root and log its startup attests (``config.PROJECT_ROOT``)."""
-    from aios import config
-    from aios.boot_attestation import attestation_state
+def attestation_reading(root: Path) -> dict:
+    """*root*'s boot attestation read without writing, with how its last
+    baseline came to be (``baseline_began``)."""
+    from aios.boot_attestation import attestation_state, baseline_began
 
-    return attestation_state(Path(config.PROJECT_ROOT))
+    return {**attestation_state(root), "baseline_began": baseline_began(root)}
+
+
+def boot_attestation_state() -> dict:
+    """The backend's boot attestation as of now: the same root and log its
+    startup attests (``config.PROJECT_ROOT``)."""
+    from aios import config
+
+    return attestation_reading(Path(config.PROJECT_ROOT))
 
 
 def _rebaseline_hint() -> str:
@@ -723,10 +730,12 @@ def check_attestation(
     The watch remembers the baseline it last saw (``trusted`` in its own
     state, outside the attestation log). No log on a checkout that never
     booted is quiet, but a log that vanishes after the watch has seen one
-    rings once a day while it is gone, and a log that starts again at
-    first_boot trusting a different hash rings once (2026-12-20 review:
+    rings once a day while it is gone, and a log that trusts a different
+    baseline that no re-baseline set (``baseline_began``) rings once a day
+    until he re-baselines, the old one still trusted (2026-12-20 reviews:
     deleting the log silenced the doorbell for good, the files still
-    tampered). A forged log can still deceive it."""
+    tampered; and a first_boot between two runs was adopted unseen). A
+    forged log can still deceive it."""
     day = (now or datetime.now(timezone.utc)).date().isoformat()
     today = {
         k
@@ -798,18 +807,36 @@ def check_attestation(
                 )
             )
         return (state, *ring(rings, trusted))
-    if last == "first_boot" and trusted and baseline and baseline != trusted:
-        rings.append(
-            (
-                f"restarted:{baseline_short}",
-                "GAGOS: the boot attestation started again",
-                f"The log began again at first_boot and now trusts "
-                f"{baseline_short}, not the {trusted[:16]} it trusted before. If "
-                "you did not reset it, check aios/security/ (git log -p -- "
-                "aios/security; git status): that boot trusted whatever the "
-                "spine held then.",
+    # The log trusts a different baseline from the one seen before: only his
+    # re-baseline may move it. Anything else keeps the old one trusted and
+    # rings once a day until he re-baselines -- also when the first_boot that
+    # began it happened between two runs and the watch never saw it.
+    unexplained = False
+    if trusted and baseline and baseline != trusted:
+        began = st.get("baseline_began")
+        state["baseline_began"] = began
+        if began != "rebaselined":
+            unexplained = True
+            if began == "first_boot":
+                title = "GAGOS: the boot attestation started again"
+                how = (
+                    "it began again at first_boot, trusting whatever the spine "
+                    "held then"
+                )
+            else:
+                title = "GAGOS: the boot attestation trusts a new baseline"
+                how = f"how it began cannot be shown ({began or 'unknown'})"
+            rings.append(
+                (
+                    f"restarted:{baseline_short}",
+                    title,
+                    f"The log now trusts {baseline_short}, not the {trusted[:16]} "
+                    f"it trusted before, and no re-baseline of yours set it: {how}. "
+                    "If you did not reset it, check aios/security/ (git log -p "
+                    "-- aios/security; git status). This rings once a day until "
+                    "you re-baseline. " + _rebaseline_hint(),
+                )
             )
-        )
     if state["tampered"]:
         title = "GAGOS: the security spine reads TAMPERED"
         if last == "unreadable":
@@ -840,7 +867,7 @@ def check_attestation(
             )
         )
     # An unreadable entry names no baseline: the one seen before stays.
-    return (state, *ring(rings, baseline or trusted))
+    return (state, *ring(rings, trusted if unexplained else baseline or trusted))
 
 
 def load_seen(path: Path) -> dict:
@@ -898,7 +925,9 @@ def run_once(
     were delivered -- notify returned True; a quiet run is the operator's own
     log-only run and counts as delivered -- so one that failed to show rings
     again next cycle instead of staying silent for the day. Reading or saving
-    state, and writing the log, never end the run."""
+    state, and writing the log, never end the run; a write that fails rings
+    once a day while it lasts, and a crash that ends rings again if it comes
+    back."""
     when = now or datetime.now(timezone.utc)
     day = when.date().isoformat()
     crashed: dict[str, str] = {}
@@ -965,7 +994,15 @@ def run_once(
         for name, error in crashed.items()
         if f"{name}@{day}" not in crash_today
     ]
-    crash_seen = {"rang": sorted(crash_today | {f"{n}@{day}" for n in crashed})}
+    # Only a check still crashing keeps its key: one that ran cleanly this
+    # time forgets it, so a later crash the same day rings again (2026-12-20
+    # review: a second, different attestation failure went unreported).
+    crash_seen = {
+        "rang": sorted(
+            {k for k in crash_today if k.rsplit("@", 1)[0] in crashed}
+            | {f"{n}@{day}" for n in crashed}
+        )
+    }
     report.findings = (
         ollama_findings
         + ci_findings
@@ -1035,6 +1072,34 @@ def run_once(
             )
     except Exception as exc:  # noqa: BLE001 - the doorbell already rang
         crashed["log"] = f"{type(exc).__name__}: {exc}"[:300]
+
+    # A save or the log that could not be written rings too, once a day while
+    # it lasts: a watch that cannot keep its state may re-ring, or miss, what
+    # it saw (2026-12-20 review: these were in the report only).
+    failed = {k: v for k, v in crashed.items() if k.startswith("saving ") or k == "log"}
+    if failed:
+        key = f"writing@{day}"
+        on_disk = crash_seen["rang"] if shown(crash_findings) else sorted(crash_today)
+        if key not in crash_today:
+            finding = Finding(
+                "watch",
+                "GAGOS's health watch could not save its state",
+                "; ".join(f"{k}: {v}" for k, v in failed.items())
+                + f". The checks ran and rang; check the disk and {data_dir}.",
+            )
+            report.findings.append(finding)
+            delivered = quiet
+            if not quiet:
+                try:
+                    delivered = notify(finding.title, finding.detail) is True
+                except Exception:  # noqa: BLE001 - undelivered: it rings again
+                    delivered = False
+            if not delivered:
+                return report
+        try:
+            save_seen(crash_path, {"rang": sorted({*on_disk, key})})
+        except Exception as exc:  # noqa: BLE001 - it rings again next run
+            crashed["saving writing"] = f"{type(exc).__name__}: {exc}"[:300]
     return report
 
 
