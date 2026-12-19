@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 from pathlib import Path
+
+import pytest
 
 from aios.boot_attestation import (
     attest_boot,
     compute_spine_hash,
+    rebaseline,
     verify_spine_integrity,
 )
 
@@ -131,3 +135,149 @@ class TestAttestBoot:
         log_path = project_root / ".aios" / "audit" / "boot-attestation.jsonl"
         lines = log_path.read_text(encoding="utf-8").strip().splitlines()
         assert len(lines) == 3
+
+
+def _project(tmp_path: Path) -> Path:
+    root = tmp_path / "project"
+    spine = root / "aios" / "security"
+    spine.mkdir(parents=True)
+    (spine / "gateway.py").write_text("# gateway", encoding="utf-8")
+    (spine / "scope_lock.py").write_text("# scope_lock", encoding="utf-8")
+    return root
+
+
+def _log(root: Path) -> Path:
+    return root / ".aios" / "audit" / "boot-attestation.jsonl"
+
+
+class TestStickyTamper:
+    """The operator's decision of 2026-12-19: a tamper stays TAMPERED until he
+    re-baselines. Before it, the second boot after a change read valid."""
+
+    def test_tamper_stays_on_later_boots(self, tmp_path: Path) -> None:
+        root = _project(tmp_path)
+        trusted = attest_boot(root)["hash"]
+        (root / "aios" / "security" / "gateway.py").write_text("# x", encoding="utf-8")
+
+        assert attest_boot(root)["integrity"] == "TAMPERED"
+        later = attest_boot(root)
+        assert later["integrity"] == "TAMPERED"
+        assert later["baseline_hash"] == trusted
+
+    def test_putting_files_back_does_not_clear(self, tmp_path: Path) -> None:
+        root = _project(tmp_path)
+        attest_boot(root)
+        gateway = root / "aios" / "security" / "gateway.py"
+        gateway.write_text("# x", encoding="utf-8")
+        attest_boot(root)
+        gateway.write_text("# gateway", encoding="utf-8")
+
+        assert attest_boot(root)["integrity"] == "TAMPERED"
+
+    def test_rebaseline_clears_it(self, tmp_path: Path) -> None:
+        root = _project(tmp_path)
+        attest_boot(root)
+        (root / "aios" / "security" / "gateway.py").write_text("# x", encoding="utf-8")
+        attest_boot(root)
+
+        entry = rebaseline(root, by="the operator (test)")
+        after = attest_boot(root)
+
+        assert entry["integrity"] == "rebaselined"
+        assert after["integrity"] == "valid"
+        assert after["baseline_hash"] == entry["baseline_hash"] == after["hash"]
+
+    def test_rebaseline_names_who(self, tmp_path: Path) -> None:
+        root = _project(tmp_path)
+        with pytest.raises(ValueError):
+            rebaseline(root, by=" ")
+
+    def test_old_log_valid_start(self, tmp_path: Path) -> None:
+        """A log written before the change: its last valid entry is trusted."""
+        root = _project(tmp_path)
+        now = compute_spine_hash(root / "aios" / "security")
+        old = {"spine_hash": now, "previous_hash": now, "integrity": "valid"}
+        _log(root).parent.mkdir(parents=True)
+        _log(root).write_text(json.dumps(old) + "\n", encoding="utf-8")
+
+        assert attest_boot(root)["integrity"] == "valid"
+
+    def test_old_log_tamper_stays(self, tmp_path: Path) -> None:
+        """A log whose last old entry is TAMPERED keeps the hash before it."""
+        root = _project(tmp_path)
+        now = compute_spine_hash(root / "aios" / "security")
+        old = {"spine_hash": now, "previous_hash": "a" * 64, "integrity": "TAMPERED"}
+        _log(root).parent.mkdir(parents=True)
+        _log(root).write_text(json.dumps(old) + "\n", encoding="utf-8")
+
+        result = attest_boot(root)
+        assert result["integrity"] == "TAMPERED"
+        assert result["baseline_hash"] == "a" * 64
+
+    def test_unreadable_last_line(self, tmp_path: Path) -> None:
+        root = _project(tmp_path)
+        attest_boot(root)
+        with _log(root).open("a", encoding="utf-8") as fh:
+            fh.write("{not json\n")
+
+        result = attest_boot(root)
+        assert result["integrity"] == "TAMPERED"
+        assert result["baseline_hash"] is None
+        assert attest_boot(root)["integrity"] == "TAMPERED"
+
+    def test_reads_last_of_long_log(self, tmp_path: Path) -> None:
+        """Only the last line decides, however long the log is."""
+        root = _project(tmp_path)
+        first = attest_boot(root)
+        filler = json.dumps({"spine_hash": "b" * 64, "integrity": "TAMPERED"})
+        with _log(root).open("a", encoding="utf-8") as fh:
+            fh.write((filler + "\n") * 2000)
+            fh.write(json.dumps({**first, "spine_hash": first["hash"]}) + "\n")
+            fh.write("\n")
+
+        assert attest_boot(root)["integrity"] == "valid"
+
+
+class TestRebaselineScript:
+    """``scripts/rebaseline_boot.py``: his act at a terminal, never captured."""
+
+    def _main(self):
+        spec = importlib.util.spec_from_file_location(
+            "rebaseline_boot",
+            Path(__file__).resolve().parents[1] / "scripts" / "rebaseline_boot.py",
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.main
+
+    def _tampered(self, tmp_path: Path) -> Path:
+        root = _project(tmp_path)
+        attest_boot(root)
+        (root / "aios" / "security" / "gateway.py").write_text("# x", encoding="utf-8")
+        attest_boot(root)
+        return root
+
+    def test_refuses_captured_output(self, tmp_path, monkeypatch) -> None:
+        root = self._tampered(tmp_path)
+        monkeypatch.delenv("AIOS_REBASELINE_ALLOW_NONTTY", raising=False)
+        before = _log(root).read_text(encoding="utf-8")
+
+        assert self._main()(root) == 2
+        assert _log(root).read_text(encoding="utf-8") == before
+
+    def test_abort_writes_nothing(self, tmp_path, monkeypatch) -> None:
+        root = self._tampered(tmp_path)
+        monkeypatch.setenv("AIOS_REBASELINE_ALLOW_NONTTY", "1")
+        monkeypatch.setattr("builtins.input", lambda _prompt: "no")
+        before = _log(root).read_text(encoding="utf-8")
+
+        assert self._main()(root) == 1
+        assert _log(root).read_text(encoding="utf-8") == before
+
+    def test_approve_rebaselines(self, tmp_path, monkeypatch) -> None:
+        root = self._tampered(tmp_path)
+        monkeypatch.setenv("AIOS_REBASELINE_ALLOW_NONTTY", "1")
+        monkeypatch.setattr("builtins.input", lambda _prompt: "approve")
+
+        assert self._main()(root) == 0
+        assert attest_boot(root)["integrity"] == "valid"
