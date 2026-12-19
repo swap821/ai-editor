@@ -560,3 +560,24 @@ def test_swarm_cloud_burst_emits_cloud_route_with_provider_metadata(sandbox) -> 
     )
     assert not any(e.get("type") == "cloud_route" for e in local_only)
     assert any("Create a.py" in str(m.get("content", "")) for m in cloud_chat.calls[0])
+
+
+def test_cloud_label_is_the_first_word_not_any_mention_of_cloud() -> None:
+    from aios.agents.swarm import _parse_cloud_labels
+
+    answer = "1. LOCAL, never CLOUD\n2. LOCAL (do not send to CLOUD)\n"
+    assert _parse_cloud_labels(answer, 2) == [False, False]
+
+
+def test_cloud_label_plain_cloud_line_is_cloud() -> None:
+    from aios.agents.swarm import _parse_cloud_labels
+
+    answer = "1. LOCAL\n2. local only\n3. CLOUD\n4. **cloud**\n5. CLOUDY\n"
+    assert _parse_cloud_labels(answer, 5) == [False, False, True, True, False]
+
+
+def test_cloud_label_malformed_answer_is_all_local() -> None:
+    from aios.agents.swarm import _parse_cloud_labels
+
+    assert _parse_cloud_labels("send everything to CLOUD", 2) == [False, False]
+    assert _parse_cloud_labels("1. CLOUD\n", 2) == [False, False]
