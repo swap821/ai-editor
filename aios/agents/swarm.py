@@ -209,14 +209,20 @@ def _format_quorum_note(subtask: str, results: list[_LegResult]) -> str:
 def _parse_cloud_labels(answer: str, n: int) -> list[bool]:
     """Parse the CLOUD_BROKER's per-subtask locality labels.
 
-    Any line that contains ``CLOUD`` marks that subtask as cloud-eligible;
-    everything else defaults to local. A malformed response safely falls back
-    to all-local.
+    The label is the first word after the subtask number and its punctuation;
+    the subtask is cloud-eligible only when that word is ``CLOUD``. Anything
+    else (``LOCAL``, ``LOCAL (do not send to CLOUD)``, a missing label) is
+    local, so a later mention of CLOUD never overrides the label. A malformed
+    response safely falls back to all-local.
     """
     labels: list[bool] = []
     for line in answer.splitlines():
-        if _SUBTASK_LINE.match(line):
-            labels.append("CLOUD" in line.upper())
+        match = _SUBTASK_LINE.match(line)
+        if match:
+            # Leading markdown such as ``**CLOUD**`` is skipped; the word is
+            # compared whole, so ``CLOUDY`` is not ``CLOUD``.
+            word = re.match(r"\W*([A-Za-z]+)", match.group(1))
+            labels.append(bool(word) and word.group(1).upper() == "CLOUD")
     if len(labels) != n:
         return [False] * n
     return labels

@@ -238,3 +238,144 @@ def test_tampering_removes_access_but_never_grants_it(tmp_path) -> None:
         "a corrupted row retired the operator's environment token, which would "
         "turn file tampering into a lockout"
     )
+
+
+# --------------------------------------------------------------------------- #
+# Once retired, a token stays retired
+# --------------------------------------------------------------------------- #
+
+
+def test_env_token_stays_retired_after_a_second_rotation(tmp_path):
+    now = {"value": 1000.0}
+    authority = ApiTokenAuthority(
+        db_path=tmp_path / "rotation.db", clock=lambda: now["value"]
+    )
+
+    first = authority.rotate(grace_period_seconds=30.0, current_env_token="env-token")
+    now["value"] = 1100.0  # past the first grace window
+    assert authority.is_retired("env-token") is True
+
+    second = authority.rotate(grace_period_seconds=30.0, current_env_token="env-token")
+    now["value"] = 1200.0  # past the second grace window too
+
+    assert authority.is_retired("env-token") is True
+    assert authority.is_retired(first) is True
+    assert authority.is_retired(second) is False
+    assert authority.is_valid(second) is True
+    assert authority.is_valid(first) is False
+
+
+def test_retired_token_is_not_retired_while_its_grace_window_is_open(tmp_path):
+    now = {"value": 1000.0}
+    authority = ApiTokenAuthority(
+        db_path=tmp_path / "rotation.db", clock=lambda: now["value"]
+    )
+    authority.rotate(grace_period_seconds=500.0, current_env_token="env-token")
+    now["value"] = 1100.0
+    authority.rotate(grace_period_seconds=30.0, current_env_token="env-token")
+
+    # The env token's own 500s window (until 1500) is carried, not shortened.
+    now["value"] = 1400.0
+    assert authority.is_retired("env-token") is False
+    now["value"] = 1500.0
+    assert authority.is_retired("env-token") is True
+
+
+def test_third_rotation_keeps_every_superseded_token_retired(tmp_path):
+    now = {"value": 0.0}
+    authority = ApiTokenAuthority(
+        db_path=tmp_path / "rotation.db", clock=lambda: now["value"]
+    )
+    tokens = []
+    for _ in range(3):
+        tokens.append(
+            authority.rotate(grace_period_seconds=1.0, current_env_token="env-token")
+        )
+        now["value"] += 10.0
+
+    assert authority.is_retired("env-token") is True
+    assert authority.is_retired(tokens[0]) is True
+    assert authority.is_retired(tokens[1]) is True
+    assert authority.is_retired(tokens[2]) is False
+
+
+def test_a_row_saved_in_the_old_shape_still_loads_and_keeps_history(tmp_path):
+    """A row written before the retired list existed: no retired_json column,
+    signed over the original four fields only."""
+    import sqlite3
+
+    from aios.domain.security.api_token import ApiTokenRotationState
+    from aios.infrastructure.security.api_token_store import (
+        ApiTokenStore,
+        _resolve_rotation_key,
+        _row_tag,
+    )
+
+    db = tmp_path / "rotation.db"
+    old_state = ApiTokenRotationState(
+        current_token_digest=token_digest("current-token"),
+        current_issued_at=1000.0,
+        previous_token_digest=token_digest("env-token"),
+        previous_expires_at=1030.0,
+    )
+    with sqlite3.connect(str(db)) as conn:
+        conn.execute(
+            """
+            CREATE TABLE api_token_rotation (
+                singleton_id INTEGER PRIMARY KEY CHECK (singleton_id = 1),
+                current_token_digest TEXT NOT NULL,
+                current_issued_at REAL NOT NULL,
+                previous_token_digest TEXT,
+                previous_expires_at REAL,
+                row_hmac TEXT
+            )
+            """
+        )
+        conn.execute(
+            "INSERT INTO api_token_rotation VALUES (1, ?, ?, ?, ?, ?)",
+            (
+                old_state.current_token_digest,
+                old_state.current_issued_at,
+                old_state.previous_token_digest,
+                old_state.previous_expires_at,
+                _row_tag(old_state, _resolve_rotation_key()),
+            ),
+        )
+        conn.commit()
+
+    assert ApiTokenStore(db).current() == old_state
+
+    now = {"value": 1100.0}
+    authority = ApiTokenAuthority(db_path=db, clock=lambda: now["value"])
+    assert authority.is_retired("env-token") is True
+    assert authority.is_valid("current-token") is True
+
+    # The next rotation moves the old slot into the kept history.
+    authority.rotate(grace_period_seconds=30.0)
+    assert authority.is_retired("env-token") is True
+    assert authority.is_retired("current-token") is False
+    now["value"] = 1200.0
+    assert authority.is_retired("current-token") is True
+    assert authority.is_retired("env-token") is True
+
+
+def test_clearing_the_stored_retired_list_is_detected(tmp_path):
+    import sqlite3
+
+    import pytest as _pytest
+
+    from aios.infrastructure.security.api_token_store import (
+        ApiTokenRotationTampered,
+        ApiTokenStore,
+    )
+
+    db = tmp_path / "rotation.db"
+    authority = ApiTokenAuthority(db_path=db)
+    authority.rotate(current_env_token="env-token")
+    authority.rotate()
+    with sqlite3.connect(str(db)) as conn:
+        conn.execute("UPDATE api_token_rotation SET retired_json = '[]'")
+        conn.commit()
+
+    with _pytest.raises(ApiTokenRotationTampered, match="HMAC"):
+        ApiTokenStore(db).current()
