@@ -558,6 +558,10 @@ def _validate_tool_calls(calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """
     validated: list[dict[str, Any]] = []
     for call in calls:
+        # A decoded JSON list can hold anything (``[1, 2, 3] are primes``);
+        # only dict items can be tool calls.
+        if not isinstance(call, dict):
+            continue
         name = ""
         raw_args: object = None
 
@@ -665,7 +669,7 @@ def _extract_text_tool_calls(
             first, _ = json.JSONDecoder().raw_decode(text_stripped)
             if isinstance(first, dict):
                 return _validate_tool_calls([first])
-            if isinstance(first, list):
+            if isinstance(first, list) and all(isinstance(i, dict) for i in first):
                 return _validate_tool_calls(first)
         except json.JSONDecodeError:
             pass

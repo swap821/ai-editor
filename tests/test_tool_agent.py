@@ -17,7 +17,12 @@ import pytest
 from filelock import BaseFileLock, Timeout
 
 from aios import config
-from aios.agents.tool_agent import ToolAgent, _guard_tool_output
+from aios.agents.tool_agent import (
+    ToolAgent,
+    _extract_text_tool_calls,
+    _guard_tool_output,
+    _validate_tool_calls,
+)
 from aios.core.executor import Executor
 from aios.core.llm import LLMError
 from aios.security import scope_lock
@@ -325,6 +330,21 @@ def test_agent_recovers_first_of_multiple_bare_json_tool_calls() -> None:
     assert len(calls) == 1
     assert calls[0]["tool"] == "read_directory"
     assert events[-1]["type"] == "done"
+
+
+def test_reply_starting_with_a_plain_list_gives_no_tool_calls() -> None:
+    # "[1, 2, 3] are the primes below 5" is prose that happens to start with a
+    # JSON list; the recovery used to hand the ints to the validator and crash.
+    assert _extract_text_tool_calls("[1, 2, 3] are the primes below 5") == []
+    assert _extract_text_tool_calls('["a", {"name": "read_file"}] and more') == []
+    assert _validate_tool_calls([1, "x", None]) == []  # type: ignore[list-item]
+
+
+def test_leading_list_of_tool_call_dicts_is_still_recovered() -> None:
+    reply = '[{"name": "read_directory", "arguments": {"path": "."}}] then prose'
+    assert _extract_text_tool_calls(reply) == [
+        {"function": {"name": "read_directory", "arguments": {"path": "."}}}
+    ]
 
 
 def test_agent_recovers_react_style_action_line() -> None:
