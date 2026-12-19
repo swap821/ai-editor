@@ -150,6 +150,10 @@ def _log(root: Path) -> Path:
     return root / ".aios" / "audit" / "boot-attestation.jsonl"
 
 
+def _now(root: Path) -> str:
+    return compute_spine_hash(root / "aios" / "security")
+
+
 class TestStickyTamper:
     """The operator's decision of 2026-12-19: a tamper stays TAMPERED until he
     re-baselines. Before it, the second boot after a change read valid."""
@@ -180,7 +184,7 @@ class TestStickyTamper:
         (root / "aios" / "security" / "gateway.py").write_text("# x", encoding="utf-8")
         attest_boot(root)
 
-        entry = rebaseline(root, by="the operator (test)")
+        entry = rebaseline(root, by="the operator (test)", expected_hash=_now(root))
         after = attest_boot(root)
 
         assert entry["integrity"] == "rebaselined"
@@ -190,7 +194,48 @@ class TestStickyTamper:
     def test_rebaseline_names_who(self, tmp_path: Path) -> None:
         root = _project(tmp_path)
         with pytest.raises(ValueError):
-            rebaseline(root, by=" ")
+            rebaseline(root, by=" ", expected_hash=_now(root))
+
+    def test_rebaseline_only_shown_hash(self, tmp_path: Path) -> None:
+        """He approves the hash he was shown; a spine changed since is refused."""
+        root = _project(tmp_path)
+        attest_boot(root)
+        shown = _now(root)
+        (root / "aios" / "security" / "gateway.py").write_text("# x", encoding="utf-8")
+        before = _log(root).read_text(encoding="utf-8")
+
+        with pytest.raises(ValueError, match="changed after it was shown"):
+            rebaseline(root, by="the operator (test)", expected_hash=shown)
+        assert _log(root).read_text(encoding="utf-8") == before
+
+    def test_rebaseline_after_torn_line(self, tmp_path: Path) -> None:
+        """A torn last line must not swallow the re-baseline (review of #929)."""
+        root = _project(tmp_path)
+        attest_boot(root)
+        with _log(root).open("ab") as fh:
+            fh.write(b'{"ts": "2026')
+
+        rebaseline(root, by="the operator (test)", expected_hash=_now(root))
+
+        assert attest_boot(root)["integrity"] == "valid"
+
+    def test_no_newline_not_glued(self, tmp_path: Path) -> None:
+        """An honest log missing its last newline stays honest (review of #929)."""
+        root = _project(tmp_path)
+        attest_boot(root)
+        text = _log(root).read_bytes().rstrip(b"\r\n")
+        _log(root).write_bytes(text)
+
+        assert attest_boot(root)["integrity"] == "valid"
+        assert attest_boot(root)["integrity"] == "valid"
+
+    def test_blank_last_line_ignored(self, tmp_path: Path) -> None:
+        root = _project(tmp_path)
+        attest_boot(root)
+        with _log(root).open("a", encoding="utf-8") as fh:
+            fh.write("   \t\n")
+
+        assert attest_boot(root)["integrity"] == "valid"
 
     def test_old_log_valid_start(self, tmp_path: Path) -> None:
         """A log written before the change: its last valid entry is trusted."""
@@ -257,27 +302,57 @@ class TestRebaselineScript:
         attest_boot(root)
         return root
 
-    def test_refuses_captured_output(self, tmp_path, monkeypatch) -> None:
+    def test_refuses_captured_output(self, tmp_path) -> None:
+        """Under pytest neither stdin nor stdout is a terminal: refused."""
         root = self._tampered(tmp_path)
-        monkeypatch.delenv("AIOS_REBASELINE_ALLOW_NONTTY", raising=False)
         before = _log(root).read_text(encoding="utf-8")
 
-        assert self._main()(root) == 2
+        assert self._main()(root, ask=lambda _p: "approve") == 2
         assert _log(root).read_text(encoding="utf-8") == before
 
-    def test_abort_writes_nothing(self, tmp_path, monkeypatch) -> None:
+    def test_refuses_fed_input(self, tmp_path, monkeypatch) -> None:
+        """A console stdout with a redirected stdin is refused (review of #929:
+        Start-Process with a redirected stdin kept stdout a console)."""
         root = self._tampered(tmp_path)
-        monkeypatch.setenv("AIOS_REBASELINE_ALLOW_NONTTY", "1")
-        monkeypatch.setattr("builtins.input", lambda _prompt: "no")
+        monkeypatch.setattr("sys.stdout.isatty", lambda: True, raising=False)
+        monkeypatch.setattr("sys.stdin.isatty", lambda: False, raising=False)
         before = _log(root).read_text(encoding="utf-8")
 
-        assert self._main()(root) == 1
+        assert self._main()(root, ask=lambda _p: "approve") == 2
         assert _log(root).read_text(encoding="utf-8") == before
 
-    def test_approve_rebaselines(self, tmp_path, monkeypatch) -> None:
+    def test_no_env_switch(self, tmp_path, monkeypatch) -> None:
+        """The old test-only variable opens nothing."""
         root = self._tampered(tmp_path)
         monkeypatch.setenv("AIOS_REBASELINE_ALLOW_NONTTY", "1")
-        monkeypatch.setattr("builtins.input", lambda _prompt: "approve")
 
-        assert self._main()(root) == 0
+        assert self._main()(root, ask=lambda _p: "approve") == 2
+
+    def test_abort_writes_nothing(self, tmp_path) -> None:
+        root = self._tampered(tmp_path)
+        before = _log(root).read_text(encoding="utf-8")
+
+        assert self._main()(root, at_terminal=lambda: True, ask=lambda _p: "no") == 1
+        assert _log(root).read_text(encoding="utf-8") == before
+
+    def test_approve_rebaselines(self, tmp_path) -> None:
+        root = self._tampered(tmp_path)
+
+        main = self._main()
+        assert main(root, at_terminal=lambda: True, ask=lambda _p: "approve") == 0
         assert attest_boot(root)["integrity"] == "valid"
+        entry = json.loads(_log(root).read_text(encoding="utf-8").splitlines()[-2])
+        assert entry["integrity"] == "rebaselined"
+        assert entry["by"].startswith("the operator at a terminal (user ")
+
+    def test_spine_changed_at_prompt(self, tmp_path) -> None:
+        """What he approves is the hash shown, not what it became meanwhile."""
+        root = self._tampered(tmp_path)
+        gateway = root / "aios" / "security" / "gateway.py"
+
+        def ask(_prompt: str) -> str:
+            gateway.write_text("# changed while he read", encoding="utf-8")
+            return "approve"
+
+        assert self._main()(root, at_terminal=lambda: True, ask=ask) == 1
+        assert attest_boot(root)["integrity"] == "TAMPERED"

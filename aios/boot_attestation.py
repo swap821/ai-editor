@@ -12,8 +12,11 @@ files were put back, until he re-baselines. Before this, a changed spine only
 became the next boot's "previous hash", so one TAMPERED line was followed by
 "valid" ones and the tampered spine was trusted from the second boot on.
 
-Residual, by design of a local log: deleting the log starts again at
-"first_boot". Only a signature anchored outside this machine would close that.
+Residuals, by design of a local, unsigned log: anything that can write the log
+can deceive it -- deleting it starts again at "first_boot", and a forged or
+truncated last entry carries whatever baseline it names. Two boots at the same
+instant both read the same last entry before either appends. Only a signature
+anchored outside this machine would close these.
 """
 
 from __future__ import annotations
@@ -24,6 +27,12 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+
+from aios.logging_config import get_logger
+
+logger = get_logger(__name__)
+
+REBASELINE_COMMAND = "python scripts/rebaseline_boot.py"
 
 
 def compute_spine_hash(spine_dir: Path) -> str:
@@ -76,10 +85,10 @@ def _last_line(log_path: Path) -> Optional[str]:
             pos -= step
             fh.seek(pos)
             buf = fh.read(step) + buf
-            stripped = buf.rstrip(b"\r\n")
+            stripped = buf.rstrip()
             if b"\n" in stripped:
                 return stripped.rsplit(b"\n", 1)[1].decode("utf-8", "replace")
-        stripped = buf.rstrip(b"\r\n")
+        stripped = buf.rstrip()
         return stripped.decode("utf-8", "replace") if stripped else None
 
 
@@ -112,9 +121,18 @@ def _baseline(last: dict) -> tuple[Optional[str], bool]:
 
 
 def _append(audit_dir: Path, log_path: Path, entry: dict) -> None:
+    """Append *entry* as its own line. A last line without its newline (a
+    torn write, a hand edit) is ended first, or the entry would be glued onto
+    it and read as unreadable -- a re-baseline would then not take."""
     audit_dir.mkdir(parents=True, exist_ok=True)
+    lead = ""
+    if log_path.exists() and log_path.stat().st_size:
+        with log_path.open("rb") as fh:
+            fh.seek(-1, os.SEEK_END)
+            if fh.read(1) != b"\n":
+                lead = "\n"
     with log_path.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(entry) + "\n")
+        f.write(lead + json.dumps(entry) + "\n")
 
 
 def attest_boot(project_root: Path) -> dict:
@@ -168,6 +186,13 @@ def attest_boot(project_root: Path) -> dict:
         "files_hashed": files_hashed,
     }
     _append(audit_dir, log_path, entry)
+    if integrity == "TAMPERED":
+        logger.warning(
+            "boot_attestation_tampered",
+            spine_hash=current_hash[:16],
+            baseline_hash=(baseline_hash or "none")[:16],
+            remedy=f"check aios/security/, then run {REBASELINE_COMMAND} in a terminal",
+        )
 
     return {
         "hash": current_hash,
@@ -199,17 +224,24 @@ def attestation_state(project_root: Path) -> dict:
     }
 
 
-def rebaseline(project_root: Path, *, by: str) -> dict:
+def rebaseline(project_root: Path, *, by: str, expected_hash: str) -> dict:
     """The operator's act: trust the spine as it is now.
 
     Appends a ``rebaselined`` entry whose baseline is the current hash, so the
-    next boot reads "valid" if nothing changes again. Only
-    ``scripts/rebaseline_boot.py`` calls this, after he has typed approve at
-    a terminal."""
+    next boot reads "valid" if nothing changes again. *expected_hash* is the
+    hash he was shown and approved; if the spine hashes to anything else now,
+    nothing is written. Only ``scripts/rebaseline_boot.py`` calls this, after he
+    has typed approve at a terminal -- though, like the log itself, it guards
+    nothing against code that can already write files here."""
     if not by.strip():
         raise ValueError("a re-baseline names who made it")
     _spine_dir, audit_dir, log_path = _paths(project_root)
     state = attestation_state(project_root)
+    if state["current_hash"] != expected_hash:
+        raise ValueError(
+            "the spine changed after it was shown: approved "
+            f"{expected_hash[:16]}, now {state['current_hash'][:16]}; nothing written"
+        )
     entry = {
         "ts": datetime.now(timezone.utc).isoformat(),
         "spine_hash": state["current_hash"],
@@ -221,4 +253,11 @@ def rebaseline(project_root: Path, *, by: str) -> dict:
         "by": by,
     }
     _append(audit_dir, log_path, entry)
+    _line, written = _read_last(log_path)
+    if (
+        not written
+        or written.get("integrity") != "rebaselined"
+        or (written.get("baseline_hash") != expected_hash)
+    ):
+        raise RuntimeError("the re-baseline entry is not the log's last entry")
     return entry

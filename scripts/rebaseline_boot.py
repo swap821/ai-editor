@@ -3,10 +3,14 @@ spine as it is now.
 
 A TAMPERED boot stays TAMPERED, every boot after it, until this runs (the
 operator's decision, 2026-12-19). It shows what it would trust, then asks him
-to type approve. It refuses when its output is not a terminal: a re-baseline
-is his act, and a captured stdout means something other than him is running
-it. AIOS_REBASELINE_ALLOW_NONTTY exists only so the test suite can reach the
-rest of the function.
+to type approve, and writes only the hash it showed him.
+
+It refuses unless BOTH its input and its output are a terminal: a re-baseline
+is his act, and a captured output or a fed input means something other than
+him at the keyboard is running it. A heuristic, worth what heuristics are
+worth: it stops scripts and agents that pipe or redirect, not one that drives
+a real console by UI automation. There is no environment switch around it;
+the tests pass their own terminal check and prompt to :func:`main`.
 
 Usage, in a plain terminal at the repository root:
 
@@ -15,9 +19,10 @@ Usage, in a plain terminal at the repository root:
 
 from __future__ import annotations
 
-import os
+import getpass
 import sys
 from pathlib import Path
+from typing import Callable, Optional
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -26,38 +31,55 @@ if str(REPO_ROOT) not in sys.path:
 from aios.boot_attestation import attestation_state, rebaseline  # noqa: E402
 
 
-def main(project_root: Path = REPO_ROOT) -> int:
-    if not sys.stdout.isatty() and not os.environ.get("AIOS_REBASELINE_ALLOW_NONTTY"):
+def _at_terminal() -> bool:
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def main(
+    project_root: Path = REPO_ROOT,
+    *,
+    at_terminal: Optional[Callable[[], bool]] = None,
+    ask: Callable[[str], str] = input,
+) -> int:
+    if not (at_terminal or _at_terminal)():
         print(
-            "refusing to re-baseline: stdout is not a terminal, so this output is\n"
-            "being captured. A re-baseline is the operator's own act; run this in a\n"
-            "plain terminal with no agent attached.",
+            "refusing to re-baseline: input or output is not a terminal, so this\n"
+            "is being run by something other than a person at the keyboard. A\n"
+            "re-baseline is the operator's own act; run this in a plain terminal\n"
+            "with no agent attached.",
             file=sys.stderr,
         )
         return 2
 
     state = attestation_state(project_root)
+    shown = state["current_hash"]
     print("Boot attestation of the security spine (aios/security/*.py):")
     print()
     print(f"  last boot        {state['last_ts'] or 'never'}")
     print(f"  last integrity   {state['last_integrity'] or 'none yet'}")
     print(f"  trusted baseline {state['baseline_hash'] or 'none'}")
-    print(f"  spine now        {state['current_hash']}")
+    print(f"  spine now        {shown}")
     print(f"  files            {len(state['files'])}: {', '.join(state['files'])}")
     print()
-    if not state["tampered"] and state["baseline_hash"] == state["current_hash"]:
+    if not state["tampered"] and state["baseline_hash"] == shown:
         print("The spine already matches the trusted baseline; nothing to do.")
         return 0
-    print("Approving trusts the spine as it is NOW: the next boot reads valid.")
-    print("Check the change to aios/security/ first (git log -- aios/security).")
+    print("Approving trusts the spine as it is NOW, the hash shown above: the next")
+    print("boot reads valid. Check the change first: git log -- aios/security")
     print()
-    reply = input(
-        "Type the word approve to re-baseline, anything else to abort: "
-    ).strip()
-    if reply != "approve":
+    reply = ask("Type the word approve to re-baseline, anything else to abort: ")
+    if reply.strip() != "approve":
         print("aborted; nothing was written")
         return 1
-    entry = rebaseline(project_root, by="the operator (terminal)")
+    try:
+        entry = rebaseline(
+            project_root,
+            by=f"the operator at a terminal (user {getpass.getuser()})",
+            expected_hash=shown,
+        )
+    except ValueError as exc:
+        print(f"not re-baselined: {exc}", file=sys.stderr)
+        return 1
     print(f"re-baselined at {entry['ts']}: {entry['baseline_hash']}")
     return 0
 
