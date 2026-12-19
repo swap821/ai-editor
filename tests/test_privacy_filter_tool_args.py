@@ -96,3 +96,43 @@ def test_a_dict_is_never_replaced_by_a_repr_string() -> None:
     assert not isinstance(args, str), "arguments degraded to a string"
     text = json.dumps(args)
     assert not text.lstrip().startswith('"{'), "arguments were double-encoded"
+
+
+_SECRET = "sk-" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6"
+
+
+def _filter_leaves_input_alone(arguments: object) -> list[dict]:
+    import copy
+
+    messages = [
+        {"role": "user", "content": "go"},
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {
+                    "id": "c1",
+                    "function": {"name": "run", "arguments": arguments},
+                }
+            ],
+        },
+    ]
+    before = copy.deepcopy(messages)
+    safe, _audit = PrivacyFilter().filter(messages)
+
+    assert messages == before, "the filter rewrote the caller's own tool call"
+    return safe
+
+
+def test_dict_arguments_redacted_without_touching_the_caller() -> None:
+    safe = _filter_leaves_input_alone({"cmd": "curl -H 'api_key=" + _SECRET + "'"})
+
+    sent = json.dumps(safe[1]["tool_calls"][0]["function"]["arguments"])
+    assert _SECRET not in sent
+
+
+def test_json_string_arguments_redacted_without_touching_the_caller() -> None:
+    raw = json.dumps({"cmd": "curl -H 'api_key=" + _SECRET + "'"})
+    safe = _filter_leaves_input_alone(raw)
+
+    assert _SECRET not in safe[1]["tool_calls"][0]["function"]["arguments"]
