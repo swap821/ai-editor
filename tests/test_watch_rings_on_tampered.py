@@ -42,7 +42,7 @@ def _check(seen, state, now=DAY):
 
 def test_clean_spine_is_quiet() -> None:
     state, findings, seen = _check({}, _state())
-    assert findings == [] and seen == {"rang": []}
+    assert findings == [] and seen == {"rang": [], "trusted": GOOD}
     assert state["read"] is True and state["tampered"] is False
 
 
@@ -97,7 +97,7 @@ def test_cleared_then_back_rings_again() -> None:
     changed = _state(current_hash=BAD)
     _s, _f, seen = _check({}, changed)
     _s, _f, seen = _check(seen, _state())  # re-baselined: quiet, forgets
-    assert seen == {"rang": []}
+    assert seen["rang"] == []
     assert len(_check(seen, changed)[1]) == 1
 
 
@@ -151,7 +151,10 @@ def test_cycle_rings_and_logs(tmp_path: Path) -> None:
             recent_runs=lambda: [],
             brief=lambda: {},
             sandbox=lambda seen: ({}, [], seen),
-            attestation=lambda seen: hw.check_attestation(seen, read=lambda: tampered),
+            attestation=lambda seen: hw.check_attestation(
+                seen, read=lambda: tampered, now=DAY
+            ),
+            now=DAY,
         )
 
     cycle()
@@ -162,3 +165,149 @@ def test_cycle_rings_and_logs(tmp_path: Path) -> None:
     assert first["attestation"]["tampered"] is True
     assert first["attestation"]["spine_hash"] == BAD[:16]
     assert json.loads(lines[1])["findings"] == []
+
+
+# --------------------------------------------------------------------------- #
+# The 2026-12-20 review: ways the doorbell could stay silent
+# --------------------------------------------------------------------------- #
+NO_LOG = {"last_integrity": None, "last_ts": None, "baseline_hash": None}
+
+
+def test_lost_log_rings_daily() -> None:
+    gone = _state(**NO_LOG)
+    findings = _check({"trusted": GOOD}, gone)[1]
+    assert [f.title for f in findings] == ["GAGOS: the boot attestation log is gone"]
+    _s, _f, seen = _check({"trusted": GOOD}, gone)
+    assert _check(seen, gone)[1] == []
+    assert len(_check(seen, gone, DAY + timedelta(days=1))[1]) == 1
+    assert seen["trusted"] == GOOD  # kept while the log is gone
+
+
+def test_restarted_log_rings_once() -> None:
+    restarted = _state(current_hash=BAD, last_integrity="first_boot", baseline_hash=BAD)
+    _s, findings, seen = _check({"trusted": GOOD}, restarted)
+    assert [f.title for f in findings] == ["GAGOS: the boot attestation started again"]
+    assert seen["trusted"] == BAD
+    assert _check(seen, restarted, DAY + timedelta(days=1))[1] == []
+
+
+def test_restart_same_hash_quiet() -> None:
+    same = _state(last_integrity="first_boot")
+    assert _check({"trusted": GOOD}, same)[1] == []
+
+
+def test_hash_back_and_forth_same_day() -> None:
+    def tampered(h):
+        return _state(current_hash=h, last_integrity="TAMPERED", tampered=True)
+
+    _s, _f, seen = _check({}, tampered(BAD))
+    _s, _f, seen = _check(seen, tampered("c" * 64))
+    assert _check(seen, tampered(BAD))[1] == []
+
+
+def test_real_deleted_log_rings(tmp_path: Path) -> None:
+    root = _project(tmp_path)
+    attest_boot(root)
+    read = lambda: attestation_state(root)  # noqa: E731
+    _s, _f, seen = hw.check_attestation({}, read=read, now=DAY)
+    (root / "aios" / "security" / "gate.py").write_text("ALLOW = 1\n", encoding="utf-8")
+    assert attest_boot(root)["integrity"] == "TAMPERED"
+    (root / ".aios" / "audit" / "boot-attestation.jsonl").unlink()
+
+    findings = hw.check_attestation(seen, read=read, now=DAY)[1]
+    assert [f.title for f in findings] == ["GAGOS: the boot attestation log is gone"]
+
+
+def test_production_reader_uses_project_root(tmp_path: Path, monkeypatch) -> None:
+    from aios import config
+
+    root = _project(tmp_path)
+    attest_boot(root)
+    monkeypatch.setattr(config, "PROJECT_ROOT", root)
+    assert hw.boot_attestation_state() == attestation_state(root)
+
+
+TAMPERED = _state(current_hash=BAD, last_integrity="TAMPERED", tampered=True)
+
+
+def _cycle(tmp_path: Path, notify, **over):
+    kwargs = dict(
+        data_dir=tmp_path,
+        notify=notify,
+        ollama_check=lambda: ({"available": True}, []),
+        ci_runs=lambda: [],
+        recent_runs=lambda: [],
+        brief=lambda: {},
+        sandbox=lambda seen: ({}, [], seen),
+        attestation=lambda seen: hw.check_attestation(
+            seen, read=lambda: TAMPERED, now=DAY
+        ),
+        now=DAY,
+    )
+    kwargs.update(over)
+    return hw.run_once(**kwargs)
+
+
+def _log(tmp_path: Path) -> list[dict]:
+    text = (tmp_path / "health_watch.jsonl").read_text(encoding="utf-8")
+    return [json.loads(line) for line in text.splitlines()]
+
+
+def test_crashed_check_does_not_stop_others(tmp_path: Path) -> None:
+    def broken():
+        raise RuntimeError("boom")
+
+    shown = []
+    notify = lambda t, b: shown.append(t) or True  # noqa: E731
+    _cycle(tmp_path, notify, ollama_check=broken)
+    assert shown == [
+        "GAGOS: the security spine reads TAMPERED",
+        "GAGOS's health watch: its Ollama check failed",
+    ]
+    assert _log(tmp_path)[0]["crashed"] == {"Ollama": "RuntimeError: boom"}
+
+    _cycle(tmp_path, notify, ollama_check=broken)  # same day: both quiet
+    assert len(shown) == 2
+
+
+def test_ci_listing_crash_still_rings(tmp_path: Path) -> None:
+    no_id = [{"status": "completed", "conclusion": "failure", "name": "CI"}]
+    shown = []
+    _cycle(tmp_path, lambda t, b: shown.append(t) or True, ci_runs=lambda: no_id)
+    assert "GAGOS: the security spine reads TAMPERED" in shown
+    assert "CI" in _log(tmp_path)[0]["crashed"]
+
+
+def test_undelivered_ring_rings_again(tmp_path: Path) -> None:
+    shown = []
+    _cycle(tmp_path, lambda t, b: shown.append(t) and False)
+    _cycle(tmp_path, lambda t, b: shown.append(t) or True)
+    _cycle(tmp_path, lambda t, b: shown.append(t) or True)
+    assert shown == ["GAGOS: the security spine reads TAMPERED"] * 2
+    assert [line["notified"] for line in _log(tmp_path)] == [[False], [True], []]
+
+
+def test_notify_error_rings_again(tmp_path: Path) -> None:
+    def fails(title, body):
+        raise OSError("no desktop")
+
+    _cycle(tmp_path, fails)
+    shown = []
+    _cycle(tmp_path, lambda t, b: shown.append(t) or True)
+    assert shown == ["GAGOS: the security spine reads TAMPERED"]
+    assert _log(tmp_path)[0]["notified"] == [False]
+
+
+def test_main_runs_without_config(monkeypatch) -> None:
+    def no_config():
+        raise ImportError("aios.config")
+
+    seen_dirs = []
+    monkeypatch.setattr(hw, "_default_data_dir", no_config)
+    monkeypatch.setattr(
+        hw,
+        "run_once",
+        lambda *, data_dir, quiet: seen_dirs.append(data_dir) or hw.RunReport(ts="t"),
+    )
+    assert hw.main(["--once", "--quiet"]) == 0
+    assert seen_dirs == [hw.REPO_ROOT / "data" / "health_watch"]

@@ -47,10 +47,15 @@ One run (``--once``; a scheduled task runs it every 30 minutes):
   ``scripts/rebaseline_boot.py``. It rings when the last boot read TAMPERED,
   and sooner, when the spine no longer hashes to its trusted baseline, so the
   next start will: on first sight, once a day while it lasts, and again when
-  the spine changes again. It only reads the attestation log.
+  the spine changes again. It only reads the attestation log, and remembers
+  the baseline it last saw, so a log that vanishes, or starts again at
+  first_boot trusting another hash, rings too.
 * **Notify.** A Windows notification for anything that needs him, and one
   JSON line per run in the log either way -- the log is the record, the
-  notification is only the doorbell.
+  notification is only the doorbell. A check counts what it rang only once
+  the notification was delivered, so one that failed to show rings again;
+  each check runs on its own, and one that crashes is rung once a day
+  without stopping the others (2026-12-20).
 
 Nothing here changes the repository, a ledger, a model, or a key. The only
 side effect besides the log and state file is starting Ollama, which the
@@ -114,7 +119,9 @@ def _default_data_dir() -> Path:
 class Finding:
     """One thing the operator should know about."""
 
-    kind: str  # "ollama" | "ci" | "stuck" | "brief" | "sandbox" | "attestation"
+    kind: (
+        str  # "ollama" | "ci" | "stuck" | "brief" | "sandbox" | "attestation" | "watch"
+    )
     title: str
     detail: str
 
@@ -128,6 +135,7 @@ class RunReport:
     brief: dict = field(default_factory=dict)
     sandbox: dict = field(default_factory=dict)
     attestation: dict = field(default_factory=dict)
+    crashed: dict = field(default_factory=dict)
     findings: list[Finding] = field(default_factory=list)
 
 
@@ -708,31 +716,57 @@ def check_attestation(
     stays so until the operator re-baselines), and when the spine no longer
     hashes to its trusted baseline (the next boot will read TAMPERED): on
     first sight, once a day while it lasts, and again whenever the spine's
-    hash changes. No log yet (no boot since it was created) is quiet. A
-    check that fails rings once a day: a security check that cannot look
-    must not read as one that looked and saw nothing."""
+    hash changes. A check that fails rings once a day: a security check that
+    cannot look must not read as one that looked and saw nothing.
+
+    The watch remembers the baseline it last saw (``trusted`` in its own
+    state, outside the attestation log). No log on a checkout that never
+    booted is quiet, but a log that vanishes after the watch has seen one
+    rings once a day while it is gone, and a log that starts again at
+    first_boot trusting a different hash rings once (2026-12-20 review:
+    deleting the log silenced the doorbell for good, the files still
+    tampered). A forged log can still deceive it."""
     day = (now or datetime.now(timezone.utc)).date().isoformat()
-    rang = set(seen.get("rang") or ())
+    today = {
+        k
+        for k in (seen.get("rang") or ())
+        if isinstance(k, str) and k.endswith(f"@{day}")
+    }
+    trusted = seen.get("trusted")
+    trusted = trusted if isinstance(trusted, str) and trusted else None
+
+    def ring(rings: list[tuple[str, str, str]], keep: Optional[str]):
+        keys = [f"{base}@{day}" for base, _t, _d in rings]
+        findings = [
+            Finding("attestation", title, detail)
+            for (base, title, detail) in rings
+            if f"{base}@{day}" not in today
+        ]
+        # Same-day keys are kept, so a hash that changes back and forth
+        # within a day does not ring twice; a clean read forgets them, so a
+        # condition that ends and comes back rings again.
+        rang = sorted(today | set(keys)) if rings else []
+        return findings, {"rang": rang, "trusted": keep}
+
     try:
         st = read()
     except Exception as exc:  # noqa: BLE001 - rung, never hidden
         error = f"{type(exc).__name__}: {exc}"[:300]
-        key = f"error@{day}"
-        findings = (
-            []
-            if key in rang
-            else [
-                Finding(
-                    "attestation",
+        findings, now_seen = ring(
+            [
+                (
+                    "error",
                     "GAGOS: the security spine could not be checked",
                     f"The boot attestation could not be read: {error}",
                 )
-            ]
+            ],
+            trusted,
         )
-        return {"read": False, "error": error}, findings, {"rang": [key]}
+        return {"read": False, "error": error}, findings, now_seen
     current = str(st.get("current_hash") or "")
     baseline = st.get("baseline_hash")
-    baseline_short = str(baseline)[:16] if baseline else None
+    baseline = baseline if isinstance(baseline, str) and baseline else None
+    baseline_short = baseline[:16] if baseline else None
     last = st.get("last_integrity")
     state = {
         "read": True,
@@ -741,8 +775,35 @@ def check_attestation(
         "spine_hash": current[:16],
         "baseline_hash": baseline_short,
     }
+    rings: list[tuple[str, str, str]] = []
+    if last is None:
+        if trusted:
+            rings.append(
+                (
+                    "gone",
+                    "GAGOS: the boot attestation log is gone",
+                    f"The log that trusted {trusted[:16]} is missing. The "
+                    "backend's next start begins again at first_boot and trusts "
+                    f"whatever aios/security/ holds then (now {current[:16]}). If "
+                    "you did not remove it, check aios/security/ (git log -p -- "
+                    "aios/security; git status) before restarting the backend.",
+                )
+            )
+        return (state, *ring(rings, trusted))
+    if last == "first_boot" and trusted and baseline and baseline != trusted:
+        rings.append(
+            (
+                f"restarted:{baseline_short}",
+                "GAGOS: the boot attestation started again",
+                f"The log began again at first_boot and now trusts "
+                f"{baseline_short}, not the {trusted[:16]} it trusted before. If "
+                "you did not reset it, check aios/security/ (git log -p -- "
+                "aios/security; git status): that boot trusted whatever the "
+                "spine held then.",
+            )
+        )
     if state["tampered"]:
-        what, title = "tampered", "GAGOS: the security spine reads TAMPERED"
+        title = "GAGOS: the security spine reads TAMPERED"
         if last == "unreadable":
             seen_as = "The last line of the boot attestation log cannot be read"
         else:
@@ -759,18 +820,19 @@ def check_attestation(
             f"{seen_as}. {now_is} stays TAMPERED until you re-baseline. "
             + _rebaseline_hint()
         )
+        rings.append((f"tampered:{current[:16]}", title, detail))
     elif baseline and current != baseline:
-        what, title = "changed", "GAGOS: the security spine changed"
-        detail = (
-            f"aios/security/ hashes to {current[:16]}, not the trusted baseline "
-            f"{baseline_short}: the backend's next start will read TAMPERED and "
-            "stay so until you re-baseline. " + _rebaseline_hint()
+        rings.append(
+            (
+                f"changed:{current[:16]}",
+                "GAGOS: the security spine changed",
+                f"aios/security/ hashes to {current[:16]}, not the trusted "
+                f"baseline {baseline_short}: the backend's next start will read "
+                "TAMPERED and stay so until you re-baseline. " + _rebaseline_hint(),
+            )
         )
-    else:
-        return state, [], {"rang": []}
-    key = f"{what}:{current[:16]}@{day}"
-    findings = [] if key in rang else [Finding("attestation", title, detail)]
-    return state, findings, {"rang": [key]}
+    # An unreadable entry names no baseline: the one seen before stays.
+    return (state, *ring(rings, baseline or trusted))
 
 
 def load_seen(path: Path) -> dict:
@@ -813,30 +875,84 @@ def run_once(
     brief: Callable[[], dict] = gagos_brief,
     sandbox: Callable[[dict], tuple[dict, list[Finding], dict]] = check_sandbox,
     attestation: Callable[[dict], tuple[dict, list[Finding], dict]] = check_attestation,
+    now: Optional[datetime] = None,
 ) -> RunReport:
-    """One watch cycle. Returns what it saw; writes the log and state."""
+    """One watch cycle. Returns what it saw; writes the log and state.
+
+    Each check runs on its own: one that raises is logged and rung, once a
+    day, and never stops the checks after it (2026-12-20 review: a KeyError
+    in the CI listing ended the run before the TAMPERED check could ring). A
+    check's state is saved only when every finding it raised was delivered --
+    notify returned True; a quiet run is the operator's own log-only run and
+    counts as delivered -- so a doorbell that failed to show rings again next
+    cycle instead of staying silent for the day."""
+    when = now or datetime.now(timezone.utc)
+    day = when.date().isoformat()
+    crashed: dict[str, str] = {}
+
+    def guard(name: str, call: Callable[[], tuple], fallback: tuple) -> tuple:
+        try:
+            return call()
+        except Exception as exc:  # noqa: BLE001 - logged and rung below
+            crashed[name] = f"{type(exc).__name__}: {exc}"[:300]
+            return fallback
+
     state_path = data_dir / "state.json"
-    report = RunReport(ts=datetime.now(timezone.utc).isoformat(timespec="seconds"))
-    report.ollama, ollama_findings = ollama_check()
+    report = RunReport(ts=when.isoformat(timespec="seconds"))
+    report.ollama, ollama_findings = guard(
+        "Ollama", ollama_check, ({"crashed": True}, [])
+    )
     first_run = not state_path.exists()
     reported = load_reported(state_path)
-    report.ci, ci_findings, reported = check_ci(
-        reported, runs=ci_runs, first_run=first_run
+    report.ci, ci_findings, new_reported = guard(
+        "CI",
+        lambda: check_ci(reported, runs=ci_runs, first_run=first_run),
+        ({"crashed": True}, [], reported),
     )
     stuck_path = data_dir / "stuck_seen.json"
-    report.stuck, stuck_findings, stuck_seen = check_stuck_ci(
-        load_seen(stuck_path), runs=recent_runs
+    stuck_was = load_seen(stuck_path)
+    report.stuck, stuck_findings, stuck_seen = guard(
+        "stuck CI",
+        lambda: check_stuck_ci(stuck_was, runs=recent_runs),
+        ({"crashed": True}, [], stuck_was),
     )
     brief_path = data_dir / "brief_seen.json"
-    report.brief, brief_findings, brief_seen = check_brief(
-        load_seen(brief_path), read=brief
+    brief_was = load_seen(brief_path)
+    report.brief, brief_findings, brief_seen = guard(
+        "brief",
+        lambda: check_brief(brief_was, read=brief),
+        ({"crashed": True}, [], brief_was),
     )
     sandbox_path = data_dir / "sandbox_seen.json"
-    report.sandbox, sandbox_findings, sandbox_seen = sandbox(load_seen(sandbox_path))
-    attestation_path = data_dir / "attestation_seen.json"
-    report.attestation, attestation_findings, attestation_seen = attestation(
-        load_seen(attestation_path)
+    sandbox_was = load_seen(sandbox_path)
+    report.sandbox, sandbox_findings, sandbox_seen = guard(
+        "sandbox", lambda: sandbox(sandbox_was), ({"crashed": True}, [], sandbox_was)
     )
+    attestation_path = data_dir / "attestation_seen.json"
+    attestation_was = load_seen(attestation_path)
+    report.attestation, attestation_findings, attestation_seen = guard(
+        "attestation",
+        lambda: attestation(attestation_was),
+        ({"crashed": True}, [], attestation_was),
+    )
+    report.crashed = crashed
+    crash_path = data_dir / "crash_seen.json"
+    crash_today = {
+        k
+        for k in (load_seen(crash_path).get("rang") or ())
+        if isinstance(k, str) and k.endswith(f"@{day}")
+    }
+    crash_findings = [
+        Finding(
+            "watch",
+            f"GAGOS's health watch: its {name} check failed",
+            f"{error}. The other checks still ran; this one is skipped until it "
+            "is fixed (tools/health_watch.py).",
+        )
+        for name, error in crashed.items()
+        if f"{name}@{day}" not in crash_today
+    ]
+    crash_seen = {"rang": sorted(crash_today | {f"{n}@{day}" for n in crashed})}
     report.findings = (
         ollama_findings
         + ci_findings
@@ -844,19 +960,37 @@ def run_once(
         + brief_findings
         + sandbox_findings
         + attestation_findings
+        + crash_findings
     )
 
     notified = []
     if not quiet:
         for finding in report.findings:
-            notified.append(notify(finding.title, finding.detail))
-    # The state is saved AFTER notifying: a run that died mid-way re-reports
-    # rather than silently swallowing a failure it never showed anyone.
-    save_reported(state_path, reported)
-    save_seen(stuck_path, stuck_seen)
-    save_seen(brief_path, brief_seen)
-    save_seen(sandbox_path, sandbox_seen)
-    save_seen(attestation_path, attestation_seen)
+            try:
+                delivered = notify(finding.title, finding.detail) is True
+            except Exception:  # noqa: BLE001 - undelivered: it rings again
+                delivered = False
+            notified.append(delivered)
+    shown_ids = {id(f) for f, ok in zip(report.findings, notified) if ok}
+
+    def shown(findings: list[Finding]) -> bool:
+        return quiet or all(id(f) in shown_ids for f in findings)
+
+    # The state is saved AFTER notifying, and only for checks whose findings
+    # all reached him: a run that died mid-way, or a doorbell that did not
+    # show, re-reports rather than silently swallowing what nobody saw.
+    if shown(ci_findings):
+        save_reported(state_path, new_reported)
+    if shown(stuck_findings):
+        save_seen(stuck_path, stuck_seen)
+    if shown(brief_findings):
+        save_seen(brief_path, brief_seen)
+    if shown(sandbox_findings):
+        save_seen(sandbox_path, sandbox_seen)
+    if shown(attestation_findings):
+        save_seen(attestation_path, attestation_seen)
+    if shown(crash_findings):
+        save_seen(crash_path, crash_seen)
 
     data_dir.mkdir(parents=True, exist_ok=True)
     with (data_dir / "health_watch.jsonl").open("a", encoding="utf-8") as log:
@@ -870,6 +1004,7 @@ def run_once(
                     "brief": report.brief,
                     "sandbox": report.sandbox,
                     "attestation": report.attestation,
+                    "crashed": report.crashed,
                     "findings": [f.__dict__ for f in report.findings],
                     "notified": notified,
                 }
@@ -932,7 +1067,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     if not args.once:
         parser.print_help()
         return 2
-    report = run_once(data_dir=_default_data_dir(), quiet=args.quiet)
+    try:
+        data_dir = _default_data_dir()
+    except Exception:  # noqa: BLE001 - the checks must still run and ring
+        # aios.config could not be imported: the checks that need it ring
+        # their own failure; the state goes where config would have put it.
+        data_dir = REPO_ROOT / "data" / "health_watch"
+    report = run_once(data_dir=data_dir, quiet=args.quiet)
     print(
         json.dumps(
             {
@@ -942,6 +1083,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 "brief": report.brief,
                 "sandbox": report.sandbox,
                 "attestation": report.attestation,
+                "crashed": report.crashed,
                 "findings": [f.title for f in report.findings],
             },
             indent=2,
