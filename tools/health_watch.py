@@ -52,10 +52,11 @@ One run (``--once``; a scheduled task runs it every 30 minutes):
   first_boot trusting another hash, rings too.
 * **Notify.** A Windows notification for anything that needs him, and one
   JSON line per run in the log either way -- the log is the record, the
-  notification is only the doorbell. A check counts what it rang only once
-  the notification was delivered, so one that failed to show rings again;
-  each check runs on its own, and one that crashes is rung once a day
-  without stopping the others (2026-12-20).
+  notification is only the doorbell. Each check runs on its own, and one
+  that crashes is rung once a day without stopping the others; the spine's
+  alarm counts as rung only once its notification was delivered, so one
+  that failed to show rings again; and if a whole run still fails, a last
+  notification says the watch itself is down (2026-12-20).
 
 Nothing here changes the repository, a ledger, a model, or a key. The only
 side effect besides the log and state file is starting Ollama, which the
@@ -778,15 +779,22 @@ def check_attestation(
     rings: list[tuple[str, str, str]] = []
     if last is None:
         if trusted:
+            if current == trusted:
+                spine_now = "aios/security/ still hashes to that trusted value, so "
+            else:
+                spine_now = (
+                    f"aios/security/ now hashes to {current[:16]}, NOT the trusted "
+                    "value, and "
+                )
             rings.append(
                 (
                     "gone",
                     "GAGOS: the boot attestation log is gone",
-                    f"The log that trusted {trusted[:16]} is missing. The "
-                    "backend's next start begins again at first_boot and trusts "
-                    f"whatever aios/security/ holds then (now {current[:16]}). If "
-                    "you did not remove it, check aios/security/ (git log -p -- "
-                    "aios/security; git status) before restarting the backend.",
+                    f"The log that trusted {trusted[:16]} is missing. {spine_now}"
+                    "the backend's next start begins again at first_boot and "
+                    "trusts whatever the spine holds then. If you did not remove "
+                    "it, check aios/security/ (git log -p -- aios/security; git "
+                    "status) before restarting the backend.",
                 )
             )
         return (state, *ring(rings, trusted))
@@ -836,10 +844,14 @@ def check_attestation(
 
 
 def load_seen(path: Path) -> dict:
+    """A check's saved state; anything unreadable is a fresh start, which can
+    only ring MORE. Never raises: a corrupt file (RecursionError on deeply
+    nested JSON, MemoryError on a huge one) once ended the whole run before
+    anything rang (2026-12-20 review)."""
     try:
         seen = json.loads(path.read_text(encoding="utf-8"))
         return seen if isinstance(seen, dict) else {}
-    except (OSError, ValueError):
+    except Exception:  # noqa: BLE001 - see the docstring
         return {}
 
 
@@ -854,7 +866,7 @@ def load_reported(state_path: Path) -> set[int]:
             int(x)
             for x in json.loads(state_path.read_text(encoding="utf-8"))["reported_ci"]
         }
-    except (OSError, ValueError, KeyError, TypeError):
+    except Exception:  # noqa: BLE001 - as load_seen: never ends the run
         return set()
 
 
@@ -881,11 +893,12 @@ def run_once(
 
     Each check runs on its own: one that raises is logged and rung, once a
     day, and never stops the checks after it (2026-12-20 review: a KeyError
-    in the CI listing ended the run before the TAMPERED check could ring). A
-    check's state is saved only when every finding it raised was delivered --
-    notify returned True; a quiet run is the operator's own log-only run and
-    counts as delivered -- so a doorbell that failed to show rings again next
-    cycle instead of staying silent for the day."""
+    in the CI listing ended the run before the TAMPERED check could ring). The
+    spine's alarm and the watch's own crash reports are saved only when they
+    were delivered -- notify returned True; a quiet run is the operator's own
+    log-only run and counts as delivered -- so one that failed to show rings
+    again next cycle instead of staying silent for the day. Reading or saving
+    state, and writing the log, never end the run."""
     when = now or datetime.now(timezone.utc)
     day = when.date().isoformat()
     crashed: dict[str, str] = {}
@@ -976,41 +989,52 @@ def run_once(
     def shown(findings: list[Finding]) -> bool:
         return quiet or all(id(f) in shown_ids for f in findings)
 
-    # The state is saved AFTER notifying, and only for checks whose findings
-    # all reached him: a run that died mid-way, or a doorbell that did not
-    # show, re-reports rather than silently swallowing what nobody saw.
-    if shown(ci_findings):
-        save_reported(state_path, new_reported)
-    if shown(stuck_findings):
-        save_seen(stuck_path, stuck_seen)
-    if shown(brief_findings):
-        save_seen(brief_path, brief_seen)
-    if shown(sandbox_findings):
-        save_seen(sandbox_path, sandbox_seen)
-    if shown(attestation_findings):
-        save_seen(attestation_path, attestation_seen)
-    if shown(crash_findings):
-        save_seen(crash_path, crash_seen)
+    def persist(name: str, save: Callable[[], None]) -> None:
+        # A save that fails (a full disk, a locked file) is logged; the run
+        # goes on, and the unsaved check simply rings again next cycle.
+        try:
+            save()
+        except Exception as exc:  # noqa: BLE001 - logged below
+            crashed[f"saving {name}"] = f"{type(exc).__name__}: {exc}"[:300]
 
-    data_dir.mkdir(parents=True, exist_ok=True)
-    with (data_dir / "health_watch.jsonl").open("a", encoding="utf-8") as log:
-        log.write(
-            json.dumps(
-                {
-                    "ts": report.ts,
-                    "ollama": report.ollama,
-                    "ci": report.ci,
-                    "stuck": report.stuck,
-                    "brief": report.brief,
-                    "sandbox": report.sandbox,
-                    "attestation": report.attestation,
-                    "crashed": report.crashed,
-                    "findings": [f.__dict__ for f in report.findings],
-                    "notified": notified,
-                }
+    # The state is saved AFTER notifying: a run that died mid-way re-reports
+    # rather than silently swallowing a failure it never showed anyone. The
+    # spine's alarm and the watch's own crashes are saved only once they
+    # reached him, so one whose notification did not show rings again next
+    # cycle. The other checks keep their own once-a-day and once-per-event
+    # throttles, saved either way as before (2026-12-20 review: applying the
+    # rule to them re-rang a standing finding every half hour).
+    persist("CI", lambda: save_reported(state_path, new_reported))
+    persist("stuck CI", lambda: save_seen(stuck_path, stuck_seen))
+    persist("brief", lambda: save_seen(brief_path, brief_seen))
+    persist("sandbox", lambda: save_seen(sandbox_path, sandbox_seen))
+    if shown(attestation_findings):
+        persist("attestation", lambda: save_seen(attestation_path, attestation_seen))
+    if shown(crash_findings):
+        persist("crashes", lambda: save_seen(crash_path, crash_seen))
+
+    try:
+        data_dir.mkdir(parents=True, exist_ok=True)
+        with (data_dir / "health_watch.jsonl").open("a", encoding="utf-8") as log:
+            log.write(
+                json.dumps(
+                    {
+                        "ts": report.ts,
+                        "ollama": report.ollama,
+                        "ci": report.ci,
+                        "stuck": report.stuck,
+                        "brief": report.brief,
+                        "sandbox": report.sandbox,
+                        "attestation": report.attestation,
+                        "crashed": report.crashed,
+                        "findings": [f.__dict__ for f in report.findings],
+                        "notified": notified,
+                    }
+                )
+                + "\n"
             )
-            + "\n"
-        )
+    except Exception as exc:  # noqa: BLE001 - the doorbell already rang
+        crashed["log"] = f"{type(exc).__name__}: {exc}"[:300]
     return report
 
 
@@ -1073,7 +1097,23 @@ def main(argv: Optional[list[str]] = None) -> int:
         # aios.config could not be imported: the checks that need it ring
         # their own failure; the state goes where config would have put it.
         data_dir = REPO_ROOT / "data" / "health_watch"
-    report = run_once(data_dir=data_dir, quiet=args.quiet)
+    try:
+        report = run_once(data_dir=data_dir, quiet=args.quiet)
+    except Exception as exc:  # noqa: BLE001 - last resort: say the watch is down
+        # Under the scheduled task (pythonw.exe, no console) a crash here is
+        # otherwise invisible, every half hour, for as long as it lasts.
+        error = f"{type(exc).__name__}: {exc}"[:300]
+        if not args.quiet:
+            try:
+                windows_toast(
+                    "GAGOS's health watch failed",
+                    f"{error}. Nothing was checked this run; run "
+                    "python tools/health_watch.py --once in a terminal to see why.",
+                )
+            except Exception as toast_exc:  # noqa: BLE001 - stderr is all that is left
+                error += f" (the notification failed too: {type(toast_exc).__name__})"
+        print(error, file=sys.stderr)
+        return 1
     print(
         json.dumps(
             {

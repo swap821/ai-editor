@@ -311,3 +311,64 @@ def test_main_runs_without_config(monkeypatch) -> None:
     )
     assert hw.main(["--once", "--quiet"]) == 0
     assert seen_dirs == [hw.REPO_ROOT / "data" / "health_watch"]
+
+
+# --------------------------------------------------------------------------- #
+# The 2026-12-20 second review: state and log faults never end the run
+# --------------------------------------------------------------------------- #
+def test_corrupt_state_files_still_ring(tmp_path: Path) -> None:
+    for name in ("attestation_seen.json", "crash_seen.json", "state.json"):
+        (tmp_path / name).write_text("[" * 200_000, encoding="utf-8")
+    shown = []
+    _cycle(tmp_path, lambda t, b: shown.append(t) or True)
+    assert shown == ["GAGOS: the security spine reads TAMPERED"]
+
+
+def test_unwritable_state_still_rings(tmp_path: Path) -> None:
+    blocked = tmp_path / "not-a-dir"
+    blocked.write_text("a file where the state directory should be\n")
+    shown = []
+    report = _cycle(blocked, lambda t, b: shown.append(t) or True)
+    assert shown == ["GAGOS: the security spine reads TAMPERED"]
+    assert "log" in report.crashed and "saving attestation" in report.crashed
+
+
+def test_main_says_when_the_run_fails(monkeypatch) -> None:
+    def broken(**_kwargs):
+        raise RuntimeError("boom")
+
+    toasts = []
+    monkeypatch.setattr(hw, "_default_data_dir", lambda: Path("unused"))
+    monkeypatch.setattr(hw, "run_once", broken)
+    monkeypatch.setattr(hw, "windows_toast", lambda t, b: toasts.append(t) or True)
+    assert hw.main(["--once"]) == 1
+    assert toasts == ["GAGOS's health watch failed"]
+
+
+def test_other_checks_keep_their_throttle(tmp_path: Path) -> None:
+    """Only the spine's alarm waits for delivery; a standing sandbox finding
+    rings once a day even when the notification does not show."""
+    bell = hw.Finding("sandbox", "GAGOS's sandbox cannot run", "image missing")
+
+    def sandbox(seen):
+        return {}, ([] if seen.get("rang") else [bell]), {"rang": ["img@day"]}
+
+    shown = []
+    quiet_spine = lambda seen: hw.check_attestation(  # noqa: E731
+        seen, read=lambda: _state(), now=DAY
+    )
+    for _ in range(2):
+        _cycle(
+            tmp_path,
+            lambda t, b: shown.append(t) and False,
+            sandbox=sandbox,
+            attestation=quiet_spine,
+        )
+    assert shown == ["GAGOS's sandbox cannot run"]
+
+
+def test_gone_log_says_if_files_changed() -> None:
+    same = _check({"trusted": GOOD}, _state(**NO_LOG))[1][0].detail
+    moved = _check({"trusted": GOOD}, _state(current_hash=BAD, **NO_LOG))[1][0].detail
+    assert "still hashes to that trusted value" in same
+    assert "NOT the trusted value" in moved
