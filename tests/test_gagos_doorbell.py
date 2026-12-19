@@ -33,6 +33,7 @@ def _cycle(tmp_path: Path, told):
         recent_runs=lambda: [],
         brief=read,
         sandbox=lambda seen: ({}, [], seen),
+        attestation=lambda seen: ({}, [], seen),
     )
     return report, shown
 

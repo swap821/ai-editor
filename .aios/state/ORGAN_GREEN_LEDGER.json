@@ -4730,18 +4730,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip a25780e432442454acdfff6cb85dbd2b7709bd9b: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip a25780e432442454acdfff6cb85dbd2b7709bd9b exit=0; artifact=release/phase4/live-evidence-a25780e43244.json; InstallationConfigurationAuthority.rotate + reopen SQLite => rotate persisted; state=ApiTokenRotationState(current_token_digest='443dad4a323a45b00809b4750084c72d9b15013bf8c5f716fd76817da9c03ecd', current_issued_at=1797162524.245198, previous_token_digest='d47cc2534bdaaa6990383b852bebbcbb02418db716fb803dd223e72f29df4924', previous_expires_at=1797162584.245198); reopen_configured=True db_bytes=8192",
-        "commit_sha": "a25780e432442454acdfff6cb85dbd2b7709bd9b",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 2329ce1aa259b7ff8e336206b94c426d6442dab5: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 2329ce1aa259b7ff8e336206b94c426d6442dab5 exit=0; artifact=release/phase4/live-evidence-2329ce1aa259.json; InstallationConfigurationAuthority.rotate + reopen SQLite => rotate persisted; state=ApiTokenRotationState(current_token_digest='ea4ee0593cb154be73ab0d6699a37412792382e8d8efde1e1482b7cf06e71d20', current_issued_at=1797242728.829311, previous_token_digest='d47cc2534bdaaa6990383b852bebbcbb02418db716fb803dd223e72f29df4924', previous_expires_at=1797242788.829311); reopen_configured=True db_bytes=8192",
-        "commit_sha": "2329ce1aa259b7ff8e336206b94c426d6442dab5",
+        "description": "Phase 4 absolute live run on tip b73b2e96320d545dde89a3810f339850e6391568: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip b73b2e96320d545dde89a3810f339850e6391568 exit=0; artifact=release/phase4/live-evidence-b73b2e96320d.json; InstallationConfigurationAuthority.rotate + reopen SQLite => rotate persisted; state=ApiTokenRotationState(current_token_digest='b2419cbeab1078e85e7fedeaeff4471732cec6624631fe3de137f462c933bef4', current_issued_at=1797699532.2373629, previous_token_digest='d47cc2534bdaaa6990383b852bebbcbb02418db716fb803dd223e72f29df4924', previous_expires_at=1797699592.2373629, retired=()); reopen_configured=True db_bytes=8192",
+        "commit_sha": "b73b2e96320d545dde89a3810f339850e6391568",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "2329ce1aa259b7ff8e336206b94c426d6442dab5",
+    "last_verified_sha": "b73b2e96320d545dde89a3810f339850e6391568",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 InstallationConfigurationAuthority class defined in production_entrypoints ['aios/domain/security/api_token.py', 'aios/infrastructure/security/api_token_store.py', 'aios/application/security/api_token_authority.py'] (Decision A / enforce_owner_attestation)",

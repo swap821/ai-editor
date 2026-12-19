@@ -147,6 +147,7 @@ def test_a_cycle_rings_it_logs_it_and_remembers_it(tmp_path: Path) -> None:
             recent_runs=lambda: [],
             brief=lambda: {},
             sandbox=lambda seen: _check(seen, {PY: True, WEB: False}),
+            attestation=lambda seen: ({}, [], seen),
         )
 
     cycle()
