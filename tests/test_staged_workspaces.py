@@ -175,3 +175,20 @@ def test_a_restarted_authority_reports_an_unknown_mission_as_absent(
     restarted = StagedWorkspaceManager(root, enrolled_roots=(project,))
 
     assert restarted.for_mission("mission-never-staged") is None
+
+
+@pytest.mark.parametrize("bad_id", ["", ".", "..", "a/b", "a\\b"])
+def test_cleanup_refuses_a_lease_id_that_is_not_one_plain_segment(
+    tmp_path: Path, bad_id: str
+) -> None:
+    project = _project(tmp_path)
+    root = tmp_path / "staged"
+    manager = StagedWorkspaceManager(root, enrolled_roots=(project,))
+    lease = manager.stage("mission-keep", project)
+    forged = lease.model_copy(update={"lease_id": bad_id})
+
+    with pytest.raises(WorkspacePathViolation):
+        manager.cleanup(forged)
+
+    assert root.is_dir()
+    assert Path(lease.workspace_path).is_dir()
