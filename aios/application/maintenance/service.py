@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import inspect
 import json
@@ -348,7 +349,11 @@ class MaintenanceConvergenceService:
 
             self._journal_append(mission_id, "EXECUTION_SUBMITTED")
             try:
-                executor_result = self.executor_service.execute(executor_job)
+                # The executor call is a blocking HTTP request that can wait up
+                # to the rescan deadline; run it off the event loop.
+                executor_result = await asyncio.to_thread(
+                    self.executor_service.execute, executor_job
+                )
                 self._validate_executor_receipt(
                     executor_result=executor_result,
                     executor_job=executor_job,
@@ -448,7 +453,8 @@ class MaintenanceConvergenceService:
             verification_contract = rescan_contract.model_copy(
                 update={"allowed_root": str(lease.workspace_path)}
             )
-            verifier_run = self.verifier_registry.run(
+            verifier_run = await asyncio.to_thread(
+                self.verifier_registry.run,
                 verifier_spec,
                 contract=verification_contract,
                 scanner=scanner,
@@ -567,7 +573,8 @@ class MaintenanceConvergenceService:
                     status="PROMOTION_FAILED",
                 )
             self._journal_append(mission_id, "PROMOTED")
-            rescan = self.run_scan(
+            rescan = await asyncio.to_thread(
+                self.run_scan,
                 rescan_contract,
                 scanner,
                 scanner_id=finding.scanner_id,
