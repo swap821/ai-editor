@@ -500,7 +500,7 @@ def policy_vote(
 
 
 class PolicyEnactRequest(BaseModel):
-    required_approvals: int = Field(3, alias="requiredApprovals")
+    required_approvals: int = Field(3, alias="requiredApprovals", ge=1)
     model_config = {"populate_by_name": True}
 
 
