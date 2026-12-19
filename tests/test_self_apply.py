@@ -342,3 +342,81 @@ def test_approved_by_migration_on_legacy_db(tmp_path) -> None:
     with get_connection(db_path) as conn:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(self_analysis_report)")}
     assert "approved_by" in cols and "proposed_by" in cols
+
+
+# --------------------------------------------------------------------------- #
+# One-file confinement must see sections that have no ---/+++ lines.
+def test_apply_rename_only_section_for_other_file_refused(tmp_path) -> None:
+    sneaky = (
+        "diff --git a/aios/widget.py b/aios/widget.py\n"
+        + _GOOD_DIFF
+        + "diff --git a/aios/other.py b/aios/moved.py\n"
+        "similarity index 100%\n"
+        "rename from aios/other.py\n"
+        "rename to aios/moved.py\n"
+    )
+    pr, db, pid = _seed(tmp_path, diff=sneaky)
+    (pr / "aios/other.py").write_text("x = 1\n", encoding="utf-8")
+    res = _engine(pr, db).apply(pid, approved_by="alice")
+    assert res.status == "refused" and "exactly" in res.reason
+    assert (pr / _TARGET).read_text(encoding="utf-8") == _BEFORE
+    assert (pr / "aios/other.py").exists() and not (pr / "aios/moved.py").exists()
+
+
+def test_apply_mode_only_section_for_other_file_refused(tmp_path) -> None:
+    sneaky = (
+        _GOOD_DIFF + "diff --git a/aios/other.py b/aios/other.py\n"
+        "old mode 100644\n"
+        "new mode 100755\n"
+    )
+    pr, db, pid = _seed(tmp_path, diff=sneaky)
+    (pr / "aios/other.py").write_text("x = 1\n", encoding="utf-8")
+    res = _engine(pr, db).apply(pid, approved_by="alice")
+    assert res.status == "refused" and "exactly" in res.reason
+    assert (pr / _TARGET).read_text(encoding="utf-8") == _BEFORE
+
+
+def test_apply_copy_section_for_other_file_refused(tmp_path) -> None:
+    sneaky = (
+        _GOOD_DIFF + "diff --git a/aios/other.py b/aios/copy.py\n"
+        "copy from aios/other.py\n"
+        "copy to aios/copy.py\n"
+    )
+    pr, db, pid = _seed(tmp_path, diff=sneaky)
+    res = _engine(pr, db).apply(pid, approved_by="alice")
+    assert res.status == "refused" and "exactly" in res.reason
+
+
+def test_diff_paths_reads_git_headers_and_renames() -> None:
+    from aios.core.self_apply import _diff_paths
+
+    assert _diff_paths("diff --git a/aios/my file.py b/aios/my file.py\n") == {
+        "aios/my file.py"
+    }
+    assert _diff_paths(
+        "diff --git a/p.py b/q.py\nrename from p.py\nrename to q.py\n"
+    ) == {"p.py", "q.py"}
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "AIOS/Security/gate.py",
+        "aios\\security\\gate.py",
+        "Aios\\SECURITY/gate.py",
+    ],
+)
+def test_classify_target_frozen_spellings_are_red(path) -> None:
+    from aios.core.self_apply import classify_target
+
+    assert classify_target(path) == "RED"
+    assert classify_target(path, frozen_subdirs=("security",)) == "RED"
+
+
+def test_classify_target_ordinary_path_stays_yellow() -> None:
+    from aios.core.self_apply import classify_target
+
+    assert classify_target("aios/core/widget.py") == "YELLOW"
+    assert classify_target("aios/securityx/a.py", frozen_subdirs=("security",)) == (
+        "YELLOW"
+    )

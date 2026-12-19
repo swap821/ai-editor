@@ -86,35 +86,73 @@ def classify_target(
     ``frozen_subdirs`` is kept as an explicit override for callers that genuinely
     need a different set (tests do); ``None`` means "ask the constitution".
     """
+    # Windows paths are case-insensitive and accept backslashes, so ``AIOS\Security\x.py``
+    # IS the frozen file: compare lowercased with backslashes turned into slashes.
+    normalized = rel_path.replace("\\", "/").lower()
     if frozen_subdirs is None:
         from aios.policy.constitution import FROZEN_PATH_PREFIXES
 
-        normalized = rel_path.replace("\\", "/")
         for prefix in FROZEN_PATH_PREFIXES:
-            frozen = prefix.rstrip("/")
+            frozen = prefix.replace("\\", "/").lower().rstrip("/")
             if normalized == frozen or normalized.startswith(f"{frozen}/"):
                 return "RED"
         return "YELLOW"
 
     for sub in frozen_subdirs:
-        base = f"{package}/{sub}"
-        if rel_path == base or rel_path.startswith(base + "/"):
+        base = f"{package}/{sub}".replace("\\", "/").lower()
+        if normalized == base or normalized.startswith(base + "/"):
             return "RED"
     return "YELLOW"
 
 
+def _strip_ab(p: str) -> str:
+    return p[2:] if p.startswith(("a/", "b/")) else p
+
+
+def _git_header_paths(rest: str) -> set[str]:
+    """Paths named by the text after ``diff --git `` (``a/P b/Q``).
+
+    Paths may hold spaces, so try each `` b/`` as the split. An unparseable header is
+    returned whole: it can never equal the target, so the diff is refused (fail-closed).
+    """
+    if rest.startswith("a/"):
+        start = 0
+        while (i := rest.find(" b/", start)) != -1:
+            left, right = rest[2:i], rest[i + 3 :]
+            if left == right:
+                return {left}
+            start = i + 1
+        left, sep, right = rest[2:].partition(" b/")
+        if sep and " " not in left and " " not in right:
+            return {left, right}
+    return {rest}
+
+
 def _diff_paths(diff: str) -> set[str]:
-    """File paths a unified diff references (``a/``/``b/`` stripped; ``/dev/null`` skipped)."""
+    """File paths a unified diff references (``a/``/``b/`` stripped; ``/dev/null`` skipped).
+
+    Besides ``---``/``+++`` this reads the ``diff --git`` header and the ``rename``/
+    ``copy`` lines: a rename-, copy- or mode-only section has no ``---``/``+++`` lines,
+    yet ``git apply`` still performs it, so the one-file confinement must see it.
+    """
     paths: set[str] = set()
     for line in diff.splitlines():
         if line.startswith("--- ") or line.startswith("+++ "):
             p = line[4:].strip().split("\t")[0]  # drop a trailing tab-timestamp
             if p == "/dev/null" or not p:
                 continue
-            if p.startswith(("a/", "b/")):
-                p = p[2:]
+            p = _strip_ab(p)
             if p:
                 paths.add(p)
+        elif line.startswith("diff --git "):
+            paths |= _git_header_paths(line[len("diff --git ") :].strip())
+        else:
+            for key in ("rename from ", "rename to ", "copy from ", "copy to "):
+                if line.startswith(key):
+                    p = line[len(key) :].strip()
+                    if p:
+                        paths.add(p)
+                    break
     return paths
 
 
