@@ -222,6 +222,22 @@ def _match_tier_4_ast(
     return None
 
 
+def _splice_lines(
+    current_lines: list[str], start_idx: int, end_idx: int, new_string: str
+) -> str:
+    matched_target = "".join(current_lines[start_idx:end_idx])
+    if new_string and not new_string.endswith(("\r", "\n")):
+        if matched_target.endswith("\r\n"):
+            new_string += "\r\n"
+        elif matched_target.endswith(("\r", "\n")):
+            new_string += matched_target[-1]
+    return (
+        "".join(current_lines[:start_idx])
+        + new_string
+        + "".join(current_lines[end_idx:])
+    )
+
+
 def perform_file_surgery(
     current_content: str,
     old_string: str,
@@ -292,8 +308,7 @@ def perform_file_surgery(
     if len(norm_matches) == 1:
         start_idx, end_idx = norm_matches[0]
         matched_target = "".join(current_lines[start_idx:end_idx])
-        # Replace the matched slice in current_content
-        updated = current_content.replace(matched_target, new_string, 1)
+        updated = _splice_lines(current_lines, start_idx, end_idx, new_string)
         return SurgeryResult(
             status="normalized",
             updated_content=updated,
@@ -323,7 +338,7 @@ def perform_file_surgery(
     if fuzzy_match is not None:
         start_idx, end_idx = fuzzy_match
         matched_target = "".join(current_lines[start_idx:end_idx])
-        updated = current_content.replace(matched_target, new_string, 1)
+        updated = _splice_lines(current_lines, start_idx, end_idx, new_string)
         return SurgeryResult(
             status="fuzzy",
             updated_content=updated,

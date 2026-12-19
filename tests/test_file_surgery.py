@@ -68,6 +68,31 @@ def test_tier_2_whitespace_crlf_and_trailing_spaces():
     assert "# Cleaned" in res.updated_content
 
 
+def test_substring_stays_unchanged():
+    res = perform_file_surgery("max = 1\nx = 1\n", "x  = 1", "y")
+    assert res.updated_content == "max = 1\ny\n"
+
+
+def test_next_line_stays_separate():
+    res = perform_file_surgery("x = 1\nz\n", "x  = 1", "y")
+    assert res.updated_content == "y\nz\n"
+
+
+def test_empty_deletes_lines():
+    res = perform_file_surgery("x = 1\nz\n", "x  = 1", "")
+    assert res.updated_content == "z\n"
+
+
+def test_crlf_is_preserved():
+    res = perform_file_surgery("x = 1\r\nz\r\n", "x  = 1", "y")
+    assert res.updated_content == "y\r\nz\r\n"
+
+
+def test_cr_keeps_lines_separate():
+    res = perform_file_surgery("x = 1\rz\r", "x  = 1", "y")
+    assert res.updated_content == "y\rz\r"
+
+
 def test_tier_3_fuzzy_small_typo_drift():
     # Model had a tiny comment or typo in variable name: 'item' vs 'item_obj'
     # Let's drift one character: "Total:" -> "TOTAL:"

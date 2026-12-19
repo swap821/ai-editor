@@ -89,9 +89,14 @@ async def voice_transcribe(
         raise HTTPException(
             status_code=501, detail="STT not enabled (set AIOS_VOICE_STT=true)"
         )
-    audio_bytes = await file.read()
-    if len(audio_bytes) > config.VOICE_MAX_AUDIO_BYTES:
-        raise HTTPException(status_code=413, detail="Audio file too large")
+    audio_chunks = []
+    total_bytes = 0
+    while chunk := await file.read(1024 * 1024):
+        total_bytes += len(chunk)
+        if total_bytes > config.VOICE_MAX_AUDIO_BYTES:
+            raise HTTPException(status_code=413, detail="Audio file too large")
+        audio_chunks.append(chunk)
+    audio_bytes = b"".join(audio_chunks)
     from aios.core.voice import VoiceError
 
     try:
