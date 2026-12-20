@@ -170,7 +170,16 @@ def check_quote_writer(
         return
     if any(_names_in(goal.quote, rel) for rel in goal.files):
         return
-    writers = quote_writers(root, goal.quote)
+    try:
+        writers = quote_writers(root, goal.quote)
+    except Exception as exc:  # the check is advisory: the hour goes on
+        # Unchecked is how every goal was before this check: let it be set,
+        # and say why it was not checked.
+        print(
+            "  self-critic: could not read who writes the words a goal quotes "
+            f"({type(exc).__name__}: {exc})"[:300]
+        )
+        return
     if not writers or set(writers) & set(goal.files):
         return
     names = ", ".join(PurePosixPath(rel).name for rel in writers[:3])

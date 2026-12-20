@@ -429,3 +429,19 @@ def test_messages_built_from_pieces_find_their_writer(tmp_path) -> None:
     )
     quote = "edit 1's SEARCH is not in the file (it begins 'organ_reason,')"
     assert critic.quote_writers(root, quote) == ["edits_words.py"]
+
+
+def test_a_check_that_cannot_run_lets_the_goal_through_and_says_so(
+    world, capsys, monkeypatch
+) -> None:
+    from tools.gagos_daily_parts import critic
+
+    def broken(root, quote):
+        raise OSError("disk gone")
+
+    monkeypatch.setattr(critic, "quote_writers", broken)
+    assert len(_hour(world, _critic([_goal()]))) == 1
+    assert (
+        "could not read who writes the words a goal quotes (OSError: disk gone)"
+        in capsys.readouterr().out
+    )
