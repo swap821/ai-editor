@@ -151,7 +151,12 @@ def _watch_lines(path: Path) -> list[str]:
         if missing:
             parts.append(f"sandbox images missing: {', '.join(missing)}")
         for f in r.get("findings") or []:
-            parts.append(str(f.get("what") or f) if isinstance(f, dict) else str(f))
+            # A watch finding is kind/title/detail (tools/health_watch.py's
+            # Finding); it once printed here as a raw dict (2026-12-20 review).
+            if isinstance(f, dict):
+                parts.append(str(f.get("title") or f.get("what") or f))
+            else:
+                parts.append(str(f))
         if parts:
             out.append("; ".join(parts))
     return out

@@ -303,3 +303,22 @@ def test_the_critic_is_the_top_of_each_plan_in_turn() -> None:
     assert days[0] != days[1] and days[0] == days[2] and days[1] == days[3]
     # Never a writer or an agent: the critic sets goals they then work.
     assert not set(tool.CRITIC_MODELS) & set(tool.WORKFORCE)
+
+
+def test_watch_findings_read_as_their_titles(tmp_path) -> None:
+    """A finding in the watch's log is kind/title/detail; the critic's
+    evidence once quoted it as a raw dict (2026-12-20 review)."""
+    from tools.gagos_daily_parts import critic
+
+    log = tmp_path / "health_watch.jsonl"
+    finding = {
+        "kind": "attestation",
+        "title": "the spine reads TAMPERED",
+        "detail": "d",
+    }
+    log.write_text(
+        json.dumps({"ci": {}, "brief": {}, "sandbox": {}, "findings": [finding]})
+        + "\n",
+        encoding="utf-8",
+    )
+    assert critic._watch_lines(log) == ["the spine reads TAMPERED"]

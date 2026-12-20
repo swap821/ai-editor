@@ -682,6 +682,10 @@ class PrivacyFilter:
         clean = dict(call)
         fn = clean.get("function")
         if isinstance(fn, dict) and "arguments" in fn:
+            # dict(call) is shallow: `function` is still the caller's own dict.
+            # Write the redacted arguments into a copy, never into the caller's
+            # message history.
+            clean["function"] = fn = dict(fn)
             args = fn["arguments"]
             if isinstance(args, dict):
                 # JSON, not str(dict). The previous version took a Python repr

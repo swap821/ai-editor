@@ -359,3 +359,93 @@ def test_failover_stream_chat_with_tools():
     assert len(items) == 2
     assert items[0] == "text"
     assert isinstance(items[1], StreamFinished)
+
+
+def _one_chunk_then_error(chunk, error):
+    yield chunk
+    raise error
+
+
+def test_stream_chat_error_after_a_chunk_is_not_failed_over():
+    client1 = MagicMock()
+    client1.stream_chat.return_value = _one_chunk_then_error(
+        "partial", LLMError("dropped")
+    )
+    client2 = MagicMock()
+    client2.stream_chat.return_value = iter(["other answer"])
+    fc = FailoverChatClient([(client1, "m1", "ollama"), (client2, "m2", "ollama")])
+
+    received = []
+    with pytest.raises(LLMError, match="dropped"):
+        for chunk in fc.stream_chat([{"role": "user", "content": "hi"}]):
+            received.append(chunk)
+
+    assert received == ["partial"]
+    client2.stream_chat.assert_not_called()
+
+
+def test_stream_chat_error_after_a_chunk_is_recorded():
+    client1 = MagicMock()
+    client1.stream_chat.return_value = _one_chunk_then_error(
+        "partial", LLMError("dropped")
+    )
+    tracker = ProviderHealthTracker()
+    fc = FailoverChatClient([(client1, "m1", "ollama")], provider_health=tracker)
+
+    with pytest.raises(LLMError):
+        list(fc.stream_chat([{"role": "user", "content": "hi"}]))
+
+    assert tracker.snapshot("ollama").recent_failure_count == 1
+
+
+def test_stream_chat_error_before_the_first_chunk_still_fails_over():
+    def fails_first():
+        raise LLMError("down")
+        yield "never"  # pragma: no cover - makes this a generator
+
+    client1 = MagicMock()
+    client1.stream_chat.return_value = fails_first()
+    client2 = MagicMock()
+    client2.stream_chat.return_value = iter(["a", "b"])
+    fc = FailoverChatClient([(client1, "m1", "ollama"), (client2, "m2", "ollama")])
+
+    assert list(fc.stream_chat([{"role": "user", "content": "hi"}])) == ["a", "b"]
+    assert fc.active_model == "m2"
+
+
+def test_stream_chat_with_tools_error_after_a_chunk_is_not_failed_over():
+    client1 = MagicMock()
+    client1.stream_chat_with_tools.return_value = _one_chunk_then_error(
+        "partial", LLMError("dropped")
+    )
+    client2 = MagicMock()
+    client2.stream_chat_with_tools.return_value = iter(
+        ["other", StreamFinished(tool_calls=[], content="other")]
+    )
+    fc = FailoverChatClient([(client1, "m1", "ollama"), (client2, "m2", "ollama")])
+
+    received = []
+    with pytest.raises(LLMError, match="dropped"):
+        for item in fc.stream_chat_with_tools([{"role": "user", "content": "hi"}]):
+            received.append(item)
+
+    assert received == ["partial"]
+    client2.stream_chat_with_tools.assert_not_called()
+
+
+def test_stream_chat_with_tools_error_before_the_first_chunk_still_fails_over():
+    def fails_first():
+        raise LLMError("down")
+        yield "never"  # pragma: no cover - makes this a generator
+
+    client1 = MagicMock()
+    client1.stream_chat_with_tools.return_value = fails_first()
+    client2 = MagicMock()
+    client2.stream_chat_with_tools.return_value = iter(
+        ["text", StreamFinished(tool_calls=[], content="text")]
+    )
+    fc = FailoverChatClient([(client1, "m1", "ollama"), (client2, "m2", "ollama")])
+
+    items = list(fc.stream_chat_with_tools([{"role": "user", "content": "hi"}]))
+    assert items[0] == "text"
+    assert fc.active_model == "m2"

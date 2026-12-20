@@ -372,6 +372,7 @@ class FailoverChatClient:
                 attempted_cloud_providers.add(provider_key)
             use_messages = filtered_messages if i in cloud_indices else messages
 
+            sent_chunk = False
             try:
                 stream_fn = getattr(client, "stream_chat", None)
                 if callable(stream_fn):
@@ -397,9 +398,11 @@ class FailoverChatClient:
                             except Exception:  # noqa: BLE001 - a hook must never break failover
                                 pass
                     if first:
+                        sent_chunk = True
                         yield str(first)
                     for chunk in iterator:
                         if chunk:
+                            sent_chunk = True
                             yield str(chunk)
                     return
 
@@ -428,6 +431,10 @@ class FailoverChatClient:
                 errors.append((provider, m, exc))
                 self._record_candidate_failure(provider, m, exc)
                 self._idx = min(i + 1, len(self._candidates) - 1)
+                if sent_chunk:
+                    # Text already left this stream: another model's answer
+                    # would be spliced after it, so surface the error instead.
+                    raise
 
         detail = (
             "; ".join(f"{p}:{m} -> {exc}" for p, m, exc in errors) or "no candidates"
@@ -515,6 +522,7 @@ class FailoverChatClient:
                 attempted_cloud_providers.add(provider_key)
             use_messages = filtered_messages if i in cloud_indices else messages
 
+            sent_chunk = False
             try:
                 stream_fn = getattr(client, "stream_chat_with_tools", None)
                 if callable(stream_fn):
@@ -540,9 +548,11 @@ class FailoverChatClient:
                             except Exception:  # noqa: BLE001
                                 pass
                     if first is not None:
+                        sent_chunk = True
                         yield first
                     for chunk in iterator:
                         if chunk is not None:
+                            sent_chunk = True
                             yield chunk
                     return
 
@@ -574,6 +584,10 @@ class FailoverChatClient:
                 errors.append((provider, m, exc))
                 self._record_candidate_failure(provider, m, exc)
                 self._idx = min(i + 1, len(self._candidates) - 1)
+                if sent_chunk:
+                    # Same rule as stream_chat: never splice a second model's
+                    # answer after text that was already sent.
+                    raise
 
         detail = (
             "; ".join(f"{p}:{m} -> {exc}" for p, m, exc in errors) or "no candidates"
