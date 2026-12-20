@@ -78,3 +78,74 @@ def test_a_dotfile_keeps_its_dot() -> None:
         == ".github/workflows/ci.yml"
     )
     assert queen._normalize_path_rule(r".\aios\x.py") == "aios/x.py"
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        "aios//security/gateway.py",
+        "aios/./security/gateway.py",
+        r"aios\\security\gateway.py",
+        r"aios\.\security\gateway.py",
+        "aios///core//executor.py",
+        "aios/core/./approvals.py",
+        "./aios//security/gateway.py",
+    ],
+)
+def test_a_doubled_slash_or_dot_segment_cannot_hide_the_protected_foundation(
+    rule,
+) -> None:
+    verdict = _review(rule)
+    assert verdict.verdict == "deny"
+    assert verdict.risk == "RED"
+    assert "Protected foundation" in verdict.reason
+
+
+@pytest.mark.parametrize(
+    "rule", ["aios//security/gateway.py", "aios/./security/gateway.py", "a//b", "a/./b"]
+)
+def test_the_unsafe_check_refuses_empty_and_dot_segments(rule) -> None:
+    assert SecurityQueen()._looks_unsafe_path_rule(rule)
+
+
+def test_a_trailing_slash_directory_rule_still_works() -> None:
+    queen = SecurityQueen()
+    assert not queen._looks_unsafe_path_rule("docs/notes/")
+    assert queen._normalize_path_rule("./docs//notes/") == "docs/notes/"
+    assert queen._normalize_path_rule("docs/./notes") == "docs/notes"
+    assert _review("docs/notes/").verdict != "deny"
+    verdict = _review("aios/security/")
+    assert verdict.verdict == "deny"
+    assert "Protected foundation" in verdict.reason
+
+
+def test_an_ordinary_file_is_still_allowed() -> None:
+    verdict = _review("docs/notes.md")
+    assert verdict.verdict != "deny", verdict.reason
+
+
+def test_a_sandbox_file_with_a_doubled_slash_is_denied() -> None:
+    request = CouncilMissionRequest(
+        mission_id="mission-0123456789ab",
+        goal="change a file",
+        workspace_root=".",
+        allowed_files=["docs/notes.md"],
+        allowed_tools=["read_file", "write_file"],
+        metadata={"sandbox_verification": {"files": ["aios//security/gateway.py"]}},
+    )
+    verdict = SecurityQueen().review(PlannerQueen().draft(request).contract)
+    assert verdict.verdict == "deny"
+    assert "outside the mission" in verdict.reason
+
+
+def test_a_sandbox_file_spelled_differently_but_allowed_is_read_as_one() -> None:
+    request = CouncilMissionRequest(
+        mission_id="mission-0123456789ab",
+        goal="change a file",
+        workspace_root=".",
+        allowed_files=["docs/notes.md"],
+        allowed_tools=["read_file", "write_file"],
+        metadata={"sandbox_verification": {"files": ["docs//./notes.md"]}},
+    )
+    verdict = SecurityQueen().review(PlannerQueen().draft(request).contract)
+    assert verdict.verdict != "deny", verdict.reason
