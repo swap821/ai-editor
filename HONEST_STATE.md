@@ -5,7 +5,7 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
-## 2026-12-19 evening to 12-20 UTC: #934 to #941 merged; #934's squash orphaned organs 34 and 50's evidence and master went red, my miss (#942); the scheduler's slot fix landed on its seventh filing (#941), and its kill fix on the first (#943); the self-critic misfiled a fourth goal, so the critic now checks who writes what it quotes (#944) (branch `state/2026-12-20`)
+## 2026-12-19 evening to 12-20 UTC: #934 to #943 merged; #934's squash orphaned organs 34 and 50's evidence and master went red, my miss (#942); the scheduler's slot fix landed on its seventh filing (#941), and its kill fix on the first (#943); the self-critic misfiled a fourth goal, so the critic now checks who writes what it quotes (#944) (branch `state/2026-12-20`)
 
 - **GAGOS's hours:** every run exited 0: 22:50 and 23:50 on 12-19, and all eight on 12-20 from 00:50 to 07:50.
 - **Ollama crashed once,** at 21:58 on 12-19. The clerk's triage got HTTP 500 (`llama-server process has terminated: exit status 0xc0000409`). The next triage, at 22:58, worked.
@@ -51,10 +51,21 @@ earlier sections keep the commit they were measured on). The whole story, from t
 - **The 12-15 audit resumed at 03:12.**
   - **My first resume** passed no arguments: no agent ran and nothing was spent.
   - **The second** ran 28 more agents in about 6 minutes. That took the 5-hour window from 3% to 96% and the week from 25% to 37%, and my usage guard stopped it at 03:18.
-  - **Still to read:** 45 code chunks, all 28 sweeps and all 21 test chunks.
+  - **A third resume, at 08:35,** stopped at 96% at 08:38. 62 of its 122 readers are done.
+  - **Still to read:** 60 readers: the tools and infra chunks, all 21 test chunks and all 28 sweeps.
   - **The plan:** one 5-hour window at a time, stopping at 95%, and for good if the week reaches 60%.
-- **Plan usage:** the 5-hour window was at 97 to 98% from 03:21 until its 07:00 reset, so my loop paused from 04:04 to 07:00. The week stands at about 45%.
-- **Live checkout:** still at `18a414c8`. It is fast-forwarded and the backend restarted once #942 lands and master's CI passes.
+- **Plan usage:** the 5-hour window was at 97 to 98% from 03:21 until its 07:00 reset, so my loop paused from 04:04 to 07:00. It reached 96% again at 08:38 while the audit ran, so I stopped the audit and paused from 08:39 to 12:06. The week stands at 52%.
+- **Live checkout:** fast-forwarded from `18a414c8` to `e35ad794` at about 12:20, between hours, and the backend restarted. `/health` is ok and `daily_backend.py check` exited 0.
+- **#942 and #943 merged,** at 08:27 and 08:32. Master's CI completed green on `e35ad794`, the tip after both, so master was red from 03:54 to about 08:30.
+- **#944's CI failed, my miss again.**
+  - **What failed:** `test_the_switchboard_holds_every_name_of_its_parts`, on all three OSes. Every top-level name of a pipeline part must also be the switchboard's (`tools/gagos_daily.py`), and the writer check's nine new names were not.
+  - **Why I missed it:** I had run the critic's tests and the guards, not every test of the pipeline.
+  - **The fix:** `5fdcff89`, pushed after all 58 test files that name `gagos_daily` or `self_critic` passed. He had already merged master into the branch.
+- **The scheduler's last part: the stop calls in from the wrong thread.** The stop's route is a plain `def`, so its cancels run on a worker thread, not on the loop the workers run on.
+  - **Reproduced on the live code:** a kill from another thread reports 1 killed, but the worker runs on until something else wakes the loop (still running 5 s later). With asyncio debug on, the kill raises `RuntimeError` and cancels nothing.
+  - **The fix, checked on a copy of master:** `submit` records its loop, and the stop's two class methods run each scheduler's cancel on that loop.
+  - **Its two tests** fail on master 3 of 3 times and pass with the fix 5 of 5. My first version of the kill test passed on the bug: it cancelled before the worker had suspended, when `task.cancel()` only sets a flag.
+  - **Filed** as `gt-10560ffcb8` at 12:29.
 - **Still his:**
   - `gt-8d2e0ee01b` (I advise cancel) and `gt-0bc4157862` (I advise cancel);
   - organ 46's three lessons;
