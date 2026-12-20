@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shlex
 from pathlib import Path
 from typing import Any
@@ -162,16 +163,28 @@ class SecurityQueen:
 
     def _normalize_path_rule(self, rule: str) -> str:
         """One POSIX spelling of *rule*: backslashes as slashes, surrounding
-        space trimmed, leading ``./`` segments dropped. Only those: until
-        2026-11-12 this was ``lstrip("./")``, which also ate a dotfile's own
-        dot (``.env`` was read as ``env``)."""
-        text = rule.replace("\\", "/").strip()
-        while text.startswith("./"):
-            text = text[2:]
-        return text
+        space trimmed, repeated slashes collapsed, ``.`` segments dropped
+        (``aios//security/x.py`` and ``aios/./security/x.py`` are
+        ``aios/security/x.py`` to git and the file system, 2026-12-15). Only
+        those: until 2026-11-12 this was ``lstrip("./")``, which also ate a
+        dotfile's own dot (``.env`` was read as ``env``). A leading slash and
+        one trailing slash (a directory rule) are kept."""
+        text = re.sub(r"/{2,}", "/", rule.replace("\\", "/").strip())
+        lead = "/" if text.startswith("/") else ""
+        trail = text.endswith("/")
+        parts = [p for p in text.split("/") if p not in ("", ".")]
+        return lead + "/".join(parts) + ("/" if trail and parts else "")
 
     def _looks_unsafe_path_rule(self, rule: str) -> bool:
         if not rule:
+            return True
+        # An empty segment (two slashes in a row) or a "." segment is another
+        # spelling of a plainer path that the protected-foundation match would
+        # not see: refuse it. One trailing slash names a directory and is fine.
+        segments = rule.replace("\\", "/")
+        if segments.endswith("/"):
+            segments = segments[:-1]
+        if any(part in ("", ".") for part in segments.split("/")):
             return True
         path = Path(rule)
         if path.is_absolute() or rule.startswith("../") or "/../" in rule:
