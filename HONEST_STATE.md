@@ -5,6 +5,39 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-20 evening UTC: #944 to #946 merged, master green at `bbc1381a`; the stop's thread fix landed (#946); the doorbell's fix timed out in its mission and its goal is stuck open; the 12-15 audit's 122 readers finished with 1,887 findings, and their check against master began (branch `state/2026-12-20-evening`)
+
+- **GAGOS's hours:** every run exited 0, 14:50 to 21:50.
+- **His merges:** #944 and #945 at 14:45, #946 at 18:54. Master's CI completed green on `91bca059` and on `bbc1381a`.
+- **The stop's thread fix landed as #946,** GAGOS's change for `gt-c90ddf1468`.
+  - Codex's limit had lifted by the 16:50 hour. It rejected the first delivery (annotation imports outside "Import exactly") and accepted the refiled one, so both reviewers had accepted.
+  - I reviewed #946 against my checked fix: `scheduler.py` is the same line for line, and the test file is the reviewed proposal. My review is on the PR.
+- **Live checkout:**
+  - fast-forwarded to `91bca059` at 17:12, with no restart, because only the self-critic and this file had changed;
+  - fast-forwarded to `bbc1381a` at 22:12, and the backend restarted for #946's scheduler change. `/health` returns 200 and `daily_backend.py check` exited 0.
+- **The doorbell's fix did not run.** `gt-6e9d085a77` (curly quotes in the toast) was briefed at 14:52 and became `mission-7b405eebf183`, which waited for Codex.
+  - **The failure:** it ran in the 17:50 hour and failed at 18:06 with `SwarmLegTimedOut: the worker leg ran past 900s`.
+  - **Why the leg ran that long:** not yet known.
+  - **Where the goal stands:** it stays open, but GAGOS says it "will not run again". Withdrawing it is his `task cancel gt-6e9d085a77`, and I refile it after that. Until it lands, an alert whose text holds a curly single quote is not shown.
+- **The audit, on his word "spend it on the audit" (14:25):** I had deferred it to keep the week's budget for the watch, and he overruled that.
+  - **The find phase:**
+    - It resumed at 14:25. The 5-hour limit stopped it with 99 of 122 readers done: 23 were refused by the limit, not by the code.
+    - It resumed again at 17:09 after the reset, and all 122 were done at 17:33.
+  - **What they found:** 1,948 findings, 1,887 after removing duplicates: 1 critical, 71 high, 596 medium and 1,219 low. 288 are in fenced files, and they fall into 804 file groups. The readers saw the 12-15 snapshot `dc3c54d1`, so these are claims until checked.
+  - **The check:** it started at 17:35 on the 347 groups whose worst finding is medium or worse, critical and high first. One checker per file reads master in a read-only worktree (`C:\av`), and a skeptic tries to refute every finding judged real. The 5-hour limit (96%) stopped it at 17:39. It resumed at 22:04, and the 457 low-only groups follow.
+  - **After the check:** every finding that survives becomes a GAGOS goal on its file, and the fenced ones are mine.
+- **Plan usage:** the 5-hour window ran out during the find phase, before its 17:00 reset and 96% at 17:39 (check). My loop paused from 17:40 to 22:04. The week stands at 78%.
+- **Dependabot** opened #947, #948 and #949. I have not reviewed them yet.
+- **Still his:**
+  - `task cancel gt-6e9d085a77`, so I can refile the doorbell's fix;
+  - `gt-8d2e0ee01b` and `gt-0bc4157862` (I advise cancel on both);
+  - organ 46's three lessons;
+  - ASK-01;
+  - the import-name question;
+  - deleting `C:\f1`, `C:\o40ws` and `C:\p4ws`;
+  - whether to fence `aios/boot_attestation.py`;
+  - perhaps the NVIDIA driver for Ollama's crashes.
+
 ## 2026-12-19 evening to 12-20 UTC: #934 to #943 merged; #934's squash orphaned organs 34 and 50's evidence and master went red, my miss (#942); the scheduler's slot fix landed on its seventh filing (#941), and its kill fix on the first (#943); the self-critic misfiled a fourth goal, so the critic now checks who writes what it quotes (#944); the stop's thread fix waits for Codex's limit; a curly apostrophe silenced the doorbell (branch `state/2026-12-20`)
 
 - **GAGOS's hours:** every run exited 0: 22:50 and 23:50 on 12-19, and all fourteen on 12-20 from 00:50 to 13:50.
