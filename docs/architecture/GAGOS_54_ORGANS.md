@@ -809,7 +809,7 @@ this region tracks current truth. If you moved an organ's status, run the
 script (then `build_release_manifest.py`) rather than editing here.
 
 - **Counts:** 57 green / 2 yellow / 59 total
-- **Source ledger sha256:** `4235b0e89fdd6af83c0f0dbd50055af568c8bf90e69dca2930678dc47dde798f`
+- **Source ledger sha256:** `d2a3491908506fb8428beb171e2a299bf0b19d43c1a957293bf61a76cb936b57`
 
 Status, owner, evidence SHA and residuals below are copied mechanically
 from the ledger. This section asserts only that it faithfully reflects
@@ -854,7 +854,7 @@ re-audits recorded above.
 | 31 | Human Representative Context Compiler | `RepresentativeContextCompilerAuthority` | `2329ce1aa259` | live |
 | 32 | Universal Intelligence Gateway | `UniversalIntelligenceGatewayAuthority` | `2329ce1aa259` | live |
 | 33 | Model Registry and Capability Passport | `ModelPassportAuthority` | `18eb6ea9d542` | live |
-| 34 | Cloud Budget and Provider-Health Organ | `ProviderHealthBudgetAuthority` | `2329ce1aa259` | live |
+| 34 | Cloud Budget and Provider-Health Organ | `ProviderHealthBudgetAuthority` | `1b6f84fc35ef` | live |
 | 35 | Local Clerk Runtime | `LocalClerkRuntimeAuthority` | `59ce79b34e4e` | live |
 | 36 | Clerical Job Contract and Dispatcher | `ClerkDispatcherAuthority` | `2329ce1aa259` | live |
 | 37 | Local Model Qualification and Health | `LocalModelQualificationAuthority` | `2e8bb4081dca` | live |
@@ -869,7 +869,7 @@ re-audits recorded above.
 | 47 | Read-Model and Projection Organ | `ReadModelProjectionAuthority` | `2329ce1aa259` | live |
 | 48 | Truthful Living Mirror (full truthful UI) | `TruthfulMirrorAuthority` | `8d9bfc05d462` | live |
 | 49 | Approval and Decision Surface | `ApprovalDecisionSurfaceAuthority` | `8d9bfc05d462` | live |
-| 50 | Provenance and Explanation Surface | `ProvenanceExplanationSurfaceAuthority` | `2329ce1aa259` | live |
+| 50 | Provenance and Explanation Surface | `ProvenanceExplanationSurfaceAuthority` | `1b6f84fc35ef` | live |
 | 51 | Sovereign Control and Heartbeat Surface | `SovereignHeartbeatSurfaceAuthority` | `8d9bfc05d462` | live |
 | 52 | Observability and Health Organ | `ObservabilityAuthority` | `2329ce1aa259` | live |
 | 53 | Installation, Configuration and Key Authority | `InstallationConfigurationAuthority` | `b73b2e96320d` | live |
