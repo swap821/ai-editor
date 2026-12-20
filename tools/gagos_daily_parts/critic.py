@@ -10,13 +10,15 @@ sandbox and his merge.
 
 from __future__ import annotations
 
+import ast
 import json
 import os
+import re
 import subprocess
 import uuid
 from collections import Counter
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Sequence
 
 from aios import config
@@ -62,6 +64,128 @@ CRITIC_PURPOSE = (
     "own logs, ledger or CI, set through the same council, review, sandbox and "
     "the operator's merge"
 )
+
+
+#: Trouble the hour's machinery reports (a writer's or the sandbox's refusal in
+#: the ledger, a line of the hour log) is fixed where those words are written.
+#: Three goals named the nearest file the critic may change instead and failed:
+#: proposing.py for tasks.py's SEARCH rule (gt-176f0e2794, rejected 12-16),
+#: proposing.py for the sandbox's new-tests rule (gt-20c577f405, "the flow
+#: isn't in proposing.py", 12-17) and goal_jobs.py for tasks.py's writer brief
+#: (gt-8d2e0ee01b, 12-20). Such a goal must name a file that writes the words it
+#: quotes, unless its quote names one of its files.
+CRITIC_WRITTEN_SOURCES = frozenset({"ledger", "hour log"})
+#: A literal counts as words a file writes from this length and word count:
+#: shorter ones ("the file", "not found") are in too many files to say whose.
+CRITIC_WRITTEN_MIN_CHARS = 16
+CRITIC_WRITTEN_MIN_WORDS = 3
+#: A value the message quotes (a writer's SEARCH line, a file's text) is the
+#: file's content, not the words of the file that wrote the message.
+_QUOTED_VALUE = re.compile(r"(?<![\w])(['\"`])[^'\"`]*\1(?![\w])")
+_LITERAL_EDGES = " \t.,;:()[]{}'\"`-"
+
+
+def _written_literals(source: str) -> set[str]:
+    """The string literals of a Python *source* long enough to say who wrote
+    them, whitespace-normalised; docstrings are said, not written."""
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return set()
+    docstrings = {
+        id(node.value)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+    }
+    out: set[str] = set()
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and id(node) not in docstrings
+        ):
+            piece = " ".join(node.value.split()).strip(_LITERAL_EDGES)
+            if (
+                len(piece) >= CRITIC_WRITTEN_MIN_CHARS
+                and len(piece.split()) >= CRITIC_WRITTEN_MIN_WORDS
+            ):
+                out.add(piece)
+    return out
+
+
+def quote_writers(root: Path, quote: str) -> list[str]:
+    """The tracked Python files, tests and the critic's own aside, whose
+    literals are words of *quote* once the values it quotes are taken out."""
+    text = " ".join(_QUOTED_VALUE.sub(" ", quote).split())
+    if len(text.split()) < CRITIC_WRITTEN_MIN_WORDS:
+        return []
+    listed = subprocess.run(
+        ["git", "-C", str(root), "ls-files", "--", "*.py"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    writers: list[str] = []
+    for rel in listed:
+        parts = rel.split("/")
+        if rel in CRITIC_OWN or "tests" in parts[:-1] or parts[-1].startswith("test_"):
+            continue
+        try:
+            source = (root / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        # Every file is read: a writer's words may all be short ("is not a
+        # line of the file"), so no word of the quote marks the files to read.
+        if any(piece in text for piece in _written_literals(source)):
+            writers.append(rel)
+    return writers
+
+
+def _names_in(quote: str, rel: str) -> bool:
+    """Whether *quote* names *rel*: its file name, or a stem long enough not to
+    be a common word (a refusal about ``Panel.test.jsx`` names Panel.jsx's
+    work only by its stem)."""
+    path = PurePosixPath(rel)
+    lower = quote.lower()
+    return path.name.lower() in lower or (
+        len(path.stem) >= 8 and path.stem.lower() in lower
+    )
+
+
+def check_quote_writer(
+    goal: sc.CriticGoal,
+    evidence: dict[str, sc.Evidence],
+    root: Path,
+    editable: Sequence[str],
+) -> None:
+    """Refuse *goal* with :class:`~aios.operations.self_critic.CriticRefused`
+    when it quotes trouble the hour's machinery reports but names no file that
+    writes the words it quotes (see :data:`CRITIC_WRITTEN_SOURCES`)."""
+    if not any(
+        evidence[eid].source in CRITIC_WRITTEN_SOURCES
+        and goal.quote in evidence[eid].text
+        for eid in goal.evidence
+        if eid in evidence
+    ):
+        return
+    if any(_names_in(goal.quote, rel) for rel in goal.files):
+        return
+    writers = quote_writers(root, goal.quote)
+    if not writers or set(writers) & set(goal.files):
+        return
+    names = ", ".join(PurePosixPath(rel).name for rel in writers[:3])
+    if len(writers) > 3:
+        names += f" and {len(writers) - 3} more"
+    theirs = (
+        ""
+        if set(writers) & set(editable)
+        else "; GAGOS may not change "
+        + ("it" if len(writers) == 1 else "them")
+        + ", so that fix is its operator's"
+    )
+    raise sc.CriticRefused(
+        f"the words it quotes are written by {names}, which it does not name{theirs}"
+    )
 
 
 def critic_on() -> bool:
@@ -368,6 +492,7 @@ def critic_hour(
             continue
         try:
             goal = sc.check_goal(raw, by_id, index.get)
+            check_quote_writer(goal, by_id, root, files)
             text = sc.task_text(goal, by_id)
             if _g.egress_redact(text) != text:
                 raise sc.CriticRefused("its words would not reach a writer as written")

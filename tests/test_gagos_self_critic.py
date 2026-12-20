@@ -322,3 +322,110 @@ def test_watch_findings_read_as_their_titles(tmp_path) -> None:
         encoding="utf-8",
     )
     assert critic._watch_lines(log) == ["the spine reads TAMPERED"]
+
+
+# -- A goal names a file that writes the words it quotes (2026-12-20) --------
+#
+# Three of the critic's goals named the nearest file it may change for trouble
+# another file writes: proposing.py for tasks.py's SEARCH rule, proposing.py for
+# the sandbox's new-tests rule, goal_jobs.py for tasks.py's writer brief. Each
+# failed or was rejected; the fix was in a file GAGOS may not change.
+
+SANDBOX_WRITER = "tools/hour_sandbox.py"
+WORKBENCH_WRITER = "frontend/src/workbench/brief_words.py"
+
+
+def _commit(root: Path, files: dict[str, str]) -> None:
+    for rel, text in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "writers")
+
+
+def test_a_goal_on_a_file_that_does_not_write_its_quote_is_refused(
+    world, capsys
+) -> None:
+    _commit(world.root, {SANDBOX_WRITER: 'WHY = "the sandbox refused it"\n'})
+    assert _hour(world, _critic([_goal()])) == []
+    assert world.led.tasks() == []
+    out = capsys.readouterr().out
+    assert (
+        "goal 1: the words it quotes are written by hour_sandbox.py, which it "
+        "does not name; GAGOS may not change it, so that fix is its operator's"
+    ) in out
+
+
+def test_an_editable_writer_is_named_without_the_operator(world, capsys) -> None:
+    _commit(world.root, {WORKBENCH_WRITER: 'WHY = "the sandbox refused it"\n'})
+    assert _hour(world, _critic([_goal()])) == []
+    out = capsys.readouterr().out
+    assert (
+        "goal 1: the words it quotes are written by brief_words.py, which it "
+        "does not name)"
+    ) in out
+    assert "its operator's" not in out
+
+
+def test_a_goal_naming_the_writer_of_its_quote_is_set(world) -> None:
+    _commit(world.root, {WORKBENCH_WRITER: 'WHY = "the sandbox refused it"\n'})
+    taken = _hour(world, _critic([_goal(files=("brief_words.py",))]))
+    assert len(taken) == 1
+    (task,) = world.led.tasks()
+    assert task["files"] == [WORKBENCH_WRITER]
+
+
+def test_a_quote_naming_the_goals_file_is_not_held_to_its_writer(world) -> None:
+    _commit(world.root, {SANDBOX_WRITER: 'WHY = "the sandbox refused it"\n'})
+    quote = "the sandbox refused it: tsc found errors in spineFlashBridge.test.ts"
+    assert len(_hour(world, _critic([_goal(quote=quote)]))) == 1
+
+
+def test_a_self_model_quote_is_not_held_to_its_writer(world) -> None:
+    _commit(world.root, {SANDBOX_WRITER: 'GAP = "my proposals\' own new tests fail"\n'})
+    goal = _goal(quote="my proposals' own new tests fail", cite="E1")
+    assert len(_hour(world, _critic([goal]))) == 1
+
+
+def test_values_a_refusal_quotes_are_not_words_a_file_writes(tmp_path) -> None:
+    from tools.gagos_daily_parts import critic
+
+    root = tmp_path / "r"
+    root.mkdir()
+    _git(root, "init", "-q", "-b", "master")
+    _git(root, "config", "user.email", "t@example.com")
+    _git(root, "config", "user.name", "t")
+    _commit(
+        root,
+        {
+            "tasks_words.py": 'MISS = "is not a line of the file"\n',
+            "target_code.py": 'ERR = "bad input value here"\n',
+            "only_docs.py": '"""Says: is not a line of the file."""\n',
+            "tests/test_words.py": 'X = "is not a line of the file"\n',
+        },
+    )
+    quote = "its line 4 is not a line of the file: 'raise ValueError(\"bad input value here\")'"
+    assert critic.quote_writers(root, quote) == ["tasks_words.py"]
+
+
+def test_messages_built_from_pieces_find_their_writer(tmp_path) -> None:
+    from tools.gagos_daily_parts import critic
+
+    root = tmp_path / "r"
+    root.mkdir()
+    _git(root, "init", "-q", "-b", "master")
+    _git(root, "config", "user.email", "t@example.com")
+    _git(root, "config", "user.name", "t")
+    _commit(
+        root,
+        {
+            "edits_words.py": (
+                "def why(n, found):\n"
+                '    return f"edit {n}\'s SEARCH " + (\n'
+                '        "is not in the file" if not found else f"matches {found} places"\n'
+                "    )\n"
+            )
+        },
+    )
+    quote = "edit 1's SEARCH is not in the file (it begins 'organ_reason,')"
+    assert critic.quote_writers(root, quote) == ["edits_words.py"]
