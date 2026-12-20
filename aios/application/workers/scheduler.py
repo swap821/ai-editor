@@ -73,6 +73,7 @@ class WorkerScheduler:
         self._active_by_mission: Counter[str] = Counter()
         self._tickets: dict[str, _Ticket] = {}
         self._pumping = False
+        self._loop: asyncio.AbstractEventLoop | None = None
         self._emergency_stop = emergency_stop
         self._instances.add(self)
 
@@ -90,6 +91,7 @@ class WorkerScheduler:
         if spec.worker_id in self._tickets or spec.worker_id in self._active:
             raise SchedulerAdmissionError(f"worker already admitted: {spec.worker_id}")
         loop = asyncio.get_running_loop()
+        self._loop = loop
         future: asyncio.Future[Any] = loop.create_future()
         ticket = _Ticket(
             priority=spec.priority,
@@ -145,14 +147,32 @@ class WorkerScheduler:
     @classmethod
     def cancel_queued_registered(cls, reason: str = "emergency stop") -> int:
         return sum(
-            scheduler.cancel_queued(reason) for scheduler in tuple(cls._instances)
+            scheduler._on_loop(lambda s=scheduler: s.cancel_queued(reason))
+            for scheduler in tuple(cls._instances)
         )
 
     @classmethod
     def cancel_active_registered(cls, reason: str = "emergency stop") -> int:
         return sum(
-            scheduler.cancel_active(reason) for scheduler in tuple(cls._instances)
+            scheduler._on_loop(lambda s=scheduler: s.cancel_active(reason))
+            for scheduler in tuple(cls._instances)
         )
+
+    def _on_loop(self, call: Callable[[], int]) -> int:
+        loop = self._loop
+        if loop is None or loop.is_closed() or not loop.is_running():
+            return call()
+        try:
+            running: asyncio.AbstractEventLoop | None = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is loop:
+            return call()
+
+        async def here() -> int:
+            return call()
+
+        return asyncio.run_coroutine_threadsafe(here(), loop).result(10)
 
     def snapshot(self) -> SchedulerSnapshot:
         return SchedulerSnapshot(
