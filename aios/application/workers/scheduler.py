@@ -36,6 +36,7 @@ class _Ticket:
     spec: WorkerSpec = field(compare=False)
     runner: Callable[[], Awaitable[Any]] = field(compare=False)
     future: asyncio.Future[Any] = field(compare=False)
+    released: bool = field(default=False, compare=False)
 
     def __post_init__(self) -> None:
         # Higher priority first; FIFO for equal priority.
@@ -175,6 +176,7 @@ class WorkerScheduler:
                 heapq.heapify(self._queue)
                 self._active_by_mission[ticket.spec.mission_id] += 1
                 task = asyncio.create_task(self._run(ticket))
+                task.add_done_callback(lambda _done, t=ticket: self._on_task_done(t))
                 self._active[ticket.spec.worker_id] = task
         finally:
             self._pumping = False
@@ -186,7 +188,6 @@ class WorkerScheduler:
         return None
 
     async def _run(self, ticket: _Ticket) -> None:
-        worker_id = ticket.spec.worker_id
         try:
             self._assert_operational()
             result = await ticket.runner()
@@ -202,12 +203,23 @@ class WorkerScheduler:
             if not ticket.future.done():
                 ticket.future.set_result(result)
         finally:
-            self._active.pop(worker_id, None)
-            mission_id = ticket.spec.mission_id
-            self._active_by_mission[mission_id] -= 1
-            if self._active_by_mission[mission_id] <= 0:
-                self._active_by_mission.pop(mission_id, None)
-            self._pump()
+            self._release(ticket)
+
+    def _on_task_done(self, ticket: _Ticket) -> None:
+        if not ticket.future.done():
+            ticket.future.set_exception(WorkerCancelledError("cancelled"))
+        self._release(ticket)
+
+    def _release(self, ticket: _Ticket) -> None:
+        if ticket.released:
+            return
+        ticket.released = True
+        self._active.pop(ticket.spec.worker_id, None)
+        mission_id = ticket.spec.mission_id
+        self._active_by_mission[mission_id] -= 1
+        if self._active_by_mission[mission_id] <= 0:
+            self._active_by_mission.pop(mission_id, None)
+        self._pump()
 
     def _assert_operational(self) -> None:
         """Refuse to admit work that nothing could stop.
