@@ -109,6 +109,10 @@ class WorkerScheduler:
 
     def cancel(self, worker_id: str, reason: str = "cancelled") -> bool:
         """Cancel one queued/running worker; return whether it was found."""
+        task = self._active.get(worker_id)
+        if task is not None:
+            task.cancel(reason)
+            return True
         ticket = self._tickets.get(worker_id)
         if ticket is not None:
             if not ticket.future.done():
@@ -120,10 +124,6 @@ class WorkerScheduler:
             heapq.heapify(self._queue)
             self._pump()
             return True
-        task = self._active.get(worker_id)
-        if task is not None:
-            task.cancel(reason)
-            return True
         return False
 
     def cancel_all(self, reason: str = "emergency stop") -> int:
@@ -133,9 +133,8 @@ class WorkerScheduler:
 
     def cancel_queued(self, reason: str = "emergency stop") -> int:
         """Cancel only workers that have not started."""
-        return sum(
-            1 for worker_id in tuple(self._tickets) if self.cancel(worker_id, reason)
-        )
+        queued = tuple(item.spec.worker_id for item in self._queue)
+        return sum(1 for worker_id in queued if self.cancel(worker_id, reason))
 
     def cancel_active(self, reason: str = "emergency stop") -> int:
         """Cancel only workers already running."""
