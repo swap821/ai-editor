@@ -195,7 +195,9 @@ def check_quote_writer(
     mine = set(writers) & set(editable)
     # Some it may change and some not: say which are not, so the line does not
     # read as though naming any of them would do (tasks.py writes a SEARCH
-    # miss; self_model.py only groups it).
+    # miss; self_model.py only groups it). Its own are listed first, so one is
+    # never hidden behind "and N more" (2026-12-20 review, round 2).
+    writers = sorted(writers, key=lambda rel: rel not in mine)
     names = ", ".join(
         PurePosixPath(rel).name + ("" if not mine or rel in mine else " (not GAGOS's)")
         for rel in writers[:3]

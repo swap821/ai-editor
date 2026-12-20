@@ -506,3 +506,21 @@ def test_mixed_writers_mark_the_ones_gagos_may_not_change(world, capsys) -> None
         "written by brief_words.py, hour_sandbox.py (not GAGOS's), which it "
         "does not name)"
     ) in out
+
+
+def test_a_writer_gagos_may_change_is_never_hidden_past_three(world, capsys) -> None:
+    line = 'WHY = "the sandbox refused it"' + chr(10)
+    _commit(
+        world.root,
+        {
+            "aios/hour_a.py": line,
+            "aios/hour_b.py": line,
+            "aios/hour_c.py": line,
+            WORKBENCH_WRITER: line,
+        },
+    )
+    assert _hour(world, _critic([_goal(files=("Panel.jsx",))])) == []
+    assert (
+        "written by brief_words.py, hour_a.py (not GAGOS's), hour_b.py "
+        "(not GAGOS's) and 1 more, which it does not name)"
+    ) in capsys.readouterr().out
