@@ -426,8 +426,13 @@ from tools.gagos_daily_parts.learning import (  # noqa: E402
     understanding_hour,
 )
 from tools.gagos_daily_parts.critic import (  # noqa: E402
+    _LITERAL_EDGES,
+    _names_in,
+    _QUOTED_VALUE,
     _refusal_lines,
     _watch_lines,
+    _written_literals,
+    check_quote_writer,
     critic_completer,
     critic_evidence,
     critic_files,
@@ -446,6 +451,10 @@ from tools.gagos_daily_parts.critic import (  # noqa: E402
     critic_state_path,
     CRITIC_TIMEOUT_S,
     CRITIC_WATCH_LINES,
+    CRITIC_WRITTEN_MIN_CHARS,
+    CRITIC_WRITTEN_MIN_WORDS,
+    CRITIC_WRITTEN_SOURCES,
+    quote_writers,
 )
 from tools.gagos_daily_parts.report import (  # noqa: E402
     D15_PLAYBOOK_ON,
