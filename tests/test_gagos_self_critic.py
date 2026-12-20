@@ -347,7 +347,7 @@ def test_a_goal_on_a_file_that_does_not_write_its_quote_is_refused(
     world, capsys
 ) -> None:
     _commit(world.root, {SANDBOX_WRITER: 'WHY = "the sandbox refused it"\n'})
-    assert _hour(world, _critic([_goal()])) == []
+    assert _hour(world, _critic([_goal(files=("Panel.jsx",))])) == []
     assert world.led.tasks() == []
     out = capsys.readouterr().out
     assert (
@@ -358,13 +358,40 @@ def test_a_goal_on_a_file_that_does_not_write_its_quote_is_refused(
 
 def test_an_editable_writer_is_named_without_the_operator(world, capsys) -> None:
     _commit(world.root, {WORKBENCH_WRITER: 'WHY = "the sandbox refused it"\n'})
-    assert _hour(world, _critic([_goal()])) == []
+    assert _hour(world, _critic([_goal(files=("Panel.jsx",))])) == []
     out = capsys.readouterr().out
     assert (
         "goal 1: the words it quotes are written by brief_words.py, which it "
         "does not name)"
     ) in out
     assert "its operator's" not in out
+
+
+def test_two_fenced_writers_are_named_as_them(world, capsys) -> None:
+    _commit(
+        world.root,
+        {
+            "tools/hour_a.py": 'WHY = "the sandbox refused it"\n',
+            "tools/hour_b.py": 'WHY = "the sandbox refused it"\n',
+        },
+    )
+    assert _hour(world, _critic([_goal(files=("Panel.jsx",))])) == []
+    assert (
+        "written by hour_a.py, hour_b.py, which it does not name; GAGOS may not "
+        "change them, so that fix is its operator's"
+    ) in capsys.readouterr().out
+
+
+def test_writers_past_three_are_counted(world, capsys) -> None:
+    _commit(
+        world.root,
+        {f"tools/hour_{c}.py": 'WHY = "the sandbox refused it"\n' for c in "abcd"},
+    )
+    assert _hour(world, _critic([_goal(files=("Panel.jsx",))])) == []
+    assert (
+        "written by hour_a.py, hour_b.py, hour_c.py and 1 more, which it does not name"
+        in capsys.readouterr().out
+    )
 
 
 def test_a_goal_naming_the_writer_of_its_quote_is_set(world) -> None:
@@ -375,16 +402,34 @@ def test_a_goal_naming_the_writer_of_its_quote_is_set(world) -> None:
     assert task["files"] == [WORKBENCH_WRITER]
 
 
-def test_a_quote_naming_the_goals_file_is_not_held_to_its_writer(world) -> None:
+def test_a_goal_on_a_file_its_quoted_line_names_is_set(world) -> None:
+    """The hour-log line names spineFlashBridge.test.ts: a goal on
+    spineFlashBridge.ts is about the file the trouble was in."""
     _commit(world.root, {SANDBOX_WRITER: 'WHY = "the sandbox refused it"\n'})
-    quote = "the sandbox refused it: tsc found errors in spineFlashBridge.test.ts"
-    assert len(_hour(world, _critic([_goal(quote=quote)]))) == 1
+    assert len(_hour(world, _critic([_goal()]))) == 1
 
 
 def test_a_self_model_quote_is_not_held_to_its_writer(world) -> None:
     _commit(world.root, {SANDBOX_WRITER: 'GAP = "my proposals\' own new tests fail"\n'})
-    goal = _goal(quote="my proposals' own new tests fail", cite="E1")
+    goal = _goal(
+        files=("Panel.jsx",), quote="my proposals' own new tests fail", cite="E1"
+    )
     assert len(_hour(world, _critic([goal]))) == 1
+
+
+def test_a_line_names_a_file_only_whole_and_outside_its_quoted_values() -> None:
+    from tools.gagos_daily_parts.critic import _names_in
+
+    assert _names_in("2 refusal(s), e.g. day.py: x", "aios/core/day.py")
+    assert _names_in("tsc found errors in spineFlashBridge.test.ts", BRIDGE)
+    assert not _names_in("2 refusal(s), e.g. today.py: x", "aios/core/day.py")
+    assert not _names_in(
+        "where: `@pytest.mark.parametrize(required_approvals)`",
+        "aios/core/approvals.py",
+    )
+    assert not _names_in(
+        "its line 4 is not a line of the file: 'spineFlashBridge'", BRIDGE
+    )
 
 
 def test_values_a_refusal_quotes_are_not_words_a_file_writes(tmp_path) -> None:
@@ -400,7 +445,7 @@ def test_values_a_refusal_quotes_are_not_words_a_file_writes(tmp_path) -> None:
         {
             "tasks_words.py": 'MISS = "is not a line of the file"\n',
             "target_code.py": 'ERR = "bad input value here"\n',
-            "only_docs.py": '"""Says: is not a line of the file."""\n',
+            "only_docs.py": '"""is not a line of the file"""\n',
             "tests/test_words.py": 'X = "is not a line of the file"\n',
         },
     )
@@ -440,8 +485,24 @@ def test_a_check_that_cannot_run_lets_the_goal_through_and_says_so(
         raise OSError("disk gone")
 
     monkeypatch.setattr(critic, "quote_writers", broken)
-    assert len(_hour(world, _critic([_goal()]))) == 1
+    assert len(_hour(world, _critic([_goal(files=("Panel.jsx",))]))) == 1
     assert (
         "could not read who writes the words a goal quotes (OSError: disk gone)"
         in capsys.readouterr().out
     )
+
+
+def test_mixed_writers_mark_the_ones_gagos_may_not_change(world, capsys) -> None:
+    _commit(
+        world.root,
+        {
+            SANDBOX_WRITER: 'WHY = "the sandbox refused it"' + chr(10),
+            WORKBENCH_WRITER: 'WHY = "the sandbox refused it"' + chr(10),
+        },
+    )
+    assert _hour(world, _critic([_goal(files=("Panel.jsx",))])) == []
+    out = capsys.readouterr().out
+    assert (
+        "written by brief_words.py, hour_sandbox.py (not GAGOS's), which it "
+        "does not name)"
+    ) in out

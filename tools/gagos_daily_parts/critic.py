@@ -141,14 +141,18 @@ def quote_writers(root: Path, quote: str) -> list[str]:
     return writers
 
 
-def _names_in(quote: str, rel: str) -> bool:
-    """Whether *quote* names *rel*: its file name, or a stem long enough not to
-    be a common word (a refusal about ``Panel.test.jsx`` names Panel.jsx's
-    work only by its stem)."""
+def _names_in(line: str, rel: str) -> bool:
+    """Whether *line* names *rel*, outside the values it quotes: its file name,
+    or a stem long enough not to be a common word (a refusal about
+    ``spineFlashBridge.test.ts`` names spineFlashBridge.ts's work only by its
+    stem), each whole: ``day.py`` is not named by ``today.py``, nor
+    ``approvals.py`` by ``required_approvals`` (2026-12-20 review)."""
     path = PurePosixPath(rel)
-    lower = quote.lower()
-    return path.name.lower() in lower or (
-        len(path.stem) >= 8 and path.stem.lower() in lower
+    text = _QUOTED_VALUE.sub(" ", line)
+    names = [path.name] + ([path.stem] if len(path.stem) >= 8 else [])
+    return any(
+        re.search(rf"(?<![\w.-]){re.escape(name)}(?![\w-])", text, re.IGNORECASE)
+        for name in names
     )
 
 
@@ -160,15 +164,21 @@ def check_quote_writer(
 ) -> None:
     """Refuse *goal* with :class:`~aios.operations.self_critic.CriticRefused`
     when it quotes trouble the hour's machinery reports but names no file that
-    writes the words it quotes (see :data:`CRITIC_WRITTEN_SOURCES`)."""
-    if not any(
-        evidence[eid].source in CRITIC_WRITTEN_SOURCES
-        and goal.quote in evidence[eid].text
+    writes the words it quotes (see :data:`CRITIC_WRITTEN_SOURCES`). A goal
+    on a file the quoted line itself names is about that file: a rule a
+    proposal broke ("the test is 224 lines; the bound is 200") is said with
+    the file it broke it in ("e.g. Surface.test.tsx: ..."), and the fix may
+    be that file's (2026-12-20 review)."""
+    lines = [
+        evidence[eid].text
         for eid in goal.evidence
         if eid in evidence
-    ):
+        and evidence[eid].source in CRITIC_WRITTEN_SOURCES
+        and goal.quote in evidence[eid].text
+    ]
+    if not lines:
         return
-    if any(_names_in(goal.quote, rel) for rel in goal.files):
+    if any(_names_in(line, rel) for line in lines for rel in goal.files):
         return
     try:
         writers = quote_writers(root, goal.quote)
@@ -182,12 +192,19 @@ def check_quote_writer(
         return
     if not writers or set(writers) & set(goal.files):
         return
-    names = ", ".join(PurePosixPath(rel).name for rel in writers[:3])
+    mine = set(writers) & set(editable)
+    # Some it may change and some not: say which are not, so the line does not
+    # read as though naming any of them would do (tasks.py writes a SEARCH
+    # miss; self_model.py only groups it).
+    names = ", ".join(
+        PurePosixPath(rel).name + ("" if not mine or rel in mine else " (not GAGOS's)")
+        for rel in writers[:3]
+    )
     if len(writers) > 3:
         names += f" and {len(writers) - 3} more"
     theirs = (
         ""
-        if set(writers) & set(editable)
+        if mine
         else "; GAGOS may not change "
         + ("it" if len(writers) == 1 else "them")
         + ", so that fix is its operator's"
