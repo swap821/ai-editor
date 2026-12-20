@@ -229,6 +229,68 @@ def attestation_state(project_root: Path) -> dict:
     }
 
 
+def _lines_backward(log_path: Path, limit_bytes: int):
+    """The log's non-empty lines, last first; yields None once *limit_bytes*
+    have been read without reaching the start."""
+    with log_path.open("rb") as fh:
+        pos = fh.seek(0, os.SEEK_END)
+        tail = b""
+        read = 0
+        while pos > 0:
+            if read >= limit_bytes:
+                yield None
+                return
+            step = min(65536, pos, limit_bytes - read)
+            pos -= step
+            read += step
+            fh.seek(pos)
+            parts = (fh.read(step) + tail).split(b"\n")
+            tail = parts[0]
+            for line in reversed(parts[1:]):
+                if line.strip():
+                    yield line.rstrip(b"\r")
+        if tail.strip():
+            yield tail.rstrip(b"\r")
+
+
+def baseline_began(project_root: Path, *, limit_bytes: int = 2 << 20) -> Optional[str]:
+    """How the log's last baseline came to be: "rebaselined" when the
+    unbroken run of entries at the log's end that share its baseline holds
+    the operator's re-baseline, otherwise the integrity of that run's first
+    entry ("first_boot" when the log started again). None when the log is
+    missing, a line in the run cannot be read, or the run reaches back
+    further than *limit_bytes*: an origin that cannot be shown is not one.
+
+    The health watch asks this when the log trusts a different baseline from
+    the one it saw before (2026-12-20 review: a deleted log and two boots
+    between two of its runs left a first_boot it never saw, and the new
+    baseline was adopted in silence). A forged log can still deceive it."""
+    _spine_dir, _audit_dir, log_path = _paths(project_root)
+    if not log_path.exists():
+        return None
+    baseline: Optional[str] = None
+    began: Optional[str] = None
+    at_end = True
+    for raw in _lines_backward(log_path, limit_bytes):
+        if raw is None:
+            return None
+        try:
+            entry = json.loads(raw.decode("utf-8", "replace"))
+        except (ValueError, RecursionError):
+            return None
+        if not isinstance(entry, dict):
+            return None
+        hash_, _tampered = _baseline(entry)
+        if at_end:
+            baseline, at_end = hash_, False
+        elif hash_ != baseline:
+            break
+        began = str(entry.get("integrity"))
+        if began == "rebaselined":
+            return began
+    return began
+
+
 def rebaseline(project_root: Path, *, by: str, expected_hash: str) -> dict:
     """The operator's act: trust the spine as it is now.
 

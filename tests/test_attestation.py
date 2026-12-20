@@ -10,6 +10,7 @@ import pytest
 
 from aios.boot_attestation import (
     attest_boot,
+    baseline_began,
     compute_spine_hash,
     rebaseline,
     verify_spine_integrity,
@@ -365,3 +366,57 @@ class TestRebaselineScript:
 
         assert self._main()(root, at_terminal=lambda: True, ask=ask) == 1
         assert attest_boot(root)["integrity"] == "TAMPERED"
+
+
+class TestBaselineBegan:
+    """How the log's last baseline came to be (2026-12-20 review): the health
+    watch adopts a new baseline only when the operator's re-baseline set it."""
+
+    def test_no_log(self, tmp_path: Path) -> None:
+        assert baseline_began(_project(tmp_path)) is None
+
+    def test_first_boot_run(self, tmp_path: Path) -> None:
+        root = _project(tmp_path)
+        attest_boot(root)
+        attest_boot(root)
+        assert baseline_began(root) == "first_boot"
+
+    def test_rebaseline_set_it(self, tmp_path: Path) -> None:
+        root = _project(tmp_path)
+        attest_boot(root)
+        (root / "aios" / "security" / "gateway.py").write_text("# x", encoding="utf-8")
+        attest_boot(root)
+        rebaseline(root, by="operator", expected_hash=_now(root))
+        attest_boot(root)
+        assert baseline_began(root) == "rebaselined"
+
+    def test_rebaseline_same_hash_after_restart(self, tmp_path: Path) -> None:
+        """A first_boot then his re-baseline at that same hash: his act wins."""
+        root = _project(tmp_path)
+        attest_boot(root)
+        rebaseline(root, by="operator", expected_hash=_now(root))
+        assert baseline_began(root) == "rebaselined"
+
+    def test_deleted_log_starts_again(self, tmp_path: Path) -> None:
+        root = _project(tmp_path)
+        attest_boot(root)
+        rebaseline(root, by="operator", expected_hash=_now(root))
+        _log(root).unlink()
+        attest_boot(root)
+        attest_boot(root)
+        assert baseline_began(root) == "first_boot"
+
+    def test_torn_line_in_run(self, tmp_path: Path) -> None:
+        root = _project(tmp_path)
+        attest_boot(root)
+        with _log(root).open("a", encoding="utf-8") as fh:
+            fh.write("{torn\n")
+        attest_boot(root)
+        assert baseline_began(root) is None
+
+    def test_run_too_long_to_show(self, tmp_path: Path) -> None:
+        root = _project(tmp_path)
+        for _ in range(40):
+            attest_boot(root)
+        assert baseline_began(root) == "first_boot"
+        assert baseline_began(root, limit_bytes=1) is None
