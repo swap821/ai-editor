@@ -5,9 +5,9 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
-## 2026-12-19 evening to 12-20 UTC: #934 to #943 merged; #934's squash orphaned organs 34 and 50's evidence and master went red, my miss (#942); the scheduler's slot fix landed on its seventh filing (#941), and its kill fix on the first (#943); the self-critic misfiled a fourth goal, so the critic now checks who writes what it quotes (#944) (branch `state/2026-12-20`)
+## 2026-12-19 evening to 12-20 UTC: #934 to #943 merged; #934's squash orphaned organs 34 and 50's evidence and master went red, my miss (#942); the scheduler's slot fix landed on its seventh filing (#941), and its kill fix on the first (#943); the self-critic misfiled a fourth goal, so the critic now checks who writes what it quotes (#944); the stop's thread fix waits for Codex's limit; a curly apostrophe silenced the doorbell (branch `state/2026-12-20`)
 
-- **GAGOS's hours:** every run exited 0: 22:50 and 23:50 on 12-19, and all eight on 12-20 from 00:50 to 07:50.
+- **GAGOS's hours:** every run exited 0: 22:50 and 23:50 on 12-19, and all fourteen on 12-20 from 00:50 to 13:50.
 - **Ollama crashed once,** at 21:58 on 12-19. The clerk's triage got HTTP 500 (`llama-server process has terminated: exit status 0xc0000409`). The next triage, at 22:58, worked.
 - **His merges:**
   - #934 to #940 between 03:18 and 03:20.
@@ -66,6 +66,15 @@ earlier sections keep the commit they were measured on). The whole story, from t
   - **The fix, checked on a copy of master:** `submit` records its loop, and the stop's two class methods run each scheduler's cancel on that loop.
   - **Its two tests** fail on master 3 of 3 times and pass with the fix 5 of 5. My first version of the kill test passed on the bug: it cancelled before the worker had suspended, when `task.cancel()` only sets a flag.
   - **Filed** as `gt-10560ffcb8` at 12:29.
+  - **12:50: rejected for my goal's wording.** The writer's change matched my checked fix, and 46 tests in 5 files passed. Claude rejected it only because the test also imported from `typing` and `collections.abc` for type annotations, where my goal said "Import exactly" and listed no others. Codex gave no verdict, being at its usage limit.
+  - **Refiled** as `gt-c90ddf1468` at about 13:15, with the same fix and the imports bounded: annotation-only imports from `typing` or `collections.abc`, and nothing else.
+  - **13:50: delivered again** (`gd-be229fa21e`, `gd-414a3c43f3`). 46 tests in 5 files passed and Claude accepted. I compared it with my checked fix: the scheduler change is the same line for line, and the tests differ only in type annotations and helper names. It waits for Codex's verdict.
+- **Codex has been at its usage limit since 12:55** ("try again at 9:23 PM", 15:53 UTC). Every change needs both reviewers, so nothing is delivered until then.
+- **The doorbell for that limit was never shown,** the first undelivered toast in the watch's log (13:14, `notified: [false]`).
+  - **The cause:** Codex's message spells "You’ve" with a curly apostrophe. `windows_toast` doubles only the plain apostrophe inside its single-quoted PowerShell string, but PowerShell reads the curly single quotes as quotes too, so the script fails to parse. Brief findings are saved either way, so it did not ring again.
+  - **Checked:** `LoadXml` exits 1 with the curly apostrophe and 0 with the plain one. Turning the four curly single quotes into XML character references passes them through unchanged, and the test fails on master and passes with the fix.
+  - **Filed** for GAGOS as `gt-6e9d085a77` at 14:15.
+- **Ollama's GPU failed to start at 12:50,** while the clerk loaded the 9B for `gt-10560ffcb8`'s triage (`CUDA error: shared object initialization failed`, then `0xc0000409`). Its log shows the same crash four times in seven days: 12-13 13:51, 12-16 00:51, 12-19 21:50 (the crash above) and now. Each time the next load worked, and the watch stays green because the server itself never went down. It looks like the NVIDIA driver against Ollama's CUDA 13 build; a driver update is his call.
 - **Still his:**
   - `gt-8d2e0ee01b` (I advise cancel) and `gt-0bc4157862` (I advise cancel);
   - organ 46's three lessons;
