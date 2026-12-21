@@ -457,15 +457,28 @@ def check_stuck_ci(
 # --------------------------------------------------------------------------- #
 # Notify + state
 # --------------------------------------------------------------------------- #
+# PowerShell reads curly single quotes as quotes; XML references survive LoadXml.
+_SMART_QUOTES = {
+    0x2018: "&#8216;",
+    0x2019: "&#8217;",
+    0x201A: "&#8218;",
+    0x201B: "&#8219;",
+}
+
+
 def windows_toast(title: str, body: str) -> bool:
     """Show a Windows notification. False when it could not be shown."""
     if os.name != "nt":
         return False
     xml = (
-        '<toast><visual><binding template="ToastGeneric">'
-        f"<text>{escape(title)}</text><text>{escape(body)}</text>"
-        "</binding></visual></toast>"
-    ).replace("'", "''")
+        (
+            '<toast><visual><binding template="ToastGeneric">'
+            f"<text>{escape(title)}</text><text>{escape(body)}</text>"
+            "</binding></visual></toast>"
+        )
+        .translate(_SMART_QUOTES)
+        .replace("'", "''")
+    )
     script = (
         "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications,"
         " ContentType = WindowsRuntime] > $null;"
