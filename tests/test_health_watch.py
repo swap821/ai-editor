@@ -234,6 +234,27 @@ def test_the_toast_escapes_markup_and_quotes(monkeypatch) -> None:
     assert "a &lt;b&gt; &amp; ''c''" in seen["script"]
 
 
+def test_curly_quotes(monkeypatch) -> None:
+    seen = {}
+
+    class Done:
+        returncode = 0
+
+    def fake_run(argv, **kwargs):
+        import base64
+
+        seen["script"] = base64.b64decode(argv[-1]).decode("utf-16-le")
+        return Done()
+
+    monkeypatch.setattr(hw.os, "name", "nt")
+    monkeypatch.setattr(hw.subprocess, "run", fake_run)
+    body = "You\u2019ve \u2018a\u2019 \u201a\u201b"
+    assert hw.windows_toast("t", body) is True
+    for char in "\u2018\u2019\u201a\u201b":
+        assert char not in seen["script"]
+    assert "You&#8217;ve" in seen["script"]
+
+
 def test_the_scheduled_task_is_printed_not_created() -> None:
     command = hw.task_command()
     assert command.startswith("Register-ScheduledTask -TaskName 'GAGOS health watch'")
