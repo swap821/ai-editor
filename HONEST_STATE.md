@@ -5,6 +5,40 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-21 UTC, to 06:20: #947 to #950 merged; the doorbell's fix delivered as #951 on its refiling; the audit's first five goals all failed, my goal-writing's fault; the week's plan usage at 94% (branch `state/2026-12-21`)
+
+- **GAGOS's hours:** every run exited 0, 00:50 to 05:50.
+- **#947, Python's minor and patch bumps:** its backend tests failed on all three OSes. The lock moved mypy to 2.5.0 while `ci.yml`'s release tooling still pinned 2.4.1, so the guard `test_a_tool_ci_pins_is_pinned_as_the_lock_pins_it` failed. I pinned 2.5.0 on its branch (`5b1a6d81`), and the repo's guards passed locally.
+- **#948, `piper-tts`:** `release-authority` failed only in GitHub's artifact upload (`FinalizeArtifact`: an HTML page where JSON was due). The re-run is clean.
+- **His merges:** #947 to #950 shortly before 05:00. #949's own CI had been cancelled when later pushes superseded it.
+- **Master's CI on `67a284cf`:** `frontend-tests` failed. Three of the work plane's WebGL tests (`materializedWorkPlaneOwnership*.test.tsx`) ran past their 5 s and 15 s limits. The re-run of the job passed at 06:19, so it was a slow runner, not #949.
+- **The sandbox images for the new master:**
+  - `aios-verify:3b720e39f7a7` and `aios-verify-web:2eb6ee7f3df1`, named the way the code names them; the same method gives today's two images at `bbc1381a`.
+  - The first build was stopped by Claude Code for low memory. On his yes, the second built both by 05:10, from `C:\av`, which is at `67a284cf`.
+- **Live checkout:**
+  - I waited for the 04:50 hour to exit at 05:15. Then the backend went down, the checkout fast-forwarded to `67a284cf`, `pip install -r requirements.txt` ran, and the backend came back up.
+  - `/health` returns 200 and `daily_backend.py check` exited 0.
+  - The frontend's new packages need `npm ci` in the live checkout, which is his call.
+- **The doorbell's fix:**
+  - On his yes, I cancelled the stuck `gt-6e9d085a77` and refiled it as `gt-cccabac8c0`.
+  - 04:50: Codex's writer gave no answer.
+  - 05:50: Claude's writer wrote it, 110 tests in 8 files passed, and both reviewers accepted. It is **#951**, and my review is on it.
+- **The audit's first five goals failed in their first hour (04:50), all five.** They were filed at 04:15 from the 73 findings that survived both checks, built by a script from the checkers' text, with up to three findings in each.
+  - **`file_surgery.py`:** both reviewers rejected it: the fix went beyond the finding and was still incomplete.
+  - **`tool_handlers.py`:** rejected.
+    - The text named `tests/test_agents_pkg_gaps.py`, while the script had put another test file in the goal, because that one is not GAGOS's to edit. My script's bug.
+    - Codex also found the checker's fix unsafe: it clears the process-wide umask while it writes.
+  - **`voice.py`:** its tests ran past 300 s.
+  - **`swarm.py`:** the writer refused, because a listed file needed no edit.
+  - **`scheduler.py`:** an edit's SEARCH matched two places.
+  - **What I take from it:** the goals that land hold one fix that I checked on a copy of master first. A script putting several of a checker's suggested fixes into one goal skips that check. All five were taken, so they are refiled, one finding per goal, each fix and test checked first. That waits for the week's reset (12-26 16:00), because it costs more than is left.
+- **The audit's check:**
+  - all 347 medium-or-worse groups have a first verdict: 930 real, 292 not real, 32 already fixed and 17 unsure;
+  - the skeptic stage reached 14 groups: 73 of 77 upheld, re-rated 18 medium and 55 low;
+  - the 457 low-only groups are not yet checked.
+  - Of the upheld findings, about 25 are in fenced files or files GAGOS may not edit. Those are mine, after the reset.
+- **Plan usage:** the week stands at 94%. The 5-hour limit stopped the check at 22:39 on 12-20, at 97%.
+
 ## 2026-12-20 evening UTC: #944 to #946 merged, master green at `bbc1381a`; the stop's thread fix landed (#946); the doorbell's fix timed out in its mission and its goal is stuck open; the 12-15 audit's 122 readers finished with 1,887 findings, and their check against master began (branch `state/2026-12-20-evening`)
 
 - **GAGOS's hours:** every run exited 0, 14:50 to 21:50.
