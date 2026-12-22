@@ -169,73 +169,79 @@ def python_smoke(
             SmokeStep(f"compile {path.name}", True, seconds=time.monotonic() - started)
         )
 
-    scratch = tempfile.mkdtemp(prefix="aios-smoke-")
-    env = dict(os.environ, AIOS_DATA_DIR=scratch, PYTHONDONTWRITEBYTECODE="1")
+    with tempfile.TemporaryDirectory(
+        prefix="aios-smoke-", ignore_cleanup_errors=True
+    ) as scratch:
+        env = dict(os.environ, AIOS_DATA_DIR=scratch, PYTHONDONTWRITEBYTECODE="1")
 
-    def child(name: str, argv: list[str]) -> bool:
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            steps.append(SmokeStep(name, False, "deadline reached before the step"))
-            return False
-        started = time.monotonic()
-        try:
-            proc = run(
-                argv,
-                cwd=str(project_root),
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=remaining,
-            )
-        except subprocess.TimeoutExpired:
+        def child(name: str, argv: list[str]) -> bool:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                steps.append(SmokeStep(name, False, "deadline reached before the step"))
+                return False
+            started = time.monotonic()
+            try:
+                proc = run(
+                    argv,
+                    cwd=str(project_root),
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=remaining,
+                )
+            except subprocess.TimeoutExpired:
+                steps.append(
+                    SmokeStep(
+                        name, False, "timed out", time.monotonic() - started, argv
+                    )
+                )
+                return False
+            ok = proc.returncode == 0
+            tail = (proc.stdout or "")[-_TAIL:] + (proc.stderr or "")[-_TAIL:]
             steps.append(
-                SmokeStep(name, False, "timed out", time.monotonic() - started, argv)
+                SmokeStep(
+                    name,
+                    ok,
+                    f"exit {proc.returncode}\n{tail}",
+                    time.monotonic() - started,
+                    argv,
+                )
             )
-            return False
-        ok = proc.returncode == 0
-        tail = (proc.stdout or "")[-_TAIL:] + (proc.stderr or "")[-_TAIL:]
-        steps.append(
-            SmokeStep(
-                name,
-                ok,
-                f"exit {proc.returncode}\n{tail}",
-                time.monotonic() - started,
-                argv,
+            return ok
+
+        for path in paths:
+            module = _module_name(project_root, path)
+            if module is None or not _in_package(project_root, path):
+                # Importing runs top-level code: a library module's is what its
+                # tests run anyway; a loose script's might DO something. Scripts
+                # get compile + their tests, never an import.
+                continue
+            code = "import importlib, sys; importlib.import_module(sys.argv[1])"
+            if not child(f"import {module}", [python, "-c", code, module]):
+                return fail(f"{module} does not import")
+
+        tests = find_exercising_tests(project_root, paths)
+        if not tests:
+            return SmokeReport(
+                True,
+                "compiles and imports; no test in the project exercises it",
+                list(targets),
+                steps,
             )
-        )
-        return ok
-
-    for path in paths:
-        module = _module_name(project_root, path)
-        if module is None or not _in_package(project_root, path):
-            # Importing runs top-level code: a library module's is what its
-            # tests run anyway; a loose script's might DO something. Scripts
-            # get compile + their tests, never an import.
-            continue
-        code = "import importlib, sys; importlib.import_module(sys.argv[1])"
-        if not child(f"import {module}", [python, "-c", code, module]):
-            return fail(f"{module} does not import")
-
-    tests = find_exercising_tests(project_root, paths)
-    if not tests:
+        argv = [python, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+        if importlib.util.find_spec("pytest_cov") is not None:
+            argv.append("--no-cov")
+        argv += [str(t.relative_to(project_root)) for t in tests]
+        if not child(f"pytest ({len(tests)} test files exercising the targets)", argv):
+            return fail("the tests that exercise the targets did not pass")
         return SmokeReport(
             True,
-            "compiles and imports; no test in the project exercises it",
+            f"compiles, imports, and its {len(tests)} exercising test files pass",
             list(targets),
             steps,
         )
-    argv = [python, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
-    if importlib.util.find_spec("pytest_cov") is not None:
-        argv.append("--no-cov")
-    argv += [str(t.relative_to(project_root)) for t in tests]
-    if not child(f"pytest ({len(tests)} test files exercising the targets)", argv):
-        return fail("the tests that exercise the targets did not pass")
-    return SmokeReport(
-        True,
-        f"compiles, imports, and its {len(tests)} exercising test files pass",
-        list(targets),
-        steps,
-    )
 
 
 FRONTEND_SMOKE_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs")
@@ -303,6 +309,8 @@ def frontend_smoke(
                 cwd=str(frontend),
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=remaining,
             )
         except subprocess.TimeoutExpired:
@@ -329,6 +337,8 @@ def frontend_smoke(
     )
     if not ok:
         return "a frontend target does not parse"
+    # A linter that crashed or ran out of time prints no report: the empty
+    # string is then not JSON, and the check fails instead of counting 0 errors.
     _ok, report = step(
         "eslint",
         [node, str(modules / _FRONTEND_TOOLS["eslint"]), "--format", "json", *rel],
@@ -336,7 +346,7 @@ def frontend_smoke(
     try:
         errors = sum(
             1
-            for result in json.loads(report or "[]")
+            for result in json.loads(report)
             for message in result.get("messages", [])
             if message.get("severity") == 2 or message.get("fatal")
         )

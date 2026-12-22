@@ -22,6 +22,7 @@ smoke because a test reached the "dead" import dynamically.
 from __future__ import annotations
 
 import hashlib
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -346,6 +347,24 @@ def test_the_smoke_fails_a_file_that_does_not_compile(tmp_path) -> None:
     (root / "pkg/mod.py").write_text("def broken(:\n", encoding="utf-8")
     report = python_smoke(root, ["pkg/mod.py"], timeout_s=120)
     assert not report.passed and "does not compile" in report.reason
+
+
+def test_the_smoke_survives_output_it_cannot_decode_and_cleans_up(
+    tmp_path, monkeypatch
+) -> None:
+    """A child that prints a byte the locale cannot decode (vitest's failure
+    arrow holds 0x9D, undefined in cp1252) crashed the whole check, and every
+    check left its scratch directory behind."""
+    scratch = tmp_path / "temp"
+    scratch.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+    root = _project(tmp_path)
+    (root / "pkg/mod.py").write_text(
+        "import sys\n\nsys.stdout.buffer.write(bytes([0x9D]))\n", encoding="utf-8"
+    )
+    report = python_smoke(root, ["pkg/mod.py"], timeout_s=120)
+    assert "import pkg.mod" in [s.name for s in report.steps]
+    assert list(scratch.glob("aios-smoke-*")) == []
 
 
 def test_the_smoke_never_imports_a_loose_script(tmp_path) -> None:
