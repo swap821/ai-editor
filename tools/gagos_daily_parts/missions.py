@@ -736,10 +736,15 @@ def runs_hour(
     work; anything else is withdrawn, and the hour says why."""
     if not _g.goals_through_clerk():
         return
+    # A goal he cancelled, or GAGOS dropped, keeps its mission's row. It is not
+    # run, and takes no other goal's place this hour (audit F1759, 2026-12-23).
+    open_now = {t["task_id"] for t in led.tasks(status="open")}
     waiting = [
         (tid, o)
         for tid, o in led.originations().items()
-        if o.get("state") == "awaiting_approval" and o.get("mission_id")
+        if tid in open_now
+        and o.get("state") == "awaiting_approval"
+        and o.get("mission_id")
     ][: _g.MISSIONS_PER_HOUR]
     if not waiting:
         return
