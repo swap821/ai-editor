@@ -5,6 +5,19 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-22 UTC, 17:30 to 21:45: #955 and #957 merged, master green at `feebe4a2`; his README stays as it is (#958 closed); Alienware's services leak over 1 GB an hour (branch `state/2026-12-22-night`)
+
+- **His merges:** #957 and #955. Master's CI is green on `33817c92` and `feebe4a2`. Both #955's macOS job and master's got a machine on their re-runs.
+- **#956** (the chat shows code as written; the search of GAGOS's own documents) has passed its backend tests on all three systems and waits for his merge.
+- **The README:** I reviewed it at his request and opened #958, a rewrite in 247 lines. He stopped it: "Keep my README as it is. It's my north-star vision as a whole serious description." #958 is closed and nothing from it lands. I had judged it as a front page for strangers; it is the vision itself.
+- **Live checkout:** fast-forwarded to `feebe4a2` and the backend restarted at 21:39. Backend, executor and face answer.
+- **GAGOS's hours, 17:50 to 20:50:** every one exited 0. No goal is open.
+- **Memory, the likely cause of many "low memory" stops:** Alienware Command Center leaks.
+  - On his word I killed `OCControl.Service` and restarted `AWCCService` at 17:33, with his click on the Windows prompt.
+  - By 21:38 the two services held 5.6 GB, and 0.8 GB was free of 15.4.
+  - A lasting fix (updating, disabling or removing Alienware Command Center) needs him.
+- **The audit's second check** resumed at 21:39, after the 5-hour limit reset.
+
 ## 2026-12-22 UTC, to 17:30: he asked for the audit's completion and an honest review against the north star; measured: three requests typed into GAGOS since July, "hello world" takes it 51 s; two goals refused in their first hour, fixed as #956; #955 opened (branch `state/2026-12-22`)
 
 - **Merged by him:** #953 and #954. #954 skips one advisory in `pip-audit` (GHSA-p9cj-vqc4-6qf6, in `transformers serve`, which nothing here runs) until the upgrade to `transformers` 5.25 and `huggingface-hub` 2.x.
