@@ -31,7 +31,6 @@ import {
   getContentSurfacePlacement,
   selectNextAvailableVertebraSeat,
 } from '../../superbrain/lib/surfacePlacement';
-import { sanitizeToText } from '../../utils/sanitizeHtml';
 import { isCompleteWorkResult, isEstablishedTurn, localWorkFailureMessage } from './turnOutcome';
 
 const MAX_MESSAGES = 40;
@@ -452,7 +451,9 @@ export function useWorkMaterialization({
     if (abortRef.current) abortRef.current.abort();
     abortRef.current = new AbortController();
 
-    const userMsgId = pushMessage('user', sanitizeToText(cleanText(text)));
+    // Text as typed: React escapes what it renders. Escaping it here as well
+    // showed `a < b` as entity codes and deleted anything shaped like a tag.
+    const userMsgId = pushMessage('user', cleanText(text));
     let gagosId = null;
     let partialReply = '';
 

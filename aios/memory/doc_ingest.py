@@ -11,6 +11,7 @@ never sends doc content to any external service.
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,6 +19,13 @@ from typing import Any
 
 from aios import config
 from aios.memory.db import get_connection, init_memory_db
+
+#: Words that are in nearly every question and every chunk: they rank nothing.
+_COMMON_WORDS = frozenset(
+    "and are can did does for from had has have how its not should that the their "
+    "them then there these they this was were what when where which who why will "
+    "with you your".split()
+)
 
 
 @dataclass(frozen=True)
@@ -224,23 +232,27 @@ class DocumentIngestor:
         return True
 
     def search_chunks(self, query: str, *, limit: int = 5) -> list[str]:
-        """Simple keyword search over knowledge chunks for CRAG integration.
+        """Keyword search over knowledge chunks for CRAG integration.
 
-        Uses a basic LIKE query across chunk text. A future version could use
-        FAISS vector search on chunk embeddings.
+        Chunks holding more of the question's words come first. Every word gets
+        its own parameter: until 2026-12-22 only the first five did, so any
+        longer question raised and was answered without the documents. A future
+        version could use FAISS vector search on chunk embeddings.
         """
         init_memory_db(self.db_path)
-        keywords = [w for w in query.lower().split() if len(w) > 2]
+        words = re.findall(r"[a-z0-9_-]{3,}", query.lower())
+        keywords = [w for w in dict.fromkeys(words) if w not in _COMMON_WORDS][:12]
         if not keywords:
             return []
 
-        conditions = " OR ".join("LOWER(text_content) LIKE ?" for _ in keywords)
-        params = [f"%{kw}%" for kw in keywords[:5]]
+        hits = " + ".join("(LOWER(text_content) LIKE ?)" for _ in keywords)
+        params = [f"%{kw}%" for kw in keywords]
 
         with get_connection(self.db_path) as conn:
             rows = conn.execute(
-                f"SELECT text_content FROM knowledge_chunks "  # noqa: S608
-                f"WHERE {conditions} LIMIT ?",
+                f"SELECT text_content, {hits} AS hits "  # noqa: S608
+                "FROM knowledge_chunks WHERE hits > 0 "
+                "ORDER BY hits DESC, id LIMIT ?",
                 (*params, limit),
             ).fetchall()
         return [row["text_content"] for row in rows]
