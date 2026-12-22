@@ -10,6 +10,7 @@ can inject a fake client in tests.
 from __future__ import annotations
 
 import asyncio
+import http.client
 import ipaddress
 import io
 import json
@@ -537,36 +538,95 @@ class OllamaClient:
             return {"role": "assistant", "content": ""}
         return message
 
+    def stream_chat(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        tools: Optional[list[dict[str, Any]]] = None,
+        model: Optional[str] = None,
+    ) -> Iterator[str]:
+        """Yield a chat reply as the local model writes it (``/api/chat``).
+
+        The cloud clients had this and the local one did not, so a chat turn
+        waited for the whole local reply before showing its first word: 39-62 s
+        on the operator's laptop for a reply that starts after 3 (measured
+        2026-12-22). With *tools* the reply is not streamed: a tool call is
+        only usable whole.
+
+        Raises:
+            LLMError: On any transport or decoding failure.
+        """
+        if tools:
+            message = self.chat(messages, tools=tools, model=model)
+            content = str(message.get("content") or "")
+            if content:
+                yield content
+            return
+        selected = model or self.model
+        yield from self._stream(
+            "/api/chat",
+            {
+                "model": selected,
+                "messages": messages,
+                "stream": True,
+                "options": self._options(selected),
+            },
+            method="stream_chat",
+            piece_of=lambda chunk: (chunk.get("message") or {}).get("content"),
+        )
+
     def stream_complete(
         self, prompt: str, *, system: Optional[str] = None, model: Optional[str] = None
     ) -> Iterator[str]:
         """Yield completion text chunks as the local model produces them.
 
-        Talks to Ollama's streaming ``/api/generate`` (newline-delimited JSON),
-        yielding each ``response`` fragment so callers can forward tokens to a
-        client in real time. *model* overrides the instance default for a single
-        call (used when the UI selects a specific local model).
+        Talks to Ollama's streaming ``/api/generate``, yielding each
+        ``response`` fragment so callers can forward tokens to a client in real
+        time. *model* overrides the instance default for a single call (used
+        when the UI selects a specific local model).
 
         Raises:
             LLMError: On any transport or decoding failure.
         """
+        selected = model or self.model
         payload: dict[str, object] = {
-            "model": model or self.model,
+            "model": selected,
             "prompt": prompt,
             "stream": True,
-            "options": self._options(model or self.model),
+            "options": self._options(selected),
         }
         if system:
             payload["system"] = system
+        yield from self._stream(
+            "/api/generate",
+            payload,
+            method="stream_complete",
+            piece_of=lambda chunk: chunk.get("response"),
+        )
 
+    def _stream(
+        self,
+        path: str,
+        payload: dict[str, object],
+        *,
+        method: str,
+        piece_of: Callable[[dict[str, Any]], object],
+    ) -> Iterator[str]:
+        """Ollama's newline-delimited JSON stream, one piece of text at a time.
+
+        A stream that reports an error, or ends before ``done``, raises: what
+        came before it is not a finished reply. Closing this generator closes
+        the connection, which makes Ollama stop generating.
+        """
+        model = str(payload["model"])
         request = urllib.request.Request(
-            f"{self.host}/api/generate",
+            f"{self.host}{path}",
             data=json.dumps(self._with_think(payload)).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        self.require_local_model(model or self.model)
-        model_calls.observe("ollama", model or self.model, "stream_complete")
+        self.require_local_model(model)
+        model_calls.observe("ollama", model, method)
         try:
             with self._open(request, timeout=self.timeout_s) as response:
                 for raw_line in response:
@@ -577,11 +637,17 @@ class OllamaClient:
                         chunk = json.loads(line)
                     except json.JSONDecodeError:
                         continue
-                    piece = chunk.get("response")
+                    if not isinstance(chunk, dict):
+                        continue
+                    if chunk.get("error"):
+                        raise LLMError(
+                            f"Ollama stopped for model '{model}': {chunk['error']}"
+                        )
+                    piece = piece_of(chunk)
                     if piece:
                         yield str(piece)
                     if chunk.get("done"):
-                        break
+                        return
         except urllib.error.HTTPError as exc:
             detail = ""
             try:
@@ -590,10 +656,16 @@ class OllamaClient:
                 detail = ""
             raise LLMError(
                 f"Ollama returned HTTP {exc.code} for model "
-                f"'{model or self.model}': {detail or exc.reason}"
+                f"'{model}': {detail or exc.reason}"
             ) from exc
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        except (
+            urllib.error.URLError,
+            http.client.HTTPException,
+            TimeoutError,
+            OSError,
+        ) as exc:
             raise LLMError(f"Ollama stream to {self.host} failed: {exc}") from exc
+        raise LLMError(f"Ollama's reply for model '{model}' ended before it was done")
 
     def list_models(self) -> dict[str, Any]:
         """Return installed local models as ``{"available": bool, "models": [str]}``.
