@@ -215,7 +215,7 @@ def stream_conversation(context: TurnContext, runtime: RuntimeDeps) -> Iterator[
         # memory only, screened, and is read for local replies only.
         try:
             runtime.memory_authority.record_local_conversation(
-                context.session_id, user_text, text
+                context.session_id, user_text, text, thread="chat"
             )
         except Exception:  # noqa: BLE001 - the reply is already given
             extra["logger"].warning(

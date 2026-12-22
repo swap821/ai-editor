@@ -48,8 +48,10 @@ logger = get_logger(__name__)
 
 _HUMAN_STATE_MIN_CONFIDENCE = 0.60
 _RECEIPT_TTL = timedelta(minutes=5)
-#: How much of the conversation so far a reply reads: about half the local
-#: model's 4,096-token context, which also holds the prompt and the reply.
+#: Of the local model's 4,096-token context, what everything sent to it may take
+#: (about 2,700 tokens), so that the reply has room; and the most of that which
+#: is the conversation so far. It gets what the prompt and the message leave.
+_PROMPT_CHARS = 8_000
 _CONVERSATION_CHARS = 6_000
 #: Fields of the compiled context that are for the receipt and the audit, not for
 #: the model. As text they were most of a turn's prompt, they changed on every
@@ -141,11 +143,31 @@ class AuthenticatedChatRepresentation:
             consent_scope = ["authenticated-chat", f"target:{target}"]
             if passport is not None:
                 consent_scope.append(f"project:{passport.project_id}")
-            earlier = self._earlier_messages(target)
-            if earlier:
-                consent_scope.append(f"local-conversation:{len(earlier)}")
+            earlier: list[dict[str, str]] = []
+
+            def _system_text(compiled_context) -> str:
+                rendered_context = json.dumps(
+                    {
+                        name: value
+                        for name, value in compiled_context.as_dict().items()
+                        if name not in _NOT_FOR_THE_MODEL and value not in (None, [])
+                    },
+                    sort_keys=True,
+                    ensure_ascii=True,
+                )
+                return (
+                    f"{chat_system_prompt}\n\n"
+                    "Authenticated representative context (the only "
+                    f"personalization source for this reply):\n{rendered_context}"
+                )
 
             def _receipt_for(compiled_context):
+                # Chosen here, before the model is asked: the receipt says how
+                # many earlier messages this reply reads.
+                sent = len(_system_text(compiled_context)) + len(compiled_context.goal)
+                earlier[:] = self._earlier_messages(target, room=_PROMPT_CHARS - sent)
+                if earlier:
+                    consent_scope.append(f"local-conversation:{len(earlier)}")
                 return RepresentativeContextReceiptV1.create(
                     request_id=compiled_context.request_id,
                     context_digest=compiled_context.context_digest,
@@ -179,24 +201,8 @@ class AuthenticatedChatRepresentation:
                 )
 
             def _model_call(compiled_context):
-                rendered_context = json.dumps(
-                    {
-                        name: value
-                        for name, value in compiled_context.as_dict().items()
-                        if name not in _NOT_FOR_THE_MODEL and value not in (None, [])
-                    },
-                    sort_keys=True,
-                    ensure_ascii=True,
-                )
                 messages = [
-                    {
-                        "role": "system",
-                        "content": (
-                            f"{chat_system_prompt}\n\n"
-                            "Authenticated representative context (the only "
-                            f"personalization source for this reply):\n{rendered_context}"
-                        ),
-                    },
+                    {"role": "system", "content": _system_text(compiled_context)},
                     *earlier,
                     {"role": "user", "content": compiled_context.goal},
                 ]
@@ -233,9 +239,10 @@ class AuthenticatedChatRepresentation:
                 "authenticated representative context could not be resolved"
             ) from exc
 
-    def _earlier_messages(self, target: str) -> list[dict[str, str]]:
-        """The conversation so far: the newest whole exchanges that fit, for a
-        local model only. One that cannot be read leaves the reply without it."""
+    def _earlier_messages(self, target: str, *, room: int) -> list[dict[str, str]]:
+        """The conversation so far: the newest whole exchanges that fit in *room*
+        characters, for a local model only. One that cannot be read leaves the
+        reply without it."""
         if target != "local" or self.conversation is None:
             return []
         try:
@@ -246,7 +253,7 @@ class AuthenticatedChatRepresentation:
                 error=type(exc).__name__,
             )
             return []
-        start, room = len(messages), _CONVERSATION_CHARS
+        start, room = len(messages), min(room, _CONVERSATION_CHARS)
         while start >= 2:
             room -= sum(len(m["content"]) for m in messages[start - 2 : start])
             if room < 0:

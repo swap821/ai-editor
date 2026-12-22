@@ -106,9 +106,39 @@ def test_a_cloud_model_never_reads_it_and_is_not_kept(model) -> None:
         _say(client, FIRST)
         model.host = "https://ollama.example.com"
         _say(client, NEXT)
-        kept = get_memory_authority().local_conversation_history(_session(client))
+        kept = get_memory_authority().local_conversation_history(
+            _session(client), thread="chat"
+        )
     assert ANSWER not in str(model.sent[1])
     assert [m["content"] for m in kept] == [FIRST, ANSWER]
+
+
+def test_local_work_and_the_chat_keep_their_own_threads(model) -> None:
+    """A long chat pushed into Work's prompt would crowd out its small context."""
+    with TestClient(api_main.app, client=("127.0.0.1", 12345)) as client:
+        session, memory = _session(client), get_memory_authority()
+        memory.record_local_conversation(session, "write it", "written")
+        _say(client, FIRST)
+        work = memory.local_conversation_history(session)
+    assert [m["role"] for m in model.sent[0]] == ["system", "user"]
+    assert [m["content"] for m in work] == ["write it", "written"]
+
+
+def test_a_long_message_leaves_less_room_for_the_conversation(model) -> None:
+    """The reply must fit too: the whole prompt is budgeted, not the history."""
+    with TestClient(api_main.app, client=("127.0.0.1", 12345)) as client:
+        memory, session = get_memory_authority(), _session(client)
+        for n in range(8):
+            memory.record_local_conversation(
+                session, f"question {n}", "word " * 150, thread="chat"
+            )
+        _say(client, "short?")
+        _say(client, "long " * 390)
+    short, long = ([m["content"] for m in sent] for sent in model.sent)
+    earlier_read = [sum(map(len, prompt[1:-1])) for prompt in (short, long)]
+    assert 0 < earlier_read[1] < earlier_read[0]
+    for prompt in (short, long):
+        assert sum(map(len, prompt)) <= authenticated_chat._PROMPT_CHARS
 
 
 # -- how much of it --------------------------------------------------------------
@@ -140,15 +170,17 @@ def test_the_newest_whole_exchanges_that_fit_are_read(monkeypatch) -> None:
     monkeypatch.setattr(authenticated_chat, "_CONVERSATION_CHARS", 100)
     old, middle, new = _exchange("a", 20), _exchange("b", 60), _exchange("c", 40)
     reader = _reader(lambda session: [*old, *middle, *new])
-    assert reader._earlier_messages("local") == [*middle, *new]
-    assert reader._earlier_messages("cloud") == []
+    assert reader._earlier_messages("local", room=999) == [*middle, *new]
+    assert reader._earlier_messages("local", room=50) == new
+    assert reader._earlier_messages("local", room=-1) == []
+    assert reader._earlier_messages("cloud", room=999) == []
     too_long = _reader(lambda session: [*new, *_exchange("d", 101)])
-    assert too_long._earlier_messages("local") == []
+    assert too_long._earlier_messages("local", room=999) == []
 
 
 def test_a_conversation_that_cannot_be_read_does_not_stop_the_reply() -> None:
     def broken(session: str):
         raise RuntimeError("no working memory")
 
-    assert _reader(broken)._earlier_messages("local") == []
-    assert _reader(None)._earlier_messages("local") == []
+    assert _reader(broken)._earlier_messages("local", room=999) == []
+    assert _reader(None)._earlier_messages("local", room=999) == []
