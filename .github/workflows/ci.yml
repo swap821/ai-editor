@@ -88,8 +88,15 @@ jobs:
           # ruff: GAGOS judges its own Python with it (tests/test_gagos_python.py).
           pip install radon pip-audit "ruff==${{ env.RUFF_VERSION }}"
 
+      # One advisory is skipped, on the operator's yes (2026-12-22), until
+      # transformers is upgraded: GHSA-p9cj-vqc4-6qf6 (CVE-2026-145808), fixed in
+      # 5.25.0. It is in `transformers serve`, the library's own HTTP server,
+      # which lets unauthenticated clients load any model. Nothing here runs that
+      # server: transformers is only reached through sentence-transformers
+      # (aios/memory/embeddings.py). 5.25.0 needs huggingface-hub 2.x, which
+      # .github/dependabot.yml holds back. Drop the flag in the PR that upgrades.
       - name: Audit Python dependencies
-        run: python -m pip_audit -r requirements.txt
+        run: python -m pip_audit -r requirements.txt --ignore-vuln GHSA-p9cj-vqc4-6qf6
 
       # The suite's embedder (aios/memory/embeddings.py, config.EMBEDDING_MODEL)
       # was fetched from Hugging Face by every run, inside the tests. On
