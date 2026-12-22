@@ -357,11 +357,15 @@ class WorkingMemoryAdapter:
     def history(self, *args: Any, **kwargs: Any) -> list[dict[str, str]]:
         return list(self.store.history(*args, **kwargs))
 
-    def append_local_exchange(self, session_id: str, prompt: str, answer: str) -> None:
-        self.store.append_local_exchange(session_id, prompt, answer)
+    def append_local_exchange(
+        self, session_id: str, prompt: str, answer: str, *, thread: str = "work"
+    ) -> None:
+        self.store.append_local_exchange(session_id, prompt, answer, thread=thread)
 
-    def local_history(self, session_id: str) -> list[dict[str, str]]:
-        return self.store.local_history(session_id)
+    def local_history(
+        self, session_id: str, *, thread: str = "work"
+    ) -> list[dict[str, str]]:
+        return self.store.local_history(session_id, thread=thread)
 
     def clear(self, *args: Any, **kwargs: Any) -> None:
         self.store.clear(*args, **kwargs)

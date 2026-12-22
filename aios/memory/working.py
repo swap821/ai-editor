@@ -24,7 +24,8 @@ class WorkingMemory:
         record_construction("WorkingMemory")
         self._kv: dict[str, dict[str, Any]] = defaultdict(dict)
         self._history: dict[str, list[dict[str, str]]] = defaultdict(list)
-        self._local_exchanges: dict[str, list[tuple[str, str]]] = {}
+        #: session -> thread ("work", "chat") -> its finished exchanges.
+        self._local_exchanges: dict[str, dict[str, list[tuple[str, str]]]] = {}
         self._lock = threading.RLock()
 
     def set(self, session_id: str, key: str, value: Any) -> None:
@@ -47,23 +48,30 @@ class WorkingMemory:
         with self._lock:
             return list(self._history.get(session_id, []))
 
-    def append_local_exchange(self, session_id: str, prompt: str, answer: str) -> None:
-        """Retain a complete local exchange within the session's context budget."""
+    def append_local_exchange(
+        self, session_id: str, prompt: str, answer: str, *, thread: str = "work"
+    ) -> None:
+        """Retain a complete local exchange within its thread's context budget."""
         size = len(prompt) + len(answer)
         if size > _LOCAL_HISTORY_CHARS or not prompt.strip() or not answer.strip():
             return
         with self._lock:
-            retained = self._local_exchanges.setdefault(session_id, [])
+            threads = self._local_exchanges.setdefault(session_id, {})
+            retained = threads.setdefault(thread, [])
             retained.append((prompt, answer))
             total = sum(len(question) + len(reply) for question, reply in retained)
             while total > _LOCAL_HISTORY_CHARS or len(retained) > _LOCAL_EXCHANGE_LIMIT:
                 oldest_prompt, oldest_answer = retained.pop(0)
                 total -= len(oldest_prompt) + len(oldest_answer)
 
-    def local_history(self, session_id: str) -> list[dict[str, str]]:
-        """Return the complete pairs available only to Local-only Work."""
+    def local_history(
+        self, session_id: str, *, thread: str = "work"
+    ) -> list[dict[str, str]]:
+        """Return a thread's complete pairs, for a local model only: Local-only
+        Work reads "work", the signed-in chat "chat", neither the other's."""
         with self._lock:
-            exchanges = tuple(self._local_exchanges.get(session_id, ()))
+            threads = self._local_exchanges.get(session_id, {})
+            exchanges = tuple(threads.get(thread, ()))
         messages = []
         for prompt, answer in exchanges:
             messages.extend(
