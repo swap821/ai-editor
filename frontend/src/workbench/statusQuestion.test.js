@@ -14,6 +14,7 @@ describe('isStatusQuestion', () => {
     'is it running?', 'r u working?', 'Is GAGOS HONESTLY WORKING 24/7?', 'anything running?',
     "what's next?", 'what is left?', "what's waiting for me?", 'what happened?',
     'what did you do last night?', 'plz tell me what happened', 'which PRs are ready to merge?',
+    'do you need anything from me?',
   ])('answers %s from the records', (text) => {
     expect(isStatusQuestion(text)).toBe(true);
   });
@@ -37,7 +38,7 @@ describe('isStatusQuestion', () => {
 
   it.each([
     'is it working?', 'done?', 'is everything done?', 'what happened?', "what's next?",
-    'update', 'ok now update', 'please update', 'status',
+    'update', 'ok now update', 'please update', 'status', 'what do you need from me?',
   ])('takes "%s" as about what was just talked about', (text) => {
     expect(isStatusQuestion(text, true)).toBe(false);
   });
@@ -64,8 +65,9 @@ describe('statusAnswer', () => {
   });
 
   it('says plainly when there is nothing to report', () => {
-    expect(statusAnswer(brief({ quiet: true, standing: ["Master's checks passed."] }))).toBe(
-      "Nothing is broken, nothing waits on you, and I delivered nothing in the last 24 hours.\nRight now:\n- Master's checks passed.",
+    const standing = ['Pull request #42 has failing checks: backend.'];
+    expect(statusAnswer(brief({ quiet: true, standing }))).toBe(
+      'Nothing waits on you, and I delivered nothing in the last 24 hours.\nRight now:\n- Pull request #42 has failing checks: backend.',
     );
   });
 

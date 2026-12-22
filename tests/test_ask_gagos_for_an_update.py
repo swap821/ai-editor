@@ -134,6 +134,14 @@ def test_a_re_run_replaces_the_run_that_failed() -> None:
     assert hw.pull_state(_pull(955, passed, failed)) == ("ready", [])
 
 
+@pytest.mark.parametrize("started", ["", "0001-01-01T00:00:00Z", None])
+def test_a_re_run_still_queued_is_not_the_pass_it_replaces(started) -> None:
+    passed = _check(started="2026-12-22T09:00:00Z")
+    queued = {**_check(conclusion=""), "status": "QUEUED", "startedAt": started}
+    assert hw.pull_state(_pull(955, passed, queued))[0] == "running"
+    assert hw.pull_state(_pull(955, queued, passed))[0] == "running"
+
+
 def test_github_is_asked_again_while_it_works_out_a_merge() -> None:
     """It answers UNKNOWN the first time it is asked after master moved."""
     answers = [[_pull(merge="UNKNOWN")], [_pull(merge="UNKNOWN")], [_pull()]]
@@ -141,7 +149,7 @@ def test_github_is_asked_again_while_it_works_out_a_merge() -> None:
     state, reading = hw.check_pulls(
         master={}, read=lambda: answers.pop(0), sleep=waited.append, now=NOW
     )
-    assert state == {"checked": True, "open": 1, "ready": 1, "settled": True}
+    assert state == {"checked": True, "open": 1, "ready": 1, "unknown": []}
     assert waited == [hw.MERGE_STATE_WAIT_S] * 2
     assert reading["pulls"][0]["state"] == "ready"
     assert reading["master_failed"] is None and reading["master_running"] is False
@@ -150,7 +158,7 @@ def test_github_is_asked_again_while_it_works_out_a_merge() -> None:
 # -- the doorbell rings once for each ------------------------------------------------
 
 
-def _cycle(tmp_path: Path, pulls, *, now=NOW, master=()):
+def _cycle(tmp_path: Path, pulls, *, now=NOW, master=(), escalated=()):
     rang: list[tuple[str, str]] = []
 
     def brief() -> dict:
@@ -161,7 +169,8 @@ def _cycle(tmp_path: Path, pulls, *, now=NOW, master=()):
             "reason": None,
             "updated_at": now.isoformat(),
         }
-        return compose(_facts(now=now, hours=(hour,), **read)).as_dict()
+        facts = _facts(now=now, hours=(hour,), escalated=escalated, **read)
+        return compose(facts).as_dict(whole=True)
 
     report = hw.run_once(
         data_dir=tmp_path,
@@ -213,10 +222,21 @@ def test_github_still_working_it_out_neither_rings_nor_forgets(
 ) -> None:
     monkeypatch.setattr(hw, "MERGE_STATE_TRIES", 1)
     assert len(_cycle(tmp_path, lambda: [_pull()])[1]) == 1
-    unknown = lambda: [_pull(merge="UNKNOWN"), _pull(960)]  # noqa: E731
-    assert _cycle(tmp_path, unknown)[1] == []
-    rang = _cycle(tmp_path, lambda: [_pull(), _pull(960)])[1]
+    # #956's answer is still open; #960 is ready, and is not held up by it.
+    report, rang = _cycle(tmp_path, lambda: [_pull(merge="UNKNOWN"), _pull(960)])
+    assert report.pulls["unknown"] == [956]
     assert len(rang) == 1 and "#960" in rang[0][1] and "#956" not in rang[0][1]
+    assert _cycle(tmp_path, lambda: [_pull(), _pull(960)])[1] == []
+
+
+def test_a_new_wait_rings_though_many_pull_requests_wait(tmp_path) -> None:
+    """The brief shows six lines; behind an unchanged "and 3 more" the doorbell
+    would miss a goal that needs his word."""
+    many = [_pull(n) for n in range(901, 909)]
+    assert len(_cycle(tmp_path, lambda: many)[1]) == 1
+    goal = {"task_id": "gt-1", "rel": "aios/x.py", "severity": "high", "area": "x"}
+    rang = _cycle(tmp_path, lambda: many[:7], escalated=(goal,))[1]
+    assert len(rang) == 1 and "gt-1" in rang[0][1]
 
 
 def test_a_red_master_rings_once_not_twice(tmp_path) -> None:
@@ -328,7 +348,7 @@ def test_closed_pull_requests_do_not_hide_the_ones_that_wait() -> None:
         for n in range(600, 608)
     )
     unread = compose(_facts(deliveries=old))
-    assert len(unread.waiting) == gagos_brief.MAX_LINES
+    assert len(unread.as_dict()["waiting"]) == gagos_brief.MAX_LINES
     assert unread.standing[0].startswith("I have not read GitHub")
     told = compose(_facts(deliveries=old, **_read(_told(956, "ready"))))
     assert told.waiting == ("Pull request #956 is ready for your merge: A",)

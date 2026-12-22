@@ -20,10 +20,9 @@ const FILLER = new RegExp(
 const ALWAYS = [
   // update? / any updates? / status / the latest news / any good news?
   /^(?:any |an |the |a |what is the |what's the |whats the )?(?:latest )?(?:good |bad )?(?:updates?|status|news)$/,
-  // what's waiting for me? / anything for me? / do you need anything from me?
+  // what's waiting for me? / anything for me?
   /^(?:what is|what's|whats|what) waiting(?: (?:for|on) me)?$/,
   /^(?:is there )?anything (?:for me|waiting(?: for me)?|to merge)$/,
-  /^(?:what )?do (?:you|u) need (?:me|anything|something|from me)(?: from me)?$/,
   // what can I merge? / which PRs are ready?
   /^(?:what|which)(?: prs?| pull requests?)? (?:can i merge|(?:is|are) ready(?: to merge)?|should i merge)$/,
   // what did you do last night? / what happened while I was away?
@@ -40,6 +39,8 @@ const ALONE = [
   // what did you do? / what happened?
   /^what (?:did|have|has) (?:you|u|it) (?:do|done|been doing)(?: so far)?$/,
   /^what(?: has|'s)? happened$/,
+  // do you need anything from me? (right after a turn: for what was just asked)
+  /^(?:what )?do (?:you|u) need (?:me|anything|something|from me)(?: from me)?$/,
 ];
 
 /** The same, but "done?" asks and "done" answers: only with a question mark. */
@@ -83,7 +84,8 @@ export function statusAnswer(brief) {
     ...part('Right now:', brief.standing ?? []),
   ];
   if (brief.quiet) {
-    lines.unshift('Nothing is broken, nothing waits on you, and I delivered nothing in the last 24 hours.');
+    // Not "nothing is broken": a failing pull request stands under "Right now".
+    lines.unshift('Nothing waits on you, and I delivered nothing in the last 24 hours.');
   }
   return lines.join('\n');
 }

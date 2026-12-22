@@ -399,6 +399,11 @@ def gh_open_pulls(limit: int = 30) -> list[dict]:
     return json.loads(out.stdout or "[]")
 
 
+def _verdict(check: dict) -> str:
+    """A check's verdict: a check run's conclusion, or an old-style status."""
+    return str(check.get("conclusion") or check.get("state") or "").upper()
+
+
 def pull_state(pull: dict) -> tuple[str, list[str]]:
     """What one open pull request adds up to, and the names of its failing
     checks: outside, draft, conflict, failing, running, behind, ready, blocked,
@@ -410,22 +415,22 @@ def pull_state(pull: dict) -> tuple[str, list[str]]:
     merge = str(pull.get("mergeStateStatus") or "UNKNOWN").upper()
     if merge == "DIRTY":
         return "conflict", []
-    # A re-run is listed beside the run it replaces: only the newest counts.
-    latest: dict[tuple[str, str], dict] = {}
+    # A re-run is listed beside the run it replaces: only the newest counts, and
+    # one not finished is newer than any finished one, though it has no start yet.
+    latest: dict[tuple[str, str], tuple[tuple[bool, str], dict]] = {}
     for check in pull.get("statusCheckRollup") or []:
         key = (
             str(check.get("workflowName") or ""),
             str(check.get("name") or check.get("context") or "?"),
         )
-        was = latest.get(key)
-        if was is None or str(check.get("startedAt") or "") >= str(
-            was.get("startedAt") or ""
-        ):
-            latest[key] = check
+        done = _verdict(check) in FAILED_CHECKS | PASSED_CHECKS
+        age = (not done, str(check.get("startedAt") or ""))
+        if key not in latest or age >= latest[key][0]:
+            latest[key] = (age, check)
     failing: list[str] = []
     running = not latest  # no check has reported yet
-    for (_workflow, name), check in latest.items():
-        verdict = str(check.get("conclusion") or check.get("state") or "").upper()
+    for (_workflow, name), (_age, check) in latest.items():
+        verdict = _verdict(check)
         if verdict in FAILED_CHECKS:
             failing.append(name)
         elif verdict not in PASSED_CHECKS:
@@ -477,7 +482,7 @@ def check_pulls(
             "checked": True,
             "open": len(pulls),
             "ready": sum(p["state"] == "ready" for p in pulls),
-            "settled": all(p["state"] != "unknown" for p in pulls),
+            "unknown": [p["number"] for p in pulls if p["state"] == "unknown"],
         },
         {
             "read_at": moment.isoformat(timespec="seconds"),
@@ -680,7 +685,7 @@ def gagos_brief() -> dict:
         stop_engaged=route._stop_engaged(),
         pulls_path=route.get_open_pulls_path(),
     )
-    return told.as_dict()
+    return told.as_dict(whole=True)
 
 
 def steady(line: str) -> str:
@@ -699,15 +704,25 @@ def check_brief(
     seen: dict,
     *,
     read: Callable[[], dict] = gagos_brief,
-    pulls_settled: bool = True,
+    pulls: Optional[dict] = None,
 ) -> tuple[dict, list[Finding], dict]:
     """(state, findings, seen now). Rings for what broke or newly waits since
     the last cycle; *seen* is what the last cycle saw, as steady lines. A red
-    master rings from :func:`check_ci`, once per run, not again from here. When
-    GitHub did not answer in full this cycle (not *pulls_settled*), what the
-    brief says of pull requests is no news, and what it said before is kept: a
-    laptop that slept is not rung twice for the same one."""
+    master rings from :func:`check_ci`, once per run, not again from here.
+
+    *pulls* is what :func:`check_pulls` saw. What GitHub did not answer this
+    cycle (nothing at all, or whether one pull request can merge) is no news,
+    and what was said of it before is kept: a laptop that slept is not rung
+    twice for the same one."""
     from aios.application.observability.brief import MASTER_FAILED, PULL_REQUEST
+
+    def unanswered(line: str) -> bool:
+        if pulls is None or not line.startswith(PULL_REQUEST):
+            return False
+        number = re.match(r"\d+", line[len(PULL_REQUEST) :])
+        return not pulls.get("checked") or (
+            number is not None and int(number[0]) in (pulls.get("unknown") or ())
+        )
 
     try:
         told = read()
@@ -728,8 +743,9 @@ def check_brief(
         for x in broke
         if steady(x) not in was_broke and not x.startswith(MASTER_FAILED)
     ]
-    kept = [] if pulls_settled else [x for x in waiting if x.startswith(PULL_REQUEST)]
-    new_waiting = [x for x in waiting if steady(x) not in was_waiting and x not in kept]
+    new_waiting = [
+        x for x in waiting if steady(x) not in was_waiting and not unanswered(x)
+    ]
     findings = []
     if new_broke:
         findings.append(Finding("brief", "GAGOS: something broke", _shown(new_broke)))
@@ -741,10 +757,11 @@ def check_brief(
         "waiting": len(waiting),
         "new": len(new_broke) + len(new_waiting),
     }
-    now_waits = [steady(x) for x in waiting if x not in kept]
-    if not pulls_settled:
-        now_waits += sorted(x for x in was_waiting if x.startswith(PULL_REQUEST))
-    now_seen = {"broke": [steady(x) for x in broke], "waiting": now_waits}
+    now_seen = {
+        "broke": [steady(x) for x in broke],
+        "waiting": [steady(x) for x in waiting if not unanswered(x)]
+        + sorted(x for x in was_waiting if unanswered(x)),
+    }
     return state, findings, now_seen
 
 
@@ -1157,7 +1174,7 @@ def run_once(
         lambda: check_brief(
             brief_was,
             read=brief,
-            pulls_settled=report.pulls.get("settled") is True and not unsaved,
+            pulls={} if unsaved else report.pulls,
         ),
         ({"crashed": True}, [], brief_was),
     )

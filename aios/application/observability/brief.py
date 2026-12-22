@@ -29,7 +29,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
@@ -75,7 +75,7 @@ def _plural(n: int, one: str, many: str | None = None) -> str:
 
 @dataclass(frozen=True)
 class Brief:
-    """What GAGOS tells him first: facts, in three lists."""
+    """What GAGOS tells him first: facts, in lists; every line is kept."""
 
     since: str
     now: str
@@ -88,19 +88,23 @@ class Brief:
     def quiet(self) -> bool:
         return not (self.did or self.waiting or self.broke)
 
-    def as_dict(self) -> dict[str, Any]:
+    def as_dict(self, *, whole: bool = False) -> dict[str, Any]:
+        """The brief as it is shown: at most ``MAX_LINES`` lines a list, the rest
+        counted. The doorbell takes it *whole*: behind an unchanged "and 3 more"
+        it would miss a new wait."""
+        shown = list if whole else _capped
         return {
             "since": self.since,
             "now": self.now,
-            "did": list(self.did),
-            "waiting": list(self.waiting),
-            "broke": list(self.broke),
-            "standing": list(self.standing),
+            "did": list(shown(self.did)),
+            "waiting": list(shown(self.waiting)),
+            "broke": list(shown(self.broke)),
+            "standing": list(shown(self.standing)),
             "quiet": self.quiet,
         }
 
 
-def _capped(lines: list[str]) -> tuple[str, ...]:
+def _capped(lines: Sequence[str]) -> tuple[str, ...]:
     if len(lines) <= MAX_LINES:
         return tuple(lines)
     rest = len(lines) - (MAX_LINES - 1)
@@ -420,10 +424,10 @@ def compose(facts: Facts) -> Brief:
     return Brief(
         since=facts.since.isoformat(),
         now=facts.now.isoformat(),
-        did=_capped(did),
-        waiting=_capped(waiting),
-        broke=_capped(broke + github_broke),
-        standing=_capped(standing),
+        did=tuple(did),
+        waiting=tuple(waiting),
+        broke=tuple(broke + github_broke),
+        standing=tuple(standing),
     )
 
 

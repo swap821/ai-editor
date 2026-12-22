@@ -78,7 +78,7 @@ describe('"update?" in the chat', () => {
     expect(result.current.messages[result.current.messages.length - 1].text).toBe('In the last 24 hours:\n- Took 1 goal.');
   });
 
-  it('says nothing after Stop, and does not free a turn started since', async () => {
+  it('takes one question at a time, and Stop does not call it a cancelled generation', async () => {
     let answer: (response: Response) => void = () => {};
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       asked.push(String(url));
@@ -91,12 +91,16 @@ describe('"update?" in the chat', () => {
     await act(async () => {
       const reading = result.current.submit('update?');
       await vi.waitFor(() => expect(asked.some((url) => url.includes('brief'))).toBe(true));
-      result.current.stopTurn();
+      await result.current.submit('what is a binary search?');
+      result.current.stopTurn(true);
       answer(new Response(JSON.stringify({ brief: { since: 's', now: 'n', did: ['Took 1 goal.'] } })));
       await reading;
     });
 
-    expect(result.current.messages.map(({ text }) => text).join('\n')).not.toContain('Took 1 goal.');
+    expect(models()).toEqual([]);
+    expect(result.current.messages.map(({ text }) => text)).toEqual([
+      'update?', 'In the last 24 hours:\n- Took 1 goal.',
+    ]);
   });
 
   it('says so when its records cannot be read, and takes the next question', async () => {
