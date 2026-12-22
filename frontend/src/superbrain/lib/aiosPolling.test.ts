@@ -71,6 +71,7 @@ describe('fetchGagosBrief', () => {
       did: ['one'],
       waiting: [],
       broke: ['issue'],
+      standing: [],
       quiet: true,
     });
     expect(fetchMock.mock.calls[0][0]).toContain('?since=a%20%26%20b');

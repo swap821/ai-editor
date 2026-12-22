@@ -5,6 +5,7 @@ import {
   requestLocalTurnStop,
   readLocalTurnStop,
   sendVoiceTurn,
+  fetchGagosBrief,
   fetchOnboardingState,
   correctHumanState,
   LOCAL_MODEL_INVENTORY_UNAVAILABLE,
@@ -31,9 +32,12 @@ import {
   getContentSurfacePlacement,
   selectNextAvailableVertebraSeat,
 } from '../../superbrain/lib/surfacePlacement';
+import { isStatusQuestion, statusAnswer } from '../statusQuestion';
 import { isCompleteWorkResult, isEstablishedTurn, localWorkFailureMessage } from './turnOutcome';
 
 const MAX_MESSAGES = 40;
+/** "Done?" within this long of a turn asks about that turn, not about GAGOS. */
+const TALKING_MS = 30 * 60_000;
 // Text and its Local-only routing choice travel together in one per-tab record.
 const DRAFT_STORAGE_KEY = 'gagos.composer.draft.v2';
 const LEGACY_DRAFT_STORAGE_KEY = 'gagos.composer.draft';
@@ -189,6 +193,7 @@ export function useWorkMaterialization({
   const msgSeqRef = useRef(0);
   const turnTokenRef = useRef(0);
   const busyRef = useRef(false);
+  const talkedAtRef = useRef(-Infinity);
   const abortRef = useRef(null);
   const activeReplayRef = useRef(null);
   const workTabIdsRef = useRef([]);
@@ -427,6 +432,28 @@ export function useWorkMaterialization({
     // changing generation/history or allocating a work surface. Unknown is
     // not an observed latch; the backend remains the authority either way.
     if (!mountedRef.current || !text || busyRef.current || emergencyStopped) return;
+    // "Update?" asks how GAGOS is doing. GAGOS keeps that in its own records,
+    // so the answer is read, not generated: no turn, no model, no waiting.
+    if (!retry && isStatusQuestion(text, Date.now() - talkedAtRef.current < TALKING_MS)) {
+      const asked = turnTokenRef.current;
+      busyRef.current = true;
+      setDraft('');
+      pushMessage('user', cleanText(text));
+      const say = (intensity, data) => publishCognition({ type: 'voice-speaking', source: 'gagos', intensity, data });
+      say(1, { phase: 'question', text });
+      try {
+        const answer = statusAnswer(await fetchGagosBrief(null));
+        // Stop, or leaving the page, moves the token: then nothing is said.
+        if (turnTokenRef.current !== asked) return;
+        pushMessage('gagos', answer);
+        say(0.82, { phase: 'reply', reply: answer.replace(/^- /gm, '') });
+        say(0.6, { phase: 'reply-complete' });
+      } finally {
+        if (turnTokenRef.current === asked) busyRef.current = false;
+      }
+      return;
+    }
+    talkedAtRef.current = Date.now();
     const forceLocalWork = retry ? retry.localOnly === true : draftRequiresLocalWork;
     const workIntent = forceLocalWork || isWorkIntent(text);
     const localOnly = workIntent && (forceLocalWork || (retry?.localOnly ?? localWork));
