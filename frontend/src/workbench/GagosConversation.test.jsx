@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../livingMirror/StarterPaths', () => ({ StarterPaths: () => null }));
 vi.mock('../livingMirror/BootstrapReadiness', () => ({ BootstrapReadiness: () => null }));
-vi.mock('../utils/sanitizeHtml', () => ({ sanitizeToText: (value) => value }));
 vi.mock('../livingMirror/experience/ReceiptCard', () => ({
   ReceiptCard: ({ onDiscard }) => <button type="button" onClick={onDiscard}>Discard result</button>,
 }));
@@ -81,6 +80,13 @@ afterEach(() => {
 });
 
 describe('GagosConversation', () => {
+  it('shows a reply exactly as it was written, code included', () => {
+    const text = 'if (a < b && c > d) return <Header title="R&D"><Button>Go</Button></Header>;';
+    render(<GagosConversation {...makeProps({ messages: [{ id: 'm1', role: 'gagos', text }] })} />);
+
+    expect(screen.getByRole('log').textContent).toContain(text);
+  });
+
   it('submits on Enter and Send, but leaves Enter to an active input method', () => {
     const props = makeProps({ draft: 'build it' });
     render(<GagosConversation {...props} />);

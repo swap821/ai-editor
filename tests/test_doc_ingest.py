@@ -133,6 +133,15 @@ class TestDocumentIngestor:
         assert len(results) >= 1
         assert "quick" in results[0].lower() or "fox" in results[0].lower()
 
+    def test_search_chunks_answers_a_full_question(self, ingestor: DocumentIngestor):
+        ingestor.ingest("a.txt", b"The garden and the weather this week", "text/plain")
+        ingestor.ingest(
+            "b.txt", b"The emergency stop holds every mission", "text/plain"
+        )
+        question = "how does the emergency stop work when this mission is running"
+        results = ingestor.search_chunks(question, limit=1)
+        assert results == ["The emergency stop holds every mission"]
+
     def test_search_chunks_no_match(self, ingestor: DocumentIngestor):
         ingestor.ingest("doc.txt", b"hello world", "text/plain")
         results = ingestor.search_chunks("zzzznonexistent")
