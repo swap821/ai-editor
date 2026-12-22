@@ -5,6 +5,30 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-22 UTC, to 17:30: he asked for the audit's completion and an honest review against the north star; measured: three requests typed into GAGOS since July, "hello world" takes it 51 s; two goals refused in their first hour, fixed as #956; #955 opened (branch `state/2026-12-22`)
+
+- **Merged by him:** #953 and #954. #954 skips one advisory in `pip-audit` (GHSA-p9cj-vqc4-6qf6, in `transformers serve`, which nothing here runs) until the upgrade to `transformers` 5.25 and `huggingface-hub` 2.x.
+- **Master's CI on `efee4bd6` was red for no fault of the repo:** GitHub gave the macOS job no machine for 15 minutes. Re-run; #955's macOS job hit the same.
+- **Live checkout:** fast-forwarded to `efee4bd6` at 16:40. Only `ci.yml` and this file changed, so there was no restart.
+- **The audit's second check** (a skeptic for each finding judged real): 543 upheld, 54 refuted and 23 unsure when it paused at 11:46 on the plan's 5-hour limit, and it is running again. The 457 low-only groups are still unchecked.
+- **What the audit found on the paths he would use, each reproduced by running it:**
+  - The chat deletes code from replies: `<Header><Button>Go</Button></Header>` is shown as `Go`, and `<` as `&lt;`. Since 2026-06-26 (`114b4880`, a security commit). The component's test replaced the cleaner with a no-op. GAGOS wrote that test (#809), and I had approved it.
+  - GAGOS's search of its own documents raised on any question with six or more words over two letters, and the error was swallowed. Since 2026-07-04.
+- **GAGOS, 16:50 hour:** I filed both as hand-checked goals. Both were refused.
+  - `gt-d5edb769da` (the chat): Sonnet's edit copied half of a line.
+  - `gt-edd61289d4` (the search): GAGOS bars a change to a line that carries a `noqa` comment.
+  - The clerk's triage of both also timed out on Ollama.
+  - A task gets one attempt, so I fixed them in **#956**.
+- **#955:** a crashed ESLint, or an event store that could not be read, no longer counts as a pass (F0476, F0477, F0480, F0298, F0299).
+- **Measured for the review** (each number re-computed by a second agent or by hand):
+  - **Use:** three requests typed by him since 07-10: two on 11-22 and one on 12-08, "write a python program to print hello world". That one ran four minutes and failed on a local-model timeout.
+  - **Speed today,** on an isolated copy with the local model warm: "hello world" reaches its approval request in 51 s, and "what can you help me with?" shows its first word at 45 s and ends at 111 s. The same model alone starts at 0.7 s and ends at 10 s. With `AIOS_INTERPRET_ALIGNMENT` and `AIOS_PLAN_STAGE` off, the two take 16 s and 50 s.
+  - **The bridge** that puts GAGOS's gateway in front of Claude Code (`aios/application/agent_bridge.py`, 08-18) was never connected. As written it blocks writes outside the sandbox folders; it has no watch-only mode.
+  - **GAGOS's own work since 11-02:** 82 PRs merged and none abandoned; 64% of its proposals refused before review; 71% of merged changes touch only tests; 18 of 162 missions completed.
+  - **Learning:** five pre-registered experiments, none with a measured benefit; 19 active skills, none reused since 10-30.
+  - **Operations since 11-01:** master red about 19% of the time; no GAGOS run in 285 of 1,201 hours.
+- **Plan usage:** the week reset at about 11:36 on his own reset, and stands at 22%.
+
 ## 2026-12-21 UTC, after 06:20, to 12-22 01:10: #951 and #952 merged; his two goals cancelled on his word; his `npm ci` done; the skill envelope expired; GAGOS has no goals open (branch `state/2026-12-21-evening`)
 
 - **His merges:** #951 and #952. I fast-forwarded the live checkout to `359f16fe` at 09:22. Only the health watch's own files changed, so the backend did not need a restart. Master's CI, Nightly and CodeQL are green there.
