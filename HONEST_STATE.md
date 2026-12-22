@@ -27,7 +27,13 @@ earlier sections keep the commit they were measured on). The whole story, from t
   - **GAGOS's own work since 11-02:** 82 PRs merged and none abandoned; 64% of its proposals refused before review; 71% of merged changes touch only tests; 18 of 162 missions completed.
   - **Learning:** five pre-registered experiments, none with a measured benefit; 19 active skills, none reused since 10-30.
   - **Operations since 11-01:** master red about 19% of the time; no GAGOS run in 285 of 1,201 hours.
-- **Plan usage:** the week reset at about 11:36 on his own reset, and stands at 22%.
+- **His yes, 17:27, to 30 days with one aim (to 2027-01-21): that he uses GAGOS.** No new organ, experiment or ledger; the hourly job, the health watch and CI keep running.
+  - Done at 17:28: `AIOS_INTERPRET_ALIGNMENT=false` and `AIOS_PLAN_STAGE=0` in his `.env`, and the backend restarted; backend, executor and face answer.
+  - Next: "update?" in the chat answered from GAGOS's own brief.
+  - Audit findings become goals only when he would hit the fault or it risks his data; the rest stay on a list. This replaces his 12-15 "each and every one".
+  - Finished means that on 20 of the 30 days GAGOS gave him something he needed.
+- **The audit's second check, by 17:24:** every finding has had one: 813 upheld, 80 refuted, 31 unsure. Of 127 weighed so far, 17 are worth fixing soon.
+- **Plan usage:** the week reset at about 11:36 on his own reset, and stands at 26%.
 
 ## 2026-12-21 UTC, after 06:20, to 12-22 01:10: #951 and #952 merged; his two goals cancelled on his word; his `npm ci` done; the skill envelope expired; GAGOS has no goals open (branch `state/2026-12-21-evening`)
 
