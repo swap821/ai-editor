@@ -272,8 +272,7 @@ def get_organ_ledger_path() -> Path:
 
 
 def get_open_pulls_path() -> Path:
-    """Where the health watch leaves its last reading of the open pull requests;
-    tests override this."""
+    """Where the health watch leaves its last reading of the open pull requests."""
     return Path(config.DATA_DIR) / "health_watch" / "pulls.json"
 
 
@@ -293,7 +292,6 @@ def brief(
     envelope: EnvelopeAuthority = Depends(get_gagos_envelope_authority),
     skills: SkillEnvelopeAuthority = Depends(get_gagos_skill_envelope_authority),
     organ_ledger: Path = Depends(get_organ_ledger_path),
-    pulls_path: Path = Depends(get_open_pulls_path),
     stop_engaged: bool = Depends(_stop_engaged),
 ) -> dict:
     """What GAGOS tells him first when he opens the face (the operator,
@@ -317,6 +315,6 @@ def brief(
         mission_envelope=envelope.status(),
         skill_envelope=skills.status(),
         stop_engaged=stop_engaged,
-        pulls_path=pulls_path,
+        pulls_path=get_open_pulls_path(),
     )
     return {"brief": told.as_dict()}
