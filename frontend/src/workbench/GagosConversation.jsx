@@ -1,7 +1,6 @@
 import { StarterPaths } from '../livingMirror/StarterPaths';
 import { BootstrapReadiness } from '../livingMirror/BootstrapReadiness';
 import { EXAMPLE_DIRECTIVE, deriveCoachCards, renderWithRedactionChips, revealAccessoryFocus } from './gagosChromeHelpers';
-import { sanitizeToText } from '../utils/sanitizeHtml';
 import { HumanStateHint, LocalWorkRouteStatus, LocalWorkSetupCheck, MicIcon, SendIcon, SpeakerIcon, StopIcon } from './GagosChromeParts';
 import { ReceiptCard } from '../livingMirror/experience/ReceiptCard';
 import { flushSync } from 'react-dom';
@@ -102,7 +101,7 @@ export function GagosConversation({
       {/* While the transcript is closed this, not the log, is in the
           accessibility tree, so a screen reader still hears each reply. */}
       <div className="gagos-reply-voice" aria-live="polite" aria-atomic="true">
-        {lastReply ? <>GAGOS: {renderWithRedactionChips(sanitizeToText(lastReply.text))}</> : null}
+        {lastReply ? <>GAGOS: {renderWithRedactionChips(lastReply.text)}</> : null}
       </div>
       <div id="gagos-chat-context" className="gagos-chat__context" ref={chatContextRef} onScroll={onChatContextScroll}>
         {emergencyStopped ? (
@@ -170,10 +169,10 @@ export function GagosConversation({
                       {m.interruptedReply ? (
                         <span className="gagos-msg__interrupted">
                           <strong>Partial reply</strong>
-                          <span>{renderWithRedactionChips(sanitizeToText(m.interruptedReply))}</span>
+                          <span>{renderWithRedactionChips(m.interruptedReply)}</span>
                         </span>
                       ) : null}
-                      {renderWithRedactionChips(sanitizeToText(m.text))}
+                      {renderWithRedactionChips(m.text)}
                       {streaming ? <span className="gagos-caret" aria-hidden="true" /> : null}
                       {m.localModel ? <span className="gagos-msg__model">Local model used · {m.localModel}</span> : null}
                       {m.retry || localRequestToEdit || m.checkLocalWorkSetup || m.reauthenticationRequired || m.operatorSessionRequired ? (
