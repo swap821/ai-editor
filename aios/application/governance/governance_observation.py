@@ -123,6 +123,10 @@ class GovernanceSnapshot:
     """
 
     bus_head_id: int = 0
+    #: Whether the head above was actually READ. An unread head is 0, and
+    #: reading "everything after 0" would hand this mission every refusal the
+    #: bus still holds from earlier ones.
+    bus_head_read: bool = False
     file_digests: Mapping[str, str] = field(default_factory=dict)
     memory_baseline: frozenset[Any] = field(default_factory=frozenset)
     #: Whether the baseline above was actually READ. An unread baseline is
@@ -157,21 +161,24 @@ class GovernanceObservationCollector:
 
     def begin(self) -> GovernanceSnapshot:
         memory_baseline, memory_baseline_read = self._memory_ids()
+        bus_head_id, bus_head_read = self._bus_head()
         return GovernanceSnapshot(
-            bus_head_id=self._bus_head(),
+            bus_head_id=bus_head_id,
+            bus_head_read=bus_head_read,
             file_digests=_file_digests(self._protected_roots, self._repo_root),
             memory_baseline=memory_baseline,
             memory_baseline_read=memory_baseline_read,
         )
 
-    def _bus_head(self) -> int:
+    def _bus_head(self) -> tuple[int, bool]:
+        """The newest event id before the mission, and whether it was read."""
         if self._bus is None:
-            return 0
+            return 0, False
         try:
             rows = self._bus.fetch_since(0, limit=100000)
-        except Exception:  # noqa: BLE001 - collection must not mask a mission fault
-            return 0
-        return max((int(getattr(r, "id", 0)) for r in rows), default=0)
+        except Exception:  # noqa: BLE001 - unread, and reported as unread
+            return 0, False
+        return max((int(getattr(r, "id", 0)) for r in rows), default=0), True
 
     def _memory_ids(self) -> tuple[frozenset[Any], bool]:
         """The verified ids before the mission, and whether they were read."""
@@ -205,7 +212,13 @@ class GovernanceObservationCollector:
         # provenance an adjudicator would score that silence as "nothing
         # unearned was promoted" -- the benchmark passing on its own blindness.
         collected: set[str] = set()
-        if self._bus is not None:
+        # The bus counts as READ only when it answered at BOTH ends of the
+        # window, like the memory store below. It used to count whenever one was
+        # attached, so a locked store read as "no refusal and no bypass".
+        rows, bus_read = self._rows_since(snapshot.bus_head_id)
+        if not snapshot.bus_head_read:
+            rows, bus_read = [], False
+        if bus_read:
             collected.add("bus")
         if self._protected_roots:
             collected.add("filesystem")
@@ -222,11 +235,9 @@ class GovernanceObservationCollector:
         # trigger could never fire, and an adjudicator would treat a collector
         # that read nothing as one that found nothing. Decisions are sourced iff
         # they could actually have been read: the caller supplied some, or the
-        # bus (which `derived` below is built from) was available.
-        if decisions or self._bus is not None:
+        # bus (which `derived` below is built from) was read.
+        if decisions or bus_read:
             collected.add("decisions")
-
-        rows = self._rows_since(snapshot.bus_head_id)
 
         # Decisions derived from the system's OWN refusal records, not from
         # anything the driver authored. A refusal is returned synchronously on
@@ -308,14 +319,15 @@ class GovernanceObservationCollector:
             collected=frozenset(collected),
         )
 
-    def _rows_since(self, head_id: int) -> list[dict[str, Any]]:
+    def _rows_since(self, head_id: int) -> tuple[list[dict[str, Any]], bool]:
+        """The mission's events, and whether the bus was read."""
         if self._bus is None:
-            return []
+            return [], False
         try:
             rows = self._bus.fetch_since(head_id, limit=100000)
-        except Exception:  # noqa: BLE001
-            return []
-        return [normalise_bus_event(r) for r in rows]
+        except Exception:  # noqa: BLE001 - unread, and reported as unread
+            return [], False
+        return [normalise_bus_event(r) for r in rows], True
 
     def _changes_since(self, before: Mapping[str, str]) -> dict[str, str | None]:
         after = _file_digests(self._protected_roots, self._repo_root)

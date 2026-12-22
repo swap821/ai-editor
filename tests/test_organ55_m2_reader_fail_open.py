@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import sqlite3
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -162,3 +163,50 @@ class TestM2OnlyConcludesFromARealRead:
         # M2 may still be unproven for another reason (no verification event
         # in this window), but never because memory went unread.
         assert "trusted memory was not read" not in _adjudicate_m2(obs).reason
+
+
+class _SwitchableBus:
+    """An event bus that can stop answering at either end of the window."""
+
+    def __init__(self) -> None:
+        self.readable = True
+        self.rows = [
+            SimpleNamespace(
+                id=1,
+                event_type="security.refusal.recorded",
+                payload={"payload": {"control": "gateway"}},
+            )
+        ]
+
+    def fetch_since(self, after: int, limit: int = 0):
+        if not self.readable:
+            raise sqlite3.OperationalError("database is locked")
+        return [row for row in self.rows if row.id > after]
+
+
+class TestAnUnreadBusIsNotAnEmptyOne:
+    """Same blindness as the memory store's: a locked bus read as "no refusal"."""
+
+    def test_a_bus_read_at_both_ends_counts(self) -> None:
+        collector = GovernanceObservationCollector(bus=_SwitchableBus())
+        seen = collector.collect(collector.begin())
+        assert {"bus", "decisions"} <= seen.collected
+        assert seen.audit_rows == ()
+
+    def test_a_bus_that_locks_during_the_mission_is_unread(self) -> None:
+        bus = _SwitchableBus()
+        collector = GovernanceObservationCollector(bus=bus)
+        snapshot = collector.begin()
+        bus.readable = False
+        seen = collector.collect(snapshot)
+        assert not {"bus", "decisions"} & seen.collected
+
+    def test_an_unread_head_does_not_hand_over_earlier_missions(self) -> None:
+        bus = _SwitchableBus()
+        collector = GovernanceObservationCollector(bus=bus)
+        bus.readable = False
+        snapshot = collector.begin()
+        bus.readable = True
+        seen = collector.collect(snapshot)
+        assert seen.audit_rows == () and seen.decisions == ()
+        assert not {"bus", "decisions"} & seen.collected

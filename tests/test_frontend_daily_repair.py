@@ -295,6 +295,26 @@ def test_each_frontend_check_can_fail_the_promotion(
     assert report.passed is False and reason in report.reason
 
 
+def test_a_linter_that_crashed_is_not_a_clean_lint(tmp_path, node) -> None:
+    """ESLint exits 2 with its error on stderr and no report when its config or
+    a plugin is broken. The empty report used to count as "0 errors"."""
+    root = _frontend(tmp_path)
+    _toolchain(root)
+    clean = _runner()
+
+    def run(argv, **kwargs):
+        if "eslint.js" in " ".join(str(a) for a in argv):
+            return SimpleNamespace(returncode=2, stdout="", stderr="Oops!")
+        return clean(argv, **kwargs)
+
+    report = python_smoke(
+        root, ["frontend/src/workbench/Panel.jsx"], timeout_s=60, run=run
+    )
+    assert report.passed is False
+    assert "did not report a result" in report.reason
+    assert [s.passed for s in report.steps if s.name == "eslint"] == [False]
+
+
 def test_eslint_warnings_alone_do_not_fail_the_promotion(tmp_path, node) -> None:
     root = _frontend(tmp_path)
     _toolchain(root)
