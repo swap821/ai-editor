@@ -5,6 +5,21 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-22 UTC, 21:45 to 23:15: the chat was the real blocker (58 s to a first word, and it forgot the last message); "update?" built; no backup from 12-12 to 12-22 (branch `state/2026-12-22-night`)
+
+- **His merge:** #956. Master is `cab9e42e`; its tests passed on Linux and Windows. The macOS job got no machine from GitHub and was re-run.
+- **A correction of mine:** the 45 s and 27 s I reported for "What can you help me with?" were measured on `/api/generate`, the path for work requests. The face sends questions to `/api/v1/chat`. Measured there, signed in, with the local 9B model:
+  - the first word came after 57.8 s with the model loaded, 62.5 s when it had to load;
+  - the next message, "Explain it with a short example", was answered about GAGOS's own permissions.
+- **Why:** the local model client had no streaming, so every chat reply since cloud was switched off (11-13) was written whole and then replayed. And a signed-in message sent the model no earlier messages. No audit finding named either.
+- **#965 (open)** fixes both. The same questions: 2.8 s and 4.7 s to the first word, on the right topic; 19 s when the model has to load. The "before" runs were on a busier machine, so the exact gain will vary.
+- **Still true:** the signed-in chat reads none of GAGOS's documents or memories. #956's document search reaches work requests only.
+- **#961 (open):** "update?" in the chat is answered from GAGOS's own records, without a model, and names the pull requests that are ready. An independent review found six faults, all fixed.
+- **Backups:** there was none from 12-12 to 12-22, and nothing said so. GAGOS's screenshot browser held a database locked, SQLite's copy waits for ever on one, and Windows starts no second run meanwhile. Three half-made copies (12-14, 12-18, 12-21) all stop in that browser's folder. The backup of 12-22 03:05 reads through whole. The fix is in #965. No alarm for a missing backup exists yet.
+- **GAGOS's 22:50 hour:** two goals from the audit. #964 (stopping GAGOS no longer kills a process that only shares its number) is delivered and reviewed. The trust light's fix was refused: the privacy filter hides the line it has to change. The hour also met Ollama's crash again (exit 0xc0000409).
+- **The audit's second check is complete:** of 847 findings, 740 upheld, 76 refuted, 31 unsure; 47 upheld ones worth fixing soon. The 615 smallest are unchecked.
+- **Waiting for his word:** the doorbell's scheduled task does not start on battery or catch up after sleep, and the nightly backup skips every second night. Both are settings of his scheduled tasks.
+
 ## 2026-12-22 UTC, 17:30 to 21:45: #955 and #957 merged, master green at `feebe4a2`; his README stays as it is (#958 closed); Alienware's services leak over 1 GB an hour (branch `state/2026-12-22-night`)
 
 - **His merges:** #957 and #955. Master's CI is green on `33817c92` and `feebe4a2`. Both #955's macOS job and master's got a machine on their re-runs.
