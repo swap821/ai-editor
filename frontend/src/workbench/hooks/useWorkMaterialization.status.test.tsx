@@ -75,7 +75,7 @@ describe('"update?" in the chat', () => {
     const turns = models().length;
     await act(async () => { await result.current.submit('update?'); });
     expect(models()).toHaveLength(turns);
-    expect(result.current.messages.at(-1)?.text).toBe('In the last 24 hours:\n- Took 1 goal.');
+    expect(result.current.messages[result.current.messages.length - 1].text).toBe('In the last 24 hours:\n- Took 1 goal.');
   });
 
   it('says nothing after Stop, and does not free a turn started since', async () => {
