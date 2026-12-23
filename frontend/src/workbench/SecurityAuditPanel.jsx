@@ -39,6 +39,7 @@ function parseAuditPayload(data) {
   return {
     entries: data.entries,
     chainValid: typeof data.chainValid === 'boolean' ? data.chainValid : null,
+    trustAnchored: data.trustAnchored === true,
   };
 }
 
@@ -53,6 +54,7 @@ function formatAuditTimestamp(value) {
 export default function SecurityAuditPanel() {
   const [auditLog, setAuditLog] = useState([]);
   const [chainValid, setChainValid] = useState(null);
+  const [trustAnchored, setTrustAnchored] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -66,6 +68,7 @@ export default function SecurityAuditPanel() {
       const data = parseAuditPayload(await fetchJson('/api/v1/security/audit', signal));
       setAuditLog(data.entries);
       setChainValid(data.chainValid);
+      setTrustAnchored(data.trustAnchored);
     } catch (err) {
       if (err?.name !== 'AbortError') {
         setError(err?.code === 'INVALID_RESPONSE' ? 'Security audit unavailable' : 'Security audit offline');
@@ -131,8 +134,8 @@ export default function SecurityAuditPanel() {
             <Shield size={14} aria-hidden="true" /> Audit Log
           </h3>
           {!loading && !error && (
-            <p className={chainValid === null ? 'council-dashboard__badge is-warn' : chainValid ? 'council-dashboard__badge is-ok' : 'council-dashboard__error'} style={{ display: 'inline-block', marginBottom: '8px' }}>
-              Hash chain: {chainValid === null ? 'unavailable' : chainValid ? 'valid' : 'BROKEN'}
+            <p className={chainValid === false ? 'council-dashboard__error' : `council-dashboard__badge ${chainValid && trustAnchored ? 'is-ok' : 'is-warn'}`} style={{ display: 'inline-block', marginBottom: '8px' }}>
+              Hash chain: {chainValid === null ? 'unavailable' : chainValid ? (trustAnchored ? 'valid' : 'consistent, but not anchored') : 'BROKEN'}
             </p>
           )}
           {loading ? (
