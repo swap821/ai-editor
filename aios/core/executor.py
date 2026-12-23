@@ -33,6 +33,7 @@ import signal
 import subprocess
 import threading
 import time
+import uuid
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Optional, Protocol
@@ -54,6 +55,9 @@ from aios.infrastructure.executor.argv import (
 )
 from aios.operations.tracing import get_trace_context
 from aios.core.autonomy import stop_permits_autonomy
+from aios.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 if TYPE_CHECKING:
     from aios.policy.kernel import PolicyKernel
@@ -510,10 +514,13 @@ class DockerRunner:
             "bind-propagation=private"
         )
         writable_mounts = _writable_scope_mounts(resolved_cwd)
+        name = f"aios-exec-{uuid.uuid4().hex[:16]}"
         docker_argv = [
             self.runtime,
             "run",
             "--rm",
+            "--name",
+            name,
             # An init as PID 1 that reaps every orphan (2026-12-08). Without
             # it the command is PID 1 -- `timeout`, which waits for its own
             # child only -- so a process whose parent exits first (git detaches
@@ -594,14 +601,18 @@ class DockerRunner:
         for key, value in get_trace_context().as_env().items():
             docker_argv.extend(["--env", f"{key}={value}"])
         docker_argv.extend([self.image, *argv])
-        completed = self._process_runner(
-            docker_argv,
-            shell=False,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=timeout_s,
-        )
+        try:
+            completed = self._process_runner(
+                docker_argv,
+                shell=False,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=timeout_s,
+            )
+        except subprocess.TimeoutExpired:
+            self._end_container(name, env)
+            raise
         if completed.returncode != 0 and not self._container_ran(completed.returncode):
             # Raised, not returned: `_run_in_sandbox` reports it as ERROR
             # ("could not be launched"), so nothing downstream reads an outage
@@ -613,6 +624,26 @@ class DockerRunner:
             first = detail.splitlines()[0] if detail else f"exit {completed.returncode}"
             raise RuntimeError(f"isolated execution unavailable: {first[:300]}")
         return completed.stdout or "", completed.stderr or "", completed.returncode
+
+    def _end_container(self, name: str, env: dict[str, str]) -> None:
+        """End the container of a run whose time is up. Only its docker client
+        was ended before: the command ran on, up to 1 GiB each, while it was
+        reported as killed (audit F0644, 2026-12-23)."""
+        try:
+            self._process_runner(
+                [self.runtime, "kill", name],
+                shell=False,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            logger.warning(
+                "The container of a timed-out command could not be ended",
+                container=name,
+                error=type(exc).__name__,
+            )
 
     def _container_ran(self, returncode: int) -> bool:
         """Whether a non-zero exit came from the command, not from the engine.
