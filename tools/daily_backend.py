@@ -668,6 +668,9 @@ def down(args: argparse.Namespace) -> int:
         print("no state file: nothing this tool started is recorded; stopping nothing")
         return 1
     for name, pid in pids.items():
+        if _running_ours(state, name) is None:
+            print(f"{name} (pid {pid}) is not ours any more; not stopped")
+            continue
         # /T: the venv launcher re-execs the real interpreter as a child.
         _kill_tree(pid)
         print(f"stopped {name} (pid {pid})")
