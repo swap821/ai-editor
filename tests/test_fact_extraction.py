@@ -41,6 +41,14 @@ def test_operator_attribute_statement_extracts() -> None:
     ]
 
 
+def test_dotted_value() -> None:
+    said = "My domain is example.com. I use Python 3.12."
+    assert extract_candidates(said, max_candidates=5) == [
+        ("operator.domain", "is", "example.com"),
+        ("operator", "uses", "Python 3.12"),
+    ]
+
+
 def test_questions_are_never_facts() -> None:
     assert extract_candidates("Do we use Redis?", max_candidates=3) == []
 

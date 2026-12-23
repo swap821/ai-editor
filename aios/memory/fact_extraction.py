@@ -13,7 +13,8 @@ from __future__ import annotations
 
 import re
 
-_SENTENCES = re.compile(r"([^.!?\n]+)([.!?\n]?)")
+# A dot inside a word (example.com, 3.12) does not end a sentence.
+_SENTENCES = re.compile(r"((?:[^.!?\n]|\.(?=\S))+)([.!?\n]?)")
 
 _OPERATOR_VERB = re.compile(
     r"\bi\s+(prefer|use|like|want|need)\s+(?:using\s+|to\s+use\s+)?([^,;:]{2,64})",
