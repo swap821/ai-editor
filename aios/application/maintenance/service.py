@@ -39,6 +39,7 @@ from aios.domain.maintenance.contracts import (
     MaintenanceResolutionEvidence,
 )
 from aios.domain.maintenance.lifecycle import (
+    SETTLED_STATES,
     MaintenanceLifecycleEngine,
     SecurityViolationError,
 )
@@ -622,13 +623,21 @@ class MaintenanceConvergenceService:
 
             # Authoritative post-promotion rescan proved resolution: NOW complete mission
             self._journal_append(mission_id, "POST_PROMOTION_VERIFIED")
-            self.mission_service.complete(
-                mission_id,
-                evidence_digest=promotion.evidence_ids[0]
-                if promotion.evidence_ids
-                else None,
-            )
-            self._journal_append(mission_id, "COMPLETED")
+            untidy: str | None = None
+            try:
+                self.mission_service.complete(
+                    mission_id,
+                    evidence_digest=promotion.evidence_ids[0]
+                    if promotion.evidence_ids
+                    else None,
+                )
+            except Exception as exc:  # noqa: BLE001 - the repair is proven and stands
+                untidy = f"repaired and proven; closing its mission failed: {exc}"
+            if (
+                self.mission_service.repository.get(mission_id).state
+                is MissionState.COMPLETED
+            ):
+                self._journal_append(mission_id, "COMPLETED")
 
             return MaintenanceRepairResult(
                 status="VERIFIED_RESOLVED",
@@ -637,6 +646,7 @@ class MaintenanceConvergenceService:
                 verification_ids=(verification.verification_id,),
                 scan_id=rescan.scan.scan_id,
                 promotion_status=promotion.status.value,
+                reason=untidy,
             )
         except (VerifierRegistryError, ValueError) as exc:
             current = self.finding_repository.get(fingerprint) or finding
@@ -810,14 +820,18 @@ class MaintenanceConvergenceService:
         # already recorded the terminal ROLLED_BACK, this append is refused
         # and swallowed, leaving the truer of the two states in place.
         self._journal_append(mission_id, "FAILED")
-        failed = self.lifecycle_engine.mark_verification_failed(
-            finding, mission_id, reason
-        )
-        self.finding_repository.save(failed)
+        # What is stored now, not the copy the repair began with: the operator
+        # may have decided about this finding meanwhile, and that stands.
+        finding = self.finding_repository.get(finding.fingerprint) or finding
+        if finding.status not in SETTLED_STATES:
+            finding = self.lifecycle_engine.mark_verification_failed(
+                finding, mission_id, reason
+            )
+            self.finding_repository.save(finding)
         return MaintenanceRepairResult(
             status=status,
             mission_id=mission_id,
-            finding=failed,
+            finding=finding,
             reason=reason,
         )
 

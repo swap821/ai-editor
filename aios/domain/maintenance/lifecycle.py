@@ -20,6 +20,12 @@ REPAIRABLE_STATES: frozenset[str] = frozenset(
     {"OPEN", "REOPENED", "VERIFICATION_FAILED"}
 )
 
+#: Decided: by a rescan that proved the repair, or by the operator. Only a new
+#: sighting reopens such a finding.
+SETTLED_STATES: frozenset[str] = frozenset(
+    {"VERIFIED_RESOLVED", "FALSE_POSITIVE", "HUMAN_SUPPRESSED"}
+)
+
 
 class SecurityViolationError(RuntimeError):
     """Raised when an actor attempts an unauthorized state transition."""
@@ -36,11 +42,7 @@ class MaintenanceLifecycleEngine:
             return new_report
 
         # If it reappears after being resolved/suppressed, reopen it
-        if existing.status in [
-            "VERIFIED_RESOLVED",
-            "FALSE_POSITIVE",
-            "HUMAN_SUPPRESSED",
-        ]:
+        if existing.status in SETTLED_STATES:
             new_status = "REOPENED"
         else:
             new_status = existing.status
@@ -94,6 +96,10 @@ class MaintenanceLifecycleEngine:
         self, finding: MaintenanceFinding, mission_id: str, reason: str
     ) -> MaintenanceFinding:
         self._require_mission(finding, mission_id)
+        if finding.status in SETTLED_STATES:
+            raise SecurityViolationError(
+                f"finding cannot fail verification from state {finding.status}"
+            )
         return finding.model_copy(
             update={"status": "VERIFICATION_FAILED", "resolution_evidence": reason}
         )
