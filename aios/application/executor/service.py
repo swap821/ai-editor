@@ -92,7 +92,10 @@ class StructuredExecutorClient:
             method="POST",
         )
         try:
-            with self.transport(request, timeout=self.timeout_s) as response:
+            # The answer comes when the job has ended: *timeout_s* on top of the
+            # time the job itself may take.
+            timeout = self.timeout_s + job.resource_limits.timeout_seconds
+            with self.transport(request, timeout=timeout) as response:
                 status = int(getattr(response, "status", 200))
                 raw = response.read(self.max_response_bytes + 1)
         except (TimeoutError, socket.timeout) as exc:
