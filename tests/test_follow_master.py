@@ -65,8 +65,8 @@ def _passed(_repo, _sha):
     return [{"name": n, "conclusion": "success"} for n in REQUIRED]
 
 
-def _ask(live, checks=_passed, **more):
-    return next_step(live, checks=checks, now=lambda: NOW, **more)
+def _ask(live, checks=_passed, at: float = NOW, **more):
+    return next_step(live, checks=checks, now=lambda: at, **more)
 
 
 def test_it_takes_his_merge_and_can_go_back(world) -> None:
@@ -135,6 +135,16 @@ def test_it_waits_for_a_better_moment(world) -> None:
     assert _ask(live)[1].startswith("it cannot be told")
 
 
+def test_it_does_not_begin_just_before_the_hour(world) -> None:
+    _, live, _, _ = world
+
+    def at(minute: int):
+        return _ask(live, at=NOW + 60 * minute)[1]  # NOW is a full hour
+
+    assert [at(m) for m in (37, 38, 49)] == ["", *["GAGOS's hour starts soon"] * 2]
+    assert at(50) == ""
+
+
 @pytest.mark.parametrize(
     "name", ["requirements.txt", "frontend/package-lock.json", "Dockerfile.verify"]
 )
@@ -167,7 +177,8 @@ def watchdog(monkeypatch, tmp_path):
     monkeypatch.setattr(daily_backend, "STATE", tmp_path / "daily.json")
     monkeypatch.setattr(daily_backend, "SERVICES", tmp_path)
     monkeypatch.setattr(daily_backend, "_ensure_face", lambda: "answers")
-    monkeypatch.setattr(daily_backend, "_ensure_docker", lambda: True)
+    monkeypatch.setattr(daily_backend, "_docker_answers", lambda: True)
+    monkeypatch.setattr(follow_master, "why_not_now", lambda now: "")
     monkeypatch.setattr(daily_backend, "_health", lambda port: health["now"])
     monkeypatch.setattr(daily_backend, "_running_ours", lambda state, name: 5)
     monkeypatch.setattr(daily_backend, "_stop_ours", lambda: did.append("stop"))
@@ -223,12 +234,50 @@ def test_a_merge_that_does_not_start_is_undone_once(watchdog) -> None:
     assert did == [], "a quarter-hour later it is not tried again"
 
 
-@pytest.mark.parametrize("reason", ["not ours", "no docker"])
+@pytest.mark.parametrize("reason", ["not ours", "no docker", "his hour", "late"])
 def test_what_it_cannot_start_again_is_not_stopped(watchdog, reason) -> None:
     did, _, _, monkeypatch = watchdog
     if reason == "not ours":
         monkeypatch.setattr(daily_backend, "_running_ours", lambda state, name: None)
-    else:
-        monkeypatch.setattr(daily_backend, "_ensure_docker", lambda: False)
+    elif reason == "no docker":
+        monkeypatch.setattr(daily_backend, "_docker_answers", lambda: False)
+    elif reason == "his hour":  # began while GitHub was asked
+        monkeypatch.setattr(follow_master, "why_not_now", lambda now: "it works")
+    else:  # the starter would end this run in the middle of the update
+        monkeypatch.setattr(daily_backend, "UPDATE_BEGINS_WITHIN_S", -1)
+    daily_backend.main(["up"])
+    assert did == []
+
+
+@pytest.mark.parametrize("taken", [True, False])
+def test_an_update_that_was_cut_off_is_finished(watchdog, taken) -> None:
+    """The power fails while nothing runs. At the next start the new code is tried
+    if it is here already; if not, the merge is simply still waiting."""
+    did, health, step, monkeypatch = watchdog
+
+    class PowerCut(Exception):
+        pass
+
+    def cut(*_args):
+        raise PowerCut
+
+    monkeypatch.setattr(daily_backend, "_up_again" if taken else "_stop_ours", cut)
+    with pytest.raises(PowerCut):
+        daily_backend.main(["up"])
+    did.clear()
+    monkeypatch.setattr(follow_master, "runs_here", lambda repo, s: taken)
+    monkeypatch.setattr(daily_backend, "_stop_ours", lambda: did.append("stop"))
+    monkeypatch.setattr(
+        daily_backend, "_up_again", lambda args: did.append("start") or 0
+    )
+    daily_backend.main(["up"])
+    assert did[:-1] == (["start"] if taken else ["stop", "take", "start"])
+    assert did[-1].startswith("Your merge is live")
+    assert "updating" not in daily_backend._read_state()
+
+
+def test_the_start_an_update_runs_does_not_update(watchdog) -> None:
+    did, _, _, monkeypatch = watchdog
+    monkeypatch.setenv(daily_backend.STARTING, "1")
     daily_backend.main(["up"])
     assert did == []

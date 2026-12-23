@@ -34,6 +34,9 @@ REQUIRED = ("backend", "frontend", "format-gate")
 BY_HAND = re.compile(r"(^|/)(requirements[^/]*\.txt|package-lock\.json|Dockerfile\S*)$")
 #: Used this recently, a restart would cut somebody off.
 IN_USE_S = 10 * 60
+#: GAGOS's hourly job starts at this minute. An update takes a few minutes, twelve
+#: at the most: none begins just before.
+HOUR_STARTS_AT, AN_UPDATE_MIN = 50, 12
 
 
 @dataclass(frozen=True)
@@ -45,7 +48,7 @@ class Step:
     titles: tuple[str, ...]
 
 
-def _out(command: list[str], cwd: Path) -> Optional[str]:
+def _out(command: list[str], cwd: Path, limit_s: float = 60) -> Optional[str]:
     """What *command* prints, or None when it failed."""
     try:
         done = subprocess.run(  # noqa: S603 - fixed argv, no shell
@@ -55,7 +58,7 @@ def _out(command: list[str], cwd: Path) -> Optional[str]:
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=120,
+            timeout=limit_s,
             check=False,
         )
     except (OSError, subprocess.SubprocessError):
@@ -74,6 +77,7 @@ def check_runs(repo: Path, sha: str) -> Optional[list[dict[str, Any]]]:
             "[.check_runs[] | {name, status, conclusion}]",
         ],
         repo,
+        limit_s=30,
     )
     return None if said is None else json.loads(said)
 
@@ -142,6 +146,20 @@ def _why_in_use(now: float) -> str:
     return "GAGOS was used just now" if now - used < IN_USE_S else ""
 
 
+def runs_here(repo: Path, step: Step) -> bool:
+    """Whether this checkout already holds *step*."""
+    return _out(["git", "rev-parse", "HEAD"], repo) == step.after
+
+
+def why_not_now(now: float) -> str:
+    """Why nothing may be stopped at this moment; "" when it may."""
+    if (config.DATA_DIR / "gagos_daily" / "job.lock").exists():
+        return "GAGOS works its hour"
+    if 0 < HOUR_STARTS_AT - time.gmtime(now).tm_min <= AN_UPDATE_MIN:
+        return "GAGOS's hour starts soon"
+    return _why_in_use(now)
+
+
 def next_step(
     repo: Path,
     *,
@@ -171,9 +189,7 @@ def next_step(
     by_hand = [name for name in changed if BY_HAND.search(name)]
     if by_hand:
         return None, f"something must be installed first: {', '.join(by_hand)}"
-    if (config.DATA_DIR / "gagos_daily" / "job.lock").exists():
-        return None, "GAGOS works its hour"
-    why = _why_in_use(now()) or _why_untested(repo, after, checks)
+    why = why_not_now(now()) or _why_untested(repo, after, checks)
     if why:
         return None, why
     log = git("log", "--first-parent", "--format=%s%x1f%b%x1e", f"{before}..{after}")

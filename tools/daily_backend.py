@@ -74,6 +74,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Optional
 
@@ -401,14 +402,15 @@ def _ensure_ollama() -> str:
     return "did not come up"
 
 
-def _ensure_docker() -> bool:
-    def reachable() -> bool:
-        try:
-            return _run(["docker", "info"], timeout=20).returncode == 0
-        except Exception:  # noqa: BLE001
-            return False
+def _docker_answers() -> bool:
+    try:
+        return _run(["docker", "info"], timeout=20).returncode == 0
+    except Exception:  # noqa: BLE001
+        return False
 
-    if reachable():
+
+def _ensure_docker() -> bool:
+    if _docker_answers():
         return True
     try:
         _run(["docker", "desktop", "start"], timeout=180)
@@ -416,7 +418,7 @@ def _ensure_docker() -> bool:
         pass
     deadline = time.time() + 180
     while time.time() < deadline:
-        if reachable():
+        if _docker_answers():
             return True
         time.sleep(5)
     return False
@@ -452,13 +454,21 @@ def executor_command() -> list[str]:
     ]
 
 
+#: The scheduled starter ends ``up`` after 15 minutes. Two starts, the new code's
+#: and the old one's again, take up to 11: an update begins in the first 3.
+UPDATE_BEGINS_WITHIN_S = 180
+#: Set for the ``up`` that an update runs: it only starts, it does not update.
+STARTING = "GAGOS_UPDATE_STARTING"
+
+
 def _up_again(args: argparse.Namespace) -> int:
     """``up`` in a new process: after an update this one still runs old code."""
     command = [sys.executable, str(Path(__file__).resolve()), "up"]
     command += ["--cloud-tasks", args.cloud_tasks]
     if args.maintenance_root:
         command += ["--maintenance-root", args.maintenance_root]
-    return subprocess.run(command, cwd=str(REPO), check=False).returncode  # noqa: S603
+    env = {**os.environ, STARTING: "1"}
+    return subprocess.run(command, cwd=str(REPO), env=env, check=False).returncode  # noqa: S603
 
 
 def _tell(text: str) -> None:
@@ -467,9 +477,18 @@ def _tell(text: str) -> None:
     print("told the operator:", text, windows_toast("GAGOS", text))
 
 
-def _follow_master(args: argparse.Namespace) -> Optional[int]:
+def _follow_master(args: argparse.Namespace, began: float) -> Optional[int]:
     """The reflex to the operator's merge. None when there was nothing to do now."""
+    if os.environ.get(STARTING):
+        return None
     state = _read_state()
+    cut_off = state.get("updating")
+    if cut_off:
+        # A power cut or a kill ended the last update between its stop and its end.
+        step = follow_master.Step(**cut_off)
+        if follow_master.runs_here(REPO, step):
+            return _finish_update(args, step, _up_again(args))
+        _update_ended()
     step, why = follow_master.next_step(REPO, refused=state.get("refused_master"))
     if step is None:
         print("master:", why)
@@ -478,21 +497,43 @@ def _follow_master(args: argparse.Namespace) -> Optional[int]:
     if _health(BACKEND_PORT) is not None and _running_ours(state, "backend") is None:
         print("master: this tool did not start the backend that answers; not touched")
         return None
-    if not _ensure_docker():
+    if not _docker_answers():
         print("master: Docker is not reachable; later")
         return None
-    what = "; ".join(step.titles[:3])
+    # Asking GitHub took a while; whoever began something since is not cut off.
+    why = follow_master.why_not_now(time.time())
+    if not why and time.monotonic() - began > UPDATE_BEGINS_WITHIN_S:
+        why = "too little of this quarter-hour is left"
+    if why:
+        print("master:", why)
+        return None
+    _write_state({**state, "updating": asdict(step)})
     _stop_ours()
     if not follow_master.take(REPO, step):
         print("master: git refused; what ran before starts again")
+        _update_ended()
         return _up_again(args)
-    code = _up_again(args)
+    return _finish_update(args, step, _up_again(args))
+
+
+def _update_ended(**more: Any) -> None:
+    state = {**_read_state(), **more}
+    state.pop("updating", None)
+    _write_state(state)
+
+
+def _finish_update(
+    args: argparse.Namespace, step: follow_master.Step, code: int
+) -> int:
+    """Tell the operator that the update answers, or undo it once."""
+    what = "; ".join(step.titles[:3])
     if _health(BACKEND_PORT) == 200:
+        _update_ended()
         _tell(f"Your merge is live: {what}")
         return code
     _stop_ours()
     follow_master.back(REPO, step)
-    _write_state({**_read_state(), "refused_master": step.after})
+    _update_ended(refused_master=step.after)
     code = _up_again(args)
     now = "What ran before runs again" if _health(BACKEND_PORT) == 200 else "It is down"
     _tell(f"Your merge did not start: {what}. {now}.")
@@ -502,8 +543,9 @@ def _follow_master(args: argparse.Namespace) -> Optional[int]:
 def up(args: argparse.Namespace) -> int:
     # The face does not depend on the backend, so it is made sure of first: a
     # refusal below (Docker, image) must not leave him without a face.
+    began = time.monotonic()
     print("face:", _ensure_face())
-    followed = _follow_master(args)
+    followed = _follow_master(args, began)
     if followed is not None:
         return followed
     if _health(BACKEND_PORT) is not None:
@@ -612,7 +654,8 @@ def up(args: argparse.Namespace) -> int:
     # The state file is rewritten here; the face's record (if ours) must survive,
     # and so must the merge that did not start here.
     old = _read_state()
-    state.update({key: old[key] for key in ("face", "refused_master") if old.get(key)})
+    kept = ("face", "refused_master", "updating")
+    state.update({key: old[key] for key in kept if old.get(key)})
     _write_state(state)
     print(json.dumps({k: v for k, v in state.items() if k != "settings"}, indent=2))
     missing = sorted(set(KEYS) - set(keys))
