@@ -112,6 +112,24 @@ describe('TrustHalo', () => {
     }
   });
 
+  it('does not show an answer that comes after a newer one', async () => {
+    vi.useFakeTimers();
+    try {
+      let answerLate: (response: Response) => void = () => {};
+      const good = { human_intervention_rate: 0.1, verification_coverage: 0.9 };
+      vi.spyOn(globalThis, 'fetch')
+        .mockReturnValueOnce(new Promise((resolve) => { answerLate = resolve; }))
+        .mockResolvedValue(new Response(JSON.stringify(good)));
+      render(<TrustHalo />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+      expect(screen.getByText('healthy')).toBeInTheDocument();
+      await act(async () => { answerLate(new Response('', { status: 503 })); });
+      expect(screen.getByText('healthy')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('stays unknown when fetch fails', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network error'));
     render(<TrustHalo />);

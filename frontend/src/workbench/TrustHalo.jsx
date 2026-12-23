@@ -12,17 +12,19 @@ export default function TrustHalo() {
 
   useEffect(() => {
     let cancelled = false;
+    let latest = 0;
     async function poll() {
+      const mine = ++latest;
+      // An answer that comes after a newer question was asked is not shown.
+      const show = (level) => { if (!cancelled && mine === latest) setTrustLevel(level); };
       try {
         const resp = await fetch(`${AIOS_BASE}/api/v1/development/metrics`, { credentials: FETCH_CREDENTIALS });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const data = await resp.json();
-        if (cancelled) return;
-
-        setTrustLevel(computeTrustLevel(data));
+        show(computeTrustLevel(data));
       } catch {
         // Offline, signed out or error: what was measured before no longer holds.
-        if (!cancelled) setTrustLevel('unknown');
+        show('unknown');
       }
     }
     poll();
