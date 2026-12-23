@@ -642,10 +642,14 @@ def council_missions(
         except OSError:  # no report yet, or removed meanwhile
             continue
         stored.append((written, mission_dir.name))
-    newest = sorted(stored, reverse=True)[: max(1, min(int(limit), 100))]
+    bounded_limit = max(1, min(int(limit), 100))
 
+    # Newest first, and no more are read than are shown.
     items: list[dict[str, Any]] = []
-    for written, mission_id in newest:
+    unreadable = 0
+    for written, mission_id in sorted(stored, reverse=True):
+        if len(items) == bounded_limit:
+            break
         try:
             report = reports.read(mission_id)
             ledger = (
@@ -659,6 +663,7 @@ def council_missions(
                 mission_id=mission_id,
                 exc_info=exc,
             )
+            unreadable += 1
             continue
         items.append(
             _council_summary_from_artifacts(
@@ -670,8 +675,7 @@ def council_missions(
             )
         )
 
-    # One that could not be read is not counted, as far as they were read.
-    return {"missions": items, "count": len(stored) - len(newest) + len(items)}
+    return {"missions": items, "count": len(stored) - unreadable}
 
 
 @router.get("/api/v1/council/missions/{mission_id}")

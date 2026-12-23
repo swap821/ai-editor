@@ -123,7 +123,9 @@ class ApiTokenStore:
         self._init_schema()
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path), timeout=30.0)
+        # Asked for every request, on the web server's only loop: waiting here
+        # stops everything, so it stays at SQLite's own 5 s.
+        conn = sqlite3.connect(str(self.db_path))
         conn.row_factory = sqlite3.Row
         return conn
 

@@ -156,9 +156,10 @@ def test_opening_the_memory_again_writes_nothing(tmp_path) -> None:
 
 def test_every_store_waits_for_a_busy_database() -> None:
     """SQLite gives up after 5 seconds by itself; a chat answer whose receipt
-    could not be written then failed (F0857)."""
+    could not be written then failed (F0857). Not the two that every request asks
+    on the web server's only loop: waiting there stops everything."""
     hasty = [
-        f"{path.relative_to(ROOT).as_posix()}:{call.lineno}"
+        path.relative_to(ROOT / "aios/infrastructure").as_posix()
         for path in sorted((ROOT / "aios/infrastructure").rglob("*.py"))
         for call in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         if isinstance(call, ast.Call)
@@ -166,4 +167,4 @@ def test_every_store_waits_for_a_busy_database() -> None:
         and ":memory:" not in ast.unparse(call)
         and "timeout" not in {k.arg for k in call.keywords}
     ]
-    assert hasty == []
+    assert hasty == ["identity/sqlite_store.py", "security/api_token_store.py"]

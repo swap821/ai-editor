@@ -368,6 +368,10 @@ def test_only_the_missions_shown_are_read(tmp_path: Path, monkeypatch) -> None:
         report = root / "missions" / f"mission-{number}" / "king_report.json"
         assert report.exists()
         os.utime(report, (1_000_000 + number, 1_000_000 + number))
+    # The newest cannot be read: the next one takes its place in the list.
+    broken = root / "missions" / "mission-3" / "king_report.json"
+    broken.write_text("{not valid json", encoding="utf-8")
+    os.utime(broken, (1_000_003, 1_000_003))
     read: list[str] = []
     real = KingReportStore.read
     monkeypatch.setattr(
@@ -379,6 +383,6 @@ def test_only_the_missions_shown_are_read(tmp_path: Path, monkeypatch) -> None:
             body = client.get("/api/v1/council/missions?limit=2").json()
     finally:
         app.dependency_overrides.clear()
-    assert read == ["mission-3", "mission-2"]
-    assert [m["missionId"] for m in body["missions"]] == read
-    assert body["count"] == 4
+    assert read == ["mission-3", "mission-2", "mission-1"]
+    assert [m["missionId"] for m in body["missions"]] == ["mission-2", "mission-1"]
+    assert body["count"] == 3
