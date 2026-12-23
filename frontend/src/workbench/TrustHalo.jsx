@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { computeTrustLevel } from './trustLevel';
 import { AIOS_BASE } from '../superbrain/lib/aiosAdapter';
+import { FETCH_CREDENTIALS } from '../superbrain/lib/aiosHttp';
 import './TrustHalo.css';
 
 const POLL_INTERVAL_MS = 30000;
@@ -13,14 +14,15 @@ export default function TrustHalo() {
     let cancelled = false;
     async function poll() {
       try {
-        const resp = await fetch(`${AIOS_BASE}/api/v1/development/metrics`);
-        if (!resp.ok) return;
+        const resp = await fetch(`${AIOS_BASE}/api/v1/development/metrics`, { credentials: FETCH_CREDENTIALS });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const data = await resp.json();
         if (cancelled) return;
 
         setTrustLevel(computeTrustLevel(data));
       } catch {
-        // Offline or error — show unknown
+        // Offline, signed out or error: what was measured before no longer holds.
+        if (!cancelled) setTrustLevel('unknown');
       }
     }
     poll();

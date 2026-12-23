@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import TrustHalo from './TrustHalo';
 import { computeTrustLevel } from './trustLevel';
 import { AIOS_BASE } from '../superbrain/lib/aiosAdapter';
@@ -21,7 +21,8 @@ describe('TrustHalo', () => {
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenCalled();
     });
-    expect(fetchSpy).toHaveBeenCalledWith(`${AIOS_BASE}/api/v1/development/metrics`);
+    // Without the session the backend answers 401, always.
+    expect(fetchSpy).toHaveBeenCalledWith(`${AIOS_BASE}/api/v1/development/metrics`, { credentials: 'include' });
   });
 
   it('renders without crashing', () => {
@@ -93,6 +94,22 @@ describe('TrustHalo', () => {
       expect(screen.getByText('attention')).toBeInTheDocument();
     });
     expect(screen.getByLabelText('System trust: attention')).toBeInTheDocument();
+  });
+
+  it('goes back to unknown when the backend stops answering', async () => {
+    vi.useFakeTimers();
+    try {
+      const good = { human_intervention_rate: 0.1, verification_coverage: 0.9 };
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(good)));
+      render(<TrustHalo />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(screen.getByText('healthy')).toBeInTheDocument();
+      fetchSpy.mockResolvedValue(new Response('', { status: 401 }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+      expect(screen.getByText('unknown')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('stays unknown when fetch fails', async () => {
