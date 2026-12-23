@@ -274,7 +274,7 @@ class SemanticFacts:
         follows each object as the next subject. Returns rows with the hop
         ``depth`` (1 = directly stated) and a delimiter-bounded ``path``,
         ordered by depth. A path-membership check guards against cycles, and
-        *max_depth* is clamped to ``[1, 4]`` (the path string grows with depth,
+        *max_depth* is clamped to ``[1, 3]`` (the path string grows with depth,
         so the recursion stays cheap). Example: ``traverse('project')`` can
         surface ``project --uses--> FastAPI --needs--> uvicorn`` at depth 2.
 
