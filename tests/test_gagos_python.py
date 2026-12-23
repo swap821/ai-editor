@@ -373,3 +373,17 @@ def test_every_ruff_rule_the_workshop_takes_is_python_work() -> None:
     for rule in tool.WORK_RULES:
         expected = rule in dw.PYTHON_RULES or rule in ("E402", "E741", "F821")
         assert dw.is_python_rule(rule) is expected, rule
+
+
+def test_a_missing_ruff_is_not_a_clean_answer(monkeypatch, tmp_path) -> None:
+    """``python -m ruff`` without ruff also ends with 1, and "nothing was said"
+    was read as "nothing was found": every proposal passed (audit F0931)."""
+    monkeypatch.setattr(
+        ps,
+        "_run",
+        lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "No module named ruff"),
+    )
+    with pytest.raises(StaticCheckUnavailable, match="No module named ruff"):
+        ps.check_python_texts(tmp_path, {"aios/x.py": "x = 1\n"})
+    with pytest.raises(StaticCheckUnavailable, match="No module named ruff"):
+        ps.format_python_text(tmp_path, "aios/x.py", "x = 1\n")

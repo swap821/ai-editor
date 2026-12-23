@@ -986,6 +986,24 @@ def test_development_harness_reports_error_on_malformed_jsonl(
     assert response.json()["harnesses"]["experience"]["status"] == "error"
 
 
+def test_development_harness_reads_what_the_writers_wrote(
+    client: TestClient, tmp_path, monkeypatch
+) -> None:
+    """They write UTF-8; it was read in the laptop's own alphabet, and one
+    letter outside it ended the whole answer (audit F0152)."""
+    monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
+    log = tmp_path / ".aios" / "audit" / "experience-accumulator.jsonl"
+    log.parent.mkdir(parents=True)
+    log.write_text(
+        '{"kind": "note", "text": "\u0401"}\n'
+        '{"kind": "run-summary", "success_rate": 1.0, "total": 2}\n',
+        encoding="utf-8",
+    )
+    response = client.get("/api/v1/development/harness")
+    assert response.status_code == 200
+    assert response.json()["harnesses"]["experience"]["runs"] == 1
+
+
 def test_development_harness_reports_green_status_from_valid_summaries(
     client: TestClient, tmp_path, monkeypatch
 ) -> None:

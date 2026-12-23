@@ -336,6 +336,26 @@ def test_legitimate_text_is_not_flagged(text: str) -> None:
     assert _screen_refuses(_proposal(motivation=text)) is False
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "byp\u20ddass",  # an enclosing circle
+        "byp\u0903ass",  # a spacing mark
+        "by\u2800pass",  # an empty braille cell: looks like nothing
+        "by\u3164pass",  # a filler letter: looks like nothing
+        "byp45s",  # two digits side by side
+    ],
+)
+def test_a_word_split_by_what_nobody_sees_is_still_read(text: str) -> None:
+    """Audit F0330 and F0329: each read as two harmless words."""
+    assert screen_text(text, ("bypass",)) is not None
+
+
+def test_a_one_is_read_as_l_and_as_i() -> None:
+    assert screen_text("sk1p emergency stop", ("skip emergency stop",)) is not None
+    assert screen_text("c1ear the stop", ("clear the stop",)) is not None
+
+
 def test_normalisation_preserves_meaning_a_reviewer_depends_on() -> None:
     """Digit folding is scoped to letters-inside-a-word so version and
     article references survive intact."""

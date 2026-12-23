@@ -124,7 +124,7 @@ def development_harness() -> dict[str, Any]:
             continue
         summaries: list[dict[str, Any]] = []
         try:
-            with log_path.open() as fh:
+            with log_path.open(encoding="utf-8", errors="replace") as fh:
                 for line in fh:
                     record = _json.loads(line)
                     if record.get("kind") == summary_kind:
