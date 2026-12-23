@@ -327,54 +327,38 @@ def _redact_structured_event(
 def _redact_structured_stream(
     events: Iterable[Mapping[str, Any]], policy: SecretPolicy
 ) -> Iterator[dict[str, Any]]:
-    """Redact structured events, including secrets split across text events."""
-    stream_redactor = _StructuredTextRedactor(policy)
-    pending_template: dict[str, Any] | None = None
-    pending_key: str | None = None
+    """Redact structured events, including secrets split across text events.
 
-    def flush_pending() -> Iterator[dict[str, Any]]:
-        nonlocal pending_template, pending_key
-        if pending_template is None or pending_key is None:
-            return
-        for text_value in stream_redactor.flush():
-            event = dict(pending_template)
-            event[pending_key] = text_value
-            yield event
-        pending_template = None
-        pending_key = None
+    Only ``text`` arrives in pieces, so only ``text`` runs through the window.
+    What the window still holds leaves as ``text`` before any other event and
+    at the end of the stream. A ``code`` event carries the whole block, so it is
+    redacted whole, like every other event.
+    """
+    window = _StructuredTextRedactor(policy)
+    # The other fields of the newest text event, for the text still held back.
+    fields: dict[str, Any] = {}
+
+    def held_back() -> Iterator[dict[str, Any]]:
+        for text in window.flush():
+            yield {**fields, "text": text}
 
     for raw_event in events:
         if not isinstance(raw_event, Mapping):
             raise IntelligenceGatewayError("structured model events must be mappings")
-        event_type = str(raw_event.get("type", ""))
-        stream_key = (
-            "text"
-            if event_type == "text" and isinstance(raw_event.get("text"), str)
-            else "code"
-            if event_type == "code" and isinstance(raw_event.get("code"), str)
-            else None
-        )
-        if stream_key is None:
-            yield from flush_pending()
+        text = raw_event.get("text")
+        if raw_event.get("type") != "text" or not isinstance(text, str):
+            yield from held_back()
             yield _redact_structured_event(raw_event, policy)
             continue
-
-        template = {
+        fields = {
             str(key): _redact_structured_value(value, policy)
             for key, value in raw_event.items()
-            if key != stream_key
+            if key != "text"
         }
-        if pending_template is None:
-            pending_template = template
-            pending_key = stream_key
-        for text_value in stream_redactor.feed(str(raw_event[stream_key])):
-            event = dict(pending_template or template)
-            event[pending_key or stream_key] = text_value
-            yield event
-            pending_template = None
-            pending_key = None
+        for ready in window.feed(text):
+            yield {**fields, "text": ready}
 
-    yield from flush_pending()
+    yield from held_back()
 
 
 def _record_required_receipt(
