@@ -18,6 +18,7 @@ from aios.api.deps import (
     get_alignment_evaluation_store,
     get_alignment_interpreter,
     get_anthropic_client,
+    get_authenticated_principal,
     get_autonomy,
     get_bedrock_client,
     get_capability_authority,
@@ -142,7 +143,7 @@ def _local_stop_response(
 @api_router.get(LOCAL_WORK_STOP_ROUTE)
 def read_local_stop(
     turn_id: str,
-    principal: Principal = Depends(require_work_operator),
+    principal: Principal = Depends(get_authenticated_principal),
 ) -> JSONResponse:
     return _local_stop_response(
         local_turn_stops.read_receipt(principal.session_id, turn_id)
@@ -152,7 +153,7 @@ def read_local_stop(
 @api_router.post(LOCAL_WORK_STOP_ROUTE, dependencies=[Depends(enforce_action_boundary)])
 def request_local_stop(
     turn_id: str,
-    principal: Principal = Depends(require_work_operator),
+    principal: Principal = Depends(get_authenticated_principal),
 ) -> JSONResponse:
     return _local_stop_response(
         local_turn_stops.request_receipt(principal.session_id, turn_id), requesting=True

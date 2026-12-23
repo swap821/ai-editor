@@ -18,6 +18,8 @@ from fastapi.testclient import TestClient
 from aios import config
 from aios.api import deps
 from aios.api.main import app
+from aios.api.turn_http import _generate_capability_binding
+from aios.application.capabilities.authority import CapabilityError
 from aios.application.governance import EmergencyStopController, EmergencyStopHooks
 from aios.application.identity import service as identity_module
 from aios.application.identity.service import IdentityService
@@ -185,6 +187,44 @@ def test_the_emergency_stop_needs_no_fresh_key_but_its_release_does(
     assert release.status_code == 403
     assert release.headers["x-aios-rejection-code"] == "reauthentication_required"
     assert stop.state().engaged is True
+
+
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_a_running_work_request_can_be_stopped_without_the_key(
+    face, monkeypatch, method
+) -> None:
+    """Also where others can reach the API: 404 is "no such turn", not a refusal."""
+    client, _ = face
+    monkeypatch.setattr(config, "API_ON_THIS_MACHINE", False)
+    turn = "00000000-0000-4000-8000-000000000000"
+    answer = client.request(method, f"/api/generate/local/{turn}/stop")
+    assert answer.status_code == 404, answer.text
+
+
+def test_a_command_that_fetches_foreign_code_still_wants_the_key(face) -> None:
+    """Inside a work request too, and only a key given after the request counts."""
+    client, _ = face
+    identity = deps.get_identity_service()
+    capabilities = deps.get_capability_authority()
+    cookie = client.cookies.get("session_id")
+    fetch, harmless = {"command": "pip install x"}, {"command": "mkdir build"}
+
+    def bound(cookie: str, command: dict[str, str]):
+        principal = identity.get_authenticated_principal(cookie)
+        return _generate_capability_binding(principal, "command", command)
+
+    asked = {
+        command["command"]: capabilities.issue(
+            bound(cookie, command), action_payload=command
+        )
+        for command in (fetch, harmless)
+    }
+    capabilities.validate_redemption(asked["mkdir build"], bound(cookie, harmless))
+    with pytest.raises(CapabilityError, match="authenticat"):
+        capabilities.validate_redemption(asked["pip install x"], bound(cookie, fetch))
+    key = conftest._TEST_OPERATOR_CREDENTIAL
+    fresh = identity.reauthenticate(cookie, key).session_cookie
+    capabilities.validate_redemption(asked["pip install x"], bound(fresh, fetch))
 
 
 POWERFUL = [
