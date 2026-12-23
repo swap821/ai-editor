@@ -7,7 +7,7 @@ earlier sections keep the commit they were measured on). The whole story, from t
 
 ## 2026-12-23 UTC, evening: one sign-in a day is live; GAGOS knows nothing about its operator; master takes only normal merges (branch `state/2026-12-23-evening`)
 
-- **Merged by the operator:** #972 (15:14), #971 (16:14). Live since 16:15 at `e3ee8469`; backend, executor and face answer, no error in the log.
+- **Merged by the operator:** #972 (15:14), #971 (16:14), #973 (17:42). Live since 17:45 at `7fec2fbc`; backend, executor and face answer.
 - **GitHub, on their yes:** master accepts only normal merge commits. Squash, rebase and the rule for a linear history are off, everything else in its protection is unchanged. Evidence gathered on a branch now stays valid after the merge.
 - **Their answers this evening:**
   - The page about council and colony is right. The security queen may stop a job alone, the other queens only warn. The family practises on small jobs until it beats a single ant.
@@ -21,8 +21,13 @@ earlier sections keep the commit they were measured on). The whole story, from t
 - **Wrong until today, by Claude Code:** the operator was told that work requests mostly run on the small local model. By their own setting of 2026-11-03 coding and reasoning requests go to Claude first.
 - **The plan for the one memory** went through two readers, a design and an attack. The attack found two mistakes that would have refused the operator's first approval: the fact store keeps one sentence per kind, and it refuses a proposal that does not carry the operator's own id.
 - **Reviews of the day:** the shared conversation of chat and work (four of five findings right, for example one passing test written behind every file of a job), and the second group of faults (two findings, both right).
-- **Open: #973**, 41 of the 111 faults that can reach the operator or their data. GitHub's security scan reported one alert in it: a false alarm that master already has twice, written differently so that it is gone. macOS informs from now on and no longer turns a run red: GitHub had no Mac for master's tests twice today.
+- **#973:** 41 of the 111 faults that can reach the operator or their data. GitHub's security scan reported one alert in it: a false alarm that master already has twice, written differently so that it is gone. Its change for the macOS tests does not do what Claude Code said: when GitHub has no Mac at all, the run is red all the same, and the check that starts the real sandbox is skipped. Next: the macOS tests get a weekly run of their own.
 - **Built, waiting for one independent look:** GAGOS updates itself after the operator's merge; "write it" for Claude.
+- **Read, with counts, what the other parts were meant for** (four readers, one checker, then checked again): protection, body, senses and hands, sleep and growth.
+  - By the operator's own definition consciousness is that GAGOS improves itself. Of 175 goals 145 came from Claude Code, 12 from the operator, 18 from GAGOS; 5 of its own became real, and none is about the operator.
+  - 35 parts live, nearly all for GAGOS's own work. 18 are asleep, nearly all meant for the operator. 4 never woke.
+  - The signed record of actions ends on 2026-10-30: nothing GAGOS does in its hours stands in it. Its sleep has never run by itself.
+  - Their yes: from January GAGOS sets its own goals, asks first what its operator needs, and Claude Code only checks. Before that it must know them, and be able to tell whether it got better.
 - **Still unproven:** real use. Last sign-in 2026-12-14, no chat message since 2026-12-08.
 
 ## 2026-12-23 UTC: he decides one sign-in a day and "fix the faults"; the fast chat is live; master red twice for a rewritten merge; my number 170 was wrong (branch `state/2026-12-23`)
