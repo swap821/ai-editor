@@ -26,6 +26,7 @@ deterministically without spawning a process.
 
 from __future__ import annotations
 
+import logging
 import os
 import ntpath
 import shutil
@@ -55,9 +56,9 @@ from aios.infrastructure.executor.argv import (
 )
 from aios.operations.tracing import get_trace_context
 from aios.core.autonomy import stop_permits_autonomy
-from aios.logging_config import get_logger
 
-logger = get_logger(__name__)
+# Standard logging: the sandbox container has no structlog.
+logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from aios.policy.kernel import PolicyKernel
@@ -657,9 +658,9 @@ class DockerRunner:
             left = type(exc).__name__
         if left.strip():
             logger.warning(
-                "The container of a timed-out command may still be running",
-                container=name,
-                detail=left.strip()[:200],
+                "The container %s of a timed-out command may still be running: %s",
+                name,
+                left.strip()[:200],
             )
 
     def _container_ran(self, returncode: int) -> bool:
