@@ -100,6 +100,10 @@ def get_file_tree(root: Optional[str] = None):
     return _build_tree(base_dir)
 
 
+#: The largest file shown; a bigger one would be read into memory whole.
+MAX_SHOWN_BYTES = 2_000_000
+
+
 @router.post("/api/v1/files/read")
 def read_file(req: ReadFileRequest):
     """Returns file content."""
@@ -114,9 +118,14 @@ def read_file(req: ReadFileRequest):
     if not p.exists() or not p.is_file():
         raise HTTPException(status_code=404, detail="File not found")
 
+    if p.stat().st_size > MAX_SHOWN_BYTES:
+        raise HTTPException(status_code=413, detail="This file is too large to show.")
+
     try:
         content = p.read_text(encoding="utf-8")
         return {"content": content}
+    except UnicodeDecodeError as exc:
+        raise HTTPException(status_code=415, detail="This is not a text file.") from exc
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
