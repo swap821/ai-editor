@@ -138,14 +138,9 @@ def test_http_auth_never_echoes_session_material_and_rotates_cookie(
             assert status.json()["operatorId"] == enrollment_body["operatorId"]
             assert "sessionId" not in status.json()
 
-            refusal = client.post(
-                "/api/generate/local",
-                json={
-                    "messages": [
-                        {"role": "user", "content": [{"text": "Reply with READY."}]}
-                    ],
-                },
-            )
+            # A powerful route: the sign-in alone carries only chat and work
+            # (tests/test_one_sign_in_a_day.py).
+            refusal = client.post("/api/terminal", json={"command": "ls"})
             assert refusal.status_code == 403
             assert (
                 refusal.headers["x-aios-rejection-code"] == "reauthentication_required"

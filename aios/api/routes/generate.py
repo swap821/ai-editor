@@ -43,7 +43,7 @@ from aios.api.deps import (
     get_skill_memory,
     get_swarm_pattern_memory,
     get_vertex_maas_client,
-    require_privileged_operator,
+    require_work_operator,
 )
 from aios.api.turn_http import (
     GenerateRequest,
@@ -142,7 +142,7 @@ def _local_stop_response(
 @api_router.get(LOCAL_WORK_STOP_ROUTE)
 def read_local_stop(
     turn_id: str,
-    principal: Principal = Depends(require_privileged_operator),
+    principal: Principal = Depends(require_work_operator),
 ) -> JSONResponse:
     return _local_stop_response(
         local_turn_stops.read_receipt(principal.session_id, turn_id)
@@ -152,7 +152,7 @@ def read_local_stop(
 @api_router.post(LOCAL_WORK_STOP_ROUTE, dependencies=[Depends(enforce_action_boundary)])
 def request_local_stop(
     turn_id: str,
-    principal: Principal = Depends(require_privileged_operator),
+    principal: Principal = Depends(require_work_operator),
 ) -> JSONResponse:
     return _local_stop_response(
         local_turn_stops.request_receipt(principal.session_id, turn_id), requesting=True
@@ -164,7 +164,7 @@ def request_local_stop(
 def generate(
     req: GenerateRequest,
     request: Request,
-    _principal: Principal = Depends(require_privileged_operator),
+    _principal: Principal = Depends(require_work_operator),
     client: OllamaClient = Depends(get_ollama_client),
     bedrock: Optional[BedrockClient] = Depends(get_bedrock_client),
     gemini: Optional[GeminiClient] = Depends(get_gemini_client),

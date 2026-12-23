@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from aios.api.action_guard import CAPABILITY_HEADER, enforce_action_boundary
 from aios.api.deps import (
+    get_authenticated_principal,
     get_constitution_authority,
     get_constitutional_learning_authority,
     get_emergency_stop,
@@ -86,7 +87,7 @@ def emergency_stop_state(
 @router.post("/api/v1/governance/emergency-stop/engage")
 def engage_emergency_stop(
     req: EmergencyStopEngageRequest,
-    principal: Principal = Depends(require_privileged_operator),
+    principal: Principal = Depends(get_authenticated_principal),
     controller: EmergencyStopController = Depends(get_emergency_stop),
 ) -> dict[str, Any]:
     try:

@@ -106,7 +106,7 @@ def _set_session_hash_cookie(response: Response, cookie_value: str) -> None:
         httponly=True,  # NOT accessible to JavaScript — prevents XSS theft
         secure=secure,  # HTTPS only in production; loopback allows HTTP
         samesite="strict",  # NOT sent cross-origin — prevents CSRF
-        max_age=3600,  # 1 hour
+        max_age=config.OPERATOR_SIGN_IN_S,
         path="/",  # Sent for all API paths
     )
 
@@ -120,7 +120,7 @@ def _set_csrf_cookie(response: Response, csrf_token: str) -> None:
         httponly=False,
         secure=secure,
         samesite="strict",
-        max_age=3600,
+        max_age=config.OPERATOR_SIGN_IN_S,
         path="/",
     )
 

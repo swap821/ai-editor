@@ -322,7 +322,8 @@ async function streamTurn(
       }),
     });
     checkAborted();
-    if (localOnly && (response.status === 401 || response.status === 403 || response.status === 429 || response.status === 503)) {
+    if (response.status === 401 || response.status === 403
+      || (localOnly && (response.status === 429 || response.status === 503))) {
       const code = response.headers.get(REJECTION_CODE_HEADER);
       const rejection = await response.json().catch(() => null);
       checkAborted();

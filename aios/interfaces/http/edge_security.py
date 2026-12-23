@@ -85,8 +85,8 @@ def _serves_operator_data(path: str, method: str) -> bool:
     route's other policy facts instead of being inferred from the HTTP verb --
     one derivation, two callers.
 
-    SCOPED TO GREEN on purpose. YELLOW and RED already require
-    `authentication_level == "privileged"` through `action_guard`, and the
+    SCOPED TO GREEN on purpose. YELLOW and RED already require the signed-in
+    operator through `action_guard` (and his fresh key), and the
     unknown-route fallback is RED; putting a second, differently-worded gate in
     front of those would duplicate a control rather than close a hole.
 
@@ -501,7 +501,7 @@ class EdgeTrustAuthority:
         obtains one.
 
         Scope note: YELLOW actions were never in this hole --
-        `action_guard` requires `authentication_level == "privileged"`, and a
+        `action_guard` requires the signed-in operator, and a
         self-bootstrapped session carries no `operator_id`. Reads were the hole,
         and reads are what this closes.
         """
