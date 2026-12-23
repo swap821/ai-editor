@@ -83,10 +83,12 @@ from aios.core.router_wiring import (
 from aios.domain.identity.models import Principal
 from aios.memory.compaction import MemoryCompactor
 from aios.memory.conversation import ConversationStateStore
+from aios.memory.embeddings import EmbeddingModel, cached_embedding_loads
 from aios.memory.facts import SemanticFacts
 from aios.memory.relevance import signature as task_signature
 from aios.memory.semantic import SemanticMemory
 from fastapi import (
+    BackgroundTasks,
     Depends,
     HTTPException,
     Request,
@@ -110,9 +112,26 @@ def _main():
 api_router = APIRouter()
 
 
+def _load_memory_encoder() -> None:
+    """Load the encoder that semantic memory reads and writes with.
+
+    The first turn after a start loaded it itself, 9 to 27 s (measured
+    2026-12-23): a work request before it reached the model, a chat after the
+    answer, while the operator could not type. Only files that are already on
+    the laptop are read; when that fails, the first turn loads it as before.
+    """
+    try:
+        with cached_embedding_loads():
+            EmbeddingModel.instance()
+    except Exception:  # noqa: BLE001 - nobody waits for it
+        _main().logger.info("The memory encoder is not loaded yet", exc_info=True)
+
+
 @api_router.post("/api/v1/chat/warm", dependencies=[Depends(enforce_action_boundary)])
 def warm_chat_model(
+    background: BackgroundTasks,
     client: OllamaClient = Depends(get_ollama_client),
+    indexer: Optional[SemanticMemory] = Depends(get_semantic_indexer),
     emergency_stop=Depends(get_emergency_stop),
 ) -> dict[str, Any]:
     """Load the local chat model before the first message needs it.
@@ -120,7 +139,7 @@ def warm_chat_model(
     Ollama drops a model after five idle minutes, and loading it again takes the
     operator's laptop about 18 s (measured 2026-12-23), nearly all of the wait
     for a first answer. The face asks for it at his first click or key in the
-    chat box.
+    chat box. The memory encoder follows once the chat model is there.
     """
     EmergencyStopHardWiringAuthority.assert_operational(
         emergency_stop, boundary="api-main"
@@ -134,6 +153,8 @@ def warm_chat_model(
         )
     except LLMError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if indexer is not None:  # None: finished turns are not filed
+        background.add_task(_load_memory_encoder)
     return {"model": client.model}
 
 
