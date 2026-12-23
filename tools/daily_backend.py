@@ -40,6 +40,10 @@ by hand. Without ``frontend/node_modules`` it starts nothing and says to run
 (``\\GAGOS\\backend``) thereby brings the face back after every reboot, with no
 change to his scheduled tasks.
 
+After the operator's merge (2026-12-23) ``up`` first brings this checkout to
+master, when :mod:`tools.follow_master` finds a good moment, and starts the new
+code; a merge that does not start is undone and what ran before starts again.
+
 (``docs/operations/WORK_SCOPE.md`` and ``docs/operations/DAILY_BACKEND.md``.)
 
 Commands, from the repository root::
@@ -74,6 +78,11 @@ from pathlib import Path
 from typing import Any, Optional
 
 REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from tools import follow_master  # noqa: E402 - found through the line above
+
 SERVICES = REPO / "data" / "services"
 STATE = SERVICES / "daily.json"
 BACKEND_PORT = 8000
@@ -306,6 +315,18 @@ def _running_ours(state: dict[str, Any], name: str) -> Optional[int]:
     return int(pid) if _process_created(int(pid)) == created else None
 
 
+def _stop_ours() -> None:
+    """Stop the backend and the executor this tool started, and nothing else."""
+    state = _read_state()
+    left = [(name, _running_ours(state, name)) for name in ("backend", "executor")]
+    for name, pid in left:
+        if pid is not None:
+            _kill_tree(pid)
+            print(f"stopped {name} (pid {pid})")
+    if any(pid is not None for _, pid in left):
+        time.sleep(2)
+
+
 def _wait_health(port: int, seconds: float) -> Optional[int]:
     deadline = time.time() + seconds
     while time.time() < deadline:
@@ -431,10 +452,60 @@ def executor_command() -> list[str]:
     ]
 
 
+def _up_again(args: argparse.Namespace) -> int:
+    """``up`` in a new process: after an update this one still runs old code."""
+    command = [sys.executable, str(Path(__file__).resolve()), "up"]
+    command += ["--cloud-tasks", args.cloud_tasks]
+    if args.maintenance_root:
+        command += ["--maintenance-root", args.maintenance_root]
+    return subprocess.run(command, cwd=str(REPO), check=False).returncode  # noqa: S603
+
+
+def _tell(text: str) -> None:
+    from tools.health_watch import windows_toast
+
+    print("told the operator:", text, windows_toast("GAGOS", text))
+
+
+def _follow_master(args: argparse.Namespace) -> Optional[int]:
+    """The reflex to the operator's merge. None when there was nothing to do now."""
+    state = _read_state()
+    step, why = follow_master.next_step(REPO, refused=state.get("refused_master"))
+    if step is None:
+        print("master:", why)
+        return None
+    # Stopped is only what can be started again.
+    if _health(BACKEND_PORT) is not None and _running_ours(state, "backend") is None:
+        print("master: this tool did not start the backend that answers; not touched")
+        return None
+    if not _ensure_docker():
+        print("master: Docker is not reachable; later")
+        return None
+    what = "; ".join(step.titles[:3])
+    _stop_ours()
+    if not follow_master.take(REPO, step):
+        print("master: git refused; what ran before starts again")
+        return _up_again(args)
+    code = _up_again(args)
+    if _health(BACKEND_PORT) == 200:
+        _tell(f"Your merge is live: {what}")
+        return code
+    _stop_ours()
+    follow_master.back(REPO, step)
+    _write_state({**_read_state(), "refused_master": step.after})
+    code = _up_again(args)
+    now = "What ran before runs again" if _health(BACKEND_PORT) == 200 else "It is down"
+    _tell(f"Your merge did not start: {what}. {now}.")
+    return code
+
+
 def up(args: argparse.Namespace) -> int:
     # The face does not depend on the backend, so it is made sure of first: a
     # refusal below (Docker, image) must not leave him without a face.
     print("face:", _ensure_face())
+    followed = _follow_master(args)
+    if followed is not None:
+        return followed
     if _health(BACKEND_PORT) is not None:
         print(f"a backend already answers on :{BACKEND_PORT}; not starting another.")
         status(args)
@@ -461,13 +532,7 @@ def up(args: argparse.Namespace) -> int:
         )
     # Also an executor whose backend died: it holds the port, and a second one
     # would only take its place in the record.
-    left = [(name, _running_ours(previous, name)) for name in ("backend", "executor")]
-    for name, pid in left:
-        if pid is not None:
-            _kill_tree(pid)
-            print(f"stopped {name} (pid {pid})")
-    if any(pid is not None for _, pid in left):
-        time.sleep(2)
+    _stop_ours()
 
     settings = daily_settings(cloud_tasks=args.cloud_tasks)
     work = REPO / "work" / "ai-editor"
@@ -544,10 +609,10 @@ def up(args: argparse.Namespace) -> int:
         "executor_health": _wait_health(EXECUTOR_PORT, 90),
         "backend_health": _wait_health(BACKEND_PORT, 240),
     }
-    # The state file is rewritten here; the face's record (if ours) must survive.
-    face = _read_state().get("face")
-    if face:
-        state["face"] = face
+    # The state file is rewritten here; the face's record (if ours) must survive,
+    # and so must the merge that did not start here.
+    old = _read_state()
+    state.update({key: old[key] for key in ("face", "refused_master") if old.get(key)})
     _write_state(state)
     print(json.dumps({k: v for k, v in state.items() if k != "settings"}, indent=2))
     missing = sorted(set(KEYS) - set(keys))
