@@ -107,6 +107,13 @@ def _told(number, state, title="A", **more) -> dict:
         (_pull(1, _check(conclusion=""), merge="BEHIND"), "running"),
         (_pull(1, _check(conclusion="FAILURE"), _check("b", "")), "failing"),
         (_pull(1, _check(conclusion="CANCELLED")), "failing"),
+        (_pull(1, _check(), _check("mac", "CANCELLED"), merge="UNSTABLE"), "ready"),
+        (_pull(1, _check(), _check("mac", "CANCELLED"), merge="BLOCKED"), "failing"),
+        (_pull(1, _check("a", "FAILURE"), merge="UNSTABLE"), "failing"),
+        (
+            _pull(1, _check("a", ""), _check("mac", "CANCELLED"), merge="UNSTABLE"),
+            "running",
+        ),
         (_pull(1, merge="DIRTY"), "conflict"),
         (_pull(1, merge="BEHIND"), "behind"),
         (_pull(1, merge="BLOCKED"), "blocked"),
@@ -281,6 +288,69 @@ def test_the_brief_names_what_is_his_and_how_the_rest_stands() -> None:
         "Master's checks passed.",
     )
     assert told.as_dict()["standing"] == list(told.standing)
+
+
+def test_a_check_github_had_no_machine_for_is_said_beside_ready(tmp_path) -> None:
+    lost = _pull(965, _check(), _check("mac", "CANCELLED"), merge="UNSTABLE")
+    assert _cycle(tmp_path, lambda: [lost])[1] == [
+        (
+            "GAGOS: waiting on you",
+            "Pull request #965 is ready for your merge (mac did not run): "
+            "Talking to GAGOS",
+        )
+    ]
+
+
+# -- a missing backup is never silent ------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("newest", "said"),
+    [
+        (None, ("There is no backup of your data.",)),
+        (NOW - timedelta(days=2, hours=23), ()),
+        (
+            datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc),
+            (
+                "There has been no backup since 12 December; one should be made "
+                "every night.",
+            ),
+        ),
+    ],
+)
+def test_no_backup_for_days_is_broken(newest, said) -> None:
+    told = compose(_facts(newest_backup=newest, backups_read=True))
+    assert told.broke == said
+    assert compose(_facts(newest_backup=newest)).broke == (), "not looked at"
+
+
+def test_the_doorbell_and_the_face_look_at_his_backups(monkeypatch, tmp_path) -> None:
+    """Both read the folder the nightly backup writes to."""
+    from aios.api.routes import gagos_tasks as route
+
+    seen: list[dict] = []
+    monkeypatch.setattr(route.config, "BACKUP_DIR", tmp_path)
+    monkeypatch.setattr(
+        gagos_brief,
+        "gather",
+        lambda **kw: seen.append(kw) or gagos_brief.Brief(since="s", now="n"),
+    )
+    hw.gagos_brief()
+    assert seen[0]["backup_dir"] == tmp_path
+
+    monkeypatch.undo()
+    (tmp_path / "gagos-20261212T032744Z.tar.gz").write_bytes(b"x")
+    told = gagos_brief.gather(
+        since=NOW,
+        now=datetime.now(timezone.utc) + timedelta(days=4),
+        ledger_db=tmp_path / "none.db",
+        organ_ledger_path=tmp_path / "none.json",
+        mission_envelope=LIVE,
+        skill_envelope=LIVE,
+        stop_engaged=False,
+        backup_dir=tmp_path,
+    )
+    assert not any("backup" in line for line in told.broke), "made just now"
 
 
 @pytest.mark.parametrize("state", ["blocked", "unknown"])

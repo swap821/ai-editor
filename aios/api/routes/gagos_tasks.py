@@ -316,5 +316,6 @@ def brief(
         skill_envelope=skills.status(),
         stop_engaged=stop_engaged,
         pulls_path=get_open_pulls_path(),
+        backup_dir=config.BACKUP_DIR,
     )
     return {"brief": told.as_dict()}
