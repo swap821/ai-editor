@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import HUDPanel from '../components/HUDPanel';
-import { Sliders, Server, Cpu, Power } from 'lucide-react';
+import { Server, Cpu, Power } from 'lucide-react';
 import { API_BASE, API_HEADERS } from '../config';
 
 async function fetchJson(path, signal) {
@@ -27,7 +27,6 @@ async function postJson(path, body = {}) {
 export default function SettingsPanel({ onClose }) {
   const [provider, setProvider] = useState('Ollama');
   const [autonomy, setAutonomy] = useState(true);
-  const [theme, setTheme] = useState(() => localStorage.getItem('ag_ui_theme') || 'Superbrain');
   const [providerSource, setProviderSource] = useState('db');
   const [autonomySource, setAutonomySource] = useState('db');
 
@@ -160,35 +159,6 @@ export default function SettingsPanel({ onClose }) {
           </label>
         </div>
 
-        {/* Theme Settings */}
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <Sliders size={14} style={{ color: 'var(--ag-text-amber)' }} />
-            <strong style={{ fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>UI Theme</strong>
-          </div>
-          <select 
-            value={theme}
-            onChange={(e) => {
-              setTheme(e.target.value);
-              localStorage.setItem('ag_ui_theme', e.target.value);
-            }}
-            style={{
-              width: '100%',
-              padding: '8px',
-              background: 'rgba(255, 255, 255, 0.05)',
-              border: '1px solid var(--border)',
-              color: 'var(--foreground)',
-              borderRadius: '4px',
-              fontSize: '12px',
-              outline: 'none'
-            }}
-          >
-            <option value="Superbrain">Superbrain (3D Hero)</option>
-            <option value="Classic">Classic Dashboard</option>
-            <option value="Minimal">Minimal Chrome</option>
-          </select>
-        </div>
-        
         <div style={{ marginTop: 'auto', paddingTop: '16px', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <button 
             disabled={busy}
