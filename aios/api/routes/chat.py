@@ -276,6 +276,9 @@ def chat(
             conversation=partial(
                 memory_authority.local_conversation_history, thread="chat"
             ),
+            work_done=partial(
+                memory_authority.local_conversation_history, thread="done"
+            ),
         )
         if principal is not None
         else None

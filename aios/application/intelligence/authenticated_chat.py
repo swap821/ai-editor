@@ -54,6 +54,8 @@ _RECEIPT_TTL = timedelta(minutes=5)
 #: is the conversation so far. It gets what the prompt and the message leave.
 _PROMPT_CHARS = 8_000
 _CONVERSATION_CHARS = 6_000
+#: How many finished work requests it is reminded of.
+_WORK_DONE = 5
 #: Fields of the compiled context that are for the receipt and the audit, not for
 #: the model. As text they were most of a turn's prompt, they changed on every
 #: turn, and a follow-up question was answered about "context digests and
@@ -106,6 +108,9 @@ class AuthenticatedChatRepresentation:
     #: (``MemoryAuthority.local_conversation_history``). Read for a local reply
     #: only: that store never goes to a cloud.
     conversation: Callable[[str], list[dict[str, str]]] | None = None
+    #: The session's finished work requests, in the same shape: what was asked and
+    #: what came of it (aios/application/turns/one_conversation.py). Local only too.
+    work_done: Callable[[str], list[dict[str, str]]] | None = None
 
     def stream(
         self,
@@ -146,6 +151,8 @@ class AuthenticatedChatRepresentation:
                 consent_scope.append(f"project:{passport.project_id}")
             earlier: list[dict[str, str]] = []
 
+            done = self._work_requests_done(target)
+
             def _system_text(compiled_context) -> str:
                 rendered_context = json.dumps(
                     {
@@ -158,7 +165,7 @@ class AuthenticatedChatRepresentation:
                 )
                 return (
                     f"{chat_system_prompt}\n\n"
-                    f"{about_gagos(model=model, target=target)}\n\n"
+                    f"{about_gagos(model=model, target=target, done=done)}\n\n"
                     "Authenticated representative context (the only "
                     f"personalization source for this reply):\n{rendered_context}"
                 )
@@ -240,6 +247,22 @@ class AuthenticatedChatRepresentation:
             raise AuthenticatedChatRepresentationError(
                 "authenticated representative context could not be resolved"
             ) from exc
+
+    def _work_requests_done(self, target: str) -> list[tuple[str, str]]:
+        """The newest work requests of this conversation and what came of them."""
+        if target != "local" or self.work_done is None:
+            return []
+        try:
+            messages = self.work_done(self.principal.session_id)
+        except Exception as exc:  # noqa: BLE001 - a reply without it is still a reply
+            logger.warning(
+                "The work done so far could not be read", error=type(exc).__name__
+            )
+            return []
+        said = [m["content"] for m in messages[-2 * _WORK_DONE :]]
+        return [
+            (asked[:160], result[:400]) for asked, result in zip(said[::2], said[1::2])
+        ]
 
     def _earlier_messages(self, target: str, *, room: int) -> list[dict[str, str]]:
         """The conversation so far: the newest whole exchanges that fit in *room*
