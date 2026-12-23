@@ -217,18 +217,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 18eb6ea9d5423ea73866aecfa1eff1c41545f3a6: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 18eb6ea9d5423ea73866aecfa1eff1c41545f3a6 exit=0; artifact=release/phase4/live-evidence-18eb6ea9d542.json; EdgeTrustAuthority + rp._probe_edge => owner=EdgeTrustAuthority; spoofed origin, host, and wildcard CORS requests were refused before mutation",
-        "commit_sha": "18eb6ea9d5423ea73866aecfa1eff1c41545f3a6",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 2329ce1aa259b7ff8e336206b94c426d6442dab5: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 2329ce1aa259b7ff8e336206b94c426d6442dab5 exit=0; artifact=release/phase4/live-evidence-2329ce1aa259.json; EdgeTrustAuthority + rp._probe_edge => owner=EdgeTrustAuthority; spoofed origin, host, and wildcard CORS requests were refused before mutation",
-        "commit_sha": "2329ce1aa259b7ff8e336206b94c426d6442dab5",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; EdgeTrustAuthority + rp._probe_edge => owner=EdgeTrustAuthority; spoofed origin, host, and wildcard CORS requests were refused before mutation",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "2329ce1aa259b7ff8e336206b94c426d6442dab5",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 EdgeTrustAuthority class defined in production_entrypoints ['aios/interfaces/http/edge_security.py'] (Decision A / enforce_owner_attestation)",
@@ -261,13 +256,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 42c5dd655060c060fd845bb4fd349e319de059af: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 42c5dd655060c060fd845bb4fd349e319de059af exit=0; artifact=release/phase4/live-evidence-42c5dd655060.json; PolicyKernelAuthority.decide unknown-route RED => profile=RuntimeProfile(name='local-first', description='All inference and execution stay on this machine. Cloud routing, swarm burst, and earned autonomy are disabled.', execution_backend='host', earned_autonomy=False, router_cloud_tasks=(), router_prefer_local=True, router_max_cost='high', swarm_cloud_burst=False, offline_mode=False, resource_mode='balanced', plan_stage=True, narrative_self=False, facts_auto_extract=True, pheromone_enabled=False, queen_enabled=False, live_surface=False) unknown_route_class=RED decide.blocked=True reason=unknown route /no/such/route is blocked by policy",
-        "commit_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; PolicyKernelAuthority.decide unknown-route RED => profile=RuntimeProfile(name='local-first', description='All inference and execution stay on this machine. Cloud routing, swarm burst, and earned autonomy are disabled.', execution_backend='host', earned_autonomy=False, router_cloud_tasks=(), router_prefer_local=True, router_max_cost='high', swarm_cloud_burst=False, offline_mode=False, resource_mode='balanced', plan_stage=True, narrative_self=False, facts_auto_extract=True, pheromone_enabled=False, queen_enabled=False, live_surface=False) unknown_route_class=RED decide.blocked=True reason=unknown route /no/such/route is blocked by policy",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 PolicyKernelAuthority class defined in production_entrypoints ['aios/policy/kernel.py'] (Decision A / enforce_owner_attestation)",
@@ -1956,78 +1951,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip d5b748bf73980966f9b201f65089cc71a78b1aa9: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip d5b748bf73980966f9b201f65089cc71a78b1aa9 exit=0; artifact=release/phase4/live-evidence-d5b748bf7398.json; QueenCouncilAuthority(runtime_root under AIOS_DATA_DIR/council_runtime) => QueenCouncilAuthority constructed at C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-tkwiw7og\\aios-data\\council_runtime\\phase4-21; deliberation_authority=DeliberationCouncilAuthority",
-        "commit_sha": "d5b748bf73980966f9b201f65089cc71a78b1aa9",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 476551fd12cf1bcace97bc6dd4c29c29ce86a534: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 476551fd12cf1bcace97bc6dd4c29c29ce86a534 exit=0; artifact=release/phase4/live-evidence-476551fd12cf.json; QueenCouncilAuthority(runtime_root under AIOS_DATA_DIR/council_runtime) => QueenCouncilAuthority constructed at C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-e0_51rt4\\aios-data\\council_runtime\\phase4-21; deliberation_authority=DeliberationCouncilAuthority",
-        "commit_sha": "476551fd12cf1bcace97bc6dd4c29c29ce86a534",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip c2e8fcd7e09300523bf6b6ab20cd375a9ea75a80: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip c2e8fcd7e09300523bf6b6ab20cd375a9ea75a80 exit=0; artifact=release/phase4/live-evidence-c2e8fcd7e093.json; QueenCouncilAuthority(runtime_root under AIOS_DATA_DIR/council_runtime) => QueenCouncilAuthority constructed at C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-42uhs95a\\aios-data\\council_runtime\\phase4-21; deliberation_authority=DeliberationCouncilAuthority",
-        "commit_sha": "c2e8fcd7e09300523bf6b6ab20cd375a9ea75a80",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 9701d73f1bd60732a5e1dd3981463496f5805d40: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip 9701d73f1bd60732a5e1dd3981463496f5805d40 exit=0; artifact=release/phase4/live-evidence-9701d73f1bd6.json; QueenCouncilAuthority(runtime_root under AIOS_DATA_DIR/council_runtime) => QueenCouncilAuthority constructed at C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-_ih94lum\\aios-data\\council_runtime\\phase4-21; deliberation_authority=DeliberationCouncilAuthority",
-        "commit_sha": "9701d73f1bd60732a5e1dd3981463496f5805d40",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip cea15a2791bc63d6b7ef56e5ca8b95e4d18f908c: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip cea15a2791bc63d6b7ef56e5ca8b95e4d18f908c exit=0; artifact=release/phase4/live-evidence-cea15a2791bc.json; QueenCouncilAuthority(runtime_root under AIOS_DATA_DIR/council_runtime) => QueenCouncilAuthority constructed at C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-7050e_6q\\aios-data\\council_runtime\\phase4-21; deliberation_authority=DeliberationCouncilAuthority",
-        "commit_sha": "cea15a2791bc63d6b7ef56e5ca8b95e4d18f908c",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 2b61047281c043013e045093a9c7702e32642ce2: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip 2b61047281c043013e045093a9c7702e32642ce2 exit=0; artifact=release/phase4/live-evidence-2b61047281c0.json; QueenCouncilAuthority(runtime_root under AIOS_DATA_DIR/council_runtime) => QueenCouncilAuthority constructed at C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-echi1v2d\\aios-data\\council_runtime\\phase4-21; deliberation_authority=DeliberationCouncilAuthority",
-        "commit_sha": "2b61047281c043013e045093a9c7702e32642ce2",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip eb6d4042cd7b2b9a60292a1cd4a26598b07dcee0: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip eb6d4042cd7b2b9a60292a1cd4a26598b07dcee0 exit=0; artifact=release/phase4/live-evidence-eb6d4042cd7b.json; QueenCouncilAuthority(runtime_root under AIOS_DATA_DIR/council_runtime) => QueenCouncilAuthority constructed at C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-fha858vb\\aios-data\\council_runtime\\phase4-21; deliberation_authority=DeliberationCouncilAuthority",
-        "commit_sha": "eb6d4042cd7b2b9a60292a1cd4a26598b07dcee0",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip d67c06339ed7db14ac85f97a35305cb4dea8d607: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip d67c06339ed7db14ac85f97a35305cb4dea8d607 exit=0; artifact=release/phase4/live-evidence-d67c06339ed7.json; QueenCouncilAuthority(runtime_root under AIOS_DATA_DIR/council_runtime) => QueenCouncilAuthority constructed at C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-74zziqjy\\aios-data\\council_runtime\\phase4-21; deliberation_authority=DeliberationCouncilAuthority",
-        "commit_sha": "d67c06339ed7db14ac85f97a35305cb4dea8d607",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip ba0ec2d9d0b592abf7843cf555c936f206fea11a: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip ba0ec2d9d0b592abf7843cf555c936f206fea11a exit=0; artifact=release/phase4/live-evidence-ba0ec2d9d0b5.json; QueenCouncilAuthority(runtime_root under AIOS_DATA_DIR/council_runtime) => QueenCouncilAuthority constructed at C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-y4fb241j\\aios-data\\council_runtime\\phase4-21; deliberation_authority=DeliberationCouncilAuthority",
-        "commit_sha": "ba0ec2d9d0b592abf7843cf555c936f206fea11a",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 86e46a7d5a7e2ff7287664fe8004ccadac1e1d6f: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip 86e46a7d5a7e2ff7287664fe8004ccadac1e1d6f exit=0; artifact=release/phase4/live-evidence-86e46a7d5a7e.json; QueenCouncilAuthority(runtime_root under AIOS_DATA_DIR/council_runtime) => QueenCouncilAuthority constructed at C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-t99jnf_4\\aios-data\\council_runtime\\phase4-21; deliberation_authority=DeliberationCouncilAuthority",
-        "commit_sha": "86e46a7d5a7e2ff7287664fe8004ccadac1e1d6f",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 090220364548d537eb7629a0c7222f89256ad339: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip 090220364548d537eb7629a0c7222f89256ad339 exit=0; artifact=release/phase4/live-evidence-090220364548.json; QueenCouncilAuthority(runtime_root under AIOS_DATA_DIR/council_runtime) => QueenCouncilAuthority constructed at C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-lcit6x8n\\aios-data\\council_runtime\\phase4-21; deliberation_authority=DeliberationCouncilAuthority",
-        "commit_sha": "090220364548d537eb7629a0c7222f89256ad339",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 7491bb65261a8e67c9babe3456cd05c137dc4c6f: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 7491bb65261a8e67c9babe3456cd05c137dc4c6f exit=0; artifact=release/phase4/live-evidence-7491bb65261a.json; QueenCouncilAuthority(runtime_root under AIOS_DATA_DIR/council_runtime) => QueenCouncilAuthority constructed at C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-r1x7o4ie\\aios-data\\council_runtime\\phase4-21; deliberation_authority=DeliberationCouncilAuthority",
-        "commit_sha": "7491bb65261a8e67c9babe3456cd05c137dc4c6f",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 18eb6ea9d5423ea73866aecfa1eff1c41545f3a6: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 18eb6ea9d5423ea73866aecfa1eff1c41545f3a6 exit=0; artifact=release/phase4/live-evidence-18eb6ea9d542.json; QueenCouncilAuthority(runtime_root under AIOS_DATA_DIR/council_runtime) => QueenCouncilAuthority constructed at C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-yrxms1wi\\aios-data\\council_runtime\\phase4-21; deliberation_authority=DeliberationCouncilAuthority",
-        "commit_sha": "18eb6ea9d5423ea73866aecfa1eff1c41545f3a6",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 2329ce1aa259b7ff8e336206b94c426d6442dab5: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 2329ce1aa259b7ff8e336206b94c426d6442dab5 exit=0; artifact=release/phase4/live-evidence-2329ce1aa259.json; QueenCouncilAuthority(runtime_root under AIOS_DATA_DIR/council_runtime) => QueenCouncilAuthority constructed at C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-nst1htvj\\aios-data\\council_runtime\\phase4-21; deliberation_authority=DeliberationCouncilAuthority",
-        "commit_sha": "2329ce1aa259b7ff8e336206b94c426d6442dab5",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; QueenCouncilAuthority(runtime_root under AIOS_DATA_DIR/council_runtime) => QueenCouncilAuthority constructed at C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-11qymga7\\aios-data\\council_runtime\\phase4-21; deliberation_authority=DeliberationCouncilAuthority",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "2329ce1aa259b7ff8e336206b94c426d6442dab5",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 QueenCouncilAuthority class defined in production_entrypoints ['aios/council/council_orchestrator.py'] (Decision A / enforce_owner_attestation)",
@@ -2323,158 +2253,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip ece423f6a346a5847889e6613970ea00fd116259: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip ece423f6a346a5847889e6613970ea00fd116259 exit=0; artifact=release/phase4/live-evidence-ece423f6a346.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "ece423f6a346a5847889e6613970ea00fd116259",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 5eab33df53b327ac1c2daafee7a548f58468896c: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip 5eab33df53b327ac1c2daafee7a548f58468896c exit=0; artifact=release/phase4/live-evidence-5eab33df53b3.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "5eab33df53b327ac1c2daafee7a548f58468896c",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip b5ddaed7ab016d57046755904707643e0962c262: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip b5ddaed7ab016d57046755904707643e0962c262 exit=0; artifact=release/phase4/live-evidence-b5ddaed7ab01.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "b5ddaed7ab016d57046755904707643e0962c262",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 777da7ff21f7c060add1d49e8c13b885f6fc94e1: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 777da7ff21f7c060add1d49e8c13b885f6fc94e1 exit=0; artifact=release/phase4/live-evidence-777da7ff21f7.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "777da7ff21f7c060add1d49e8c13b885f6fc94e1",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip ecd24a7d74059532270437433e5ae79ecb8d7d0d: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip ecd24a7d74059532270437433e5ae79ecb8d7d0d exit=0; artifact=release/phase4/live-evidence-ecd24a7d7405.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "ecd24a7d74059532270437433e5ae79ecb8d7d0d",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 356e9cda095346be8f1500b3cc421c5be4d04c9c: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 356e9cda095346be8f1500b3cc421c5be4d04c9c exit=0; artifact=release/phase4/live-evidence-356e9cda0953.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "356e9cda095346be8f1500b3cc421c5be4d04c9c",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip cd5faf54c64914d884c2e6fc3012079cccf45c67: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip cd5faf54c64914d884c2e6fc3012079cccf45c67 exit=0; artifact=release/phase4/live-evidence-cd5faf54c649.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "cd5faf54c64914d884c2e6fc3012079cccf45c67",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 5c7bec6e6d33f21adc48db9c7b768ab7d166df29: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 5c7bec6e6d33f21adc48db9c7b768ab7d166df29 exit=0; artifact=release/phase4/live-evidence-5c7bec6e6d33.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "5c7bec6e6d33f21adc48db9c7b768ab7d166df29",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 1eb39c277c8b26802b94f53237df919323ddf843: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 1eb39c277c8b26802b94f53237df919323ddf843 exit=0; artifact=release/phase4/live-evidence-1eb39c277c8b.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "1eb39c277c8b26802b94f53237df919323ddf843",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 725a2e1cf0b8d0e65b86992e10592e40a11f94e9: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 725a2e1cf0b8d0e65b86992e10592e40a11f94e9 exit=0; artifact=release/phase4/live-evidence-725a2e1cf0b8.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "725a2e1cf0b8d0e65b86992e10592e40a11f94e9",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip fd1617098921184b508f5733d663822c10308f7b: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip fd1617098921184b508f5733d663822c10308f7b exit=0; artifact=release/phase4/live-evidence-fd1617098921.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "fd1617098921184b508f5733d663822c10308f7b",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip c1cff3f3dcc49f6cabf3e223d72f2f5a318ee8a6: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip c1cff3f3dcc49f6cabf3e223d72f2f5a318ee8a6 exit=0; artifact=release/phase4/live-evidence-c1cff3f3dcc4.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "c1cff3f3dcc49f6cabf3e223d72f2f5a318ee8a6",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 307f8abfa6473deabd97d73a4a94894a7a102200: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 307f8abfa6473deabd97d73a4a94894a7a102200 exit=0; artifact=release/phase4/live-evidence-307f8abfa647.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "307f8abfa6473deabd97d73a4a94894a7a102200",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 2e8bb4081dca589c66dd334a68de3d2546a684e7: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 2e8bb4081dca589c66dd334a68de3d2546a684e7 exit=0; artifact=release/phase4/live-evidence-2e8bb4081dca.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "2e8bb4081dca589c66dd334a68de3d2546a684e7",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 58834665366ce42518b0bac81f1520b3358408e9: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 58834665366ce42518b0bac81f1520b3358408e9 exit=0; artifact=release/phase4/live-evidence-58834665366c.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "58834665366ce42518b0bac81f1520b3358408e9",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip bcdc569174ee9a802f03d512d1b3a52e90dade1f: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip bcdc569174ee9a802f03d512d1b3a52e90dade1f exit=0; artifact=release/phase4/live-evidence-bcdc569174ee.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "bcdc569174ee9a802f03d512d1b3a52e90dade1f",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip d5b748bf73980966f9b201f65089cc71a78b1aa9: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip d5b748bf73980966f9b201f65089cc71a78b1aa9 exit=0; artifact=release/phase4/live-evidence-d5b748bf7398.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "d5b748bf73980966f9b201f65089cc71a78b1aa9",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 476551fd12cf1bcace97bc6dd4c29c29ce86a534: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 476551fd12cf1bcace97bc6dd4c29c29ce86a534 exit=0; artifact=release/phase4/live-evidence-476551fd12cf.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "476551fd12cf1bcace97bc6dd4c29c29ce86a534",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip c2e8fcd7e09300523bf6b6ab20cd375a9ea75a80: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip c2e8fcd7e09300523bf6b6ab20cd375a9ea75a80 exit=0; artifact=release/phase4/live-evidence-c2e8fcd7e093.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "c2e8fcd7e09300523bf6b6ab20cd375a9ea75a80",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 9701d73f1bd60732a5e1dd3981463496f5805d40: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip 9701d73f1bd60732a5e1dd3981463496f5805d40 exit=0; artifact=release/phase4/live-evidence-9701d73f1bd6.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "9701d73f1bd60732a5e1dd3981463496f5805d40",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip cea15a2791bc63d6b7ef56e5ca8b95e4d18f908c: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip cea15a2791bc63d6b7ef56e5ca8b95e4d18f908c exit=0; artifact=release/phase4/live-evidence-cea15a2791bc.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "cea15a2791bc63d6b7ef56e5ca8b95e4d18f908c",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 2b61047281c043013e045093a9c7702e32642ce2: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip 2b61047281c043013e045093a9c7702e32642ce2 exit=0; artifact=release/phase4/live-evidence-2b61047281c0.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "2b61047281c043013e045093a9c7702e32642ce2",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip eb6d4042cd7b2b9a60292a1cd4a26598b07dcee0: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip eb6d4042cd7b2b9a60292a1cd4a26598b07dcee0 exit=0; artifact=release/phase4/live-evidence-eb6d4042cd7b.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "eb6d4042cd7b2b9a60292a1cd4a26598b07dcee0",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip d67c06339ed7db14ac85f97a35305cb4dea8d607: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip d67c06339ed7db14ac85f97a35305cb4dea8d607 exit=0; artifact=release/phase4/live-evidence-d67c06339ed7.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "d67c06339ed7db14ac85f97a35305cb4dea8d607",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip ba0ec2d9d0b592abf7843cf555c936f206fea11a: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip ba0ec2d9d0b592abf7843cf555c936f206fea11a exit=0; artifact=release/phase4/live-evidence-ba0ec2d9d0b5.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "ba0ec2d9d0b592abf7843cf555c936f206fea11a",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 86e46a7d5a7e2ff7287664fe8004ccadac1e1d6f: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip 86e46a7d5a7e2ff7287664fe8004ccadac1e1d6f exit=0; artifact=release/phase4/live-evidence-86e46a7d5a7e.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "86e46a7d5a7e2ff7287664fe8004ccadac1e1d6f",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 090220364548d537eb7629a0c7222f89256ad339: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip 090220364548d537eb7629a0c7222f89256ad339 exit=0; artifact=release/phase4/live-evidence-090220364548.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "090220364548d537eb7629a0c7222f89256ad339",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 7491bb65261a8e67c9babe3456cd05c137dc4c6f: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 7491bb65261a8e67c9babe3456cd05c137dc4c6f exit=0; artifact=release/phase4/live-evidence-7491bb65261a.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "7491bb65261a8e67c9babe3456cd05c137dc4c6f",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 18eb6ea9d5423ea73866aecfa1eff1c41545f3a6: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 18eb6ea9d5423ea73866aecfa1eff1c41545f3a6 exit=0; artifact=release/phase4/live-evidence-18eb6ea9d542.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "18eb6ea9d5423ea73866aecfa1eff1c41545f3a6",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 2329ce1aa259b7ff8e336206b94c426d6442dab5: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 2329ce1aa259b7ff8e336206b94c426d6442dab5 exit=0; artifact=release/phase4/live-evidence-2329ce1aa259.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
-        "commit_sha": "2329ce1aa259b7ff8e336206b94c426d6442dab5",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; IdentityAuthority via rp._probe_identity => owner=IdentityAuthority; temporary enrollment, authentication, privileged reauthentication, and session rotation verified",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "2329ce1aa259b7ff8e336206b94c426d6442dab5",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 IdentityAuthority class defined in production_entrypoints ['aios/domain/identity/models.py', 'aios/application/identity/service.py', 'aios/infrastructure/identity/sqlite_store.py'] (Decision A / enforce_owner_attestation)",
@@ -2527,13 +2312,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 42c5dd655060c060fd845bb4fd349e319de059af: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 42c5dd655060c060fd845bb4fd349e319de059af exit=0; artifact=release/phase4/live-evidence-42c5dd655060.json; ConstitutionalKernelAuthority.get_active_snapshot after enroll => enrolled+authenticated session_ok=True; active_snapshot version=1 digest=",
-        "commit_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; ConstitutionalKernelAuthority.get_active_snapshot after enroll => enrolled+authenticated session_ok=True; active_snapshot version=1 digest=",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 ConstitutionalKernelAuthority class defined in production_entrypoints ['aios/application/governance/constitution_authority.py', 'aios/infrastructure/governance/constitution_snapshot_store.py', 'aios/domain/governance/constitution.py'] (Decision A / enforce_owner_attestation)",
@@ -2580,13 +2365,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 42c5dd655060c060fd845bb4fd349e319de059af: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 42c5dd655060c060fd845bb4fd349e319de059af exit=0; artifact=release/phase4/live-evidence-42c5dd655060.json; EmergencyStopHardWiringAuthority.assert_operational => EmergencyStopHardWiringAuthority.assert_operational accepted real EmergencyStopController and refused non-checkable dependency",
-        "commit_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; EmergencyStopHardWiringAuthority.assert_operational => EmergencyStopHardWiringAuthority.assert_operational accepted real EmergencyStopController and refused non-checkable dependency",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 EmergencyStopHardWiringAuthority class defined in production_entrypoints ['aios/runtime/intelligence_gateway.py', 'aios/application/learning/service.py', 'aios/application/maintenance/service.py'] (Decision A / enforce_owner_attestation)",
@@ -2632,13 +2417,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 42c5dd655060c060fd845bb4fd349e319de059af: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 42c5dd655060c060fd845bb4fd349e319de059af exit=0; artifact=release/phase4/live-evidence-42c5dd655060.json; OperatorTasteModelAuthority.record + reopen SQLite => saved preference_id=pref-p4-27; reopen_active=['pref-p4-27'] db_bytes=286720",
-        "commit_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; OperatorTasteModelAuthority.record + reopen SQLite => saved preference_id=pref-p4-27; reopen_active=['pref-p4-27'] db_bytes=286720",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 OperatorTasteModelAuthority class defined in production_entrypoints ['aios/domain/memory/human_representation.py', 'aios/application/memory/human_representation.py', 'aios/infrastructure/memory/human_representation_store.py'] (Decision A / enforce_owner_attestation)",
@@ -2680,13 +2465,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 42c5dd655060c060fd845bb4fd349e319de059af: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 42c5dd655060c060fd845bb4fd349e319de059af exit=0; artifact=release/phase4/live-evidence-42c5dd655060.json; ProjectUnderstandingAuthority.record_scan + reopen SQLite => record_scan revision=1 diff_keys=['added', 'changed_fields', 'is_first_scan', 'removed']; reopen status projectId=proj-p4-28",
-        "commit_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; ProjectUnderstandingAuthority.record_scan + reopen SQLite => record_scan revision=1 diff_keys=['added', 'changed_fields', 'is_first_scan', 'removed']; reopen status projectId=proj-p4-28",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 ProjectUnderstandingAuthority class defined in production_entrypoints ['aios/domain/memory/human_representation.py', 'aios/application/memory/human_representation.py', 'aios/infrastructure/memory/human_representation_store.py'] (Decision A / enforce_owner_attestation)",
@@ -2731,13 +2516,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 42c5dd655060c060fd845bb4fd349e319de059af: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 42c5dd655060c060fd845bb4fd349e319de059af exit=0; artifact=release/phase4/live-evidence-42c5dd655060.json; CorrectionLineageAuthority.lineage_for_session + reopen SQLite => lineage_revisions=[2, 1] db_bytes=110592",
-        "commit_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; CorrectionLineageAuthority.lineage_for_session + reopen SQLite => lineage_revisions=[2, 1] db_bytes=110592",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 CorrectionLineageAuthority class defined in production_entrypoints ['aios/domain/memory/human_representation.py', 'aios/application/memory/human_representation.py', 'aios/infrastructure/memory/human_representation_store.py'] (Decision A / enforce_owner_attestation)",
@@ -2780,13 +2565,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 42c5dd655060c060fd845bb4fd349e319de059af: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 42c5dd655060c060fd845bb4fd349e319de059af exit=0; artifact=release/phase4/live-evidence-42c5dd655060.json; HumanStateInterpreterAuthority.classify => classify ASAP => state=rushed conf=0.6; noted => state=neutral",
-        "commit_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; HumanStateInterpreterAuthority.classify => classify ASAP => state=rushed conf=0.6; noted => state=neutral",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 HumanStateInterpreterAuthority class defined in production_entrypoints ['aios/domain/memory/human_representation.py', 'aios/application/memory/human_representation.py', 'aios/application/turns/conversation_pipeline.py'] (Decision A / enforce_owner_attestation)",
@@ -2828,13 +2613,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 42c5dd655060c060fd845bb4fd349e319de059af: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 42c5dd655060c060fd845bb4fd349e319de059af exit=0; artifact=release/phase4/live-evidence-42c5dd655060.json; RepresentativeContextCompilerAuthority.compile => compiled context_digest=e45187cf313fcf00\u2026 privacy=local request_id=req-p4-31",
-        "commit_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; RepresentativeContextCompilerAuthority.compile => compiled context_digest=e45187cf313fcf00\u2026 privacy=local request_id=req-p4-31",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 RepresentativeContextCompilerAuthority class defined in production_entrypoints ['aios/domain/intelligence/representative_context.py', 'aios/application/intelligence/context_compiler.py', 'aios/application/intelligence/gateway.py'] (Decision A / enforce_owner_attestation)",
@@ -2894,13 +2679,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 42c5dd655060c060fd845bb4fd349e319de059af: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 42c5dd655060c060fd845bb4fd349e319de059af exit=0; artifact=release/phase4/live-evidence-42c5dd655060.json; UniversalIntelligenceGatewayAuthority.route local model_call; an ungated production call refused => route output='phase4-local-output-no-secrets' secrets_redacted=False context_digest=53e3a48a7eb641d3\u2026; an ungated production call was refused before it was sent",
-        "commit_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; UniversalIntelligenceGatewayAuthority.route local model_call; an ungated production call refused => route output='phase4-local-output-no-secrets' secrets_redacted=False context_digest=53e3a48a7eb641d3\u2026; an ungated production call was refused before it was sent",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 UniversalIntelligenceGatewayAuthority class defined in production_entrypoints ['aios/application/intelligence/gateway.py', 'aios/council/gateway_reasoning.py', 'aios/application/intelligence/authenticated_chat.py'] (Decision A / enforce_owner_attestation)",
@@ -2942,13 +2727,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Live local-clerk qualification against a REAL Ollama daemon at http://127.0.0.1:11434 with a real qwen2.5:0.5b -- the same model CI's local-clerk-live job runs -- at master 18eb6ea9d5423ea73866aecfa1eff1c41545f3a6 (#778 merged), re-gathered 2026-11-30 because the squash merge left the branch commit the previous row cited off master. All 10 ran and PASSED (0 failed, 0 skipped): tests/test_local_clerk_integration.py::test_the_local_runtime_is_actually_reachable, tests/test_local_clerk_integration.py::test_a_real_local_model_answers_a_real_prompt, tests/test_local_clerk_integration.py::test_the_qualification_suite_runs_against_a_live_model, tests/test_local_clerk_integration.py::test_the_dispatcher_honours_the_live_verdict, tests/test_local_clerk_integration.py::test_deterministic_code_still_wins_over_a_live_model, tests/test_local_clerk_integration.py::test_the_live_verdict_is_recorded_as_evidence, tests/test_model_passport_live_integration.py::test_reconcile_discovers_the_live_model_rather_than_a_seeded_row, tests/test_model_passport_live_integration.py::test_the_passport_faithfully_projects_a_real_qualification_run, tests/test_model_passport_live_integration.py::test_a_role_the_live_evidence_does_not_back_is_refused, tests/test_model_passport_live_integration.py::test_an_unregistered_model_has_no_passport. JUnit committed as release/organ-33-37/clerk-junit-18eb6ea9d542.xml. command=`AIOS_OLLAMA_INTEGRATION=1 AIOS_OLLAMA_MODEL=qwen2.5:0.5b OLLAMA_HOST=http://127.0.0.1:11434 python -m pytest -q -o addopts= -rs --junit-xml=release/organ-33-37/clerk-junit-18eb6ea9d542.xml tests/test_local_clerk_integration.py tests/test_model_passport_live_integration.py`",
-        "commit_sha": "18eb6ea9d5423ea73866aecfa1eff1c41545f3a6",
+        "description": "Live local-clerk qualification against a REAL Ollama daemon at http://127.0.0.1:11434 with a real qwen2.5:0.5b -- the same model CI's local-clerk-live job runs -- at d8a23ff9388522595366fa9bd899f401930dcd5e, re-gathered 2026-12-23 because an Ollama that does not answer no longer suspends approved models (aios/domain/local_workforce/registry.py). All 10 ran and PASSED (0 failed, 0 skipped): tests/test_local_clerk_integration.py::test_the_local_runtime_is_actually_reachable, tests/test_local_clerk_integration.py::test_a_real_local_model_answers_a_real_prompt, tests/test_local_clerk_integration.py::test_the_qualification_suite_runs_against_a_live_model, tests/test_local_clerk_integration.py::test_the_dispatcher_honours_the_live_verdict, tests/test_local_clerk_integration.py::test_deterministic_code_still_wins_over_a_live_model, tests/test_local_clerk_integration.py::test_the_live_verdict_is_recorded_as_evidence, tests/test_model_passport_live_integration.py::test_reconcile_discovers_the_live_model_rather_than_a_seeded_row, tests/test_model_passport_live_integration.py::test_the_passport_faithfully_projects_a_real_qualification_run, tests/test_model_passport_live_integration.py::test_a_role_the_live_evidence_does_not_back_is_refused, tests/test_model_passport_live_integration.py::test_an_unregistered_model_has_no_passport. JUnit committed as release/organ-33-37/clerk-junit-d8a23ff93885.xml. command=`AIOS_OLLAMA_INTEGRATION=1 AIOS_OLLAMA_MODEL=qwen2.5:0.5b OLLAMA_HOST=http://127.0.0.1:11434 python -m pytest -q -o addopts= -rs --junit-xml=release/organ-33-37/clerk-junit-d8a23ff93885.xml tests/test_local_clerk_integration.py tests/test_model_passport_live_integration.py`",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "18eb6ea9d5423ea73866aecfa1eff1c41545f3a6",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 ModelPassportAuthority class defined in production_entrypoints ['aios/domain/models/contracts.py', 'aios/application/models/passport.py', 'aios/application/models/passport_authority.py'] (Decision A / enforce_owner_attestation)",
@@ -2987,13 +2772,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 77e4728ee894769d3b6c5cdf21b701ca816a7319: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 77e4728ee894769d3b6c5cdf21b701ca816a7319 exit=0; artifact=release/phase4/live-evidence-77e4728ee894.json; ProviderHealthBudgetAuthority circuit open => after 2 failures is_call_allowed=False snapshot=provider='ollama' reachable=True credential_valid=True rate_limited=False recent_failure_count=2 measured_latency_ms=None budget_remaining=None circuit_state='open' last_successful_call_at=None evaluated_at='2026-12-20T07:05:28+00:00'",
-        "commit_sha": "77e4728ee894769d3b6c5cdf21b701ca816a7319",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; ProviderHealthBudgetAuthority circuit open => after 2 failures is_call_allowed=False snapshot=provider='ollama' reachable=True credential_valid=True rate_limited=False recent_failure_count=2 measured_latency_ms=None budget_remaining=None circuit_state='open' last_successful_call_at=None evaluated_at='2026-12-23T14:00:01+00:00'",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "77e4728ee894769d3b6c5cdf21b701ca816a7319",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 ProviderHealthBudgetAuthority class defined in production_entrypoints ['aios/domain/models/contracts.py', 'aios/application/models/health.py', 'aios/core/failover.py'] (Decision A / enforce_owner_attestation)",
@@ -3193,13 +2978,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Live local-clerk qualification against a REAL Ollama daemon at http://127.0.0.1:11434 with a real qwen2.5:0.5b -- the same model CI's local-clerk-live job runs -- at master's tip 2e8bb4081dca589c66dd334a68de3d2546a684e7 after #628's squash and #629, running the r15-v3 suite: tests/test_local_clerk_integration.py::test_the_qualification_suite_runs_against_a_live_model and tests/test_local_clerk_integration.py::test_the_live_verdict_is_recorded_as_evidence both ran and PASSED (10 passed, 0 skipped, 0 failed; release/organ-33-37/clerk-junit-2e8bb4081dca.xml). command=`AIOS_OLLAMA_INTEGRATION=1 AIOS_OLLAMA_MODEL=qwen2.5:0.5b OLLAMA_HOST=http://127.0.0.1:11434 python -m pytest -q -o addopts= -rs --junit-xml=release/organ-33-37/clerk-junit-2e8bb4081dca.xml tests/test_local_clerk_integration.py tests/test_model_passport_live_integration.py`.",
-        "commit_sha": "2e8bb4081dca589c66dd334a68de3d2546a684e7",
+        "description": "Live local-clerk qualification against a REAL Ollama daemon at http://127.0.0.1:11434 with a real qwen2.5:0.5b -- the same model CI's local-clerk-live job runs -- at d8a23ff9388522595366fa9bd899f401930dcd5e, re-gathered 2026-12-23 because an Ollama that does not answer no longer suspends approved models (aios/domain/local_workforce/registry.py). All 10 ran and PASSED (0 failed, 0 skipped): tests/test_local_clerk_integration.py::test_the_local_runtime_is_actually_reachable, tests/test_local_clerk_integration.py::test_a_real_local_model_answers_a_real_prompt, tests/test_local_clerk_integration.py::test_the_qualification_suite_runs_against_a_live_model, tests/test_local_clerk_integration.py::test_the_dispatcher_honours_the_live_verdict, tests/test_local_clerk_integration.py::test_deterministic_code_still_wins_over_a_live_model, tests/test_local_clerk_integration.py::test_the_live_verdict_is_recorded_as_evidence, tests/test_model_passport_live_integration.py::test_reconcile_discovers_the_live_model_rather_than_a_seeded_row, tests/test_model_passport_live_integration.py::test_the_passport_faithfully_projects_a_real_qualification_run, tests/test_model_passport_live_integration.py::test_a_role_the_live_evidence_does_not_back_is_refused, tests/test_model_passport_live_integration.py::test_an_unregistered_model_has_no_passport. JUnit committed as release/organ-33-37/clerk-junit-d8a23ff93885.xml. command=`AIOS_OLLAMA_INTEGRATION=1 AIOS_OLLAMA_MODEL=qwen2.5:0.5b OLLAMA_HOST=http://127.0.0.1:11434 python -m pytest -q -o addopts= -rs --junit-xml=release/organ-33-37/clerk-junit-d8a23ff93885.xml tests/test_local_clerk_integration.py tests/test_model_passport_live_integration.py`",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "2e8bb4081dca589c66dd334a68de3d2546a684e7",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 LocalModelQualificationAuthority class defined in production_entrypoints ['aios/domain/local_workforce/qualifier.py', 'aios/application/local_workforce/qualification_evidence.py', 'aios/domain/local_workforce/registry.py'] (Decision A / enforce_owner_attestation)",
@@ -3240,18 +3025,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 18eb6ea9d5423ea73866aecfa1eff1c41545f3a6: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 18eb6ea9d5423ea73866aecfa1eff1c41545f3a6 exit=0; artifact=release/phase4/live-evidence-18eb6ea9d542.json; ClerkProvenanceAuthority.record_advisory_job + reopen SQLite => job_provenance after reopen status='rejected'",
-        "commit_sha": "18eb6ea9d5423ea73866aecfa1eff1c41545f3a6",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 2329ce1aa259b7ff8e336206b94c426d6442dab5: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 2329ce1aa259b7ff8e336206b94c426d6442dab5 exit=0; artifact=release/phase4/live-evidence-2329ce1aa259.json; ClerkProvenanceAuthority.record_advisory_job + reopen SQLite => job_provenance after reopen status='rejected'",
-        "commit_sha": "2329ce1aa259b7ff8e336206b94c426d6442dab5",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; ClerkProvenanceAuthority.record_advisory_job + reopen SQLite => job_provenance after reopen status='rejected'",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "2329ce1aa259b7ff8e336206b94c426d6442dab5",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 ClerkProvenanceAuthority class defined in production_entrypoints ['aios/infrastructure/storage/migrations/0005_local_workforce_provenance.py', 'aios/infrastructure/local_workforce/sqlite_store.py', 'aios/application/local_workforce/provenance.py'] (Decision A / enforce_owner_attestation)",
@@ -3294,78 +3074,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip d5b748bf73980966f9b201f65089cc71a78b1aa9: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip d5b748bf73980966f9b201f65089cc71a78b1aa9 exit=0; artifact=release/phase4/live-evidence-d5b748bf7398.json; DeliberationCouncilAuthority via QueenCouncilAuthority => DeliberationCouncilAuthority wired on QueenCouncilAuthority; maybe_deliberate(no dissent)=None",
-        "commit_sha": "d5b748bf73980966f9b201f65089cc71a78b1aa9",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 476551fd12cf1bcace97bc6dd4c29c29ce86a534: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 476551fd12cf1bcace97bc6dd4c29c29ce86a534 exit=0; artifact=release/phase4/live-evidence-476551fd12cf.json; DeliberationCouncilAuthority via QueenCouncilAuthority => DeliberationCouncilAuthority wired on QueenCouncilAuthority; maybe_deliberate(no dissent)=None",
-        "commit_sha": "476551fd12cf1bcace97bc6dd4c29c29ce86a534",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip c2e8fcd7e09300523bf6b6ab20cd375a9ea75a80: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip c2e8fcd7e09300523bf6b6ab20cd375a9ea75a80 exit=0; artifact=release/phase4/live-evidence-c2e8fcd7e093.json; DeliberationCouncilAuthority via QueenCouncilAuthority => DeliberationCouncilAuthority wired on QueenCouncilAuthority; maybe_deliberate(no dissent)=None",
-        "commit_sha": "c2e8fcd7e09300523bf6b6ab20cd375a9ea75a80",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 9701d73f1bd60732a5e1dd3981463496f5805d40: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip 9701d73f1bd60732a5e1dd3981463496f5805d40 exit=0; artifact=release/phase4/live-evidence-9701d73f1bd6.json; DeliberationCouncilAuthority via QueenCouncilAuthority => DeliberationCouncilAuthority wired on QueenCouncilAuthority; maybe_deliberate(no dissent)=None",
-        "commit_sha": "9701d73f1bd60732a5e1dd3981463496f5805d40",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip cea15a2791bc63d6b7ef56e5ca8b95e4d18f908c: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip cea15a2791bc63d6b7ef56e5ca8b95e4d18f908c exit=0; artifact=release/phase4/live-evidence-cea15a2791bc.json; DeliberationCouncilAuthority via QueenCouncilAuthority => DeliberationCouncilAuthority wired on QueenCouncilAuthority; maybe_deliberate(no dissent)=None",
-        "commit_sha": "cea15a2791bc63d6b7ef56e5ca8b95e4d18f908c",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 2b61047281c043013e045093a9c7702e32642ce2: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip 2b61047281c043013e045093a9c7702e32642ce2 exit=0; artifact=release/phase4/live-evidence-2b61047281c0.json; DeliberationCouncilAuthority via QueenCouncilAuthority => DeliberationCouncilAuthority wired on QueenCouncilAuthority; maybe_deliberate(no dissent)=None",
-        "commit_sha": "2b61047281c043013e045093a9c7702e32642ce2",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip eb6d4042cd7b2b9a60292a1cd4a26598b07dcee0: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip eb6d4042cd7b2b9a60292a1cd4a26598b07dcee0 exit=0; artifact=release/phase4/live-evidence-eb6d4042cd7b.json; DeliberationCouncilAuthority via QueenCouncilAuthority => DeliberationCouncilAuthority wired on QueenCouncilAuthority; maybe_deliberate(no dissent)=None",
-        "commit_sha": "eb6d4042cd7b2b9a60292a1cd4a26598b07dcee0",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip d67c06339ed7db14ac85f97a35305cb4dea8d607: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip d67c06339ed7db14ac85f97a35305cb4dea8d607 exit=0; artifact=release/phase4/live-evidence-d67c06339ed7.json; DeliberationCouncilAuthority via QueenCouncilAuthority => DeliberationCouncilAuthority wired on QueenCouncilAuthority; maybe_deliberate(no dissent)=None",
-        "commit_sha": "d67c06339ed7db14ac85f97a35305cb4dea8d607",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip ba0ec2d9d0b592abf7843cf555c936f206fea11a: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip ba0ec2d9d0b592abf7843cf555c936f206fea11a exit=0; artifact=release/phase4/live-evidence-ba0ec2d9d0b5.json; DeliberationCouncilAuthority via QueenCouncilAuthority => DeliberationCouncilAuthority wired on QueenCouncilAuthority; maybe_deliberate(no dissent)=None",
-        "commit_sha": "ba0ec2d9d0b592abf7843cf555c936f206fea11a",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 86e46a7d5a7e2ff7287664fe8004ccadac1e1d6f: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip 86e46a7d5a7e2ff7287664fe8004ccadac1e1d6f exit=0; artifact=release/phase4/live-evidence-86e46a7d5a7e.json; DeliberationCouncilAuthority via QueenCouncilAuthority => DeliberationCouncilAuthority wired on QueenCouncilAuthority; maybe_deliberate(no dissent)=None",
-        "commit_sha": "86e46a7d5a7e2ff7287664fe8004ccadac1e1d6f",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 090220364548d537eb7629a0c7222f89256ad339: command=C:\\Python314\\python.exe scripts/phase4_live_evidence.py --tip 090220364548d537eb7629a0c7222f89256ad339 exit=0; artifact=release/phase4/live-evidence-090220364548.json; DeliberationCouncilAuthority via QueenCouncilAuthority => DeliberationCouncilAuthority wired on QueenCouncilAuthority; maybe_deliberate(no dissent)=None",
-        "commit_sha": "090220364548d537eb7629a0c7222f89256ad339",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 7491bb65261a8e67c9babe3456cd05c137dc4c6f: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 7491bb65261a8e67c9babe3456cd05c137dc4c6f exit=0; artifact=release/phase4/live-evidence-7491bb65261a.json; DeliberationCouncilAuthority via QueenCouncilAuthority => DeliberationCouncilAuthority wired on QueenCouncilAuthority; maybe_deliberate(no dissent)=None",
-        "commit_sha": "7491bb65261a8e67c9babe3456cd05c137dc4c6f",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 18eb6ea9d5423ea73866aecfa1eff1c41545f3a6: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 18eb6ea9d5423ea73866aecfa1eff1c41545f3a6 exit=0; artifact=release/phase4/live-evidence-18eb6ea9d542.json; DeliberationCouncilAuthority via QueenCouncilAuthority => DeliberationCouncilAuthority wired on QueenCouncilAuthority; maybe_deliberate(no dissent)=None",
-        "commit_sha": "18eb6ea9d5423ea73866aecfa1eff1c41545f3a6",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 2329ce1aa259b7ff8e336206b94c426d6442dab5: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 2329ce1aa259b7ff8e336206b94c426d6442dab5 exit=0; artifact=release/phase4/live-evidence-2329ce1aa259.json; DeliberationCouncilAuthority via QueenCouncilAuthority => DeliberationCouncilAuthority wired on QueenCouncilAuthority; maybe_deliberate(no dissent)=None",
-        "commit_sha": "2329ce1aa259b7ff8e336206b94c426d6442dab5",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; DeliberationCouncilAuthority via QueenCouncilAuthority => DeliberationCouncilAuthority wired on QueenCouncilAuthority; maybe_deliberate(no dissent)=None",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "2329ce1aa259b7ff8e336206b94c426d6442dab5",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 DeliberationCouncilAuthority class defined in production_entrypoints ['aios/domain/intelligence/deliberation.py', 'aios/application/intelligence/deliberation.py', 'aios/council/deliberation_gather.py'] (Decision A / enforce_owner_attestation)",
@@ -3591,18 +3306,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 18eb6ea9d5423ea73866aecfa1eff1c41545f3a6: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 18eb6ea9d5423ea73866aecfa1eff1c41545f3a6 exit=0; artifact=release/phase4/live-evidence-18eb6ea9d542.json; RecoveryResumptionAuthority journal append+verify real SQLite => transitions=2 verify=JournalChainStatus(verified=2, unverifiable_legacy=0) report={'interrupted_mission_ids': ['m-p4-42'], 'interrupted_count': 1, 'integrity': 'verified', 'verified_entries': 2, 'unverifiable_legacy_entries': 0}",
-        "commit_sha": "18eb6ea9d5423ea73866aecfa1eff1c41545f3a6",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 2329ce1aa259b7ff8e336206b94c426d6442dab5: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 2329ce1aa259b7ff8e336206b94c426d6442dab5 exit=0; artifact=release/phase4/live-evidence-2329ce1aa259.json; RecoveryResumptionAuthority journal append+verify real SQLite => transitions=2 verify=JournalChainStatus(verified=2, unverifiable_legacy=0) report={'interrupted_mission_ids': ['m-p4-42'], 'interrupted_count': 1, 'integrity': 'verified', 'verified_entries': 2, 'unverifiable_legacy_entries': 0}",
-        "commit_sha": "2329ce1aa259b7ff8e336206b94c426d6442dab5",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; RecoveryResumptionAuthority journal append+verify real SQLite => transitions=2 verify=JournalChainStatus(verified=2, unverifiable_legacy=0) report={'interrupted_mission_ids': ['m-p4-42'], 'interrupted_count': 1, 'integrity': 'verified', 'verified_entries': 2, 'unverifiable_legacy_entries': 0}",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "2329ce1aa259b7ff8e336206b94c426d6442dab5",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 RecoveryResumptionAuthority class defined in production_entrypoints ['aios/api/routes/council.py', 'aios/api/routes/maintenance.py', 'aios/council/council_orchestrator.py'] (Decision A / enforce_owner_attestation)",
@@ -3781,13 +3491,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 42c5dd655060c060fd845bb4fd349e319de059af: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 42c5dd655060c060fd845bb4fd349e319de059af exit=0; artifact=release/phase4/live-evidence-42c5dd655060.json; ConstitutionalAmendmentAuthority.ratify fail-closed => ConstitutionalAmendmentAuthority.ratify_amendment refused without capability: AmendmentError: ratification capability must be bound to 'constitutional_amendment_ratify', got None",
-        "commit_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; ConstitutionalAmendmentAuthority.ratify fail-closed => ConstitutionalAmendmentAuthority.ratify_amendment refused without capability: AmendmentError: ratification capability must be bound to 'constitutional_amendment_ratify', got None",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 ConstitutionalAmendmentAuthority class defined in production_entrypoints ['aios/domain/governance/amendments.py', 'aios/domain/governance/constitution.py', 'aios/application/governance/amendment_authority.py'] (Decision A / enforce_owner_attestation)",
@@ -4260,13 +3970,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 42c5dd655060c060fd845bb4fd349e319de059af: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 42c5dd655060c060fd845bb4fd349e319de059af exit=0; artifact=release/phase4/live-evidence-42c5dd655060.json; InstallationConfigurationAuthority.rotate + reopen SQLite => rotate persisted; state=ApiTokenRotationState(current_token_digest='fc82a7bf78a35818b2c1f94f2c0a48e4aa9bd219a886b023dd31a583edbdee10', current_issued_at=1798029361.2994986, previous_token_digest='d47cc2534bdaaa6990383b852bebbcbb02418db716fb803dd223e72f29df4924', previous_expires_at=1798029421.2994986, retired=()); reopen_configured=True db_bytes=8192",
-        "commit_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+        "description": "Phase 4 absolute live run on tip d8a23ff9388522595366fa9bd899f401930dcd5e: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d8a23ff9388522595366fa9bd899f401930dcd5e exit=0; artifact=release/phase4/live-evidence-d8a23ff93885.json; InstallationConfigurationAuthority.rotate + reopen SQLite => rotate persisted; state=ApiTokenRotationState(current_token_digest='861e7b6d231671cbe1001aa2b2df2aeb6f982e954873a4f7ecb58f32839004fd', current_issued_at=1798034402.5946038, previous_token_digest='d47cc2534bdaaa6990383b852bebbcbb02418db716fb803dd223e72f29df4924', previous_expires_at=1798034462.5946038, retired=()); reopen_configured=True db_bytes=8192",
+        "commit_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "42c5dd655060c060fd845bb4fd349e319de059af",
+    "last_verified_sha": "d8a23ff9388522595366fa9bd899f401930dcd5e",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 InstallationConfigurationAuthority class defined in production_entrypoints ['aios/domain/security/api_token.py', 'aios/infrastructure/security/api_token_store.py', 'aios/application/security/api_token_authority.py'] (Decision A / enforce_owner_attestation)",
