@@ -183,7 +183,7 @@ export function GagosConversation({
                           {m.reauthenticationRequired || m.operatorSessionRequired ? (
                             <button type="button" className="gagos-retry" aria-haspopup="dialog" onClick={(event) => {
                               bondRecoveryTrigger.current = event.currentTarget;
-                              if (guided) onExperienceModeChange('expert');
+                              if (guided && !m.operatorSessionRequired) onExperienceModeChange('expert');
                               setBondOpen(m.operatorSessionRequired ? 'sign-in' : 'account');
                             }}>{m.operatorSessionRequired ? 'Sign in again' : 'Open Sovereign Bond'}</button>
                           ) : null}

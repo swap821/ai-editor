@@ -764,11 +764,12 @@ export default function GagosChrome({
         </Suspense>
       ) : null}
 
-      {bondOpen ? guided ? (
+      {bondOpen ? guided && bondOpen !== 'sign-in' ? (
         <GuidedAccountPanel
           status={sovereign}
           onClose={closeBond}
           onOpenExpert={openExpertAccount}
+          onSignIn={() => setBondOpen('sign-in')}
         />
       ) : (
         <ExpertAccountDialog onClose={closeBond} startAtSignIn={bondOpen === 'sign-in'} />

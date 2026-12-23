@@ -306,7 +306,7 @@ it.each([false, true])('phone account entry uses the existing disclosure and ret
   expect(document.querySelectorAll('.gagos-pill--bond')).toHaveLength(1);
   expect(trigger).toBeVisible();
   trigger.focus(); fireEvent.click(trigger);
-  const dialog = await screen.findByRole('dialog', { name: 'Account not linked' });
+  const dialog = await screen.findByRole('dialog', { name: 'You are not signed in' });
   const close = within(dialog).getByRole('button', { name: 'Close' });
   expect(close).toHaveFocus();
   close.focus(); fireEvent.click(close);
