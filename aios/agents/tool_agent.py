@@ -1634,6 +1634,9 @@ class ToolAgent:
                     }
                     if name == "verify":
                         result_event["target"] = str(args.get("command", ""))
+                    if status != "ok":
+                        # "noop": what it asked for was already there.
+                        result_event["status"] = status
                     yield result_event
                     if (
                         name == "plan"

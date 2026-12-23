@@ -19,7 +19,7 @@ from typing import Any, Callable, Iterator, Optional
 from fastapi import HTTPException
 
 from aios.application.capabilities.authority import CapabilityAuthority, CapabilityError
-from aios.application.intelligence.transport_target import classify_transport
+from aios.application.intelligence.transport_target import classify_chat_client
 from aios.application.intelligence.gateway import (
     GovernedAdvisoryCompletionClient,
     complete_compatibility_intelligence_request,
@@ -31,7 +31,7 @@ from aios.core import turn_failures
 from aios.core.llm import LLMError
 from aios.core.model_selector import supports_tool_protocol
 from aios.application.turns.one_conversation import (
-    FilesWritten,
+    WorkDone,
     chat_so_far,
     refers_back,
     remember_work,
@@ -415,7 +415,7 @@ def _prepare_generation_state(
         and not req.approval_tokens
         and runtime.memory_authority is not None
         and [message.get("role") for message in chat_messages] == ["user"]
-        and classify_transport(provider=provider, clients=[chat_client]) == "local"
+        and classify_chat_client(provider=provider, chat_client=chat_client) == "local"
     ):
         chat_messages = [
             *chat_so_far(runtime.memory_authority, session_id),
@@ -1513,7 +1513,7 @@ def _stream_generate(
     answer_parts: list[str] = []
     workflow_steps: list[str] = []
     approved_file_writes: list[dict[str, str]] = []
-    files_written = FilesWritten()
+    work_done = WorkDone()
 
     def _turn_error(text: str, code: str | None = None) -> str:
         # A later inference failure does not undo an applied, approved write.
@@ -2199,7 +2199,7 @@ def _stream_generate(
             approved_file_write = ev.pop("approved_file_write", None)
             if local_only and approved_file_write is not None:
                 approved_file_writes.append(approved_file_write)
-            files_written.see(ev)
+            work_done.see(ev)
             if kind == "tool_call":
                 workflow_steps.append(_workflow_step(ev))
             elif kind == "tool_blocked":
@@ -2468,9 +2468,7 @@ def _stream_generate(
                     "Development metrics recording failed for paused turn", exc_info=exc
                 )
             if runtime.memory_authority is not None:
-                files_written.remember(
-                    runtime.memory_authority, session_id, user_text, "none"
-                )
+                work_done.remember(runtime.memory_authority, session_id, user_text)
             # A turn that pauses for approval and is never resumed must still
             # be counted -- otherwise every YELLOW-gated turn (a large share
             # of real traffic) silently vanishes from telemetry entirely.
@@ -2593,16 +2591,7 @@ def _stream_generate(
                 done["approved_file_writes"] = approved_file_writes
             if runtime.memory_authority is not None:
                 remember_work(runtime.memory_authority, session_id, user_text, answer)
-                files_written.remember(
-                    runtime.memory_authority,
-                    session_id,
-                    user_text,
-                    "failed"
-                    if verification_failed
-                    else "passed"
-                    if verification_evidence
-                    else "none",
-                )
+                work_done.remember(runtime.memory_authority, session_id, user_text)
             if (
                 state["continue_local_conversation"]
                 and model_produced_output

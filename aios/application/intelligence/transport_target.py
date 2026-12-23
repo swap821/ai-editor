@@ -25,6 +25,8 @@ import socket
 from typing import Any, Iterable
 from urllib.parse import urlsplit
 
+from aios.core.failover import FailoverChatClient
+
 #: The provider label that *may* be local. Everything else is cloud outright.
 _LOCAL_PROVIDER = "ollama"
 
@@ -108,7 +110,25 @@ def classify_transport(*, provider: str, clients: Iterable[Any]) -> str:
     return "local"
 
 
+def classify_chat_client(*, provider: str, chat_client: Any) -> str:
+    """The same for one chat client. A failover chain is judged by all of its
+    members: any of them may be the one that answers, and the next one is sent the
+    same messages."""
+    if not isinstance(chat_client, FailoverChatClient):
+        return classify_transport(provider=provider, clients=[chat_client])
+    chain = chat_client.candidates
+    if any(
+        not isinstance(member, tuple)
+        or len(member) != 3
+        or str(member[2]).strip().lower() != _LOCAL_PROVIDER
+        for member in chain
+    ):
+        return "cloud"
+    return classify_transport(provider=provider, clients=[m[0] for m in chain])
+
+
 __all__ = [
+    "classify_chat_client",
     "classify_transport",
     "hostname_resolves_only_to_loopback",
     "is_loopback_http_url",

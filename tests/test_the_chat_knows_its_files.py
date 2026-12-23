@@ -48,10 +48,16 @@ def test_both_files_of_one_request_are_on_its_record(client: TestClient) -> None
     first = _extract_approval_token(work([]))
     assert "really done" not in chat(), "nothing was written yet"
     second = _extract_approval_token(work([first]))
-    assert "created training_ground/test_a.py" in chat(), "it waits, but one is there"
+    assert 'created "training_ground/test_a.py"' in chat(), "it waits, but one is there"
     assert "event: done" in work([second])
     facts = chat()
-    assert "created training_ground/test_b.py" in facts
+    assert 'created "training_ground/test_b.py" (its test passed)' in facts
     assert facts.count("training_ground/test_a.py") == 1
     said = [m["content"] for m in asked[-1] if m["role"] == "assistant"]
     assert "Both files are in place and verified." in said
+
+    # Asked again, both are there already and nothing is written. That was put on
+    # the record as made, too.
+    model.calls.clear()
+    assert "event: done" in work([])
+    assert chat().count("asked to") == facts.count("asked to")

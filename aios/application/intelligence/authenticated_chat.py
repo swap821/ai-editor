@@ -39,7 +39,7 @@ from aios.domain.memory.human_representation import (
     ProjectPassportV1,
 )
 from aios.application.intelligence.transport_target import (
-    classify_transport,
+    classify_chat_client,
     is_loopback_http_url,
 )
 from aios.infrastructure.identity.sqlite_store import credential_digest
@@ -261,7 +261,8 @@ class AuthenticatedChatRepresentation:
             return []
         said = [m["content"] for m in messages[-2 * _WORK_DONE :]]
         return [
-            (asked[:160], result[:400]) for asked, result in zip(said[::2], said[1::2])
+            (" ".join(asked.replace('"', "'").split())[:160], result)
+            for asked, result in zip(said[::2], said[1::2])
         ]
 
     def _earlier_messages(self, target: str, *, room: int) -> list[dict[str, str]]:
@@ -296,30 +297,15 @@ class AuthenticatedChatRepresentation:
         default) got an error instead of a reply, and the multi-provider router
         was unusable while signed in.
 
-        The decision itself now lives in ``transport_target.classify_transport``
-        so this adapter and Council's cannot drift apart on it.
+        The decision itself now lives in ``transport_target`` so this adapter,
+        Work and Council's cannot drift apart on it.
         """
-        if isinstance(chat_client, FailoverChatClient):
-            candidates = chat_client.candidates
-            if not candidates:
-                raise AuthenticatedChatRepresentationError(
-                    "authenticated representative chat cannot resolve an empty "
-                    "failover candidate list"
-                )
-            clients: list[Any] = []
-            for candidate in candidates:
-                if (
-                    not isinstance(candidate, tuple)
-                    or len(candidate) != 3
-                    or str(candidate[2]).strip().lower() != "ollama"
-                ):
-                    # Any non-ollama fallback in the chain can serve this turn,
-                    # so the whole turn is classified by its weakest link.
-                    return "cloud"
-                clients.append(candidate[0])
-        else:
-            clients = [chat_client]
-        return classify_transport(provider=provider, clients=clients)
+        if isinstance(chat_client, FailoverChatClient) and not chat_client.candidates:
+            raise AuthenticatedChatRepresentationError(
+                "authenticated representative chat cannot resolve an empty "
+                "failover candidate list"
+            )
+        return classify_chat_client(provider=provider, chat_client=chat_client)
 
     @staticmethod
     def _is_loopback_ollama_host(raw_host: object) -> bool:

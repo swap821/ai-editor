@@ -22,13 +22,17 @@ _CHARS = 2_000
 #: What is kept of a work answer. A longer one would not be kept at all.
 _ANSWER_CHARS = 2_000
 
-_DID = {"create_file": "created", "edit_file": "changed"}
-_CHECKS = {
-    "passed": "Its test passed.",
-    "failed": "Its test failed.",
-    "none": "It was not checked by a test.",
+#: What a tool does, and which of its arguments says to what.
+_DID = {
+    "create_file": ("created", "filepath"),
+    "edit_file": ("changed", "filepath"),
+    "execute_terminal": ("ran", "command"),
 }
-
+_UNTESTED = "no test has checked it"
+_VERDICTS = {"[VERIFY PASS]": "its test passed", "[VERIFY FAIL]": "its test failed"}
+#: Kept of one request: enough to answer "what did you make?".
+_THINGS = 5
+_NAME_CHARS = 80
 
 _BEFORE = "it|them|these|those|that|this|the same|isko|isse|usko|wahi|yahi|yeh|woh"
 #: "write it", "make that shorter": what is meant follows the first verb.
@@ -86,34 +90,69 @@ def remember_work(memory: Any, session_id: str, request: str, answer: str) -> No
         _keep(memory, session_id, request, answer, "chat")
 
 
-class FilesWritten:
-    """The files one turn really wrote, taken from its own tool events.
+def _tests(tested: str, path: str) -> bool:
+    """Whether *tested*, a file in a test command, is *path* or the test beside it."""
+    folder, _, base = path.rpartition("/")
+    beside = f"{folder}/test_{base}" if folder else f"test_{base}"
+    for mine in (path, beside):
+        long, short = sorted((mine, tested), key=len, reverse=True)
+        if long == short or ("/" in short and long.endswith(f"/{short}")):
+            return True
+    return False
 
-    The chat's model is told of them as a fact. A note in the answer was not enough:
+
+class WorkDone:
+    """What one turn really did, taken from its own tool events.
+
+    The chat's model is told of it as a fact. A note in the answer was not enough:
     right after the file was made it said "I can't create files" (2026-12-23).
     """
 
     def __init__(self) -> None:
         self._asked: dict[str, tuple[str, str]] = {}
-        self._written: list[tuple[str, str]] = []
+        #: A file or a command, with what was done and what its own test said.
+        self._did: dict[str, tuple[str, str]] = {}
 
     def see(self, event: dict[str, Any]) -> None:
-        """Note a write that was carried out: the call names the file, and only a
-        result that was not blocked says that it happened."""
-        done = _DID.get(str(event.get("tool")))
-        if done is None:
-            return
-        call = str(event.get("id"))
-        if event.get("type") == "tool_call":
-            path = str((event.get("input") or {}).get("filepath") or "")
-            self._asked[call] = (done, path)
+        """Note what was carried out: the call names the file or command, and only a
+        result that was neither blocked nor "it is there already" says that it
+        happened."""
+        tool, call = str(event.get("tool")), str(event.get("id"))
+        if event.get("type") == "tool_call" and tool in _DID:
+            verb, argument = _DID[tool]
+            name = str((event.get("input") or {}).get(argument) or "").strip()
+            self._asked[call] = (verb, name.replace("\\", "/"))
+        elif event.get("type") == "tool_result" and tool == "verify":
+            self._note_test(str(event.get("target")), str(event.get("output")))
         elif event.get("type") == "tool_result" and call in self._asked:
-            write = self._asked.pop(call)
-            if write[1] and write not in self._written:
-                self._written.append(write)
+            verb, name = self._asked.pop(call)
+            if name and event.get("status", "ok") == "ok":
+                # Made and then changed is still made; the change needs a new test.
+                self._did[name] = (
+                    self._did.get(name, (verb,))[0],
+                    "" if verb == "ran" else _UNTESTED,
+                )
 
-    def remember(self, memory: Any, session_id: str, request: str, check: str) -> None:
-        """Put them on the record of work done, with whether a test passed."""
-        if self._written:
-            files = ", ".join(f"{done} {path}" for done, path in self._written)
-            _keep(memory, session_id, request, f"{files}. {_CHECKS[check]}", "done")
+    def _note_test(self, command: str, output: str) -> None:
+        verdict = next((v for k, v in _VERDICTS.items() if output.startswith(k)), None)
+        if verdict is None:
+            return
+        tested = re.findall(r"[^\s'\"]+\.py", command.replace("\\", "/").lower())
+        for name, (verb, _) in self._did.items():
+            if verb != "ran" and any(_tests(file, name.lower()) for file in tested):
+                self._did[name] = (verb, verdict)
+
+    def remember(self, memory: Any, session_id: str, request: str) -> None:
+        """Put it on the record of the conversation."""
+        said = []
+        for name, (verb, test) in self._did.items():
+            # A model chose the name, and it will stand in front of the chat's
+            # model: one short line, in quotes it cannot close.
+            line = " ".join(name.replace('"', "'").split())
+            if len(line) > _NAME_CHARS:
+                line = line[:_NAME_CHARS] + "..."
+            said.append(f'{verb} "{line}"' + (f" ({test})" if test else ""))
+        if len(said) > _THINGS:
+            said[_THINGS:] = [f"and {len(said) - _THINGS} more"]
+        if said:
+            _keep(memory, session_id, request, "; ".join(said) + ".", "done")
