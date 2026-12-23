@@ -87,6 +87,22 @@ describe('GagosConversation', () => {
     expect(screen.getByRole('log').textContent).toContain(text);
   });
 
+  it.each([
+    ['the face focusing the box', (input) => fireEvent.focus(input), 0],
+    ['a click into it', (input) => fireEvent.pointerDown(input), 1],
+    ['the first letter', (input) => fireEvent.change(input, { target: { value: 'h' } }), 1],
+  ])('loads the model on his own act: %s', (_name, act, loads) => {
+    const asked = vi.fn(async () => new Response('{}'));
+    vi.stubGlobal('fetch', asked);
+    try {
+      render(<GagosConversation {...makeProps({ setFocused: vi.fn() })} />);
+      act(screen.getByRole('textbox', { name: 'Talk to GAGOS' }));
+      expect(asked.mock.calls.filter(([url]) => url.endsWith('/api/v1/chat/warm'))).toHaveLength(loads);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('submits on Enter and Send, but leaves Enter to an active input method', () => {
     const props = makeProps({ draft: 'build it' });
     render(<GagosConversation {...props} />);
