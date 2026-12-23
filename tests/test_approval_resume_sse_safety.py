@@ -1308,12 +1308,9 @@ def test_expired_operator_session_returns_typed_refusal_before_local_admission(
     from aios.application.identity import service as identity_module
 
     identity = get_identity_service()
-    principal = identity.get_authenticated_principal(client.cookies.get("session_id"))
-    deadline = float(
-        identity.store.authentication_event(principal.authentication_event_id)[
-            "expires_at"
-        ]
-    )
+    # The sign-in's own end: the fresh key's 15 minutes end it no more.
+    session = identity.sessions.validate_session(client.cookies.get("session_id"))
+    deadline = float(session.data["signed_in_until"])
     clock = SimpleNamespace(now=deadline - 1)
     monkeypatch.setattr(
         identity_module, "time", SimpleNamespace(time=lambda: clock.now)

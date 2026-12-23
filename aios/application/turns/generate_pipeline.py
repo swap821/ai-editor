@@ -19,6 +19,7 @@ from typing import Any, Callable, Iterator, Optional
 from fastapi import HTTPException
 
 from aios.application.capabilities.authority import CapabilityAuthority, CapabilityError
+from aios.application.intelligence.transport_target import is_loopback_http_url
 from aios.application.intelligence.gateway import (
     GovernedAdvisoryCompletionClient,
     complete_compatibility_intelligence_request,
@@ -29,6 +30,7 @@ from aios.core.alignment import AlignmentInterpreter
 from aios.core import turn_failures
 from aios.core.llm import LLMError
 from aios.core.model_selector import supports_tool_protocol
+from aios.application.turns.one_conversation import chat_so_far, remember_work
 from aios.application.turns.crag_model_calls import crag_model_calls
 from aios.application.turns.local_turn_stop import local_stop_checkpoint
 from aios.application.turns.task_scope import task_scope_guidance
@@ -390,7 +392,7 @@ def _prepare_generation_state(
             ),
             **({"llm_picker": False} if reflex_match is not None else {}),
         )
-    _, model = _active_route(
+    provider, model = _active_route(
         chat_client,
         runtime.bedrock,
         runtime.gemini,
@@ -399,6 +401,20 @@ def _prepare_generation_state(
         anthropic=runtime.anthropic_client,
         vertex_maas=runtime.vertex_maas_client,
     )
+    # "write it" means what was said in the chat before. Only for a model on this
+    # machine; a resumed turn already carries its context, Local-only its own.
+    if (
+        not local_only
+        and not req.approval_tokens
+        and runtime.memory_authority is not None
+        and [message.get("role") for message in chat_messages] == ["user"]
+        and provider == router.PROVIDER_OLLAMA
+        and is_loopback_http_url(getattr(chat_client, "host", None))
+    ):
+        chat_messages = [
+            *chat_so_far(runtime.memory_authority, session_id),
+            *chat_messages,
+        ]
 
     def route_meta() -> dict[str, Any]:
         provider, served_model = _active_route(
@@ -2563,6 +2579,19 @@ def _stream_generate(
             done = _done_payload(model_produced_output, _route_meta())
             if approved_file_writes:
                 done["approved_file_writes"] = approved_file_writes
+            if not local_only and runtime.memory_authority is not None:
+                remember_work(
+                    runtime.memory_authority,
+                    session_id,
+                    user_text,
+                    answer,
+                    approved_file_writes,
+                    "failed"
+                    if verification_failed
+                    else "passed"
+                    if verification_evidence
+                    else "none",
+                )
             if (
                 state["continue_local_conversation"]
                 and model_produced_output
