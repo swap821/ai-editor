@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -54,6 +55,36 @@ def test_emergency_stop_persists_before_running_all_hooks(tmp_path: Path) -> Non
             "SELECT version, name FROM schema_migrations WHERE version = 3"
         ).fetchone()
     assert tuple(migration) == (3, "emergency_stop_v1")
+
+
+def test_a_second_press_tries_again_what_failed(tmp_path: Path) -> None:
+    """It answered "engaged" and tried nothing (audit F0288, 2026-12-23)."""
+    calls: list[str] = []
+    controller = _controller(tmp_path, calls)
+    alive = [True]
+
+    def kill() -> None:
+        calls.append("kill")
+        if alive[0]:
+            raise RuntimeError("a worker does not end")
+
+    controller.hooks = replace(controller.hooks, kill_active_workers=kill)
+    press = _request()
+    with pytest.raises(EmergencyStopError, match="kill_active_workers"):
+        controller.engage(press)
+
+    calls.clear()
+    with pytest.raises(EmergencyStopError, match="kill_active_workers"):
+        controller.engage(press)
+    assert calls == ["kill"], "only what failed is tried again"
+
+    alive[0] = False
+    state = controller.engage(press)
+    assert state.engaged and state.failure is None
+    assert set(state.actions) == set(controller._HOOK_NAMES), "the rest is kept"
+
+    calls.clear()
+    assert controller.engage(press).engaged and calls == []
 
 
 def test_emergency_stop_is_idempotent_and_clear_requires_authentication(

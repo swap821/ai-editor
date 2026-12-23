@@ -15,6 +15,7 @@ import secrets
 import sqlite3
 import threading
 import time
+from collections.abc import Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -119,7 +120,12 @@ class EmergencyStopController:
             )
 
     def engage(self, request: EmergencyStopRequest) -> EmergencyStopState:
-        """Latch the stop before revoking capabilities and killing work."""
+        """Latch the stop before revoking capabilities and killing work.
+
+        Pressed again while engaged, it runs what failed the first time once
+        more. It used to answer "engaged" and try nothing, so workers it could
+        not end kept running behind a stop that looked done (audit F0288).
+        """
         safe_reason = scan_and_redact(request.reason).scrubbed[:1000]
         now = _utc_now()
         with self._connect() as conn:
@@ -129,7 +135,12 @@ class EmergencyStopController:
             ).fetchone()
             if row is not None and bool(row["engaged"]):
                 conn.commit()
-                return self.state()
+                failed = str(row["failure"] or "").split(",")
+                again = [name for name in self._HOOK_NAMES if name in failed]
+                if not again:
+                    return self.state()
+                done = json.loads(row["actions_json"] or "{}")
+                return self._run_hooks(again, str(row["reason"]), done)
             generation = int(row["generation"]) + 1 if row is not None else 1
             conn.execute(
                 """
@@ -159,14 +170,18 @@ class EmergencyStopController:
                 ),
             )
 
-        actions: dict[str, str] = {}
+        return self._run_hooks(self._HOOK_NAMES, safe_reason, {})
+
+    def _run_hooks(
+        self, names: Sequence[str], reason: str, actions: dict[str, str]
+    ) -> EmergencyStopState:
+        """Run *names*, record what each did beside *actions*, and raise when one
+        failed. The latch is already engaged and stays so."""
         failures: list[str] = []
-        for name in self._HOOK_NAMES:
+        for name in names:
             callback = getattr(self.hooks, name)
             try:
-                result = (
-                    callback(safe_reason) if name == "preserve_evidence" else callback()
-                )
+                result = callback(reason) if name == "preserve_evidence" else callback()
                 if result is False:
                     raise RuntimeError("hook returned false")
                 actions[name] = self._result_label(result)
