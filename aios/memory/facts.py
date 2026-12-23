@@ -443,12 +443,13 @@ class SemanticFacts:
         for token in tokens:
             params.extend([token, token])
         sql = f"""
-        SELECT DISTINCT subject, predicate, object
+        SELECT MAX(id) AS id, subject, predicate, object
         FROM semantic_facts
         WHERE status = 'active'
           AND principal_id IS ?
           AND ({conditions})
-        ORDER BY id DESC
+        GROUP BY subject, predicate, object
+        ORDER BY MAX(id) DESC
         """
         with get_connection(self.db_path) as conn:
             return conn.execute(sql, params).fetchall()

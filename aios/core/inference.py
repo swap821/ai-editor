@@ -92,11 +92,13 @@ def compose_answer(chain: list[InferenceStep]) -> str:
     display = chain[:3]
     parts: list[str] = []
     for i, step in enumerate(display):
-        conf_pct = f"{step.confidence * 100:.0f}%"
-        if i == 0:
-            parts.append(f"{step.subject} {step.predicate} {step.object} ({conf_pct})")
-        else:
-            parts.append(f"which {step.predicate} {step.object} ({conf_pct})")
+        # "which" only for what the step before ended in: two facts about one
+        # thing stand beside each other and are no chain.
+        follows = i > 0 and step.subject == display[i - 1].object
+        subject = "which" if follows else step.subject
+        parts.append(
+            f"{subject} {step.predicate} {step.object} ({step.confidence * 100:.0f}%)"
+        )
     result = ", ".join(parts)
     if len(chain) > 3:
         result += f" (...and {len(chain) - 3} further associations)"

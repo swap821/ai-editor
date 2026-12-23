@@ -366,10 +366,11 @@ def _write_council_decision(
         "decided_at": decided_at,
         "decided_by": principal_id,
     }
-    (mission_dir / "king_decision.json").write_text(
-        json.dumps(decision, indent=2),
-        encoding="utf-8",
-    )
+    if not request_id:  # a worker's one request is not the mission's decision
+        (mission_dir / "king_decision.json").write_text(
+            json.dumps(decision, indent=2),
+            encoding="utf-8",
+        )
     return {
         "missionId": safe_id,
         "decision": decision,
@@ -634,14 +635,17 @@ def council_missions(
 
     reports = KingReportStore(runtime_root)
     ledgers = RunLedgerStore(runtime_root)
-    items: list[dict[str, Any]] = []
+    stored: list[tuple[float, str]] = []
     for mission_dir in mission_root.iterdir():
-        if not mission_dir.is_dir():
+        try:
+            written = reports.path_for(mission_dir.name).stat().st_mtime
+        except OSError:  # no report yet, or removed meanwhile
             continue
-        mission_id = mission_dir.name
-        report_path = reports.path_for(mission_id)
-        if not report_path.exists():
-            continue
+        stored.append((written, mission_dir.name))
+    newest = sorted(stored, reverse=True)[: max(1, min(int(limit), 100))]
+
+    items: list[dict[str, Any]] = []
+    for written, mission_id in newest:
         try:
             report = reports.read(mission_id)
             ledger = (
@@ -662,13 +666,12 @@ def council_missions(
                 mission_id=mission_id,
                 report=report,
                 ledger=ledger,
-                updated_at=report_path.stat().st_mtime,
+                updated_at=written,
             )
         )
 
-    items.sort(key=lambda item: item["updatedAt"], reverse=True)
-    bounded_limit = max(1, min(int(limit), 100))
-    return {"missions": items[:bounded_limit], "count": len(items)}
+    # One that could not be read is not counted, as far as they were read.
+    return {"missions": items, "count": len(stored) - len(newest) + len(items)}
 
 
 @router.get("/api/v1/council/missions/{mission_id}")
