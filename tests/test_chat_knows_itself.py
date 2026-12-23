@@ -32,7 +32,9 @@ def test_the_words_that_start_work_are_the_faces_own() -> None:
 
 def test_it_names_the_model_and_whether_anything_leaves_the_laptop() -> None:
     local = about_gagos(model="qwen3.5:9b", target="local")
-    assert "qwen3.5:9b" in local and "Nothing in this conversation leaves" in local
+    assert "qwen3.5:9b" in local and "The chat stays on the laptop" in local
+    # His yes of 2026-12-23, and nothing beyond it.
+    assert "takes the last two exchanges along when Claude does the work" in local
     # A chain that may fall over to a cloud model: which one serves is not known.
     cloud = about_gagos(model="qwen3.5:9b", target="cloud")
     assert "may be written by a cloud model" in cloud and "qwen3.5:9b" not in cloud
@@ -97,7 +99,7 @@ def ask():
 
 def test_the_model_reads_the_facts_of_this_very_turn(ask) -> None:
     ((system, _),) = ask("http://127.0.0.1:11434", "hello")
-    assert "Nothing in this conversation leaves the laptop" in system["content"]
+    assert "The chat stays on the laptop, with one exception" in system["content"]
     ((system, _),) = ask("https://ollama.example.com", "hello")
     assert "Nothing in this conversation leaves" not in system["content"]
 
