@@ -18,6 +18,8 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
+from aios.agents.tool_agent import _CODE_FENCE
+from aios.agents.tool_loop_helpers import finish_code_only, finish_stream
 from aios.api.deps import get_ollama_client
 from aios.api.main import app
 from aios.application.intelligence.gateway import (
@@ -118,6 +120,17 @@ def test_a_secret_in_the_ending_or_in_the_code_stays_hidden() -> None:
     assert _said(events).startswith(talk + "The key is ")
     code = next(event["code"] for event in events if event["type"] == "code")
     assert "REDACTED" in code
+
+
+@pytest.mark.parametrize("finish", [finish_stream, finish_code_only])
+def test_the_code_event_only_repeats_the_answer(finish) -> None:
+    """The filter scans the text and the code on their own. That is enough as long
+    as the code is a copy: a secret can then not be half in one, half in the other."""
+    answer = AROUND.format(program=LONG_PROGRAM)
+    options = {"preview_limit": 1} if finish is finish_stream else {}
+    events = list(finish(answer, code_fence=_CODE_FENCE, **options))
+    code = [event["code"] for event in events if event["type"].startswith("code")]
+    assert code and all(piece in answer for piece in code)
 
 
 def test_the_mark_on_an_empty_answer_stays_on_it() -> None:

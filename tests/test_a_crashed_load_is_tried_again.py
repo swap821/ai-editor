@@ -76,21 +76,27 @@ def ollama(monkeypatch):
     """Ollama refusing with each of ``refusals`` in turn, and answering after."""
 
     class Server:
-        refusals: list[tuple[str, int]] = []
-        asked: list[object] = []
-        recorded: list[str] = []
+        def __init__(self) -> None:
+            self.refusals: list[tuple[str, int]] = []
+            self.asked: list[object] = []
+            self.recorded: list[str] = []
+            self.limits: list[float] = []
+            self.clock = 0.0
+            self.a_crash_takes = 0.0
 
     server = Server()
-    server.refusals, server.asked, server.recorded = [], [], []
 
     def urlopen(request, timeout):
         server.asked.append(request)
+        server.limits.append(timeout)
         if server.refusals:
+            server.clock += server.a_crash_takes
             words, status = server.refusals.pop(0)
             raise _refused(request, words, status)
         return Answer()
 
     monkeypatch.setattr("aios.core.llm.urllib.request.urlopen", urlopen)
+    monkeypatch.setattr(llm, "monotonic", lambda: server.clock)
     monkeypatch.setattr(
         llm.model_calls,
         "observe",
@@ -118,6 +124,20 @@ def test_two_crashes_are_told_in_plain_words(ollama, name) -> None:
     assert len(ollama.asked) == 2, "once more, not for ever"
     assert "'qwen'" in str(crash.value) and "0xc0000409" in str(crash.value)
     assert "malicious" not in str(crash.value)
+
+
+@pytest.mark.parametrize("name", CALLS)
+def test_both_tries_share_one_time_limit(ollama, name) -> None:
+    client = OllamaClient("qwen", timeout_s=60)
+    ollama.refusals, ollama.a_crash_takes = [(CRASHES[0], 500)], 25
+    CALLS[name][0](client)
+    assert ollama.limits == [60, 35]
+
+    ollama.limits.clear()
+    ollama.refusals, ollama.a_crash_takes = [(CRASHES[0], 500)], 59.5
+    with pytest.raises(LocalModelLoadCrashed):
+        CALLS[name][0](client)
+    assert ollama.limits == [60], "no time is left for a second try"
 
 
 @pytest.mark.parametrize("name", CALLS)

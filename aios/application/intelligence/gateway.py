@@ -331,8 +331,8 @@ def _redact_structured_stream(
 
     Only ``text`` arrives in pieces, so only ``text`` runs through the window.
     What the window still holds leaves as ``text`` before any other event and
-    at the end of the stream. A ``code`` event carries the whole block, so it is
-    redacted whole, like every other event.
+    at the end of the stream. A ``code`` event is a whole block copied from that
+    text (``finish_stream``), so it is redacted whole, like every other event.
     """
     window = _StructuredTextRedactor(policy)
     # The other fields of the newest text event, for the text still held back.

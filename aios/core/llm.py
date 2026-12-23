@@ -81,18 +81,23 @@ def _refusal(exc: urllib.error.HTTPError, model: str, said: str) -> LLMError:
     )
 
 
-def _again_after_a_crash(once: Callable[[], _T]) -> _T:
-    """Call *once*, and once more when the load it needed crashed.
+def _again_after_a_crash(once: Callable[[float], _T], limit: float) -> _T:
+    """Call *once* with the time *limit*, and once more, with what is left of it,
+    when the load it needed crashed.
 
     On the operator's laptop 5 of 91 loads crashed (2026-12-11 to 12-23) and the
     next one worked. Nothing has been generated then, so nothing is said or done
     twice.
     """
+    deadline = monotonic() + limit
     try:
-        return once()
+        return once(limit)
     except LocalModelLoadCrashed as crash:
+        left = deadline - monotonic()
+        if left <= 1:
+            raise
         _LOGGER.warning("%s Trying once more now.", crash)
-        return once()
+        return once(left)
 
 
 _ollama_stop_checkpoint: ContextVar[Callable[[], None] | None] = ContextVar(
@@ -417,15 +422,15 @@ class OllamaClient:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        return _again_after_a_crash(lambda: self._complete_once(request))
+        return _again_after_a_crash(
+            lambda limit: self._complete_once(request, limit), self.timeout_s
+        )
 
-    def _complete_once(self, request: urllib.request.Request) -> str:
+    def _complete_once(self, request: urllib.request.Request, limit: float) -> str:
         self.require_local_model(self.model)
         model_calls.observe("ollama", self.model, "complete")
         try:
-            body = json.loads(
-                self._read_response(request, self.timeout_s).decode("utf-8")
-            )
+            body = json.loads(self._read_response(request, limit).decode("utf-8"))
         except urllib.error.HTTPError as exc:
             raise _refusal(exc, self.model, _what_it_said(exc)) from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
@@ -492,9 +497,10 @@ class OllamaClient:
                 deadline=deadline if self._local_opener is not None else None,
             )
         except (LocalModelOutOfMemory, LocalModelLoadCrashed) as failure:
-            if self._local_opener is None:
+            left = deadline - monotonic()
+            if self._local_opener is None and left > 1:
                 _LOGGER.warning("%s Trying once more now.", failure)
-                return self._chat_once(request, selected_model, timeout=self.timeout_s)
+                return self._chat_once(request, selected_model, timeout=left)
             retried = self._retry_local_chat(request, selected_model, deadline)
             if retried is None:
                 raise
@@ -598,13 +604,15 @@ class OllamaClient:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        _again_after_a_crash(lambda: self._load_once(request))
+        _again_after_a_crash(
+            lambda limit: self._load_once(request, limit), self.timeout_s
+        )
 
-    def _load_once(self, request: urllib.request.Request) -> None:
+    def _load_once(self, request: urllib.request.Request, limit: float) -> None:
         self.require_local_model(self.model)
         model_calls.observe("ollama", self.model, "load_model")
         try:
-            self._read_response(request, self.timeout_s)
+            self._read_response(request, limit)
         except urllib.error.HTTPError as exc:
             raise _refusal(exc, self.model, _what_it_said(exc)) from exc
         except (http.client.HTTPException, OSError) as exc:
@@ -699,7 +707,8 @@ class OllamaClient:
         )
         try:
             with _again_after_a_crash(
-                lambda: self._open_stream(request, model, method)
+                lambda limit: self._open_stream(request, model, method, limit),
+                self.timeout_s,
             ) as response:
                 for raw_line in response:
                     line = raw_line.decode("utf-8", "replace").strip()
@@ -730,12 +739,12 @@ class OllamaClient:
         raise LLMError(f"Ollama's reply for model '{model}' ended before it was done")
 
     def _open_stream(
-        self, request: urllib.request.Request, model: str, method: str
+        self, request: urllib.request.Request, model: str, method: str, limit: float
     ) -> Any:
         self.require_local_model(model)
         model_calls.observe("ollama", model, method)
         try:
-            return self._open(request, timeout=self.timeout_s)
+            return self._open(request, timeout=limit)
         except urllib.error.HTTPError as exc:
             raise _refusal(exc, model, _what_it_said(exc)) from exc
 
