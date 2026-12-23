@@ -82,13 +82,13 @@ export default function SovereigntyControls() {
             <Power size={14} aria-hidden="true" /> Hibernation Engine
           </h3>
           <p className="council-dashboard__muted" style={{ marginBottom: '12px' }}>
-            Force the agent superorganism to dump volatile memory to disk and pause background workers.
+            Preview the memory clean-up and rebuild the project summary, on this laptop only. It changes nothing and stops nothing. To stop work, use the emergency stop.
           </p>
           <button 
             type="button" 
             className="is-reject"
             onClick={() => {
-              if (window.confirm('Trigger emergency hibernation?')) {
+              if (window.confirm('Run the hibernation preview?')) {
                 executeAction('hibernation', '/api/v1/hibernation/run')
               }
             }}
@@ -151,7 +151,7 @@ export default function SovereigntyControls() {
             <Activity size={14} aria-hidden="true" /> Pheromone Injection
           </h3>
           <p className="council-dashboard__muted" style={{ marginBottom: '12px' }}>
-            Manually inject or decay stigmergy pheromones on specific resources to steer autonomous workers.
+            Put a pheromone on one resource to steer workers. Decay weakens every pheromone, not only the one on this resource.
           </p>
           <form className="council-dashboard__originate">
             <input

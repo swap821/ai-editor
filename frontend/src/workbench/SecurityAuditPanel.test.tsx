@@ -28,6 +28,7 @@ describe('SecurityAuditPanel', () => {
           { entryId: 1, actor: 'operator', zone: 'GREEN', timestamp: '2026-07-09T10:00:00Z', payload: 'Passed scan' }
         ],
         chainValid: true,
+        trustAnchored: true,
       }),
     });
 
