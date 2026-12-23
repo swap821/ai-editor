@@ -1,7 +1,19 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { presentVoiceStatus, voiceStatusNeedsAttention } from './voicePresentation';
 
 describe('presentVoiceStatus', () => {
+  it('knows every state the voice input really reports', () => {
+    const hook = readFileSync('src/workbench/hooks/useVoiceInput.js', 'utf8');
+    const states = [...hook.matchAll(/setVoiceState\(([^;]*?)\);/g)].flatMap(([, given]) => [...given.matchAll(/'([^']+)'/g)].map(([, state]) => state));
+    expect(states.length).toBeGreaterThan(10);
+    for (const state of [...states, 'checking local voice']) {
+      expect([state, presentVoiceStatus({ state, error: null, guided: true }).status]).not.toEqual([state, 'Voice input status unavailable']);
+    }
+    expect(presentVoiceStatus({ state: 'transcription failed', error: 'Local transcription failed. Your previous draft is retained.', guided: true }).error)
+      .toBe('Voice input failed. Your previous draft is kept. You can type your message.');
+  });
+
   it('uses human Guided copy for unavailable local voice input', () => {
     const result = presentVoiceStatus({
       state: 'local transcription unavailable',

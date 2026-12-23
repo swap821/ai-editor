@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Server, Play, Square, FileText, Slash } from 'lucide-react';
 import { API_BASE, API_HEADERS } from '../config';
+import { sendGuardedCommand } from '../livingMirror/commands';
 
 async function fetchJson(path, signal) {
   const response = await fetch(`${API_BASE}${path}`, {
@@ -140,7 +141,14 @@ export default function CouncilServicesPanel() {
     if (!rejectMissionId.trim()) return;
     setRejectBusy(true);
     try {
-      await postJson('/api/v1/council/reject', { missionId: rejectMissionId, reason: rejectReason });
+      const missionId = rejectMissionId.trim();
+      // The backend asks which contract is refused, and for a confirmation that
+      // only a guarded command answers. Without both every refusal failed.
+      const mission = await fetchJson(`/api/v1/council/missions/${encodeURIComponent(missionId)}`);
+      const result = await sendGuardedCommand('/api/v1/council/reject', {
+        missionId, reason: rejectReason, contractDigest: mission.missionAuthority?.contractDigest,
+      });
+      if (result.status !== 'accepted') throw new Error(result.message);
       setRejectMissionId('');
       setRejectReason('');
       alert('Mission rejected.');

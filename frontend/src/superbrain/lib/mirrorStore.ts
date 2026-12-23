@@ -40,6 +40,7 @@ export interface CortexMirrorState {
   setAnnouncement: (announcement: string | null) => void;
   setSnapshotRequired: (reason?: string) => void;
   setSnapshot: (data: Record<string, unknown>) => void;
+  setMeasures: (data: Record<string, unknown>) => void;
   confirmFresh: (cursor: number) => boolean;
   applyEvent: (id: number, type: string, payload: Record<string, unknown>) => boolean;
   markStale: (reason?: string) => void;
@@ -103,6 +104,12 @@ export const useMirrorStore = create<CortexMirrorState>()(subscribeWithSelector(
       metrics: isRecord(data.metrics) ? data.metrics as CortexMirrorState['metrics'] : s.metrics,
       bootFacts: isRecord(data.boot_facts) ? data.boot_facts : s.bootFacts };
   }),
+  // What only a snapshot brings: rates, trails, waiting events. Everything else on
+  // the picture follows the events, which a live stream has brought already.
+  setMeasures: (data) => set((s) => ({
+    metrics: isRecord(data.metrics) ? data.metrics as CortexMirrorState['metrics'] : s.metrics,
+    bootFacts: isRecord(data.boot_facts) ? data.boot_facts : s.bootFacts,
+  })),
   confirmFresh: (cursor) => {
     const state = get();
     // A named barrier is meaningful only when it closes the exact snapshot
