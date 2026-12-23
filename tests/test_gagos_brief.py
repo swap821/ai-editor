@@ -166,9 +166,11 @@ def test_a_long_list_is_counted_never_dropped() -> None:
         {"pr_url": PR.format(n), "created_at": SINCE.isoformat()}
         for n in range(700, 710)
     )
-    waiting = compose(_facts(deliveries=deliveries)).waiting
+    told = compose(_facts(deliveries=deliveries))
+    waiting = told.as_dict()["waiting"]
     assert len(waiting) == MAX_LINES
     assert waiting[-1] == f"and {10 - (MAX_LINES - 1)} more"
+    assert len(told.as_dict(whole=True)["waiting"]) == 10, "the doorbell sees all"
 
 
 def test_the_brief_and_the_self_model_name_the_same_organs() -> None:

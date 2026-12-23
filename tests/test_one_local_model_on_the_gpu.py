@@ -94,7 +94,8 @@ def test_every_kind_of_call_to_the_model_carries_its_layers(sent) -> None:
     client.complete("hello")
     client.chat([{"role": "user", "content": "hello"}])
     assert list(client.stream_complete("hello")) == ["ok"]
-    assert [b["options"]["num_gpu"] for b in sent] == [18, 18, 18]
+    list(client.stream_chat([{"role": "user", "content": "hello"}]))
+    assert [b["options"]["num_gpu"] for b in sent] == [18, 18, 18, 18]
     assert all(b["model"] == NINE for b in sent)
 
 

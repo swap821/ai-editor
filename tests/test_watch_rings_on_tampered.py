@@ -149,6 +149,7 @@ def test_cycle_rings_and_logs(tmp_path: Path) -> None:
             ollama_check=lambda: ({"available": True}, []),
             ci_runs=lambda: [],
             recent_runs=lambda: [],
+            open_pulls=lambda: [],
             brief=lambda: {},
             sandbox=lambda seen: ({}, [], seen),
             attestation=lambda seen: hw.check_attestation(
@@ -290,6 +291,7 @@ def _cycle(tmp_path: Path, notify, **over):
         ollama_check=lambda: ({"available": True}, []),
         ci_runs=lambda: [],
         recent_runs=lambda: [],
+        open_pulls=lambda: [],
         brief=lambda: {},
         sandbox=lambda seen: ({}, [], seen),
         attestation=lambda seen: hw.check_attestation(

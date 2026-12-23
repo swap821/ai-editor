@@ -205,6 +205,22 @@ def stream_conversation(context: TurnContext, runtime: RuntimeDeps) -> Iterator[
         yield sse("text_chunk", {"text": text})
 
     extra["record_episode"](context.session_id, "assistant", text)
+    if (
+        "".join(text_parts).strip()
+        and representation_stream is not None
+        and getattr(representation_stream.receipt, "target", None) == "local"
+        and runtime.memory_authority is not None
+    ):
+        # The next message can then say "explain it": the exchange stays in
+        # memory only, screened, and is read for local replies only.
+        try:
+            runtime.memory_authority.record_local_conversation(
+                context.session_id, user_text, text, thread="chat"
+            )
+        except Exception:  # noqa: BLE001 - the reply is already given
+            extra["logger"].warning(
+                "The exchange could not be kept for the next message", exc_info=True
+            )
     extra["index_turn"](
         runtime.indexer,
         user_text,

@@ -222,6 +222,9 @@ def chat(
             conversation_state=conversation_state,
             representative_context_store=representative_context_store,
             emergency_stop=emergency_stop,
+            conversation=partial(
+                memory_authority.local_conversation_history, thread="chat"
+            ),
         )
         if principal is not None
         else None
