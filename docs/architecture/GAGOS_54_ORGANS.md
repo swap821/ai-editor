@@ -809,7 +809,7 @@ this region tracks current truth. If you moved an organ's status, run the
 script (then `build_release_manifest.py`) rather than editing here.
 
 - **Counts:** 57 green / 2 yellow / 59 total
-- **Source ledger sha256:** `53b03dfac766f224c08165e3e4f330d4ba39cc318201ecb6b9c4bb657606697e`
+- **Source ledger sha256:** `a4d4a656bfea53a2259861f1ae95b026d1af8312999423d98595f5ccd65a38d8`
 
 Status, owner, evidence SHA and residuals below are copied mechanically
 from the ledger. This section asserts only that it faithfully reflects
@@ -844,39 +844,39 @@ re-audits recorded above.
 | 21 | Queen Council Orchestrator | `QueenCouncilAuthority` | `b114807ba11e` | live |
 | 22 | V1 Release Declaration (gagos v1-check) | `ReleaseDeclarationAuthority` | `2329ce1aa259` | live |
 | 23 | Release Conformance Organ | `ReleaseConformanceAuthority` | `a696aa699e67` | live |
-| 24 | Human Sovereign Identity | `IdentityAuthority` | `b114807ba11e` | live |
-| 25 | Constitutional Kernel | `ConstitutionalKernelAuthority` | `b114807ba11e` | live |
-| 26 | Emergency Stop Organ (full boundary hard-wiring) | `EmergencyStopHardWiringAuthority` | `b114807ba11e` | live |
-| 27 | Operator Taste Model | `OperatorTasteModelAuthority` | `b114807ba11e` | live |
-| 28 | Project Understanding Organ | `ProjectUnderstandingAuthority` | `b114807ba11e` | live |
-| 29 | Correction and Interpretation-Lineage Organ | `CorrectionLineageAuthority` | `b114807ba11e` | live |
-| 30 | Communication and Human-State Interpreter | `HumanStateInterpreterAuthority` | `b114807ba11e` | live |
-| 31 | Human Representative Context Compiler | `RepresentativeContextCompilerAuthority` | `b114807ba11e` | live |
-| 32 | Universal Intelligence Gateway | `UniversalIntelligenceGatewayAuthority` | `b114807ba11e` | live |
+| 24 | Human Sovereign Identity | `IdentityAuthority` | `7ef3c738b815` | live |
+| 25 | Constitutional Kernel | `ConstitutionalKernelAuthority` | `7ef3c738b815` | live |
+| 26 | Emergency Stop Organ (full boundary hard-wiring) | `EmergencyStopHardWiringAuthority` | `7ef3c738b815` | live |
+| 27 | Operator Taste Model | `OperatorTasteModelAuthority` | `7ef3c738b815` | live |
+| 28 | Project Understanding Organ | `ProjectUnderstandingAuthority` | `7ef3c738b815` | live |
+| 29 | Correction and Interpretation-Lineage Organ | `CorrectionLineageAuthority` | `7ef3c738b815` | live |
+| 30 | Communication and Human-State Interpreter | `HumanStateInterpreterAuthority` | `7ef3c738b815` | live |
+| 31 | Human Representative Context Compiler | `RepresentativeContextCompilerAuthority` | `7ef3c738b815` | live |
+| 32 | Universal Intelligence Gateway | `UniversalIntelligenceGatewayAuthority` | `7ef3c738b815` | live |
 | 33 | Model Registry and Capability Passport | `ModelPassportAuthority` | `d8a23ff93885` | live |
 | 34 | Cloud Budget and Provider-Health Organ | `ProviderHealthBudgetAuthority` | `b114807ba11e` | live |
 | 35 | Local Clerk Runtime | `LocalClerkRuntimeAuthority` | `59ce79b34e4e` | live |
 | 36 | Clerical Job Contract and Dispatcher | `ClerkDispatcherAuthority` | `2329ce1aa259` | live |
 | 37 | Local Model Qualification and Health | `LocalModelQualificationAuthority` | `d8a23ff93885` | live |
-| 38 | Durable Local-Clerk Provenance and Continuity Organ | `ClerkProvenanceAuthority` | `b114807ba11e` | live |
-| 39 | Multi-Model Deliberation and Dissent Organ | `DeliberationCouncilAuthority` | `b114807ba11e` | live |
-| 40 | Isolated Workspace and Executor (live proof) | `IsolatedExecutorLiveAuthority` | `2329ce1aa259` | live |
+| 38 | Durable Local-Clerk Provenance and Continuity Organ | `ClerkProvenanceAuthority` | `7ef3c738b815` | live |
+| 39 | Multi-Model Deliberation and Dissent Organ | `DeliberationCouncilAuthority` | `7ef3c738b815` | live |
+| 40 | Isolated Workspace and Executor (live proof) | `IsolatedExecutorLiveAuthority` | `7ef3c738b815` | live |
 | 41 | Promotion, Checkpoint and Rollback (live proof) | `PromotionRollbackLiveAuthority` | `2329ce1aa259` | live |
-| 42 | Recovery and Resumption | `RecoveryResumptionAuthority` | `b114807ba11e` | live |
+| 42 | Recovery and Resumption | `RecoveryResumptionAuthority` | `7ef3c738b815` | live |
 | 43 | Local Skill Reuse, Confidence and Demotion | `SkillLifecycleAuthority` | `2329ce1aa259` | live |
 | 44 | Golden Mission and Endurance Evaluation | `GoldenMissionEnduranceAuthority` | `090220364548` | live |
-| 45 | Constitutional Amendment Authority | `ConstitutionalAmendmentAuthority` | `b114807ba11e` | live |
+| 45 | Constitutional Amendment Authority | `ConstitutionalAmendmentAuthority` | `7ef3c738b815` | live |
 | 47 | Read-Model and Projection Organ | `ReadModelProjectionAuthority` | `2329ce1aa259` | live |
 | 48 | Truthful Living Mirror (full truthful UI) | `TruthfulMirrorAuthority` | `8d9bfc05d462` | live |
 | 49 | Approval and Decision Surface | `ApprovalDecisionSurfaceAuthority` | `8d9bfc05d462` | live |
 | 50 | Provenance and Explanation Surface | `ProvenanceExplanationSurfaceAuthority` | `77e4728ee894` | live |
 | 51 | Sovereign Control and Heartbeat Surface | `SovereignHeartbeatSurfaceAuthority` | `8d9bfc05d462` | live |
-| 52 | Observability and Health Organ | `ObservabilityAuthority` | `42c5dd655060` | live |
-| 53 | Installation, Configuration and Key Authority | `InstallationConfigurationAuthority` | `b114807ba11e` | live |
-| 54 | Backup and Disaster-Recovery Organ | `BackupDisasterRecoveryAuthority` | `1f139999c2be` | live |
+| 52 | Observability and Health Organ | `ObservabilityAuthority` | `7ef3c738b815` | live |
+| 53 | Installation, Configuration and Key Authority | `InstallationConfigurationAuthority` | `7ef3c738b815` | live |
+| 54 | Backup and Disaster-Recovery Organ | `BackupDisasterRecoveryAuthority` | `7ef3c738b815` | live |
 | 56 | Learning Integrity and Provenance | `ProvenanceWriter` | `2329ce1aa259` | live |
-| 57 | Reflex Authority | `Cerebellum` | `b114807ba11e` | live |
-| 58 | Recall Isolation | `RecallGate` | `1f139999c2be` | live |
+| 57 | Reflex Authority | `Cerebellum` | `7ef3c738b815` | live |
+| 58 | Recall Isolation | `RecallGate` | `7ef3c738b815` | live |
 | 59 | Learning Freeze | `LearningFreezeAuthority` | `2329ce1aa259` | live |
 
 ### Yellow (2) — exact residual, from the ledger's own `known_blockers`
