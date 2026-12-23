@@ -1,20 +1,20 @@
 {
   "schema_version": "1",
-  "created_at": "2026-12-23T14:00:15.319794+00:00",
-  "source_commit_sha": "449bf45d90407ff88fd3d3510ca9ef0476c57d6a",
+  "created_at": "2026-12-23T14:43:45.592223+00:00",
+  "source_commit_sha": "d433ba89af5d6da1e8b2a453793bfda901a350d3",
   "ledger_path": ".aios/state/ORGAN_GREEN_LEDGER.json",
-  "ledger_sha256": "5db201fcf60c0042addbd6b3b2182cdc7f27df495ef04f7ec286d096077ad56e",
+  "ledger_sha256": "53b03dfac766f224c08165e3e4f330d4ba39cc318201ecb6b9c4bb657606697e",
   "organ_summary": {
     "total": 59,
     "green": 57,
     "yellow": 2
   },
   "files": {
-    ".aios/state/ORGAN_GREEN_LEDGER.json": "5db201fcf60c0042addbd6b3b2182cdc7f27df495ef04f7ec286d096077ad56e",
-    "docs/architecture/GAGOS_54_ORGANS.md": "df262a147e8558f0b022961a4d9fe1569f427b47c3050b126f075c59adc08648",
+    ".aios/state/ORGAN_GREEN_LEDGER.json": "53b03dfac766f224c08165e3e4f330d4ba39cc318201ecb6b9c4bb657606697e",
+    "docs/architecture/GAGOS_54_ORGANS.md": "1a2b443054596ea0629afaa9d8150ef59404ba4ba6db82e4ee15bb31fce5800f",
     "release/slice32/granite-qualification-live.json": "d9af4ebe01a98ca895573a70e6b7702e3d2b8216facedbdedf60cf7afcbfa60a",
     "release/phase4/live-evidence-7b3805118d54.json": "da44ad30cf8d5fb3dc0868bfbcc46e1293b2c62bc14eac99b95a10b2e6cd6700",
-    "release/phase4/live-evidence-latest.json": "31256f5d12e64fde7675f6f1499a68d9831ead9e67c3e11b6578f0818fb64b39",
+    "release/phase4/live-evidence-latest.json": "d1aa12fde031595b879fe6d0b0ddd805df5e2cc8043a68a8169a4e3a0e3ae9f5",
     ".aios/state/PHASE_4_5_6_ABSOLUTE_BAR.md": "adc8ebe389d7cdf0c05f6c1be888682c6ff01cdeb520df4c286809fc805f1d6f"
   },
   "note": "seed 2026-12-14: organ 40 re-proven at master 2329ce1a against a private executor built from that tip (live probe and 4 executor integration tests), green again after #850 had made its row stale."
