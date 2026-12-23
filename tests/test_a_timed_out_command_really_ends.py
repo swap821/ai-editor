@@ -45,13 +45,9 @@ class Docker:
 
 
 @pytest.fixture()
-def warned(monkeypatch):
-    said: list[dict] = []
+def warned(monkeypatch, caplog):
     monkeypatch.setattr(executor.time, "sleep", lambda _s: None)
-    monkeypatch.setattr(
-        executor.logger, "warning", lambda _text, **more: said.append(more)
-    )
-    return said
+    return lambda: [record.getMessage() for record in caplog.records]
 
 
 def _time_out(tmp_path, docker) -> None:
@@ -67,14 +63,15 @@ def test_the_container_is_gone_afterwards(tmp_path, warned, appears) -> None:
     docker = Docker(appears=appears)
     _time_out(tmp_path, docker)
     assert docker.name.startswith("aios-exec-") and not docker.alive
-    assert warned == []
+    assert warned() == []
 
 
 @pytest.mark.parametrize("trouble", [{"stuck": True}, {"hangs": True}])
 def test_one_that_does_not_go_is_said(tmp_path, warned, trouble) -> None:
     docker = Docker(**trouble)
     _time_out(tmp_path, docker)
-    assert [more["container"] for more in warned] == [docker.name]
+    (said,) = warned()
+    assert docker.name in said and "may still be running" in said
 
 
 def test_every_run_has_a_name_of_its_own(tmp_path, warned) -> None:
