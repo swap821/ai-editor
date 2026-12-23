@@ -792,6 +792,33 @@ def test_stream_complete_surfaces_http_error_detail(monkeypatch) -> None:
         list(OllamaClient("qwen").stream_complete("go"))
 
 
+def test_loading_the_model_sends_its_options_and_no_prompt(monkeypatch) -> None:
+    """Other options than the next call's would make Ollama load it twice."""
+    asked = []
+
+    def urlopen(request, timeout):
+        asked.append(request)
+        return FakeResponse(b'{"done":true,"done_reason":"load"}')
+
+    monkeypatch.setattr("aios.core.llm.urllib.request.urlopen", urlopen)
+    client = OllamaClient("qwen", host="http://ollama")
+    client.load_model()
+    (request,) = asked
+    payload = _payload(request)
+    assert request.full_url == "http://ollama/api/generate"
+    assert payload["options"] == client._options("qwen")
+    assert "prompt" not in payload and "messages" not in payload
+
+
+def test_a_model_that_does_not_load_is_an_llm_error(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "aios.core.llm.urllib.request.urlopen",
+        lambda *a, **k: (_ for _ in ()).throw(urllib.error.URLError("offline")),
+    )
+    with pytest.raises(LLMError, match="could not load 'qwen'"):
+        OllamaClient("qwen").load_model()
+
+
 def _streaming(monkeypatch, lines: list[bytes]) -> dict:
     """Ollama answering with *lines*; what it was asked, and how far it was read."""
     seen: dict = {"read": 0}

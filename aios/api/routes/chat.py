@@ -5,6 +5,8 @@ Behaviour unchanged; ``main`` includes this router and re-exports ``chat``.
 
 from __future__ import annotations
 
+import uuid
+
 from fastapi import APIRouter
 
 from aios import config
@@ -70,7 +72,7 @@ from aios.core import (
 )
 from aios.core.bedrock import BedrockClient
 from aios.core.gemini import GeminiClient
-from aios.core.llm import OllamaClient
+from aios.core.llm import LLMError, OllamaClient
 from aios.core.model_selector import infer_task
 from aios.core.router_wiring import (
     _AUTO_IDS,
@@ -106,6 +108,33 @@ def _main():
 
 
 api_router = APIRouter()
+
+
+@api_router.post("/api/v1/chat/warm", dependencies=[Depends(enforce_action_boundary)])
+def warm_chat_model(
+    client: OllamaClient = Depends(get_ollama_client),
+    emergency_stop=Depends(get_emergency_stop),
+) -> dict[str, Any]:
+    """Load the local chat model before the first message needs it.
+
+    Ollama drops a model after five idle minutes, and loading it again takes the
+    operator's laptop about 18 s (measured 2026-12-23), nearly all of the wait
+    for a first answer. The face asks for it at his first click or key in the
+    chat box.
+    """
+    EmergencyStopHardWiringAuthority.assert_operational(
+        emergency_stop, boundary="api-main"
+    )
+    try:
+        complete_compatibility_intelligence_request(
+            request_id=f"chat-warm:{uuid.uuid4().hex}",
+            target="local",
+            model_call=lambda: client.load_model() or "",
+            emergency_stop=emergency_stop,
+        )
+    except LLMError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"model": client.model}
 
 
 @api_router.post("/api/v1/chat", dependencies=[Depends(enforce_action_boundary)])

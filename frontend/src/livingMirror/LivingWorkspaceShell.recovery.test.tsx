@@ -286,7 +286,10 @@ it('reaches open Guided results from Conversation through the real Recent entry 
   expect(code).toBeVisible();
   expect(draft).toHaveValue('keep this unsent');
   expect([draft.selectionStart, draft.selectionEnd]).toEqual([2, 9]);
-  expect(vi.mocked(fetch).mock.calls.some(([url]) => /agent|chat|execute|replay/.test(String(url)))).toBe(false);
+  // Typing loads the model early. That request carries no words of his; nothing else may go out.
+  const sent = vi.mocked(fetch).mock.calls.filter(([url]) => /agent|chat|execute|replay/.test(String(url)));
+  expect(sent.map(([url, init]) => [new URL(String(url)).pathname, init?.body]))
+    .toEqual([['/api/v1/chat/warm', '{}']]);
 });
 
 it('keeps the Guided Recent entry scoped to visible work rather than hidden Expert panels', async () => {

@@ -161,6 +161,25 @@ def test_touching_the_frozen_core_fails(repo: Path) -> None:
     assert "FROZEN" in result.stderr
 
 
+@pytest.mark.parametrize("change", ["move out", "move out and edit", "delete"])
+def test_a_protected_file_cannot_leave_quietly(repo: Path, change: str) -> None:
+    """Moved out of the frozen core, it was reported under its new name only."""
+    protected = repo / "aios" / "security" / "gateway.py"
+    if change == "delete":
+        _git(repo, "rm", "-q", "aios/security/gateway.py")
+    else:
+        moved = repo / "aios" / "gateway.py"
+        _git(repo, "mv", "aios/security/gateway.py", "aios/gateway.py")
+        if change == "move out and edit":
+            moved.write_text(moved.read_text("utf-8") + "\nEXTRA = 1\n", "utf-8")
+    _git(repo, "commit", "-qam", change)
+    assert not protected.exists()
+
+    result = _run(repo)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "aios/security/gateway.py" in result.stderr
+
+
 def test_a_section_viii_record_in_the_same_diff_authorizes_it(repo: Path) -> None:
     """The §VIII escape hatch works, and leaves an artifact behind.
 

@@ -538,6 +538,34 @@ class OllamaClient:
             return {"role": "assistant", "content": ""}
         return message
 
+    def load_model(self) -> None:
+        """Have Ollama load the model, with the options every call to it carries,
+        so that the next call need not wait for it. No prompt is sent and nothing
+        is generated, but it is a request to a model: recorded, and refused when
+        it does not come through the gateway.
+
+        Raises:
+            LLMError: When it could not be loaded.
+        """
+        self.require_local_model(self.model)
+        request = urllib.request.Request(
+            f"{self.host}/api/generate",
+            data=json.dumps(
+                {
+                    "model": self.model,
+                    "options": self._options(self.model),
+                    "stream": False,
+                }
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        model_calls.observe("ollama", self.model, "load_model")
+        try:
+            self._read_response(request, self.timeout_s)
+        except (http.client.HTTPException, OSError) as exc:
+            raise LLMError(f"Ollama could not load '{self.model}': {exc}") from exc
+
     def stream_chat(
         self,
         messages: list[dict[str, Any]],

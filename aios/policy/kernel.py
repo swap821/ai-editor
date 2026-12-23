@@ -959,6 +959,15 @@ _ROUTE_AUTHORITY: dict[str, RouteAuthority] = {
         # therefore still hold a conversation. Revisit with the bond ceremony.
         serves_operator_data=False,
     ),
+    "/api/v1/chat/warm": RouteAuthority(
+        "GREEN",
+        12,
+        "session",
+        audit_event="chat_warm",
+        action_type=ActionType.CHAT,
+        # fills the operator's memory with the operator's model.
+        serves_operator_data=True,
+    ),
     "/api/v1/chat/human-state/correct": RouteAuthority(
         "GREEN",
         60,

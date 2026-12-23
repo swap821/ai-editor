@@ -13,7 +13,7 @@ The brief is three short lists of facts, each read from GAGOS's own stores:
   that has ended, organs whose evidence waits on his attestation, council goals
   the clerk escalated that run only on his word (2026-12-08);
 * **broke** -- now: the emergency stop engaged, an hour that was blocked or
-  failed, the hourly job gone silent.
+  failed, the hourly job gone silent, no backup for days.
 
 A fourth list, **standing**, says how things stand when nothing is wrong and
 nothing is his to do: checks still running, when GitHub was last read. The
@@ -36,6 +36,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from aios.maintenance.daily_work_parts.ledger import REQUIRED_REVIEWERS
+from aios.operations.doctor import newest_backup_age_seconds
 
 #: The hourly job runs every hour; this long without a recorded hour is silence.
 SILENT_AFTER = timedelta(hours=3)
@@ -57,6 +58,9 @@ PULLS_FRESH = timedelta(hours=2)
 #: the doorbell tells them from the rest by these.
 PULL_REQUEST = "Pull request #"
 MASTER_FAILED = "Master's checks failed"
+#: A backup is made every night. Without one this long, it is said as broken:
+#: from 12-12 to 12-22 none was made, and nothing told him.
+BACKUP_MISSING_AFTER = timedelta(days=3)
 #: A pull request's title is said up to this many characters.
 _TITLE_SHOWN = 90
 #: At most this many lines in a list; the rest are counted, never dropped silently.
@@ -131,6 +135,10 @@ class Facts:
     #: Organs not green whose reason asks for him: (id, name, reason).
     organ_waits: tuple[tuple[int, str, str], ...] = ()
     stop_engaged: bool = False
+    #: When the newest backup was made; ``None``: there is none. Said only when
+    #: *backups_read*.
+    newest_backup: datetime | None = None
+    backups_read: bool = False
     #: Its hours: ``day`` (slot), ``status``, ``reason``, ``updated_at``.
     hours: tuple[Mapping[str, Any], ...] = ()
     #: Its changes not yet judged (``proposed``): ``rel``, ``created_at``,
@@ -200,6 +208,11 @@ def _github_lines(facts: Facts) -> tuple[list[str], list[str], list[str]]:
         if len(title) > _TITLE_SHOWN:
             title = title[: _TITLE_SHOWN - 1].rstrip() + "…"
         titled = f": {title}" if title else "."
+        if state == "ready" and pull.get("failing"):
+            # GitHub cancels a check it has no machine for; the ones master
+            # requires have passed.
+            missed = ", ".join(str(n) for n in pull["failing"])
+            titled = f" ({missed} did not run){titled}"
         if state == "outside":
             # A stranger's: never called ready, and its title is their words.
             waiting.append(
@@ -363,6 +376,17 @@ def compose(facts: Facts) -> Brief:
         broke.append(
             "The emergency stop is engaged; GAGOS does nothing until you clear it."
         )
+    if facts.backups_read:
+        made = facts.newest_backup
+        if made is None:
+            broke.append("There is no backup of your data.")
+        elif facts.now - made > BACKUP_MISSING_AFTER:
+            # The date, not the days since: the doorbell rings once for it.
+            day = made.astimezone()
+            broke.append(
+                f"There has been no backup since {day.day} {day:%B}; one should be "
+                "made every night."
+            )
     for hour in facts.hours:
         when = _when(hour.get("updated_at"))
         if when is None or when < facts.since:
@@ -655,11 +679,18 @@ def gather(
     skill_envelope: Mapping[str, Any],
     stop_engaged: bool,
     pulls_path: Path | None = None,
+    backup_dir: Path | None = None,
 ) -> Brief:
     """The brief from the stores as they are now; reads only."""
     found = ledger_facts(ledger_db, since)
     if pulls_path is not None:
         found |= open_pulls(pulls_path)
+    if backup_dir is not None:
+        age = newest_backup_age_seconds(backup_dir)
+        found |= {
+            "backups_read": True,
+            "newest_backup": None if age is None else now - timedelta(seconds=age),
+        }
     return compose(
         Facts(
             since=since,
@@ -674,6 +705,7 @@ def gather(
 
 
 __all__ = [
+    "BACKUP_MISSING_AFTER",
     "Brief",
     "Facts",
     "LIMIT_FRESH",

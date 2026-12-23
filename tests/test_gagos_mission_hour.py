@@ -105,6 +105,27 @@ def test_each_waiting_mission_runs_once_and_its_end_is_recorded(
     assert tid in tool.council_goals(led)
 
 
+def test_a_goal_he_cancelled_is_not_run_and_holds_up_no_other(
+    led, tmp_path, monkeypatch
+) -> None:
+    """It was: the writer, the sandbox and both reviewers were paid for work he
+    had withdrawn (audit F1759, 2026-12-23)."""
+    monkeypatch.setattr(tool, "MISSIONS_PER_HOUR", 1)
+    cancelled = _originated(led, "mission-cancelled")
+    dropped = _originated(led, "mission-dropped")
+    _originated(led, "mission-live")
+    assert led.cancel_task(cancelled)
+    assert led.drop_task(dropped, "not let in time")
+    ran = []
+
+    def run(task, mission_id, work):
+        ran.append(mission_id)
+        return {"state": "completed", "reason": ""}
+
+    tool.runs_hour(led, tmp_path, region="r", run=run)
+    assert ran == ["mission-live"]
+
+
 def test_a_run_that_raises_is_a_failed_run_said_not_hidden(led, tmp_path) -> None:
     tid = _originated(led)
 

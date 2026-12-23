@@ -100,12 +100,15 @@ def _git(*args: str) -> str:
 
 
 def changed_paths(base: str) -> list[str]:
-    """Files changed between the merge base and HEAD, as POSIX repo paths."""
+    """Files changed between the merge base and HEAD, as POSIX repo paths.
+
+    A renamed file counts under both its names: git gives only the new one by
+    default, so a protected file moved out of the frozen core passed as an
+    ordinary change (audit F1322, 2026-12-23). ``-z`` gives names unquoted.
+    """
     merge_base = _git("merge-base", base, "HEAD").strip()
-    raw = _git("diff", "--name-only", f"{merge_base}...HEAD")
-    return [
-        line.strip().replace("\\", "/") for line in raw.splitlines() if line.strip()
-    ]
+    raw = _git("diff", "--no-renames", "--name-only", "-z", f"{merge_base}...HEAD")
+    return [name for name in raw.split("\0") if name]
 
 
 def is_frozen(path: str) -> bool:
