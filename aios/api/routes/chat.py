@@ -117,7 +117,8 @@ def warm_chat_model(
 
     Ollama drops a model after five idle minutes, and loading it again takes the
     operator's laptop about 18 s (measured 2026-12-23), nearly all of the wait
-    for a first answer. The face asks for it when he clicks into the chat box.
+    for a first answer. The face asks for it at his first click or key in the
+    chat box.
     """
     EmergencyStopHardWiringAuthority.assert_operational(
         emergency_stop, boundary="api-main"

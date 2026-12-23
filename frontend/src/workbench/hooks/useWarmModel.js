@@ -6,9 +6,10 @@ const AGAIN_AFTER_MS = 4 * 60_000;
 
 /**
  * Loading the local model takes about 18 s, nearly all of the wait for a first
- * answer. Clicking into the chat box starts it, so most of that passes while
- * the message is typed. Nothing depends on it: when it fails, the chat loads
- * the model itself, as before.
+ * answer. The first click or key in the chat box starts it, so most of that
+ * passes while the message is typed. Focus alone does not: the face focuses the
+ * box itself when it opens, and the model fills 3 GB of a small laptop. Nothing
+ * depends on it: when it fails, the chat loads the model itself, as before.
  */
 export function useWarmModel({ enabled }) {
   const askedAtRef = useRef(-Infinity);

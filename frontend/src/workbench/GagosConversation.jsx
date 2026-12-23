@@ -308,9 +308,10 @@ export function GagosConversation({
           type="text"
           value={draft}
           placeholder={listening ? 'listening…' : showHint ? EXAMPLE_DIRECTIVE : 'talk to GAGOS…'}
-          onFocus={() => { setFocused(true); warmModel(); }}
+          onFocus={() => setFocused(true)}
+          onPointerDown={warmModel}
           onBlur={() => setFocused(false)}
-          onChange={(e) => { setDraft(e.target.value); setTranscriptPending(false); }}
+          onChange={(e) => { warmModel(); setDraft(e.target.value); setTranscriptPending(false); }}
           onAnimationEnd={() => setTranscriptPending(false)}
           onKeyDown={(e) => {
             // Enter and Escape belong to the active input method until it finishes.
@@ -358,7 +359,7 @@ export function GagosConversation({
             disabled={busy}
             aria-disabled={busy}
             aria-pressed={listening}
-            onPointerDown={(e) => { e.preventDefault(); startMic(); }}
+            onPointerDown={(e) => { e.preventDefault(); warmModel(); startMic(); }}
             onPointerUp={(e) => { e.preventDefault(); stopMic(); }}
             onPointerLeave={(e) => { e.preventDefault(); stopMic(); }}
             onPointerCancel={stopMic}
