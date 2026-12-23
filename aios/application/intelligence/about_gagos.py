@@ -62,7 +62,8 @@ def about_gagos(*, model: str, target: str) -> str:
         "change becomes a pull request; only the operator merges it.",
         "The operator's emergency stop ends running work, cancels waiting missions, "
         "withdraws approvals already given and refuses new requests, this chat "
-        "included, until the operator clears it. You cannot start or clear it.",
+        "included, until the operator clears it. It deletes nothing. You cannot start "
+        "or clear it.",
     )
     return (
         "Facts about yourself. When you are asked about yourself, use these. If the "
