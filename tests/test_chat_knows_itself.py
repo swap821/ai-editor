@@ -1,0 +1,93 @@
+"""Asked about itself, GAGOS says what is true (2026-12-23, the 30 days).
+
+It had told its operator that what he types is "deleted, no log", while every
+turn is saved on his laptop.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any, Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+
+from aios.api import main as api_main
+from aios.application.intelligence.about_gagos import WORK_WORDS, about_gagos
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_the_words_that_start_work_are_the_faces_own() -> None:
+    source = (ROOT / "frontend/src/superbrain/lib/intentRouting.ts").read_text(
+        encoding="utf-8"
+    )
+    pattern = re.search(r"WORK_INTENT_RE = /\^\(([a-z|]+)\)", source)
+    assert pattern is not None
+    assert tuple(pattern[1].split("|")) == WORK_WORDS
+
+
+def test_it_names_the_model_and_whether_anything_leaves_the_laptop() -> None:
+    local = about_gagos(model="qwen3.5:9b", target="local")
+    assert "qwen3.5:9b" in local and "Nothing in this conversation leaves" in local
+    # A chain that may fall over to a cloud model: which one serves is not known.
+    cloud = about_gagos(model="qwen3.5:9b", target="cloud")
+    assert "may be written by a cloud model" in cloud and "qwen3.5:9b" not in cloud
+    assert "leaves the laptop" not in cloud, "it does then"
+    for facts in (local, cloud):
+        assert "is saved on the laptop" in facts and "never invent" in facts
+
+
+class Model:
+    def __init__(self, host: str) -> None:
+        self.host = host
+        self.sent: list[list[dict[str, Any]]] = []
+
+    def stream_chat(self, messages, *, tools=None, model=None) -> Iterator[str]:
+        self.sent.append(messages)
+        yield "ok"
+
+
+@pytest.fixture()
+def ask():
+    """Asks the real chat route, signed in; gives back what the model was sent."""
+    app = api_main.app
+    for other in (
+        api_main.get_bedrock_client,
+        api_main.get_gemini_client,
+        api_main.get_openai_client,
+        api_main.get_anthropic_client,
+        api_main.get_semantic_indexer,
+    ):
+        app.dependency_overrides[other] = lambda: None
+
+    def _ask(host: str, *texts: str) -> list[list[dict[str, Any]]]:
+        model = Model(host)
+        app.dependency_overrides[api_main.get_ollama_client] = lambda: model
+        with TestClient(app, client=("127.0.0.1", 12345)) as client:
+            for text in texts:
+                done = client.post("/api/v1/chat", json={"transcript": text})
+                assert "event: done" in done.text, done.text
+        return model.sent
+
+    try:
+        yield _ask
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_the_model_reads_the_facts_of_this_very_turn(ask) -> None:
+    ((system, _),) = ask("http://127.0.0.1:11434", "hello")
+    assert "Nothing in this conversation leaves the laptop" in system["content"]
+    ((system, _),) = ask("https://ollama.example.com", "hello")
+    assert "Nothing in this conversation leaves" not in system["content"]
+
+
+def test_what_comes_first_does_not_change_between_turns(ask) -> None:
+    """The model server keeps what it has read only while the start of the
+    prompt is the same; a digest in it made every turn start over."""
+    first, second = ask(
+        "http://127.0.0.1:11434", "How does a binary search work?", "Give an example"
+    )
+    assert first[0] == second[0]
