@@ -828,3 +828,30 @@ def test_vector_index_rebuild_without_removes_ids(tmp_path: Path) -> None:
     returned_ids = {h[0] for h in hits}
     assert 2 not in returned_ids
     assert returned_ids <= {1, 3}
+
+
+def test_words_in_common_never_count_against_a_memory(db_path: Path) -> None:
+    """The word score of a lone memory is negative and was subtracted: the one
+    that held the asked word ranked lower for it (audit F0975)."""
+    with memdb.get_connection(db_path) as conn:
+        conn.execute(
+            "INSERT INTO semantic_memory "
+            "(id, text_content, vector_id, content_hash, memory_type, "
+            "verification_status) VALUES (1, 'tea', 1, 'h', 'fact', 'verified')"
+        )
+        conn.commit()
+
+    class _Index:
+        size = 1
+
+        def search(self, _vector, _k):
+            return [(1, 0.9)]
+
+    class _Embedder:
+        dim = 1
+
+        def encode(self, _text):
+            return [[1.0]]
+
+    (hit,) = hybrid_search("tea", db_path=db_path, index=_Index(), embedder=_Embedder())
+    assert hit.bm25 == 0.0

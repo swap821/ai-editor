@@ -459,11 +459,14 @@ def up(args: argparse.Namespace) -> int:
             f"the backend this tool started (pid {backend}) runs but has not answered "
             f"for {SLOW_BACKEND_WAIT_S}s: stopping it before starting a new one"
         )
-        for name in ("backend", "executor"):
-            pid = _running_ours(previous, name)
-            if pid is not None:
-                _kill_tree(pid)
-                print(f"stopped {name} (pid {pid})")
+    # Also an executor whose backend died: it holds the port, and a second one
+    # would only take its place in the record.
+    left = [(name, _running_ours(previous, name)) for name in ("backend", "executor")]
+    for name, pid in left:
+        if pid is not None:
+            _kill_tree(pid)
+            print(f"stopped {name} (pid {pid})")
+    if any(pid is not None for _, pid in left):
         time.sleep(2)
 
     settings = daily_settings(cloud_tasks=args.cloud_tasks)

@@ -13,7 +13,12 @@ from aios.application.executor.service import (
     StructuredCommandRunner,
     StructuredExecutorClient,
 )
-from aios.domain.executor import ExecutorCapability, ExecutorJob, ExecutorResult
+from aios.domain.executor import (
+    ExecutorCapability,
+    ExecutorJob,
+    ExecutorResult,
+    ResourceLimits,
+)
 from aios.core.autonomy import UNGOVERNED_FIXTURE
 
 
@@ -88,7 +93,7 @@ def test_structured_client_submits_job_with_private_auth_and_validates_isolation
     assert seen == {
         "url": "http://executor:8081/v1/jobs",
         "authorization": "Bearer private-token",
-        "timeout": 7,
+        "timeout": 7 + job.resource_limits.timeout_seconds,
         "body": job.model_dump(mode="json"),
     }
 
@@ -247,3 +252,22 @@ def test_api_executor_dependency_has_no_local_runner_in_production(monkeypatch) 
 
     assert getattr(executor.runner, "is_private_service", False) is True
     assert getattr(executor.approved_runner, "is_private_service", False) is True
+
+
+def test_the_client_waits_as_long_as_the_job_may_run() -> None:
+    """It hung up after 30 s whatever the job was allowed. His backend gives a
+    test 120 s; every one over 30 s was called an outage while it ran on (F0277)."""
+    waited: list[float] = []
+
+    def transport(request, timeout):
+        waited.append(timeout)
+        return _Response(_result())
+
+    limits = ResourceLimits(timeout_seconds=120)
+    StructuredExecutorClient(
+        base_url="http://executor:8081",
+        token="private-token",
+        timeout_s=30,
+        transport=transport,
+    ).execute(_job().model_copy(update={"resource_limits": limits}))
+    assert waited == [150]

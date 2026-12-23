@@ -156,7 +156,8 @@ def hybrid_search(
     results: list[RetrievalResult] = []
     for row, raw in zip(rows, raw_bm25):
         mem_id = int(row["id"])
-        s_bm25 = float(raw) / bm25_norm
+        # Never below 0: among few memories a shared word scores negative.
+        s_bm25 = max(0.0, float(raw) / bm25_norm)
         # Cosine similarity from FAISS, clamped into [0, 1].
         s_faiss = max(0.0, min(1.0, faiss_by_id.get(mem_id, 0.0)))
         delta_t_hours = _hours_since(row["timestamp"], now)

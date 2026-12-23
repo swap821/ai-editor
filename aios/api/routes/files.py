@@ -53,7 +53,7 @@ class ReadFileRequest(BaseModel):
 class EditFileRequest(BaseModel):
     path: str = Field(..., description="Absolute path to the file to edit")
     content: str = Field(..., description="Proposed new content")
-    # This hits the gate, so we just stub it out as a proposal here for Phase 1.
+    # Checked and announced as a proposal; this route never writes the file.
 
 
 def _build_tree(root_dir: Path) -> List[Dict[str, Any]]:

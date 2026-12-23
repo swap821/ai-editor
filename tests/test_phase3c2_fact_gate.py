@@ -24,6 +24,7 @@ from cryptography.hazmat.primitives.serialization import (
 
 from aios.application.memory.adapters import SemanticFactsAdapter
 from aios.application.memory.provenance_policy import ProvenanceWriter, RecallGate
+from aios.domain.memory.contracts import MemoryRecallContext
 from aios.memory import learning_freeze
 from aios.memory.db import init_memory_db
 from aios.memory.facts import SemanticFacts
@@ -95,6 +96,25 @@ class TestOnlyVerifiedFactsReachAPrompt:
         )
         assert triple in _triples(world.facts.neighbors("repo", principal=PRINCIPAL))
         assert triple in _triples(world.facts.facts_for("repo", principal=PRINCIPAL))
+
+    def test_a_recalled_fact_keeps_its_own_number(self, world) -> None:
+        """It got its place in the list: "fact:0" was another fact each time
+        (audit F0394)."""
+        for verb, word in (("uses", "sqlite"), ("speaks", "python")):
+            world.facts.add_fact(
+                "repo", verb, word, approved_by=OPERATOR, principal=PRINCIPAL
+            )
+        context = MemoryRecallContext(principal_id=PRINCIPAL, limit=5)
+        numbers = {
+            query: {
+                hit.text: (hit.record_id, hit.external_id)
+                for hit in world.facts.recall(query, context)
+            }
+            for query in ("repo python", "sqlite")
+        }
+        both, one = numbers["repo python"], numbers["sqlite"]
+        assert len(set(both.values())) == 2
+        assert one["repo uses sqlite"] == both["repo uses sqlite"]
 
     def test_a_fact_with_no_approver_is_never_recalled(self, world) -> None:
         """T16 / RT-18: recorded unsigned, so refused wherever it is read."""

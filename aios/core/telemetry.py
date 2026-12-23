@@ -136,11 +136,12 @@ def record_run(
         logger.warning("telemetry write failed; request continues", exc_info=True)
 
 
-def fetch_rows(db_path: Path = config.MEMORY_DB_PATH) -> list[sqlite3.Row]:
+def fetch_rows(db_path: Path = config.MEMORY_DB_PATH) -> list[dict[str, object]]:
     """All recorded rows, oldest first."""
     with get_connection(db_path) as conn:
         _ensure_schema(conn)
-        return conn.execute("SELECT * FROM run_telemetry ORDER BY id").fetchall()
+        rows = conn.execute("SELECT * FROM run_telemetry ORDER BY id")
+        return [dict(row) for row in rows]
 
 
 def sovereign_hit_rate(rows: Sequence[Mapping[str, object]]) -> float:

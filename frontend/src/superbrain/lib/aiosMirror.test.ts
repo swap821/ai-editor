@@ -37,6 +37,28 @@ it('only promotes the mirror after sync_complete closes the snapshot cursor', as
   sources[0].listeners.sync_complete({ data: '{"cursor":4}' });
   expect(useMirrorStore.getState()).toMatchObject({ projection: 'fresh', status: 'online', lastEventId: 4 });
 });
+it('a live stream is kept, and what no event brings is read again beside it', async () => {
+  await startMirrorClient(); sources[0].onopen!();
+  sources[0].listeners.sync_complete({ data: '{"cursor":4}' });
+  const seen: string[] = [];
+  const unwatch = useMirrorStore.subscribe((s) => s.projection, (now) => { seen.push(now); });
+  for (const trails of [7, 8]) {
+    vi.mocked(fetch).mockResolvedValue(response({ ...snapshot(), boot_facts: { trails_total: trails } }));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(useMirrorStore.getState().bootFacts).toEqual({ trails_total: trails });
+  }
+  expect([sources.length, seen]).toEqual([1, []]);
+  vi.mocked(fetch).mockResolvedValue({ ok: false, status: 401 } as Response); // signed out
+  await vi.advanceTimersByTimeAsync(30_001);
+  expect(useMirrorStore.getState().projection).toBe('stale');
+  expect(useMirrorStore.getState().lastAnnouncement).toContain('operator session');
+  unwatch();
+});
+it('a stream that proves nothing in 30 s is replaced', async () => {
+  await startMirrorClient(); sources[0].onopen!();
+  await vi.advanceTimersByTimeAsync(30_001);
+  expect(sources).toHaveLength(2);
+});
 it('invalid snapshot remains unavailable even when the stream opens', async () => {
   vi.mocked(fetch).mockResolvedValue(response({ history: [] }));
   await startMirrorClient(); sources[0].onopen!();

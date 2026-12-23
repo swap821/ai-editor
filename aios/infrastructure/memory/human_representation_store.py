@@ -112,7 +112,7 @@ class OperatorPreferenceStore:
         self.facts = facts
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path))
+        conn = sqlite3.connect(str(self.db_path), timeout=30.0)
         conn.row_factory = sqlite3.Row
         return conn
 
@@ -311,7 +311,7 @@ class ProjectPassportStore:
             apply_migrations(conn, scope="human_representation")
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path))
+        conn = sqlite3.connect(str(self.db_path), timeout=30.0)
         conn.row_factory = sqlite3.Row
         return conn
 
@@ -521,7 +521,7 @@ class HumanStateHypothesisStore:
             apply_migrations(conn, scope="human_representation")
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path))
+        conn = sqlite3.connect(str(self.db_path), timeout=30.0)
         conn.row_factory = sqlite3.Row
         return conn
 
@@ -747,7 +747,7 @@ class CorrectionRecordStore:
             apply_migrations(conn, scope="human_representation")
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path))
+        conn = sqlite3.connect(str(self.db_path), timeout=30.0)
         conn.row_factory = sqlite3.Row
         return conn
 

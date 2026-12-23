@@ -17,13 +17,23 @@ disagrees with its own manifest. Pinned:
 
 from __future__ import annotations
 
+import hashlib
+import io
+import json
 import sqlite3
 import tarfile
 import threading
 from pathlib import Path
 
+import pytest
+
 from aios.core.autonomy import UNGOVERNED_FIXTURE
-from aios.operations.recovery import create_backup, restore_backup, verify_backup
+from aios.operations.recovery import (
+    RecoveryError,
+    create_backup,
+    restore_backup,
+    verify_backup,
+)
 
 
 def _wal_db(path: Path) -> sqlite3.Connection:
@@ -129,3 +139,29 @@ def test_the_schedule_runs_the_idempotent_daily_backup() -> None:
         "a missed backup must run when the laptop wakes"
     )
     assert "New-ScheduledTaskTrigger -Daily" in script
+
+
+@pytest.mark.parametrize(
+    "name", ["..\\escape.txt", "C:escape.txt", "C:\\escape.txt", "../escape.txt"]
+)
+def test_a_name_that_leaves_the_folder_on_windows_is_refused(tmp_path, name) -> None:
+    """Only ``../`` was refused; Windows also leaves a folder through a
+    backslash or a drive letter (audit F0986)."""
+    body = b"x"
+    manifest = {
+        "schema_version": "1",
+        "created_at": "2026-12-23T00:00:00+00:00",
+        "source": "elsewhere",
+        "files": {name: hashlib.sha256(body).hexdigest()},
+    }
+    bundle = tmp_path / "gagos-made-by-someone.tar.gz"
+    with tarfile.open(bundle, "w:gz") as archive:
+        for member, data in (
+            (name, body),
+            ("manifest.json", json.dumps(manifest).encode()),
+        ):
+            info = tarfile.TarInfo(member)
+            info.size = len(data)
+            archive.addfile(info, io.BytesIO(data))
+    with pytest.raises(RecoveryError, match="unsafe backup member path"):
+        verify_backup(bundle)

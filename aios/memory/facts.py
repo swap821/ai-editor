@@ -274,7 +274,7 @@ class SemanticFacts:
         follows each object as the next subject. Returns rows with the hop
         ``depth`` (1 = directly stated) and a delimiter-bounded ``path``,
         ordered by depth. A path-membership check guards against cycles, and
-        *max_depth* is clamped to ``[1, 4]`` (the path string grows with depth,
+        *max_depth* is clamped to ``[1, 3]`` (the path string grows with depth,
         so the recursion stays cheap). Example: ``traverse('project')`` can
         surface ``project --uses--> FastAPI --needs--> uvicorn`` at depth 2.
 
@@ -443,12 +443,13 @@ class SemanticFacts:
         for token in tokens:
             params.extend([token, token])
         sql = f"""
-        SELECT DISTINCT subject, predicate, object
+        SELECT MAX(id) AS id, subject, predicate, object
         FROM semantic_facts
         WHERE status = 'active'
           AND principal_id IS ?
           AND ({conditions})
-        ORDER BY id DESC
+        GROUP BY subject, predicate, object
+        ORDER BY MAX(id) DESC
         """
         with get_connection(self.db_path) as conn:
             return conn.execute(sql, params).fetchall()

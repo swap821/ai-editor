@@ -54,6 +54,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    # macOS informs and decides nothing (see `backend` below). GitHub often has
+    # no machine for it, and master then counted as broken: twice on 2026-12-23.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     # A healthy run takes 25-60 minutes (Windows is the slowest). Without a
     # bound, a stalled run held #863 for nearly three hours and would have
     # held it for six, GitHub's default.
@@ -763,7 +766,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      actions: write
     steps:
       - uses: actions/checkout@v5
         with:

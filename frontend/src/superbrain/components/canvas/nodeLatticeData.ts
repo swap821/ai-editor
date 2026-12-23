@@ -234,6 +234,16 @@ export interface RealLatticeData {
   trails?: TrailRow[];
 }
 
+/** Whether two answers build the same lattice to the eye. A trail fades a little
+ *  every hour; that alone is no reason to build it anew. */
+export function looksAlike(a: RealLatticeData, b: RealLatticeData): boolean {
+  const visible = ({ graphEdges = [], trails = [] }: RealLatticeData) => JSON.stringify([
+    graphEdges.map((e) => [e.subject, e.predicate, e.object, e.depth]),
+    trails.map((t) => [t.skill_id, t.goal_pattern, t.strength.toFixed(2), t.freshness.toFixed(2)]),
+  ]);
+  return visible(a) === visible(b);
+}
+
 /**
  * Build the DATA-TRUE lattice topology. Deterministic (seeded) so mounts and
  * screenshot baselines stay identical.

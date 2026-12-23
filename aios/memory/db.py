@@ -605,7 +605,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
     # same words from two principals are two principals' memories, and a merge
     # across them would hand one principal's row to the other at startup.
     semantic_rows = conn.execute(
-        "SELECT id, text_content, occurrence_count, principal_id FROM semantic_memory "
+        "SELECT id, text_content, occurrence_count, principal_id, content_hash, "
+        "last_seen_at, timestamp FROM semantic_memory "
         "WHERE verification_status != 'superseded' ORDER BY id"
     ).fetchall()
     keeper_by_hash: dict[tuple[str, object], int] = {}
@@ -615,11 +616,16 @@ def _migrate(conn: sqlite3.Connection) -> None:
         keeper = keeper_by_hash.get(key)
         if keeper is None:
             keeper_by_hash[key] = int(row["id"])
-            conn.execute(
-                "UPDATE semantic_memory SET content_hash = ?, "
-                "last_seen_at = COALESCE(last_seen_at, timestamp) WHERE id = ?",
-                (digest, int(row["id"])),
-            )
+            # Written only when something is missing: this runs on every opening,
+            # and a write makes everyone else wait.
+            if row["content_hash"] != digest or (
+                row["last_seen_at"] is None and row["timestamp"] is not None
+            ):
+                conn.execute(
+                    "UPDATE semantic_memory SET content_hash = ?, "
+                    "last_seen_at = COALESCE(last_seen_at, timestamp) WHERE id = ?",
+                    (digest, int(row["id"])),
+                )
             continue
         conn.execute(
             "UPDATE semantic_memory SET occurrence_count = occurrence_count + ? "

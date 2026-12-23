@@ -188,9 +188,14 @@ def restore(ws: Workspace, changed: dict[str, str | None]) -> dict[str, str | No
     placeholder may move between files or repeat (its value is already in the
     repository); one the copy never held is refused."""
     if not ws.mapping:
+        # Nothing was masked: such a word is a file's own text, as in GAGOS's
+        # tests of the masking. Only one that no shown file holds was invented.
         for rel, text in changed.items():
-            if text is not None and _TOKEN.search(text):
-                raise ProposalRefused(f"{rel} holds a placeholder the copy never had")
+            for token in _TOKEN.findall(text or ""):
+                if not any(token in shown for shown in ws.shown.values()):
+                    raise ProposalRefused(
+                        f"{rel} holds a placeholder the copy never had"
+                    )
         return dict(changed)
     out: dict[str, str | None] = {}
     for rel, text in changed.items():

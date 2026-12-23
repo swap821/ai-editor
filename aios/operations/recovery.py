@@ -71,7 +71,13 @@ def _sha256(path: Path) -> str:
 
 def _safe_member(name: str) -> PurePosixPath:
     path = PurePosixPath(name)
-    if path.is_absolute() or ".." in path.parts or not path.parts:
+    # Windows also leaves a folder through a backslash or a drive letter.
+    if (
+        path.is_absolute()
+        or ".." in path.parts
+        or not path.parts
+        or any(mark in name for mark in "\\:\0")
+    ):
         raise RecoveryError(f"unsafe backup member path: {name!r}")
     return path
 

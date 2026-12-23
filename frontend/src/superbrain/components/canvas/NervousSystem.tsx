@@ -333,7 +333,7 @@ export default function NervousSystem({
   burst,
   uniforms,
   tier = 'high',
-  reducedMotion: _reducedMotion = false,
+  reducedMotion = false,
 }: {
   burst: BurstRef;
   uniforms: CognitionUniforms;
@@ -433,12 +433,8 @@ export default function NervousSystem({
   // Advance the per-frame uniform leaves (flow sweep, reduced motion). The brain
   // shader / SuperbrainScene are untouched — uFlow lives here.
   useFrame((state, delta) => {
-    NERVE_REDUCEMOTION_UNIFORM.value =
-      typeof window !== 'undefined' && window.matchMedia
-        ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-          ? 1
-          : 0
-        : 0;
+    // His own pause button counts too, not only the setting of Windows.
+    NERVE_REDUCEMOTION_UNIFORM.value = reducedMotion ? 1 : 0;
     // Steady descent of the impulse + an extra burst-driven kick (a command
     // visibly travels down the body). Frozen amplitude under reduced motion is
     // handled in-shader; freeze the advance too so it isn't stuck mid-band.

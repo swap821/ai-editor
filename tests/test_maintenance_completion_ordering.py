@@ -289,3 +289,71 @@ def test_rescan_incomplete_does_not_complete_mission(tmp_path: Path) -> None:
         f"Mission must NOT be COMPLETED when rescan is INCOMPLETE. "
         f"Got {mission_state.value}."
     )
+
+
+def _repair(service, project, tmp_path, **changes):
+    """One approved repair of the seeded finding; ``(fingerprint, result)``."""
+    finding = service.run_scan(
+        _contract(root=project),
+        _scanner,
+        scanner_id="ordering-scanner",
+        scanner_version="1",
+        target_id="bug.txt",
+        source_digest="source-before",
+    ).findings[0]
+    mission = service.create_repair_mission(
+        finding.fingerprint,
+        operator_id="operator-ordering",
+        workspace_root=str(project),
+    )
+    _approve_mission(service, mission.mission_id, mission)
+    options = {
+        "scanner": _scanner,
+        "rescan_contract": _contract(root=project),
+        "capability_consumer": lambda _request: True,
+        "consumed_capability_proof": consume_real_capability_proof(
+            tmp_path / "proof-caps.db",
+            mission_id=mission.mission_id,
+            contract_digest=mission.contract_digest,
+        ),
+        "create_checkpoint": lambda _request: "checkpoint",
+        "restore_checkpoint": lambda _checkpoint, _request: True,
+        "smoke_test": lambda _request: True,
+        **changes,
+    }
+    result = asyncio.run(service.run_approved_repair(mission.mission_id, **options))
+    return finding.fingerprint, result
+
+
+def test_a_proven_repair_stays_proven_when_only_tidying_up_fails(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """The file was repaired and the rescan had proved it. A folder that Windows
+    keeps locked then turned it into a failed repair (audit F0822)."""
+    service, project, _worker = _build_service(tmp_path)
+
+    def locked(*_args, **_kwargs):
+        raise PermissionError("the folder is in use")
+
+    monkeypatch.setattr(service.mission_service, "cleanup_workspace", locked)
+    fingerprint, result = _repair(service, project, tmp_path)
+    assert (project / "bug.txt").read_text() == "fixed\n"
+    assert result.status == "VERIFIED_RESOLVED", result.reason
+    assert "the folder is in use" in result.reason
+    assert service.finding_repository.get(fingerprint).status == "VERIFIED_RESOLVED"
+
+
+def test_a_late_failure_never_overwrites_what_he_decided_meanwhile(
+    tmp_path: Path,
+) -> None:
+    service, project, _worker = _build_service(tmp_path)
+
+    def he_decides(_request) -> bool:
+        repository = service.finding_repository
+        finding = repository.list_findings()[0]
+        repository.save(finding.model_copy(update={"status": "FALSE_POSITIVE"}))
+        return False
+
+    fingerprint, result = _repair(service, project, tmp_path, smoke_test=he_decides)
+    assert result.status == "PROMOTION_FAILED"
+    assert service.finding_repository.get(fingerprint).status == "FALSE_POSITIVE"

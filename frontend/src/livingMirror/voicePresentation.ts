@@ -16,6 +16,12 @@ const GUIDED_STATUS: Readonly<Record<string, string>> = {
   'transcript ready · review before sending': 'Ready to review',
   'capture failed': 'Voice input failed',
   'requesting microphone permission': 'Microphone permission needed',
+  'checking local voice': 'Checking voice input',
+  'capturing · local microphone': 'Listening',
+  'transcribing locally': 'Writing down what you said',
+  'no speech detected': 'No speech heard',
+  'transcription failed': 'Voice input failed',
+  'microphone unavailable': 'Microphone unavailable',
 };
 
 const SETTLED_VOICE_STATES = new Set([
@@ -37,6 +43,9 @@ function guidedErrorCopy(error: string): string {
   const normalized = error.toLowerCase();
   if (normalized.includes('local transcription is unavailable')) {
     return 'Voice input unavailable. You can choose browser voice or type your message.';
+  }
+  if (normalized.includes('local transcription failed')) {
+    return 'Voice input failed. Your previous draft is kept. You can type your message.';
   }
   if (normalized.includes('browser recognition') || normalized.includes('capture failed')) {
     return 'Voice input failed. You can type your message.';

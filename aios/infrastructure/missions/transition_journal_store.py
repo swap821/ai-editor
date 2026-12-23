@@ -94,14 +94,18 @@ class MissionTransitionJournal:
             conn.commit()
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path))
+        conn = sqlite3.connect(str(self.db_path), timeout=30.0)
         conn.row_factory = sqlite3.Row
         return conn
 
     def append(self, mission_id: str, transition: str) -> MissionTransitionEntry:
         with closing(self._connect()) as conn:
+            # From here to the commit nobody else writes: two missions at once
+            # linked to the same last entry, and the check called it tampering.
+            conn.execute("BEGIN IMMEDIATE")
             current_row = conn.execute(
-                "SELECT transition, sequence FROM mission_execution_transitions "
+                "SELECT transition, sequence, recorded_at "
+                "FROM mission_execution_transitions "
                 "WHERE mission_id = ? ORDER BY sequence DESC LIMIT 1",
                 (mission_id,),
             ).fetchone()
@@ -115,6 +119,7 @@ class MissionTransitionJournal:
                     mission_id=mission_id,
                     transition=transition,
                     sequence=current_row["sequence"],
+                    recorded_at=current_row["recorded_at"],
                 )
 
             self._validate_next(current, transition)

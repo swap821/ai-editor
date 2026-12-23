@@ -126,3 +126,24 @@ def test_the_copy_must_start_empty(project, tmp_path) -> None:
     (tmp_path / "ws/stray.txt").write_bytes(("x").encode())
     with pytest.raises(ValueError, match="not empty"):
         cw.build(root, base, ["frontend/"], _redact, tmp_path / "ws")
+
+
+def test_a_file_that_talks_about_placeholders_can_be_changed(project, tmp_path) -> None:
+    """GAGOS's own tests hold such words. Nothing was masked, so every change to
+    one of those files was refused as invented (audit F0910)."""
+    root, _ = project
+    note = root / "aios/note.py"
+    note.write_bytes(b"TOKEN = 'GAGOSMASKQ_0001'\nx = 1\n")
+    _git(root, "add", "aios/note.py")
+    _git(root, "commit", "-qm", "note")
+    head = _git(root, "rev-parse", "HEAD")
+    ws = cw.build(root, head, ["aios/"], _redact, tmp_path / "ws")
+    assert ws.mapping == {}
+    copy = tmp_path / "ws/aios/note.py"
+    copy.write_bytes(copy.read_bytes().replace(b"x = 1", b"x = 2"))
+    assert cw.restore(ws, cw.changes(ws)) == {
+        "aios/note.py": "TOKEN = 'GAGOSMASKQ_0001'\nx = 2\n"
+    }
+    copy.write_bytes(copy.read_bytes() + b"y = 'GAGOSMASKQ_0002'\n")
+    with pytest.raises(ProposalRefused, match="never had"):
+        cw.restore(ws, cw.changes(ws))

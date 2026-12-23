@@ -88,3 +88,16 @@ def test_compose_answer_single_hop() -> None:
     answer = compose_answer(chain)
     assert "project uses FastAPI" in answer
     assert "which" not in answer
+
+
+def test_two_facts_about_one_thing_are_no_chain() -> None:
+    """It said "router uses X, which owned_by Y", as if X belonged to Y; the
+    chat reads that sentence (audit F0660)."""
+    chain = [
+        InferenceStep("router", "uses", "X", 1, 1.0),
+        InferenceStep("router", "owned_by", "Y", 1, 1.0),
+        InferenceStep("Y", "lives_in", "Z", 2, 0.8),
+    ]
+    assert compose_answer(chain) == (
+        "router uses X (100%), router owned_by Y (100%), which lives_in Z (80%)"
+    )
