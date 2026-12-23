@@ -25,6 +25,10 @@ One run (``--once``; a scheduled task runs it every 30 minutes):
   Both times this watch said "0 failed". A run still queued after 30 minutes,
   or running past twice its workflow's usual time (the median of its recent
   successful runs), rings once, with every stuck run named in one line.
+* **The open pull requests** (2026-12-22). ``gh pr list``: which are ready
+  for his merge, behind master, still running, failing or from outside. It
+  leaves the reading in ``pulls.json`` for GAGOS's brief, whose "ready for your
+  merge" is then a new wait, and rings once.
 * **GAGOS's brief** (2026-11-24, the operator: GAGOS should behave like
   Jarvis; his choice of what rings). The same brief the face opens with, read
   from GAGOS's stores by the face's own providers. The doorbell rings once for
@@ -91,6 +95,23 @@ if str(REPO_ROOT) not in sys.path:
 
 #: GitHub conclusions that mean "this broke", as opposed to cancelled/skipped.
 FAILED_CONCLUSIONS = frozenset({"failure", "timed_out", "startup_failure"})
+#: A pull request's check that failed, or was cancelled: it does not merge so.
+FAILED_CHECKS = frozenset(
+    {
+        "FAILURE",
+        "ERROR",
+        "TIMED_OUT",
+        "STARTUP_FAILURE",
+        "CANCELLED",
+        "ACTION_REQUIRED",
+        "STALE",
+    }
+)
+PASSED_CHECKS = frozenset({"SUCCESS", "NEUTRAL", "SKIPPED"})
+#: GitHub works out whether a pull request can merge only when asked, each time
+#: master moves: it is asked again this often, this many seconds apart.
+MERGE_STATE_TRIES = 3
+MERGE_STATE_WAIT_S = 5.0
 #: Reported run ids kept in the state file; older ones age out.
 STATE_KEEP = 500
 #: On the first run, failures older than this are recorded as seen, not alerted.
@@ -133,6 +154,7 @@ class RunReport:
     ollama: dict = field(default_factory=dict)
     ci: dict = field(default_factory=dict)
     stuck: dict = field(default_factory=dict)
+    pulls: dict = field(default_factory=dict)
     brief: dict = field(default_factory=dict)
     sandbox: dict = field(default_factory=dict)
     attestation: dict = field(default_factory=dict)
@@ -315,6 +337,10 @@ def check_ci(
         if r.get("status") == "completed":
             latest.setdefault(str(r.get("workflowName", "?")), r)
     failed = [r for r in latest.values() if r.get("conclusion") in FAILED_CONCLUSIONS]
+    newest: dict[str, dict] = {}
+    for r in listing:
+        newest.setdefault(str(r.get("workflowName", "?")), r)
+    running = sum(r.get("status") != "completed" for r in newest.values())
     new = [r for r in failed if int(r["databaseId"]) not in reported]
     baseline: list[dict] = []
     if first_run:
@@ -340,11 +366,132 @@ def check_ci(
             "checked": True,
             "runs": len(listing),
             "failed": len(failed),
+            "running": running,
             "new": len(new),
             "baselined": len(baseline),
         },
         findings,
         updated,
+    )
+
+
+def gh_open_pulls(limit: int = 30) -> list[dict]:
+    """The open pull requests with their checks, from the GitHub CLI."""
+    out = subprocess.run(  # noqa: S603, S607 - fixed argv, no shell
+        [
+            "gh",
+            "pr",
+            "list",
+            "--state",
+            "open",
+            "--limit",
+            str(limit),
+            "--json",
+            "number,title,isDraft,isCrossRepository,mergeStateStatus,statusCheckRollup",
+        ],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+        check=True,
+    )
+    return json.loads(out.stdout or "[]")
+
+
+def _verdict(check: dict) -> str:
+    """A check's verdict: a check run's conclusion, or an old-style status."""
+    return str(check.get("conclusion") or check.get("state") or "").upper()
+
+
+def pull_state(pull: dict) -> tuple[str, list[str]]:
+    """What one open pull request adds up to, and the names of its failing
+    checks: outside, draft, conflict, failing, running, behind, ready, blocked,
+    or unknown while GitHub works out whether it can merge."""
+    if pull.get("isCrossRepository"):
+        return "outside", []  # a stranger's fork: the repository is public
+    if pull.get("isDraft"):
+        return "draft", []
+    merge = str(pull.get("mergeStateStatus") or "UNKNOWN").upper()
+    if merge == "DIRTY":
+        return "conflict", []
+    # A re-run is listed beside the run it replaces: only the newest counts, and
+    # one not finished is newer than any finished one, though it has no start yet.
+    latest: dict[tuple[str, str], tuple[tuple[bool, str], dict]] = {}
+    for check in pull.get("statusCheckRollup") or []:
+        key = (
+            str(check.get("workflowName") or ""),
+            str(check.get("name") or check.get("context") or "?"),
+        )
+        done = _verdict(check) in FAILED_CHECKS | PASSED_CHECKS
+        age = (not done, str(check.get("startedAt") or ""))
+        if key not in latest or age >= latest[key][0]:
+            latest[key] = (age, check)
+    failing: list[str] = []
+    running = not latest  # no check has reported yet
+    for (_workflow, name), (_age, check) in latest.items():
+        verdict = _verdict(check)
+        if verdict in FAILED_CHECKS:
+            failing.append(name)
+        elif verdict not in PASSED_CHECKS:
+            running = True
+    if failing:
+        return "failing", sorted(failing)
+    if running:
+        return "running", []
+    return {
+        "BEHIND": "behind",
+        "BLOCKED": "blocked",
+        "UNKNOWN": "unknown",
+    }.get(merge, "ready"), []
+
+
+def check_pulls(
+    *,
+    master: dict,
+    read: Callable[[], list[dict]] = gh_open_pulls,
+    sleep: Callable[[float], None] = time.sleep,
+    now: Optional[datetime] = None,
+) -> tuple[dict, Optional[dict]]:
+    """(state, the reading to leave for the brief). *master* is what
+    :func:`check_ci` saw. A reading that fails is ``None``: the last one stays,
+    and its time says how old it is."""
+    try:
+        listing = read()
+        for _ in range(MERGE_STATE_TRIES - 1):
+            if all(pull_state(pull)[0] != "unknown" for pull in listing):
+                break
+            sleep(MERGE_STATE_WAIT_S)
+            listing = read()
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        return {"checked": False, "error": str(exc)[:300]}, None
+    pulls = []
+    for pull in listing:
+        state, failing = pull_state(pull)
+        pulls.append(
+            {
+                "number": int(pull["number"]),
+                "title": str(pull.get("title") or ""),
+                "state": state,
+                "failing": failing,
+            }
+        )
+    moment = now or datetime.now(timezone.utc)
+    return (
+        {
+            "checked": True,
+            "open": len(pulls),
+            "ready": sum(p["state"] == "ready" for p in pulls),
+            "unknown": [p["number"] for p in pulls if p["state"] == "unknown"],
+        },
+        {
+            "read_at": moment.isoformat(timespec="seconds"),
+            "pulls": pulls,
+            "master_failed": (
+                bool(master.get("failed")) if master.get("checked") else None
+            ),
+            "master_running": bool(master.get("running")),
+        },
     )
 
 
@@ -536,8 +683,9 @@ def gagos_brief() -> dict:
         mission_envelope=route.get_gagos_envelope_authority().status(),
         skill_envelope=route.get_gagos_skill_envelope_authority().status(),
         stop_engaged=route._stop_engaged(),
+        pulls_path=route.get_open_pulls_path(),
     )
-    return told.as_dict()
+    return told.as_dict(whole=True)
 
 
 def steady(line: str) -> str:
@@ -553,10 +701,29 @@ def _shown(lines: list[str]) -> str:
 
 
 def check_brief(
-    seen: dict, *, read: Callable[[], dict] = gagos_brief
+    seen: dict,
+    *,
+    read: Callable[[], dict] = gagos_brief,
+    pulls: Optional[dict] = None,
 ) -> tuple[dict, list[Finding], dict]:
     """(state, findings, seen now). Rings for what broke or newly waits since
-    the last cycle; *seen* is what the last cycle saw, as steady lines."""
+    the last cycle; *seen* is what the last cycle saw, as steady lines. A red
+    master rings from :func:`check_ci`, once per run, not again from here.
+
+    *pulls* is what :func:`check_pulls` saw. What GitHub did not answer this
+    cycle (nothing at all, or whether one pull request can merge) is no news,
+    and what was said of it before is kept: a laptop that slept is not rung
+    twice for the same one."""
+    from aios.application.observability.brief import MASTER_FAILED, PULL_REQUEST
+
+    def unanswered(line: str) -> bool:
+        if pulls is None or not line.startswith(PULL_REQUEST):
+            return False
+        number = re.match(r"\d+", line[len(PULL_REQUEST) :])
+        return not pulls.get("checked") or (
+            number is not None and int(number[0]) in (pulls.get("unknown") or ())
+        )
+
     try:
         told = read()
     except Exception as exc:  # noqa: BLE001 - an unreadable brief is said, not hidden
@@ -571,8 +738,14 @@ def check_brief(
         set(seen.get("broke") or ()),
         set(seen.get("waiting") or ()),
     )
-    new_broke = [x for x in broke if steady(x) not in was_broke]
-    new_waiting = [x for x in waiting if steady(x) not in was_waiting]
+    new_broke = [
+        x
+        for x in broke
+        if steady(x) not in was_broke and not x.startswith(MASTER_FAILED)
+    ]
+    new_waiting = [
+        x for x in waiting if steady(x) not in was_waiting and not unanswered(x)
+    ]
     findings = []
     if new_broke:
         findings.append(Finding("brief", "GAGOS: something broke", _shown(new_broke)))
@@ -586,7 +759,8 @@ def check_brief(
     }
     now_seen = {
         "broke": [steady(x) for x in broke],
-        "waiting": [steady(x) for x in waiting],
+        "waiting": [steady(x) for x in waiting if not unanswered(x)]
+        + sorted(x for x in was_waiting if unanswered(x)),
     }
     return state, findings, now_seen
 
@@ -933,6 +1107,7 @@ def run_once(
     ollama_check: Callable[[], tuple[dict, list[Finding]]] = check_ollama,
     ci_runs: Callable[[], list[dict]] = gh_master_runs,
     recent_runs: Callable[[], list[dict]] = gh_recent_runs,
+    open_pulls: Callable[[], list[dict]] = gh_open_pulls,
     brief: Callable[[], dict] = gagos_brief,
     sandbox: Callable[[dict], tuple[dict, list[Finding], dict]] = check_sandbox,
     attestation: Callable[[dict], tuple[dict, list[Finding], dict]] = check_attestation,
@@ -980,11 +1155,27 @@ def run_once(
         lambda: check_stuck_ci(stuck_was, runs=recent_runs),
         ({"crashed": True}, [], stuck_was),
     )
+    # Saved before the brief is read, which says what this reading found.
+    unsaved: dict[str, str] = {}
+    report.pulls, reading = guard(
+        "pull requests",
+        lambda: check_pulls(master=report.ci, read=open_pulls, now=now),
+        ({"crashed": True}, None),
+    )
+    if reading is not None:
+        try:
+            save_seen(data_dir / "pulls.json", reading)
+        except Exception as exc:  # noqa: BLE001 - rung with the other unsaved state
+            unsaved["saving pull requests"] = f"{type(exc).__name__}: {exc}"[:300]
     brief_path = data_dir / "brief_seen.json"
     brief_was = load_seen(brief_path)
     report.brief, brief_findings, brief_seen = guard(
         "brief",
-        lambda: check_brief(brief_was, read=brief),
+        lambda: check_brief(
+            brief_was,
+            read=brief,
+            pulls={} if unsaved else report.pulls,
+        ),
         ({"crashed": True}, [], brief_was),
     )
     sandbox_path = data_dir / "sandbox_seen.json"
@@ -1025,6 +1216,7 @@ def run_once(
             | {f"{n}@{day}" for n in crashed}
         )
     }
+    crashed.update(unsaved)
     report.findings = (
         ollama_findings
         + ci_findings
@@ -1082,6 +1274,7 @@ def run_once(
                         "ollama": report.ollama,
                         "ci": report.ci,
                         "stuck": report.stuck,
+                        "pulls": report.pulls,
                         "brief": report.brief,
                         "sandbox": report.sandbox,
                         "attestation": report.attestation,

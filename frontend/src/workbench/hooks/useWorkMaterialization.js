@@ -31,6 +31,7 @@ import {
   getContentSurfacePlacement,
   selectNextAvailableVertebraSeat,
 } from '../../superbrain/lib/surfacePlacement';
+import { useStatusAnswer } from './useStatusAnswer';
 import { isCompleteWorkResult, isEstablishedTurn, localWorkFailureMessage } from './turnOutcome';
 
 const MAX_MESSAGES = 40;
@@ -421,12 +422,17 @@ export function useWorkMaterialization({
     return true;
   }, []);
 
+  const answerStatus = useStatusAnswer({ mountedRef, setDraft, pushMessage });
+
   const submit = useCallback(async (raw, retry) => {
     const text = String(raw ?? '').trim();
     // Known Stop blocks every entry point BEFORE consuming the draft,
     // changing generation/history or allocating a work surface. Unknown is
     // not an observed latch; the backend remains the authority either way.
     if (!mountedRef.current || !text || busyRef.current || emergencyStopped) return;
+    // "Update?" is read from GAGOS's own records: no turn, no model.
+    const answering = retry ? null : answerStatus(text);
+    if (answering) return answering;
     const forceLocalWork = retry ? retry.localOnly === true : draftRequiresLocalWork;
     const workIntent = forceLocalWork || isWorkIntent(text);
     const localOnly = workIntent && (forceLocalWork || (retry?.localOnly ?? localWork));
@@ -761,7 +767,7 @@ export function useWorkMaterialization({
         setStopStatus(null);
       }
     }
-  }, [pushMessage, updateMessage, setOnline, setMilestones, chatModelId, localWork, draftRequiresLocalWork, setDraft, onTurnAdmitted, onTurnFailed, settlePartialWork, retireChatReply, emergencyStopped, ownsWorkSurface, releaseOwnedSurface, claimSurface, workControl]);
+  }, [pushMessage, updateMessage, setOnline, setMilestones, chatModelId, localWork, draftRequiresLocalWork, setDraft, onTurnAdmitted, onTurnFailed, settlePartialWork, retireChatReply, emergencyStopped, ownsWorkSurface, releaseOwnedSurface, claimSurface, workControl, answerStatus]);
 
   return {
     messages,

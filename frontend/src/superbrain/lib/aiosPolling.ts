@@ -192,6 +192,8 @@ export interface GagosBrief {
   did: string[];
   waiting: string[];
   broke: string[];
+  /** How things stand when nothing is wrong and nothing is his to do. */
+  standing: string[];
   quiet: boolean;
 }
 
@@ -218,6 +220,7 @@ export async function fetchGagosBrief(since: string | null): Promise<GagosBrief 
       did: strings(brief.did),
       waiting: strings(brief.waiting),
       broke: strings(brief.broke),
+      standing: strings(brief.standing),
       quiet: Boolean(brief.quiet),
     };
   } catch {

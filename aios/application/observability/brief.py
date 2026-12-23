@@ -15,6 +15,10 @@ The brief is three short lists of facts, each read from GAGOS's own stores:
 * **broke** -- now: the emergency stop engaged, an hour that was blocked or
   failed, the hourly job gone silent.
 
+A fourth list, **standing**, says how things stand when nothing is wrong and
+nothing is his to do: checks still running, when GitHub was last read. The
+doorbell never rings for it; it answers him when he asks "update?" (2026-12-22).
+
 It is facts only, composed here without a model, so a line is never a guess.
 :func:`compose` is pure; :func:`gather` reads the stores read-only (organ 52,
 Observability and Health, beside the aliveness pulse) and changes nothing.
@@ -25,7 +29,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
@@ -45,6 +49,16 @@ _SIGN_IN_CLI = {
     "claude": ("Claude Code", "run /login in Claude Code"),
     "codex": ("Codex", "run codex login"),
 }
+#: GitHub as the health watch last read it (every 30 minutes) is how things are
+#: only this long; after that it is said as what was, and when: the laptop slept,
+#: and a pull request called ready may be merged since.
+PULLS_FRESH = timedelta(hours=2)
+#: How a line about an open pull request starts, and the line for a red master:
+#: the doorbell tells them from the rest by these.
+PULL_REQUEST = "Pull request #"
+MASTER_FAILED = "Master's checks failed"
+#: A pull request's title is said up to this many characters.
+_TITLE_SHOWN = 90
 #: At most this many lines in a list; the rest are counted, never dropped silently.
 MAX_LINES = 6
 _PR_NUMBER = re.compile(r"/pull/(\d+)$")
@@ -61,30 +75,36 @@ def _plural(n: int, one: str, many: str | None = None) -> str:
 
 @dataclass(frozen=True)
 class Brief:
-    """What GAGOS tells him first: facts, in three lists."""
+    """What GAGOS tells him first: facts, in lists; every line is kept."""
 
     since: str
     now: str
     did: tuple[str, ...] = ()
     waiting: tuple[str, ...] = ()
     broke: tuple[str, ...] = ()
+    standing: tuple[str, ...] = ()
 
     @property
     def quiet(self) -> bool:
         return not (self.did or self.waiting or self.broke)
 
-    def as_dict(self) -> dict[str, Any]:
+    def as_dict(self, *, whole: bool = False) -> dict[str, Any]:
+        """The brief as it is shown: at most ``MAX_LINES`` lines a list, the rest
+        counted. The doorbell takes it *whole*: behind an unchanged "and 3 more"
+        it would miss a new wait."""
+        shown = list if whole else _capped
         return {
             "since": self.since,
             "now": self.now,
-            "did": list(self.did),
-            "waiting": list(self.waiting),
-            "broke": list(self.broke),
+            "did": list(shown(self.did)),
+            "waiting": list(shown(self.waiting)),
+            "broke": list(shown(self.broke)),
+            "standing": list(shown(self.standing)),
             "quiet": self.quiet,
         }
 
 
-def _capped(lines: list[str]) -> tuple[str, ...]:
+def _capped(lines: Sequence[str]) -> tuple[str, ...]:
     if len(lines) <= MAX_LINES:
         return tuple(lines)
     rest = len(lines) - (MAX_LINES - 1)
@@ -130,6 +150,15 @@ class Facts:
     #: Council goals the clerk escalated, waiting for his word (``task let``):
     #: ``task_id``, ``rel``, ``severity``, ``area``, oldest first.
     escalated: tuple[Mapping[str, Any], ...] = ()
+    #: Every open pull request, whoever opened it, as the health watch last read
+    #: them: ``number``, ``title``, ``state``, ``failing`` (check names).
+    #: ``None``: never read.
+    pulls: tuple[Mapping[str, Any], ...] | None = None
+    #: When that was read; whether master's last finished checks failed then
+    #: (``None``: not known), and whether newer ones were still running.
+    pulls_read_at: datetime | None = None
+    master_failed: bool | None = None
+    master_running: bool = False
 
 
 def _when(value: Any) -> datetime | None:
@@ -138,6 +167,81 @@ def _when(value: Any) -> datetime | None:
     except (TypeError, ValueError):
         return None
     return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+
+
+def _ago(span: timedelta) -> str:
+    minutes = int(span.total_seconds() // 60)
+    if minutes < 2:
+        return "just now"
+    if minutes < 120:
+        return f"{minutes} minutes ago"
+    hours = minutes // 60
+    return f"{hours} hours ago" if hours < 48 else f"{hours // 24} days ago"
+
+
+def _github_lines(facts: Facts) -> tuple[list[str], list[str], list[str]]:
+    """(waiting, broke, standing) from the health watch's last reading of the
+    open pull requests and master."""
+    if facts.pulls is None or facts.pulls_read_at is None:
+        unread = (
+            "I have not read GitHub, so I cannot say which pull requests are ready."
+        )
+        return [], [], [unread]
+    age = facts.now - facts.pulls_read_at
+    ago = _ago(age)
+    old = age > PULLS_FRESH
+    waiting: list[str] = []
+    broke: list[str] = []
+    standing = [f"I last read GitHub {ago}."]
+    for pull in sorted(facts.pulls, key=lambda p: int(p["number"])):
+        name = f"{PULL_REQUEST}{pull['number']}"
+        state = pull.get("state")
+        title = str(pull.get("title") or "").strip()
+        if len(title) > _TITLE_SHOWN:
+            title = title[: _TITLE_SHOWN - 1].rstrip() + "…"
+        titled = f": {title}" if title else "."
+        if state == "outside":
+            # A stranger's: never called ready, and its title is their words.
+            waiting.append(
+                f"{name} comes from outside this repository. "
+                "Read it before you merge it."
+            )
+        elif state == "ready":
+            waiting.append(
+                f"{name} was ready for your merge {ago}{titled}"
+                if old
+                else f"{name} is ready for your merge{titled}"
+            )
+        elif state == "behind":
+            waiting.append(
+                f"{name} needed your Update branch click {ago}{titled}"
+                if old
+                else f"{name} needs your Update branch click, then its checks "
+                f"run once more{titled}"
+            )
+        elif old:
+            continue  # long since finished, or fixed
+        elif state == "conflict":
+            standing.append(f"{name} conflicts with master and cannot merge yet.")
+        elif state == "failing":
+            names = [str(n) for n in pull.get("failing") or []]
+            more = f" and {len(names) - 3} more" if len(names) > 3 else ""
+            standing.append(f"{name} has failing checks: {', '.join(names[:3])}{more}.")
+        elif state == "running":
+            standing.append(f"{name}: its checks are still running.")
+        elif state == "draft":
+            standing.append(f"{name} is a draft.")
+        else:
+            standing.append(
+                f"{name} passed its checks, but GitHub does not let it merge yet."
+            )
+    if facts.master_failed is not None and not old:
+        newer = "; newer ones are still running." if facts.master_running else "."
+        if facts.master_failed:
+            broke.append(MASTER_FAILED + newer)
+        else:
+            standing.append("Master's checks passed" + newer)
+    return waiting, broke, standing
 
 
 def compose(facts: Facts) -> Brief:
@@ -176,8 +280,14 @@ def compose(facts: Facts) -> Brief:
         },
         key=lambda u: int(m.group(1)) if (m := _PR_NUMBER.search(u)) else 0,
     )
-    for url in open_prs:
-        waiting.append(f"GAGOS's pull request {_pr(url)} is not yet seen merged.")
+    github_waiting, github_broke, standing = _github_lines(facts)
+    waiting.extend(github_waiting)
+    if facts.pulls is None:
+        # Only while GitHub was never read: GAGOS's own record never learns that
+        # one was closed unmerged, and six such lines hid the pull requests that
+        # did wait on him (audit F0451).
+        for url in open_prs:
+            waiting.append(f"GAGOS's pull request {_pr(url)} is not yet seen merged.")
     mission = facts.mission_envelope
     if not mission.get("live"):
         waiting.append(
@@ -314,9 +424,10 @@ def compose(facts: Facts) -> Brief:
     return Brief(
         since=facts.since.isoformat(),
         now=facts.now.isoformat(),
-        did=_capped(did),
-        waiting=_capped(waiting),
-        broke=_capped(broke),
+        did=tuple(did),
+        waiting=tuple(waiting),
+        broke=tuple(broke + github_broke),
+        standing=tuple(standing),
     )
 
 
@@ -510,6 +621,30 @@ def organ_ledger(path: Path) -> list[dict[str, Any]]:
     return data if isinstance(data, list) else []
 
 
+def open_pulls(path: Path) -> dict[str, Any]:
+    """The health watch's last reading of GitHub (``tools/health_watch.py``
+    writes it). One that cannot be read counts as never made."""
+    try:
+        seen = json.loads(path.read_text(encoding="utf-8"))
+        pulls = tuple(
+            p
+            for p in seen["pulls"]
+            if isinstance(p, dict) and isinstance(p.get("number"), int)
+        )
+        read_at = _when(seen["read_at"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    if read_at is None:
+        return {}
+    failed = seen.get("master_failed")
+    return {
+        "pulls": pulls,
+        "pulls_read_at": read_at,
+        "master_failed": failed if isinstance(failed, bool) else None,
+        "master_running": seen.get("master_running") is True,
+    }
+
+
 def gather(
     *,
     since: datetime,
@@ -519,9 +654,12 @@ def gather(
     mission_envelope: Mapping[str, Any],
     skill_envelope: Mapping[str, Any],
     stop_engaged: bool,
+    pulls_path: Path | None = None,
 ) -> Brief:
     """The brief from the stores as they are now; reads only."""
     found = ledger_facts(ledger_db, since)
+    if pulls_path is not None:
+        found |= open_pulls(pulls_path)
     return compose(
         Facts(
             since=since,
@@ -539,7 +677,10 @@ __all__ = [
     "Brief",
     "Facts",
     "LIMIT_FRESH",
+    "MASTER_FAILED",
     "MAX_LINES",
+    "PULLS_FRESH",
+    "PULL_REQUEST",
     "SILENT_AFTER",
     "UNJUDGED_AFTER",
     "organ_owner",
@@ -547,4 +688,5 @@ __all__ = [
     "compose",
     "gather",
     "ledger_facts",
+    "open_pulls",
 ]
