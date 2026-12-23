@@ -14,6 +14,8 @@ import http.client
 import ipaddress
 import io
 import json
+import logging
+import re
 import ssl
 from collections.abc import Callable
 from contextlib import contextmanager
@@ -23,11 +25,14 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from time import monotonic
-from typing import Iterator, Optional, Protocol, runtime_checkable, Any
+from typing import Any, Iterator, Optional, Protocol, TypeVar, runtime_checkable
 from urllib.parse import urlsplit, urlunsplit
 
 from aios import config
 from aios.core import model_calls
+
+_LOGGER = logging.getLogger(__name__)
+_T = TypeVar("_T")
 
 
 class LLMError(RuntimeError):
@@ -42,8 +47,52 @@ class LocalModelOutOfMemory(LLMError):
     """The pinned local Ollama request failed because model memory could not be allocated."""
 
 
+class LocalModelLoadCrashed(LLMError):
+    """Ollama's worker died while it loaded the model. Nothing was generated."""
+
+
 class LocalModelInventoryUnavailable(LLMError):
     """The local Ollama inventory could not be read or understood."""
+
+
+#: How Ollama reports a crashed load, always with HTTP 500.
+_LOAD_CRASHED = re.compile(
+    r"process (?:has terminated|no longer running)(?:: (exit status \w+))?"
+)
+
+
+def _what_it_said(exc: urllib.error.HTTPError) -> str:
+    """Ollama's own words for a refused request (out of memory, unknown model)."""
+    try:
+        return exc.read().decode("utf-8", "replace").strip()
+    except Exception:  # noqa: BLE001 - best-effort detail extraction
+        return ""
+
+
+def _refusal(exc: urllib.error.HTTPError, model: str, said: str) -> LLMError:
+    crash = _LOAD_CRASHED.search(said) if exc.code == 500 else None
+    if crash:
+        return LocalModelLoadCrashed(
+            f"Ollama crashed while it loaded '{model}' ({crash[1] or 'no exit status'}). "
+            "Nothing was written. Try again; if it keeps happening, restart Ollama."
+        )
+    return LLMError(
+        f"Ollama returned HTTP {exc.code} for model '{model}': {said or exc.reason}"
+    )
+
+
+def _again_after_a_crash(once: Callable[[], _T]) -> _T:
+    """Call *once*, and once more when the load it needed crashed.
+
+    On the operator's laptop 5 of 91 loads crashed (2026-12-11 to 12-23) and the
+    next one worked. Nothing has been generated then, so nothing is said or done
+    twice.
+    """
+    try:
+        return once()
+    except LocalModelLoadCrashed as crash:
+        _LOGGER.warning("%s Trying once more now.", crash)
+        return once()
 
 
 _ollama_stop_checkpoint: ContextVar[Callable[[], None] | None] = ContextVar(
@@ -368,6 +417,9 @@ class OllamaClient:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
+        return _again_after_a_crash(lambda: self._complete_once(request))
+
+    def _complete_once(self, request: urllib.request.Request) -> str:
         self.require_local_model(self.model)
         model_calls.observe("ollama", self.model, "complete")
         try:
@@ -375,16 +427,7 @@ class OllamaClient:
                 self._read_response(request, self.timeout_s).decode("utf-8")
             )
         except urllib.error.HTTPError as exc:
-            # Surface Ollama's own error body (e.g. out-of-memory, unknown model).
-            detail = ""
-            try:
-                detail = exc.read().decode("utf-8", "replace").strip()
-            except Exception:  # noqa: BLE001 - best-effort detail extraction
-                detail = ""
-            raise LLMError(
-                f"Ollama returned HTTP {exc.code} for model '{self.model}': "
-                f"{detail or exc.reason}"
-            ) from exc
+            raise _refusal(exc, self.model, _what_it_said(exc)) from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise LLMError(f"Ollama request to {self.host} failed: {exc}") from exc
         except json.JSONDecodeError as exc:
@@ -448,7 +491,10 @@ class OllamaClient:
                 timeout=self.timeout_s,
                 deadline=deadline if self._local_opener is not None else None,
             )
-        except LocalModelOutOfMemory:
+        except (LocalModelOutOfMemory, LocalModelLoadCrashed) as failure:
+            if self._local_opener is None:
+                _LOGGER.warning("%s Trying once more now.", failure)
+                return self._chat_once(request, selected_model, timeout=self.timeout_s)
             retried = self._retry_local_chat(request, selected_model, deadline)
             if retried is None:
                 raise
@@ -503,11 +549,7 @@ class OllamaClient:
                 self._read_response(request, timeout, deadline=deadline).decode("utf-8")
             )
         except urllib.error.HTTPError as exc:
-            detail = ""
-            try:
-                detail = exc.read().decode("utf-8", "replace").strip()
-            except Exception:  # noqa: BLE001 - best-effort detail extraction
-                detail = ""
+            detail = _what_it_said(exc)
             if (
                 self._local_opener is not None
                 and exc.code == 500
@@ -519,10 +561,7 @@ class OllamaClient:
                 raise LocalModelOutOfMemory(
                     "Ollama ran out of memory while running the local model."
                 ) from exc
-            raise LLMError(
-                f"Ollama returned HTTP {exc.code} for model "
-                f"'{model}': {detail or exc.reason}"
-            ) from exc
+            raise _refusal(exc, model, detail) from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
             if self._local_opener is not None and isinstance(reason, TimeoutError):
@@ -547,7 +586,6 @@ class OllamaClient:
         Raises:
             LLMError: When it could not be loaded.
         """
-        self.require_local_model(self.model)
         request = urllib.request.Request(
             f"{self.host}/api/generate",
             data=json.dumps(
@@ -560,9 +598,15 @@ class OllamaClient:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
+        _again_after_a_crash(lambda: self._load_once(request))
+
+    def _load_once(self, request: urllib.request.Request) -> None:
+        self.require_local_model(self.model)
         model_calls.observe("ollama", self.model, "load_model")
         try:
             self._read_response(request, self.timeout_s)
+        except urllib.error.HTTPError as exc:
+            raise _refusal(exc, self.model, _what_it_said(exc)) from exc
         except (http.client.HTTPException, OSError) as exc:
             raise LLMError(f"Ollama could not load '{self.model}': {exc}") from exc
 
@@ -653,10 +697,10 @@ class OllamaClient:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        self.require_local_model(model)
-        model_calls.observe("ollama", model, method)
         try:
-            with self._open(request, timeout=self.timeout_s) as response:
+            with _again_after_a_crash(
+                lambda: self._open_stream(request, model, method)
+            ) as response:
                 for raw_line in response:
                     line = raw_line.decode("utf-8", "replace").strip()
                     if not line:
@@ -676,16 +720,6 @@ class OllamaClient:
                         yield str(piece)
                     if chunk.get("done"):
                         return
-        except urllib.error.HTTPError as exc:
-            detail = ""
-            try:
-                detail = exc.read().decode("utf-8", "replace").strip()
-            except Exception:  # noqa: BLE001 - best-effort detail extraction
-                detail = ""
-            raise LLMError(
-                f"Ollama returned HTTP {exc.code} for model "
-                f"'{model}': {detail or exc.reason}"
-            ) from exc
         except (
             urllib.error.URLError,
             http.client.HTTPException,
@@ -694,6 +728,16 @@ class OllamaClient:
         ) as exc:
             raise LLMError(f"Ollama stream to {self.host} failed: {exc}") from exc
         raise LLMError(f"Ollama's reply for model '{model}' ended before it was done")
+
+    def _open_stream(
+        self, request: urllib.request.Request, model: str, method: str
+    ) -> Any:
+        self.require_local_model(model)
+        model_calls.observe("ollama", model, method)
+        try:
+            return self._open(request, timeout=self.timeout_s)
+        except urllib.error.HTTPError as exc:
+            raise _refusal(exc, model, _what_it_said(exc)) from exc
 
     def list_models(self) -> dict[str, Any]:
         """Return installed local models as ``{"available": bool, "models": [str]}``.
