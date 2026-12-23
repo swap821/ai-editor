@@ -116,9 +116,10 @@ def _load_memory_encoder() -> None:
     """Load the encoder that semantic memory reads and writes with.
 
     The first turn after a start loaded it itself, 9 to 27 s (measured
-    2026-12-23): a work request before it reached the model, a chat after the
-    answer, while the operator could not type. Only files that are already on
-    the laptop are read; when that fails, the first turn loads it as before.
+    2026-12-23): a work request before it reached the model, a chat after its
+    answer, and until then the face sends no next message. Only files that are
+    already on the laptop are read; when that fails, the first turn loads it as
+    before.
     """
     try:
         with cached_embedding_loads():

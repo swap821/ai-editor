@@ -2,7 +2,7 @@
 
 Loading it takes the operator's laptop about 18 s; the first word follows within
 a second once it is there. The encoder that files a finished turn in memory took
-another 9 to 27 s after the first answer, in which he could not type.
+another 9 to 27 s after the first answer, in which the face sent no next message.
 """
 
 from __future__ import annotations

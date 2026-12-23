@@ -73,8 +73,8 @@ def _refusal(exc: urllib.error.HTTPError, model: str, said: str) -> LLMError:
     crash = _LOAD_CRASHED.search(said) if exc.code == 500 else None
     if crash:
         return LocalModelLoadCrashed(
-            f"Ollama crashed while it loaded '{model}' ({crash[1] or 'no exit status'}). "
-            "Nothing was written. Try again; if it keeps happening, restart Ollama."
+            f"Ollama crashed while it loaded '{model}' ({crash[1] or 'no exit status'}), "
+            "so there is no answer. Try again; if it keeps happening, restart Ollama."
         )
     return LLMError(
         f"Ollama returned HTTP {exc.code} for model '{model}': {said or exc.reason}"
