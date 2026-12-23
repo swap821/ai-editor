@@ -7,6 +7,7 @@ import secrets
 import sqlite3
 import time
 import uuid
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -81,7 +82,9 @@ class IdentityAuthority:
         constitution_authority: "ConstitutionAuthority | None" = None,
     ) -> None:
         self.store = IdentityStore(identity_db_path)
-        self.sessions = SessionManager(store_path=session_db_path)
+        self.sessions = SessionManager(
+            max_age=config.OPERATOR_SIGN_IN_S, store_path=session_db_path
+        )
         if constitution_authority is None:
             # Default to an authority backed by THIS service's own identity
             # store. That is deliberate, and stronger than accepting an
@@ -234,6 +237,7 @@ class IdentityAuthority:
             display_name=operator["display_name"],
             authentication_level="privileged",
             authentication_event_id=event_id,
+            signed_in_until=time.time() + config.OPERATOR_SIGN_IN_S,
             device_id=device["device_id"],
             session_generation=generation,
         )
@@ -274,7 +278,11 @@ class IdentityAuthority:
             event = self.store.authentication_event(event_id)
             if event is None or event.get("session_hash") != session_cookie:
                 return None
-            if float(event.get("expires_at") or 0) <= time.time():
+            now = time.time()
+            fresh = float(event.get("expires_at") or 0) > now
+            # The fresh key ends after 15 minutes. The sign-in under it does not:
+            # the operator was signed out of everything until 2026-12-23.
+            if not fresh and float(session.data.get("signed_in_until") or 0) <= now:
                 return None
             if event.get("device_id") != session.data.get("device_id"):
                 return None
@@ -294,7 +302,10 @@ class IdentityAuthority:
             # Slice 26: a newer session (login/reauthentication) superseded
             # this one. Fail closed rather than honoring a stale generation.
             return None
-        return self._principal_from_session(session_cookie, session)
+        principal = self._principal_from_session(session_cookie, session)
+        return (
+            principal if fresh else replace(principal, authentication_level="operator")
+        )
 
     def revoke_session(self, session_cookie: str | None) -> None:
         self.sessions.invalidate_session(session_cookie)
@@ -320,6 +331,7 @@ class IdentityAuthority:
                 "operator has no active device; identity resolution failed closed"
             )
         generation = self.store.bump_session_generation(str(operator["operator_id"]))
+        signed_in_until = time.time() + config.OPERATOR_SIGN_IN_S
         raw_session = self.sessions.create_session(
             {
                 "operator_id": operator["operator_id"],
@@ -328,6 +340,7 @@ class IdentityAuthority:
                 "authentication_event_id": event_id,
                 "device_id": device["device_id"],
                 "session_generation": generation,
+                "signed_in_until": signed_in_until,
             }
         )
         session_cookie = hashlib.sha256(raw_session.encode("utf-8")).hexdigest()
@@ -339,6 +352,7 @@ class IdentityAuthority:
             device_id=str(device["device_id"]),
             strength="operator",
             purpose="login",
+            expires_at=signed_in_until,
         )
         self.store.touch_device(str(device["device_id"]))
         session = self.sessions.validate_session(session_cookie)

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import GagosChrome from './GagosChrome';
 
 interface SessionReply {
@@ -76,12 +76,16 @@ describe('GagosChrome account pill', () => {
     expect(pill.textContent).toContain('Sign in');
   });
 
-  it('opens the account panel from the sign-in pill', async () => {
+  it('leads from the sign-in pill to the sign-in window without leaving Guided', async () => {
     stubSession(SIGNED_OUT);
-    render(<GagosChrome experienceMode="beginner" />);
-    const pill = await screen.findByRole('button', { name: SIGN_IN_NAME });
-    fireEvent.click(pill);
-    expect(await screen.findByRole('dialog', { name: 'Account not linked' })).toBeTruthy();
+    const onExperienceModeChange = vi.fn();
+    render(<GagosChrome experienceMode="beginner" onExperienceModeChange={onExperienceModeChange} />);
+    fireEvent.click(await screen.findByRole('button', { name: SIGN_IN_NAME }));
+    const panel = await screen.findByRole('dialog', { name: 'You are not signed in' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Sign in' }));
+    const signIn = await screen.findByRole('dialog', { name: 'Sovereign bond' });
+    expect(within(signIn).getByLabelText('Credential')).toBeVisible();
+    expect(onExperienceModeChange).not.toHaveBeenCalled();
   });
 
   it('keeps the linked wording when an operator is linked', async () => {

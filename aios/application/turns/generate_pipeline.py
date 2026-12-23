@@ -19,6 +19,7 @@ from typing import Any, Callable, Iterator, Optional
 from fastapi import HTTPException
 
 from aios.application.capabilities.authority import CapabilityAuthority, CapabilityError
+from aios.application.intelligence.transport_target import classify_chat_client
 from aios.application.intelligence.gateway import (
     GovernedAdvisoryCompletionClient,
     complete_compatibility_intelligence_request,
@@ -29,6 +30,12 @@ from aios.core.alignment import AlignmentInterpreter
 from aios.core import turn_failures
 from aios.core.llm import LLMError
 from aios.core.model_selector import supports_tool_protocol
+from aios.application.turns.one_conversation import (
+    WorkDone,
+    chat_so_far,
+    refers_back,
+    remember_work,
+)
 from aios.application.turns.crag_model_calls import crag_model_calls
 from aios.application.turns.local_turn_stop import local_stop_checkpoint
 from aios.application.turns.task_scope import task_scope_guidance
@@ -390,7 +397,7 @@ def _prepare_generation_state(
             ),
             **({"llm_picker": False} if reflex_match is not None else {}),
         )
-    _, model = _active_route(
+    provider, model = _active_route(
         chat_client,
         runtime.bedrock,
         runtime.gemini,
@@ -399,6 +406,21 @@ def _prepare_generation_state(
         anthropic=runtime.anthropic_client,
         vertex_maas=runtime.vertex_maas_client,
     )
+    # "write it" means what was said in the chat before. Only for a model on this
+    # machine, with no cloud model to fall over to; a resumed turn already carries
+    # its context, Local-only its own.
+    if (
+        refers_back(user_text)
+        and not local_only
+        and not req.approval_tokens
+        and runtime.memory_authority is not None
+        and [message.get("role") for message in chat_messages] == ["user"]
+        and classify_chat_client(provider=provider, chat_client=chat_client) == "local"
+    ):
+        chat_messages = [
+            *chat_so_far(runtime.memory_authority, session_id),
+            *chat_messages,
+        ]
 
     def route_meta() -> dict[str, Any]:
         provider, served_model = _active_route(
@@ -1491,6 +1513,7 @@ def _stream_generate(
     answer_parts: list[str] = []
     workflow_steps: list[str] = []
     approved_file_writes: list[dict[str, str]] = []
+    work_done = WorkDone()
 
     def _turn_error(text: str, code: str | None = None) -> str:
         # A later inference failure does not undo an applied, approved write.
@@ -2176,6 +2199,7 @@ def _stream_generate(
             approved_file_write = ev.pop("approved_file_write", None)
             if local_only and approved_file_write is not None:
                 approved_file_writes.append(approved_file_write)
+            work_done.see(ev)
             if kind == "tool_call":
                 workflow_steps.append(_workflow_step(ev))
             elif kind == "tool_blocked":
@@ -2443,6 +2467,8 @@ def _stream_generate(
                 logger.warning(
                     "Development metrics recording failed for paused turn", exc_info=exc
                 )
+            if runtime.memory_authority is not None:
+                work_done.remember(runtime.memory_authority, session_id, user_text)
             # A turn that pauses for approval and is never resumed must still
             # be counted -- otherwise every YELLOW-gated turn (a large share
             # of real traffic) silently vanishes from telemetry entirely.
@@ -2563,6 +2589,9 @@ def _stream_generate(
             done = _done_payload(model_produced_output, _route_meta())
             if approved_file_writes:
                 done["approved_file_writes"] = approved_file_writes
+            if runtime.memory_authority is not None:
+                remember_work(runtime.memory_authority, session_id, user_text, answer)
+                work_done.remember(runtime.memory_authority, session_id, user_text)
             if (
                 state["continue_local_conversation"]
                 and model_produced_output

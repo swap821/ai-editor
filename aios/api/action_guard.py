@@ -213,7 +213,9 @@ async def enforce_action_boundary(
     if authority.authority_class == "YELLOW":
         if principal is None:
             raise operator_session_required()
-        if principal.authentication_level != "privileged":
+        if authority.needs_fresh_key and (
+            principal.authentication_level != "privileged"
+        ):
             raise strong_reauthentication_required()
 
     payload = await _request_payload(request)

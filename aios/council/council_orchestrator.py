@@ -475,45 +475,11 @@ class QueenCouncilAuthority:
                 "runtime contract digest does not match authoritative mission"
             )
         self.mission_service.start_execution(contract.mission_id)
-        # Organ 42: WorkerFoundry.run() stages the workspace and dispatches
-        # the worker in one opaque awaited call -- WORKSPACE_CREATED and
-        # EXECUTION_SUBMITTED are recorded back-to-back immediately before it
-        # rather than fabricating a false gap between two sub-steps this
-        # orchestrator cannot independently observe.
-        self._journal_append(contract.mission_id, "WORKSPACE_CREATED")
-        self._journal_append(contract.mission_id, "EXECUTION_SUBMITTED")
-        worker_run = await self.foundry.run(
-            contract,
-            strategy=contract.metadata.get("worker_strategy"),
-            context={"claim": False},
-        )
-        self._journal_append(contract.mission_id, "EXECUTION_COMPLETED")
-        self._persist_event(
-            contract.mission_id,
-            "worker_spawned",
-            snapshot_id=worker_run.contract.snapshot_id,
-        )
-        testing_verdict = self.testing.verify(
-            contract=worker_run.contract,
-            ledger=worker_run.ledger,
-        )
-        verdicts = [*verdicts, testing_verdict]
-        self._persist_verdict(contract.mission_id, testing_verdict)
-
-        # Deeper cognition (opt-in): the Critique Queen scrutinizes whether the
-        # PASSING verification was actually sufficient (strong + exercised the
-        # change). Strengthen-only — it can only add caution, never relax a block.
-        # Gated by participation policy so critique runs only when justified.
-        critique_participation = self.participation_policy.decide(
-            worker_run.contract, prior_verdicts=verdicts
-        )
-        if self.critique is not None and "critique" in critique_participation.optional:
-            critique_verdict = self.critique.review(
-                contract=worker_run.contract, testing_verdict=testing_verdict
-            )
-            verdicts = [*verdicts, critique_verdict]
-            self._persist_verdict(contract.mission_id, critique_verdict)
-
+        try:
+            worker_run, verdicts = await self._work_and_check(contract, verdicts)
+        except Exception as exc:
+            self._fail_crashed(contract.mission_id, exc)
+            raise
         execute_latency_ms = int((time.perf_counter() - execute_start) * 1000)
 
         promotion_result: PromotionResult | None = None
@@ -612,20 +578,20 @@ class QueenCouncilAuthority:
             extra_evidence["promotion"] = promotion_result.model_dump(mode="json")
             if promotion_bundle_digest is not None:
                 extra_evidence["evidence_bundle_digest"] = promotion_bundle_digest
+        # The ledger agrees with the mission: without an outcome of its own here,
+        # it takes the worker's status, or "failed" when a Queen has blocked.
+        outcome: str | None = None
+        if promotion_result is not None:
+            promoted = promotion_result.status is PromotionStatus.PROMOTED
+            outcome = "completed" if promoted else "failed"
+        elif worker_status != "completed" and worker_run.ledger.status == "completed":
+            outcome = "failed"
         ledger = self._enrich_worker_ledger(
             worker_run=worker_run,
             verdicts=verdicts,
             contract=contract_with_ganglia,
             extra_evidence=extra_evidence,
-            status_override=(
-                worker_run.ledger.status
-                if promotion_result is None
-                else (
-                    "completed"
-                    if promotion_result.status is PromotionStatus.PROMOTED
-                    else "failed"
-                )
-            ),
+            status_override=outcome,
         )
         ledger_path = self.ledger_store.write(ledger)
         report = build_king_report(ledger=ledger, result=worker_run.result)
@@ -665,6 +631,50 @@ class QueenCouncilAuthority:
             ledger_path=ledger_path,
             report_path=report_path,
         )
+
+    async def _work_and_check(
+        self, contract: MissionContract, verdicts: list[QueenVerdict]
+    ) -> tuple[WorkerRun, list[QueenVerdict]]:
+        """The worker's run, and what the Testing and Critique Queens say of it."""
+        # Organ 42: WorkerFoundry.run() stages the workspace and dispatches
+        # the worker in one opaque awaited call -- WORKSPACE_CREATED and
+        # EXECUTION_SUBMITTED are recorded back-to-back immediately before it
+        # rather than fabricating a false gap between two sub-steps this
+        # orchestrator cannot independently observe.
+        self._journal_append(contract.mission_id, "WORKSPACE_CREATED")
+        self._journal_append(contract.mission_id, "EXECUTION_SUBMITTED")
+        worker_run = await self.foundry.run(
+            contract,
+            strategy=contract.metadata.get("worker_strategy"),
+            context={"claim": False},
+        )
+        self._journal_append(contract.mission_id, "EXECUTION_COMPLETED")
+        self._persist_event(
+            contract.mission_id,
+            "worker_spawned",
+            snapshot_id=worker_run.contract.snapshot_id,
+        )
+        testing_verdict = self.testing.verify(
+            contract=worker_run.contract,
+            ledger=worker_run.ledger,
+        )
+        verdicts = [*verdicts, testing_verdict]
+        self._persist_verdict(contract.mission_id, testing_verdict)
+
+        # Deeper cognition (opt-in): the Critique Queen scrutinizes whether the
+        # PASSING verification was actually sufficient (strong + exercised the
+        # change). Strengthen-only — it can only add caution, never relax a block.
+        # Gated by participation policy so critique runs only when justified.
+        critique_participation = self.participation_policy.decide(
+            worker_run.contract, prior_verdicts=verdicts
+        )
+        if self.critique is not None and "critique" in critique_participation.optional:
+            critique_verdict = self.critique.review(
+                contract=worker_run.contract, testing_verdict=testing_verdict
+            )
+            verdicts = [*verdicts, critique_verdict]
+            self._persist_verdict(contract.mission_id, critique_verdict)
+        return worker_run, verdicts
 
     def _assert_operational(self) -> None:
         """Refuse to act when nothing could halt this council.
@@ -1053,6 +1063,29 @@ class QueenCouncilAuthority:
             )
         except Exception as exc:  # noqa: BLE001 - persistence is additive, not authority
             _LOGGER.warning("council_state_event_failed", exc_info=exc)
+
+    def _fail_crashed(self, mission_id: str, exc: Exception) -> None:
+        """End a mission whose worker or check raised: it stayed RUNNING for ever.
+
+        Only one that is still open: the emergency stop may have ended it already.
+        A failure here is logged and never hides the crash itself.
+        """
+        try:
+            state = self.mission_service.repository.get(mission_id).state
+            if state is not MissionState.RUNNING:
+                return
+            self.mission_service.fail(
+                mission_id,
+                reason=f"Execution raised {type(exc).__name__}",
+                retain_workspace=True,
+            )
+            self._journal_append(mission_id, "FAILED")
+        except Exception as failure:  # noqa: BLE001 - the crash is what is raised
+            _LOGGER.warning(
+                "crashed_mission_not_failed",
+                extra={"mission_id": mission_id},
+                exc_info=failure,
+            )
 
     def _journal_append(self, mission_id: str, transition: str) -> None:
         """Best-effort MissionTransitionJournal append (organ 42): a wiring

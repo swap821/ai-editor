@@ -211,6 +211,26 @@ def test_an_expired_privileged_window_is_refreshed_and_the_call_retried() -> Non
     )
 
 
+def test_a_fresh_key_that_ran_out_is_renewed_too() -> None:
+    """The sign-in outlives the key's 15 minutes since 2026-12-23, so a powerful
+    route no longer answers 401 then: it answers 403 and names what it wants.
+    Any other 403 is a refusal and stays one."""
+    wants_key, forbidden = _Resp(403), _Resp(403)
+    wants_key.headers = {"X-AIOS-Rejection-Code": "reauthentication_required"}
+    forbidden.headers = {}
+    for method in ("post", "get"):
+        for first, renewed in ((wants_key, True), (forbidden, False)):
+            session, sent = _session_with([])
+            answers = [first, _Resp(200)]
+            setattr(session.http, method, lambda url, **_: answers.pop(0))
+            if method == "post":
+                response = session.post_stream("/api/gagos/envelope", {}, 10)
+            else:
+                response = session.get("/api/gagos/tasks")
+            assert response.status_code == (200 if renewed else 403), method
+            assert any("reauth" in path for path in sent) is renewed
+
+
 def test_a_real_401_still_surfaces() -> None:
     """The refresh is not a way to make 401s disappear.
 

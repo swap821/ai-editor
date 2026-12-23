@@ -5,14 +5,15 @@ type GuidedAccountPanelProps = {
   status: SovereignStatus;
   onClose: () => void;
   onOpenExpert: () => void;
+  onSignIn: () => void;
 };
 
 /**
  * The Guided account surface reports measured identity without turning the
- * front door into an authority ceremony. Credential enrollment, presentation,
- * and release remain available through the existing Expert surface.
+ * front door into an authority ceremony. Signing in opens the existing window
+ * directly; enrollment and release stay on the Expert surface.
  */
-export function GuidedAccountPanel({ status, onClose, onOpenExpert }: GuidedAccountPanelProps) {
+export function GuidedAccountPanel({ status, onClose, onOpenExpert, onSignIn }: GuidedAccountPanelProps) {
   const panelRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -64,7 +65,7 @@ export function GuidedAccountPanel({ status, onClose, onOpenExpert }: GuidedAcco
         <div>
           <span className="gagos-account-panel__eyebrow">ACCOUNT CONNECTION</span>
           <h2 id="gagos-account-panel-title">
-            {measured ? (linked ? 'Account linked' : 'Account not linked') : 'Account status unavailable'}
+            {measured ? (linked ? 'Account linked' : 'You are not signed in') : 'Account status unavailable'}
           </h2>
         </div>
         <button ref={closeRef} type="button" className="gagos-account-panel__close" onClick={onClose}>
@@ -77,14 +78,23 @@ export function GuidedAccountPanel({ status, onClose, onOpenExpert }: GuidedAcco
           {measured
             ? linked
               ? 'GAGOS measured an active account connection. This panel only reports status; it does not change what GAGOS is allowed to do.'
-              : 'GAGOS measured no linked account. You can still ask questions, review work, and stop the system at any time.'
+              : 'You can still ask questions. Work and the emergency stop need you to be signed in.'
             : 'GAGOS could not confirm the account connection yet. No account state is being guessed.'}
         </p>
         <p className="gagos-account-panel__note">
           Detailed account controls are available in Expert / Mirror.
         </p>
         <div className="gagos-account-panel__actions">
-          <button type="button" className="gagos-account-panel__primary" onClick={onOpenExpert}>
+          {measured && !linked ? (
+            <button type="button" className="gagos-account-panel__primary" onClick={onSignIn}>
+              Sign in
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={measured && !linked ? 'gagos-account-panel__secondary' : 'gagos-account-panel__primary'}
+            onClick={onOpenExpert}
+          >
             Open Expert / Mirror
           </button>
           <button type="button" className="gagos-account-panel__secondary" onClick={onClose}>

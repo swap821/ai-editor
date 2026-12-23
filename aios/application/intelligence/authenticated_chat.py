@@ -39,7 +39,7 @@ from aios.domain.memory.human_representation import (
     ProjectPassportV1,
 )
 from aios.application.intelligence.transport_target import (
-    classify_transport,
+    classify_chat_client,
     is_loopback_http_url,
 )
 from aios.infrastructure.identity.sqlite_store import credential_digest
@@ -54,6 +54,8 @@ _RECEIPT_TTL = timedelta(minutes=5)
 #: is the conversation so far. It gets what the prompt and the message leave.
 _PROMPT_CHARS = 8_000
 _CONVERSATION_CHARS = 6_000
+#: How many finished work requests it is reminded of.
+_WORK_DONE = 5
 #: Fields of the compiled context that are for the receipt and the audit, not for
 #: the model. As text they were most of a turn's prompt, they changed on every
 #: turn, and a follow-up question was answered about "context digests and
@@ -106,6 +108,9 @@ class AuthenticatedChatRepresentation:
     #: (``MemoryAuthority.local_conversation_history``). Read for a local reply
     #: only: that store never goes to a cloud.
     conversation: Callable[[str], list[dict[str, str]]] | None = None
+    #: The session's finished work requests, in the same shape: what was asked and
+    #: what came of it (aios/application/turns/one_conversation.py). Local only too.
+    work_done: Callable[[str], list[dict[str, str]]] | None = None
 
     def stream(
         self,
@@ -146,6 +151,8 @@ class AuthenticatedChatRepresentation:
                 consent_scope.append(f"project:{passport.project_id}")
             earlier: list[dict[str, str]] = []
 
+            done = self._work_requests_done(target)
+
             def _system_text(compiled_context) -> str:
                 rendered_context = json.dumps(
                     {
@@ -158,7 +165,7 @@ class AuthenticatedChatRepresentation:
                 )
                 return (
                     f"{chat_system_prompt}\n\n"
-                    f"{about_gagos(model=model, target=target)}\n\n"
+                    f"{about_gagos(model=model, target=target, done=done)}\n\n"
                     "Authenticated representative context (the only "
                     f"personalization source for this reply):\n{rendered_context}"
                 )
@@ -241,6 +248,23 @@ class AuthenticatedChatRepresentation:
                 "authenticated representative context could not be resolved"
             ) from exc
 
+    def _work_requests_done(self, target: str) -> list[tuple[str, str]]:
+        """The newest work requests of this conversation and what came of them."""
+        if target != "local" or self.work_done is None:
+            return []
+        try:
+            messages = self.work_done(self.principal.session_id)
+        except Exception as exc:  # noqa: BLE001 - a reply without it is still a reply
+            logger.warning(
+                "The work done so far could not be read", error=type(exc).__name__
+            )
+            return []
+        said = [m["content"] for m in messages[-2 * _WORK_DONE :]]
+        return [
+            (" ".join(asked.replace('"', "'").split())[:160], result)
+            for asked, result in zip(said[::2], said[1::2])
+        ]
+
     def _earlier_messages(self, target: str, *, room: int) -> list[dict[str, str]]:
         """The conversation so far: the newest whole exchanges that fit in *room*
         characters, for a local model only. One that cannot be read leaves the
@@ -273,30 +297,15 @@ class AuthenticatedChatRepresentation:
         default) got an error instead of a reply, and the multi-provider router
         was unusable while signed in.
 
-        The decision itself now lives in ``transport_target.classify_transport``
-        so this adapter and Council's cannot drift apart on it.
+        The decision itself now lives in ``transport_target`` so this adapter,
+        Work and Council's cannot drift apart on it.
         """
-        if isinstance(chat_client, FailoverChatClient):
-            candidates = chat_client.candidates
-            if not candidates:
-                raise AuthenticatedChatRepresentationError(
-                    "authenticated representative chat cannot resolve an empty "
-                    "failover candidate list"
-                )
-            clients: list[Any] = []
-            for candidate in candidates:
-                if (
-                    not isinstance(candidate, tuple)
-                    or len(candidate) != 3
-                    or str(candidate[2]).strip().lower() != "ollama"
-                ):
-                    # Any non-ollama fallback in the chain can serve this turn,
-                    # so the whole turn is classified by its weakest link.
-                    return "cloud"
-                clients.append(candidate[0])
-        else:
-            clients = [chat_client]
-        return classify_transport(provider=provider, clients=clients)
+        if isinstance(chat_client, FailoverChatClient) and not chat_client.candidates:
+            raise AuthenticatedChatRepresentationError(
+                "authenticated representative chat cannot resolve an empty "
+                "failover candidate list"
+            )
+        return classify_chat_client(provider=provider, chat_client=chat_client)
 
     @staticmethod
     def _is_loopback_ollama_host(raw_host: object) -> bool:

@@ -128,6 +128,15 @@ def explain_reusable_enrollment(operator_id: str | None) -> None:
     print(chr(10).join(guidance), file=sys.stderr)
 
 
+def _access_ran_out(response: Any) -> bool:
+    """The sign-in has ended (401), or only the fresh key's 15 minutes have:
+    a powerful route then answers 403 and names what it wants (2026-12-23)."""
+    return response.status_code == 401 or (
+        response.status_code == 403
+        and response.headers.get("X-AIOS-Rejection-Code") == "reauthentication_required"
+    )
+
+
 class ProbeAuthError(RuntimeError):
     """Raised when a driver cannot establish an operator session."""
 
@@ -217,9 +226,9 @@ class ProbeSession:
         again, which is what the real UI does.
 
         LOGIN FIRST, and that ordering is the whole fix. Calling only
-        ``/api/v1/auth/reauth`` looks sufficient and is not: by the time the
-        privileged window has lapsed the SESSION has usually lapsed with it, so
-        reauth is itself rejected. The first version of this method did exactly
+        ``/api/v1/auth/reauth`` looks sufficient and is not: once the sign-in
+        itself has ended (``config.OPERATOR_SIGN_IN_S``), reauth is rejected
+        too. The first version of this method did exactly
         that and the endurance harness still died at turn 6; the backend log
         showed the attempt and its refusal on consecutive lines::
 
@@ -247,9 +256,10 @@ class ProbeSession:
         two-request protocol, not a workaround -- the token is server-issued
         and bound to this session.
 
-        A 401 is handled separately and for a different reason. The privileged
-        reauthentication window is 900 seconds, so ANY driver running longer
-        than 15 minutes loses access mid-run. The endurance harness defaults to
+        Lost access is handled separately and for a different reason. The fresh
+        key counts for 900 seconds (a powerful route then answers 403) and the
+        sign-in ends after ``config.OPERATOR_SIGN_IN_S`` (401), so a long driver
+        loses access mid-run. The endurance harness defaults to
         a 30-minute run and died at turn 6 with
         ``401 Unauthorized for url: /api/generate`` -- it could never once have
         completed its own default duration. Re-authenticating with the
@@ -301,9 +311,9 @@ class ProbeSession:
             return {**body, "approvalTokens": []}
 
         response = _send()
-        if response.status_code == 401 and self._reauthenticate():
-            # Exactly one retry. If the refresh did not restore access the 401
-            # is real and must surface, not be retried into a hang.
+        if _access_ran_out(response) and self._reauthenticate():
+            # Exactly one retry. If the refresh did not restore access the
+            # refusal is real and must surface, not be retried into a hang.
             #
             # The retry drops any approvalTokens: they were bound to the session
             # the refresh just replaced, and replaying them yields a guaranteed
@@ -336,7 +346,7 @@ class ProbeSession:
     def get(
         self, path: str, *, params: dict[str, Any] | None = None, timeout: int = 30
     ):
-        """GET with the session, refreshing auth once on 401.
+        """GET with the session, refreshing auth once when access ran out.
 
         Drivers that needed a read already built this inline -- probe headers
         plus the Host override, straight onto `self.http` -- and every one of
@@ -359,7 +369,7 @@ class ProbeSession:
             )
 
         response = _send()
-        if response.status_code == 401 and self._reauthenticate():
+        if _access_ran_out(response) and self._reauthenticate():
             response = _send()
         return response
 

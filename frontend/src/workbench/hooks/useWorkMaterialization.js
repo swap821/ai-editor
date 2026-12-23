@@ -32,7 +32,7 @@ import {
   selectNextAvailableVertebraSeat,
 } from '../../superbrain/lib/surfacePlacement';
 import { useStatusAnswer } from './useStatusAnswer';
-import { isCompleteWorkResult, isEstablishedTurn, localWorkFailureMessage } from './turnOutcome';
+import { isCompleteWorkResult, isEstablishedTurn, localWorkFailureMessage, signInMessage } from './turnOutcome';
 
 const MAX_MESSAGES = 40;
 // Text and its Local-only routing choice travel together in one per-tab record.
@@ -640,7 +640,8 @@ export function useWorkMaterialization({
             // A completed Local-only reply can be an explanation or a clarification.
             // Retire its empty writer or retain its partial reader without publishing a turn failure.
             settlePartialWork(token, 'incomplete', !(localOnly && replied));
-            const localFailure = localOnly ? localWorkFailureMessage(result?.localFailureCode, result?.retryAfterSeconds) : undefined;
+            const localFailure = localOnly ? localWorkFailureMessage(result?.localFailureCode, result?.retryAfterSeconds)
+              : signInMessage(result?.localFailureCode);
             if (replied) {
               pushMessage('gagos', replyText,
                 localOnly ? { localRequestToEdit: text, localModel: result.localModel } : undefined);
@@ -661,9 +662,9 @@ export function useWorkMaterialization({
                 : { retry: text, retryLocalOnly: true };
               const checkLocalWorkSetup = Boolean(result?.routeError)
                 || result?.localFailureCode === LOCAL_MODEL_INVENTORY_UNAVAILABLE;
-              pushMessage('gagos', message, localOnly
+              pushMessage('gagos', message, localOnly || localFailure
                 ? {
-                  ...recovery,
+                  ...(localOnly ? recovery : { retry: text }),
                   ...(checkLocalWorkSetup ? { checkLocalWorkSetup } : {}),
                   ...(result?.localFailureCode === 'reauthentication_required' ? { reauthenticationRequired: true } : {}),
                   ...(result?.localFailureCode === OPERATOR_SESSION_REQUIRED ? { operatorSessionRequired: true } : {}),

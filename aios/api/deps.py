@@ -725,8 +725,10 @@ def _session_manager() -> SessionManager:
     #: server except inside the httpOnly cookie response, and is never persisted.
     return _lazy_singleton(
         "_SESSION_MANAGER",
+        # The same lifetime as the identity service's own manager: both work on
+        # one store, and the shorter one would delete the other's sessions.
         lambda: SessionManager(
-            max_age=3600,
+            max_age=config.OPERATOR_SIGN_IN_S,
             cleanup_interval=300,
             store_path=config.SESSION_DB_PATH,
         ),
@@ -1021,6 +1023,20 @@ def require_privileged_operator(
     return principal
 
 
+def require_work_operator(
+    principal: Principal = Depends(get_authenticated_principal),
+) -> Principal:
+    """The operator, for a work request.
+
+    On his own laptop the sign-in is enough (his decision, 2026-12-23): a work
+    request still asks before it changes a file or runs a caution-level command.
+    Where others can reach the API, it wants the key from the last 15 minutes.
+    """
+    if config.API_ON_THIS_MACHINE:
+        return principal
+    return require_privileged_operator(principal)
+
+
 def _session_id_from_request(request: Request, fallback: Optional[str] = None) -> str:
     """Prefer the validated httpOnly session cookie, then body fallback.
 
@@ -1239,6 +1255,7 @@ __all__ = [
     "get_identity_service",
     "get_authenticated_principal",
     "require_privileged_operator",
+    "require_work_operator",
     "get_executor",
     "get_policy_kernel",
     "get_rollback_engine",

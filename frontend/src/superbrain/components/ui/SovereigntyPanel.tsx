@@ -160,7 +160,7 @@ export default function SovereigntyPanel({ onClose, startAtSignIn = false }: { o
             setNotice('Session rotated. The bond holds.');
             if (startAtSignIn) closeButton.current?.focus({ preventScroll: true });
           } else if (startAtSignIn) {
-            setNotice('Signed in. Enter your credential again to rotate the session.');
+            setNotice('Signed in. You can close this and continue.');
           }
           setMode('bonded');
         } else if (outcome.kind === 'invalid_credential') {
@@ -285,6 +285,10 @@ export default function SovereigntyPanel({ onClose, startAtSignIn = false }: { o
             {status.operatorId ? (
               <>The bond holds. <strong>{status.operatorId}</strong> is the Human Sovereign of this GAGOS.</>
             ) : 'Sovereign session status is unavailable.'}
+          </p>
+          <p className="bond-lede">
+            For powerful acts, such as signing permissions or releasing the emergency stop,
+            GAGOS wants your credential again. It then counts for 15 minutes.
           </p>
           <label className="bond-field">
             <span>Re-present credential (rotates the session)</span>

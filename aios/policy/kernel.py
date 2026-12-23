@@ -43,6 +43,10 @@ class RouteAuthority:
     action_type: ActionType = ActionType.UNKNOWN
     capability_required: Optional[str] = None
     policy_version: str = "v1"
+    #: Whether a YELLOW route wants the operator's key from the last 15 minutes.
+    #: Only pressing the emergency stop does not: whoever has to look for a key
+    #: first cannot stop anything in time. Releasing it does.
+    needs_fresh_key: bool = True
     #: True when an unbonded caller must not reach this route -- because it
     #: discloses the operator's own data, or spends the operator's resources.
     #:
@@ -60,8 +64,8 @@ class RouteAuthority:
     #: exposed. `tests/test_route_authority_declares_what_it_serves.py` fails on
     #: any `None`, so the fail-closed default is a backstop and not the norm.
     #:
-    #: Scoped to GREEN deliberately. YELLOW and RED already require
-    #: `authentication_level == "privileged"` through `action_guard`; adding a
+    #: Scoped to GREEN deliberately. YELLOW and RED already require the operator
+    #: through `action_guard`, and his fresh key (`needs_fresh_key`); adding a
     #: second, differently-worded gate in front of them would duplicate a control
     #: rather than close a hole.
     serves_operator_data: bool | None = None
@@ -262,6 +266,7 @@ _ROUTE_AUTHORITY: dict[str, RouteAuthority] = {
         audit_event="emergency_stop_engage",
         action_type=ActionType.EMERGENCY_STOP_ENGAGE,
         capability_required="emergency_stop.engage",
+        needs_fresh_key=False,
     ),
     "/api/v1/governance/emergency-stop/clear": RouteAuthority(
         "YELLOW",

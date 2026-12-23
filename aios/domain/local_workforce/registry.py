@@ -25,6 +25,11 @@ class LocalWorkforceRegistry:
         `installed=False` to preserve operator approval and job assignments.
         """
         detailed_models = self._ollama.list_detailed_models()
+        # An Ollama that does not answer gives an empty list too. That says
+        # nothing about the models: suspending them all made the operator
+        # qualify and approve each one again.
+        if not detailed_models and not self._ollama.list_models()["available"]:
+            return
         seen_ids = set()
 
         with get_connection() as conn:

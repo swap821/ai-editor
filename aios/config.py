@@ -889,6 +889,13 @@ TRUST_PROXY_HEADERS: Final[bool] = _env_bool("AIOS_TRUST_PROXY_HEADERS", False)
 TRUSTED_PROXIES: Final[frozenset[str]] = frozenset(
     filter(None, _env_str("AIOS_TRUSTED_PROXIES", "").split(","))
 )
+#: Only this machine can reach the API: the operator's own laptop.
+API_ON_THIS_MACHINE: Final[bool] = (
+    API_HOST in {"127.0.0.1", "localhost", "::1"} and not TRUST_PROXY_HEADERS
+)
+#: How long one sign-in lasts. 12 hours on his own laptop (the operator's
+#: decision, 2026-12-23); where others can reach the API, an hour as before.
+OPERATOR_SIGN_IN_S: Final[int] = 12 * 3600 if API_ON_THIS_MACHINE else 3600
 ENABLE_DOCS: Final[bool] = _env_bool("AIOS_ENABLE_DOCS", False)
 API_CORS_ORIGINS: Final[tuple[str, ...]] = tuple(
     o.strip()
@@ -1153,6 +1160,8 @@ __all__ = [
     "API_TOKEN",
     "PACKAGED_GATEWAY_HOST",
     "TRUST_PROXY_HEADERS",
+    "API_ON_THIS_MACHINE",
+    "OPERATOR_SIGN_IN_S",
     "TRUSTED_PROXIES",
     "ENABLE_DOCS",
     "API_CORS_ORIGINS",

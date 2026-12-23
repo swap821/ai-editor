@@ -3,6 +3,8 @@ import { AIOS_BASE, FETCH_CREDENTIALS, authHeaders } from '../../superbrain/lib/
 
 /** Ollama drops an idle model after five minutes. */
 const AGAIN_AFTER_MS = 4 * 60_000;
+/** Refused: he is signed out, and signs in now. Not every key asks again. */
+const REFUSED_AGAIN_AFTER_MS = 5_000;
 
 /**
  * Loading the local model takes about 18 s, nearly all of the wait for a first
@@ -22,6 +24,8 @@ export function useWarmModel({ enabled }) {
       credentials: FETCH_CREDENTIALS,
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: '{}',
+    }).then((answer) => {
+      if (!answer.ok) askedAtRef.current = Date.now() - AGAIN_AFTER_MS + REFUSED_AGAIN_AFTER_MS;
     }).catch(() => {});
   }, [enabled]);
 }
