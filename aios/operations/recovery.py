@@ -10,6 +10,7 @@ import shutil
 import sqlite3
 import tarfile
 import tempfile
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
@@ -75,9 +76,21 @@ def _safe_member(name: str) -> PurePosixPath:
     return path
 
 
+def _browser_profiles(data_dir: Path) -> set[Path]:
+    """The folders GAGOS's own screenshot browser keeps its profile in, known by
+    Chromium's ``Local State`` file. They hold caches it rebuilds: 1.2 GB beside
+    10 MB of real state (2026-12-23)."""
+    return {
+        mark.parent.resolve()
+        for mark in data_dir.rglob("Local State")
+        if mark.is_file()
+    }
+
+
 def _data_files(data_dir: Path, destination: Path | None = None) -> list[Path]:
     if not data_dir.exists():
         return []
+    profiles = _browser_profiles(data_dir)
     files: list[Path] = []
     destination_resolved = destination.resolve() if destination else None
     backup_root = (data_dir / "backups").resolve()
@@ -87,6 +100,8 @@ def _data_files(data_dir: Path, destination: Path | None = None) -> list[Path]:
         # Backups are artifacts, not live state.  Including them would make
         # every backup contain all previous backups and grow without bound.
         if backup_root in path.resolve().parents:
+            continue
+        if not profiles.isdisjoint(path.resolve().parents):
             continue
         if destination_resolved is not None and path.resolve() == destination_resolved:
             continue
@@ -102,6 +117,23 @@ _SQLITE_HEADER = b"SQLite format 3\x00"
 #: database's snapshot; archiving them raw, captured at another instant than
 #: the database, would replay a mismatched log onto it at restore.
 _SQLITE_SIDECARS = ("-wal", "-shm", "-journal")
+
+
+#: A database another program keeps locked is waited for this long; then the
+#: backup fails and names it. SQLite's own copy waits for ever: one run stuck so
+#: kept every later one from starting, and there was none from 12-12 to 12-22.
+_LOCKED_WAIT_S = 60.0
+_STAGING_PREFIX = ".backup-staging-"
+#: Windows ends a scheduled run after 72 hours; a staging folder older than that
+#: belongs to a run that was killed and could not remove it.
+_STAGING_LEFT_S = 72 * 3600
+
+
+def _remove_left_staging(folder: Path) -> None:
+    oldest = time.time() - _STAGING_LEFT_S
+    for left in folder.glob(f"{_STAGING_PREFIX}*"):
+        if left.is_dir() and left.stat().st_mtime < oldest:
+            shutil.rmtree(left, ignore_errors=True)
 
 
 def _is_sqlite(path: Path) -> bool:
@@ -123,11 +155,20 @@ def _snapshot_sqlite(source: Path, target: Path) -> None:
     """A transactionally consistent copy of a live database, through SQLite's
     online backup API: what a reader would see at one instant, with every
     committed write -- including those still only in the WAL."""
-    src = sqlite3.connect(str(source), timeout=30.0)
+    deadline = time.monotonic() + _LOCKED_WAIT_S
+
+    def give_up(status: int, _remaining: int, _total: int) -> None:
+        locked = status in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+        if locked and time.monotonic() > deadline:
+            raise RecoveryError(
+                f"no backup was made: another program keeps {source} locked"
+            )
+
+    src = sqlite3.connect(str(source), timeout=min(30.0, _LOCKED_WAIT_S))
     try:
         dst = sqlite3.connect(str(target))
         try:
-            src.backup(dst)
+            src.backup(dst, progress=give_up)
         finally:
             dst.close()
     finally:
@@ -146,15 +187,19 @@ def create_backup(
     WAL, and every file is hashed from the SAME staged bytes that are
     archived -- before, each file was read twice (hash, then archive), so a
     write in between made the archive disagree with its own manifest.
+
+    The archive takes its name only when it is whole: one cut off by sleep, a
+    full disk or a kill is never the newest backup.
     """
     data_dir = Path(data_dir).resolve()
     destination = Path(destination).resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
+    _remove_left_staging(destination.parent)
     files = [
         path for path in _data_files(data_dir, destination) if not _is_sidecar(path)
     ]
     with tempfile.TemporaryDirectory(
-        prefix=".backup-staging-", dir=destination.parent
+        prefix=_STAGING_PREFIX, dir=destination.parent
     ) as tmp:
         staged: dict[str, Path] = {}
         for path in files:
@@ -172,16 +217,21 @@ def create_backup(
             source=str(data_dir),
             files={relative: _sha256(target) for relative, target in staged.items()},
         )
-        with tarfile.open(destination, mode="w:gz") as archive:
-            for relative, target in staged.items():
-                archive.add(target, arcname=relative, recursive=False)
-            payload = json.dumps(
-                manifest.as_dict(), sort_keys=True, separators=(",", ":")
-            ).encode()
-            info = tarfile.TarInfo("manifest.json")
-            info.size = len(payload)
-            info.mtime = int(datetime.now(timezone.utc).timestamp())
-            archive.addfile(info, io.BytesIO(payload))
+        partial = destination.with_name(f"{destination.name}.partial")
+        try:
+            with tarfile.open(partial, mode="w:gz") as archive:
+                for relative, target in staged.items():
+                    archive.add(target, arcname=relative, recursive=False)
+                payload = json.dumps(
+                    manifest.as_dict(), sort_keys=True, separators=(",", ":")
+                ).encode()
+                info = tarfile.TarInfo("manifest.json")
+                info.size = len(payload)
+                info.mtime = int(datetime.now(timezone.utc).timestamp())
+                archive.addfile(info, io.BytesIO(payload))
+            os.replace(partial, destination)
+        finally:
+            partial.unlink(missing_ok=True)
     return manifest
 
 
@@ -355,7 +405,14 @@ class BackupDisasterRecoveryAuthority:
                     / f"{destination.name}.pre-restore-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
                 )
                 destination.rename(old_dir)
-            staging.rename(destination)
+            try:
+                staging.rename(destination)
+            except OSError:
+                # Never leave nothing where the live data was: the next start
+                # would look like a new installation.
+                if old_dir is not None:
+                    old_dir.rename(destination)
+                raise
             invalidate_stale_authority_after_restore(data_dir=destination)
             return old_dir
         except Exception:

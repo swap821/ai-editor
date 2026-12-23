@@ -792,6 +792,100 @@ def test_stream_complete_surfaces_http_error_detail(monkeypatch) -> None:
         list(OllamaClient("qwen").stream_complete("go"))
 
 
+def _streaming(monkeypatch, lines: list[bytes]) -> dict:
+    """Ollama answering with *lines*; what it was asked, and how far it was read."""
+    seen: dict = {"read": 0}
+
+    def reading():
+        for line in lines:
+            seen["read"] += 1
+            yield line
+
+    def urlopen(request, timeout):
+        seen["request"] = request
+        response = FakeResponse()
+        response.__class__ = type(
+            "Streamed", (FakeResponse,), {"__iter__": lambda _: reading()}
+        )
+        return response
+
+    monkeypatch.setattr("aios.core.llm.urllib.request.urlopen", urlopen)
+    return seen
+
+
+def test_a_chat_reply_streams_as_it_is_written(monkeypatch) -> None:
+    """Without this the chat waited 39-62 s for the whole reply (2026-12-22)."""
+    seen = _streaming(
+        monkeypatch,
+        [
+            b'{"message":{"role":"assistant","content":"Bilkul"}}\n',
+            b'{"message":{"content":"","thinking":"hmm"}}\n',
+            b'{"message":{"content":", yaar"}}\n',
+            b'{"message":{"content":""},"done":true}\n',
+            b'{"message":{"content":"ignored"}}\n',
+        ],
+    )
+    client = OllamaClient("default", host="http://ollama", think=False)
+    turn = [{"role": "user", "content": "hi"}]
+
+    reply = client.stream_chat(turn, model="selected")
+    assert next(reply) == "Bilkul" and seen["read"] == 1, "before the rest exists"
+    assert list(reply) == [", yaar"] and seen["read"] == 4
+
+    assert seen["request"].full_url == "http://ollama/api/chat"
+    payload = _payload(seen["request"])
+    assert payload["model"] == "selected" and payload["messages"] == turn
+    assert payload["stream"] is True and payload["think"] is False
+
+
+def test_a_chat_with_tools_is_answered_whole(monkeypatch) -> None:
+    body = b'{"message":{"content":"done","tool_calls":[{"function":{"name":"x"}}]}}'
+    asked: list[bytes] = []
+
+    def urlopen(request, timeout):
+        asked.append(request.data)
+        return FakeResponse(body)
+
+    monkeypatch.setattr("aios.core.llm.urllib.request.urlopen", urlopen)
+    reply = OllamaClient("qwen").stream_chat([], tools=[{"type": "function"}])
+    assert list(reply) == ["done"]
+    assert b'"stream": false' in asked[0] and b'"tools"' in asked[0]
+
+
+@pytest.mark.parametrize(
+    ("last", "said"),
+    [
+        (b'{"error":"model runner has crashed"}\n', "runner has crashed"),
+        (b'{"message":{"content":" half"}}\n', "ended before it was done"),
+    ],
+)
+def test_half_a_reply_is_never_passed_off_as_whole(monkeypatch, last, said) -> None:
+    _streaming(monkeypatch, [b'{"message":{"content":"Only"}}\n', last])
+    heard: list[str] = []
+    with pytest.raises(LLMError, match=said):
+        for piece in OllamaClient("qwen").stream_chat([]):
+            heard.append(piece)
+    assert heard[0] == "Only"
+
+
+def test_a_connection_lost_mid_reply_is_an_llm_error(monkeypatch) -> None:
+    import http.client
+
+    def broken():
+        yield b'{"message":{"content":"Only"}}\n'
+        raise http.client.IncompleteRead(b"")
+
+    response = FakeResponse()
+    response.__class__ = type(
+        "Broken", (FakeResponse,), {"__iter__": lambda _: broken()}
+    )
+    monkeypatch.setattr(
+        "aios.core.llm.urllib.request.urlopen", lambda *a, **k: response
+    )
+    with pytest.raises(LLMError, match="stream.*failed"):
+        list(OllamaClient("qwen").stream_chat([]))
+
+
 def test_model_discovery_and_availability_fail_soft(monkeypatch) -> None:
     monkeypatch.setattr(
         "aios.core.llm.urllib.request.urlopen",

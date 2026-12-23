@@ -476,11 +476,17 @@ class MemoryAuthority:
     def touch_working_session(self, session_id: str) -> None:
         self._adapter_operation("compaction", "touch_working_session", session_id)
 
-    def local_conversation_history(self, session_id: str) -> list[dict[str, str]]:
-        return list(self._adapter_operation("working", "local_history", session_id))
+    def local_conversation_history(
+        self, session_id: str, *, thread: str = "work"
+    ) -> list[dict[str, str]]:
+        return list(
+            self._adapter_operation(
+                "working", "local_history", session_id, thread=thread
+            )
+        )
 
     def record_local_conversation(
-        self, session_id: str, prompt: str, answer: str
+        self, session_id: str, prompt: str, answer: str, *, thread: str = "work"
     ) -> None:
         from aios.core.injection_scan import inspect_injection
         from aios.security.secret_scanner import scan_and_redact
@@ -498,6 +504,7 @@ class MemoryAuthority:
             session_id,
             scrubbed_prompt,
             scrubbed_answer,
+            thread=thread,
         )
 
     def record_council_deliberation(self, *args: Any, **kwargs: Any) -> int:

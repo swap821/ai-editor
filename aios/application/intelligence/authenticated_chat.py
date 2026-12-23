@@ -42,9 +42,33 @@ from aios.application.intelligence.transport_target import (
     is_loopback_http_url,
 )
 from aios.infrastructure.identity.sqlite_store import credential_digest
+from aios.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 _HUMAN_STATE_MIN_CONFIDENCE = 0.60
 _RECEIPT_TTL = timedelta(minutes=5)
+#: Of the local model's 4,096-token context, what everything sent to it may take
+#: (about 2,700 tokens), so that the reply has room; and the most of that which
+#: is the conversation so far. It gets what the prompt and the message leave.
+_PROMPT_CHARS = 8_000
+_CONVERSATION_CHARS = 6_000
+#: Fields of the compiled context that are for the receipt and the audit, not for
+#: the model. As text they were most of a turn's prompt, they changed on every
+#: turn, and a follow-up question was answered about "context digests and
+#: permissions" (2026-12-22). ``goal`` is the user's message itself.
+_NOT_FOR_THE_MODEL = frozenset(
+    {
+        "request_id",
+        "goal",
+        "context_digest",
+        "constitution_digest",
+        "operator_identity_digest",
+        "privacy_classification",
+        "cloud_allowed_fields",
+        "forbidden_fields",
+    }
+)
 
 
 class AuthenticatedChatRepresentationError(IntelligenceGatewayError):
@@ -77,6 +101,10 @@ class AuthenticatedChatRepresentation:
     # path remains only for older direct unit fixtures and is not used by the
     # authenticated HTTP dependency graph.
     correction_authority: Any | None = None
+    #: The session's finished exchanges with the local model, oldest first
+    #: (``MemoryAuthority.local_conversation_history``). Read for a local reply
+    #: only: that store never goes to a cloud.
+    conversation: Callable[[str], list[dict[str, str]]] | None = None
 
     def stream(
         self,
@@ -115,8 +143,31 @@ class AuthenticatedChatRepresentation:
             consent_scope = ["authenticated-chat", f"target:{target}"]
             if passport is not None:
                 consent_scope.append(f"project:{passport.project_id}")
+            earlier: list[dict[str, str]] = []
+
+            def _system_text(compiled_context) -> str:
+                rendered_context = json.dumps(
+                    {
+                        name: value
+                        for name, value in compiled_context.as_dict().items()
+                        if name not in _NOT_FOR_THE_MODEL and value not in (None, [])
+                    },
+                    sort_keys=True,
+                    ensure_ascii=True,
+                )
+                return (
+                    f"{chat_system_prompt}\n\n"
+                    "Authenticated representative context (the only "
+                    f"personalization source for this reply):\n{rendered_context}"
+                )
 
             def _receipt_for(compiled_context):
+                # Chosen here, before the model is asked: the receipt says how
+                # many earlier messages this reply reads.
+                sent = len(_system_text(compiled_context)) + len(compiled_context.goal)
+                earlier[:] = self._earlier_messages(target, room=_PROMPT_CHARS - sent)
+                if earlier:
+                    consent_scope.append(f"local-conversation:{len(earlier)}")
                 return RepresentativeContextReceiptV1.create(
                     request_id=compiled_context.request_id,
                     context_digest=compiled_context.context_digest,
@@ -150,18 +201,9 @@ class AuthenticatedChatRepresentation:
                 )
 
             def _model_call(compiled_context):
-                rendered_context = json.dumps(
-                    compiled_context.as_dict(), sort_keys=True, ensure_ascii=True
-                )
                 messages = [
-                    {
-                        "role": "system",
-                        "content": (
-                            f"{chat_system_prompt}\n\n"
-                            "Authenticated representative context (the only "
-                            f"personalization source for this reply):\n{rendered_context}"
-                        ),
-                    },
+                    {"role": "system", "content": _system_text(compiled_context)},
+                    *earlier,
                     {"role": "user", "content": compiled_context.goal},
                 ]
                 return stream_chat_chunks(chat_client, messages, model=model)
@@ -196,6 +238,28 @@ class AuthenticatedChatRepresentation:
             raise AuthenticatedChatRepresentationError(
                 "authenticated representative context could not be resolved"
             ) from exc
+
+    def _earlier_messages(self, target: str, *, room: int) -> list[dict[str, str]]:
+        """The conversation so far: the newest whole exchanges that fit in *room*
+        characters, for a local model only. One that cannot be read leaves the
+        reply without it."""
+        if target != "local" or self.conversation is None:
+            return []
+        try:
+            messages = self.conversation(self.principal.session_id)
+        except Exception as exc:  # noqa: BLE001 - a reply without it is still a reply
+            logger.warning(
+                "The conversation so far could not be read",
+                error=type(exc).__name__,
+            )
+            return []
+        start, room = len(messages), min(room, _CONVERSATION_CHARS)
+        while start >= 2:
+            room -= sum(len(m["content"]) for m in messages[start - 2 : start])
+            if room < 0:
+                break
+            start -= 2
+        return messages[start:]
 
     def _resolve_target(self, *, provider: str, chat_client: Any) -> str:
         """Classify this turn's transport as ``"local"`` or ``"cloud"``.
