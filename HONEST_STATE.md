@@ -5,6 +5,26 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-23 UTC: he decides one sign-in a day and "fix the faults"; the fast chat is live; master red twice for a rewritten merge; my number 170 was wrong (branch `state/2026-12-23`)
+
+- **His merges:** #959, #961, #964, #965 (03:05 to 03:06), #966 (04:11), #968 (10:27), #967 (11:12, before its last tests had ended), #970 and #969 (13:53). Live since 12:40 at `42c5dd65`: backend, executor and face answer.
+- **His decisions:**
+  - Two scheduled tasks changed: the health watch starts on battery and catches up after sleep, the backup runs every night.
+  - "1300 faults should be fixed honestly na": the audit's list is worked off. First the about 80 faults that can reach him or his data, then the rare ones through GAGOS.
+  - One sign-in lasts 12 hours on his own laptop and carries chat and work. Powerful acts keep wanting his key from the last 15 minutes.
+  - Everything is to come together as one system, but only after the meaning of its parts is understood. Council and colony first; nothing is removed or merged before he has confirmed what it was meant for.
+- **Measured, why he does not use it:** a sign-in ended after 60 minutes even in use. A work request wanted the key a second time and signed him out of everything 15 minutes later. His last sign-in was on 2026-12-14; no chat message of his since 2026-12-18.
+- **#966, a hole in the merge gate:** `backend` and `frontend` only stood in for the test jobs, and GitHub counts a skipped required check as passed. #941 was merged so on 12-20 with failing tests. Both now fail with the tests.
+- **Mistakes of mine, found and corrected:**
+  - I reported 170 missions of GAGOS. Those were log lines. It was 61 missions since 2026-11-13: 22 completed, 31 failed in the work, 8 never started.
+  - A log line of mine kept the sandbox container from starting. No ordinary test saw it, the last CI job did. A test now starts the service with only the packages its container has.
+  - The first early loading of the memory encoder did nothing: its test used a stand-in with an attribute the real object lacks.
+- **Master was red from 11:12 until #970 at 13:53,** and GAGOS's #969 with it: "rebase and merge" rewrote the commits that the evidence of 13 organs names. #970 renewed it at master's own commit.
+- **Read, with quotes and counts:** council and colony. Seven of eight queens follow fixed rules. In 23 of 28 King reports a second AI disagreed, and the more careful reading was taken without asking him. Several ants together finished 3 of 10 judged jobs, a single one 7 of 13. No trail was ever used again. His own requests meet neither.
+- **GAGOS:** five goals from the audit, five changes accepted and merged (#968, #969).
+- **Open: #971.** One sign-in a day; work answers that keep their ending (the last 64 characters were lost since 2026-07-29); one conversation for chat and work; a second try when Ollama crashes while loading (5 of 91 loads); the encoder loaded early; three faults of the list. Measured after a restart: first word 18 s to 4 s, a work request until it asks for permission 40 s to 12 s.
+- **Still unproven:** that he will use it. The 30 days of real use start fresh on 2027-01-08 at the latest, after one memory, a watched Claude Code and strong brains for his own requests.
+
 ## 2026-12-22 UTC, 21:45 to 23:15: the chat was the real blocker (58 s to a first word, and it forgot the last message); "update?" built; no backup from 12-12 to 12-22 (branch `state/2026-12-22-night`)
 
 - **His merge:** #956. Master is `cab9e42e`; its tests passed on Linux and Windows. The macOS job got no machine from GitHub and was re-run.
