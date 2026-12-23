@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from aios.api import main as api_main
 from aios.api.deps import get_emergency_stop
+from aios.core import model_calls
 from aios.core.llm import LLMError
 
 WARM = "/api/v1/chat/warm"
@@ -22,8 +23,11 @@ class Model:
     def __init__(self) -> None:
         self.loads = 0
         self.fails = False
+        self.entrances: list = []
 
-    def load(self) -> None:
+    def load_model(self) -> None:
+        # What every adapter does before it sends; it refuses an ungated call.
+        self.entrances.append(model_calls._ENTRANCE.get())
         self.loads += 1
         if self.fails:
             raise LLMError("Ollama could not load 'local-model': offline")
@@ -44,6 +48,7 @@ def test_it_loads_the_model_for_the_signed_in_operator(model) -> None:
         answer = client.post(WARM, json={})
         assert (answer.status_code, model.loads) == (200, 1), answer.text
         assert answer.json() == {"model": "local-model"}
+        assert model.entrances == ["complete_compatibility"], "through the gateway"
         model.fails = True
         assert client.post(WARM, json={}).status_code == 503
 

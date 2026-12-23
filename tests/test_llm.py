@@ -802,7 +802,7 @@ def test_loading_the_model_sends_its_options_and_no_prompt(monkeypatch) -> None:
 
     monkeypatch.setattr("aios.core.llm.urllib.request.urlopen", urlopen)
     client = OllamaClient("qwen", host="http://ollama")
-    client.load()
+    client.load_model()
     (request,) = asked
     payload = _payload(request)
     assert request.full_url == "http://ollama/api/generate"
@@ -816,7 +816,7 @@ def test_a_model_that_does_not_load_is_an_llm_error(monkeypatch) -> None:
         lambda *a, **k: (_ for _ in ()).throw(urllib.error.URLError("offline")),
     )
     with pytest.raises(LLMError, match="could not load 'qwen'"):
-        OllamaClient("qwen").load()
+        OllamaClient("qwen").load_model()
 
 
 def _streaming(monkeypatch, lines: list[bytes]) -> dict:

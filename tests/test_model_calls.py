@@ -191,11 +191,13 @@ def test_ollama_records_each_request(ledger, monkeypatch) -> None:
     _call(lambda: client.chat([{"role": "user", "content": "hi"}], model="m2"))
     _call(lambda: client.stream_complete("hi"))
     _call(lambda: list(client.stream_chat([{"role": "user", "content": "hi"}])))
+    _call(client.load_model)
     assert [(r["provider"], r["model"], r["method"]) for r in _records(ledger)] == [
         ("ollama", "m1", "complete"),
         ("ollama", "m2", "chat"),
         ("ollama", "m1", "stream_complete"),
         ("ollama", "m1", "stream_chat"),
+        ("ollama", "m1", "load_model"),
     ]
 
 
