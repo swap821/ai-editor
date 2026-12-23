@@ -135,12 +135,35 @@ jobs:
           HF_HUB_OFFLINE: "1"
         run: python -m pytest -q --cov=aios --cov-report=term-missing --cov-report=xml --cov-fail-under=85
 
+  # `backend` and `frontend` are the checks master requires. Each needs
+  # `always()`: without it a failing test SKIPS the job, and GitHub counts a
+  # skipped required check as passed. #941 was merged that way with its backend
+  # tests failing on all three systems (2026-12-20).
   backend:
     needs: backend-tests
+    if: always()
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
     steps:
-      - name: Backend matrix gate
-        run: echo "Backend tests passed on all platforms"
+      # The matrix gives one result for its three jobs, so each is looked up.
+      # macOS is not required: GAGOS runs on the operator's Windows laptop and in
+      # a Linux sandbox, and GitHub had no machine for 10 of 36 macOS jobs
+      # between 12-20 and 12-22.
+      - name: Linux and Windows backend tests passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOBS: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100
+        run: |
+          for os in ubuntu-latest windows-latest; do
+            for _ in 1 2 3 4 5 6; do
+              result=$(gh api "$JOBS" --jq ".jobs[] | select(.name == \"backend-tests ($os)\") | .conclusion // empty")
+              if [ -n "$result" ]; then break; fi
+              sleep 5
+            done
+            echo "backend-tests ($os): ${result:-no result}"
+            if [ "$result" != success ]; then exit 1; fi
+          done
 
   local-clerk-live:
     # Organs 35 and 37 have carried "no Ollama — live local clerk runtime
@@ -587,10 +610,15 @@ jobs:
 
   frontend:
     needs: frontend-tests
+    if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Frontend gate
-        run: echo "Frontend tests and build passed"
+      - name: Frontend tests and build passed
+        env:
+          RESULT: ${{ needs.frontend-tests.result }}
+        run: |
+          echo "frontend-tests: $RESULT"
+          if [ "$RESULT" != success ]; then exit 1; fi
 
   cloud-contract:
     # Cloud sovereignty has had ZERO CI coverage. Measured 2026-09-07:
