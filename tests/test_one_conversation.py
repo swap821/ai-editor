@@ -14,9 +14,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from aios.agents import swarm as swarm_module
 from aios.api.deps import get_identity_service, get_memory_authority, get_ollama_client
 from aios.api import main as api_main
 from aios.api.main import app
+from aios.application.turns import generate_pipeline
 from aios.application.turns.one_conversation import (
     WorkDone,
     chat_so_far,
@@ -69,10 +71,11 @@ def _ask(client: TestClient, text: str) -> None:  # noqa: F811
     assert answer.status_code == 200 and "event: done" in answer.text, answer.text
 
 
-def _work(client: TestClient, text: str) -> None:  # noqa: F811
+def _work(client: TestClient, text: str, **more: Any) -> None:  # noqa: F811
     body = {
         "messages": [{"role": "user", "content": [{"text": text}]}],
         "modelId": "ollama.llama3.2:3b",
+        **more,
     }
     answer = client.post("/api/generate", json=body)
     assert answer.status_code == 200 and "event: done" in answer.text, answer.text
@@ -178,6 +181,33 @@ def test_claude_gets_the_last_two_exchanges_and_no_other_cloud(
     _work(client, "make that shorter")
     assert gpt.work_prompts == []
     assert "make that shorter" in str(model.work_prompts[-1])
+
+
+def test_a_swarm_takes_no_other_cloud_along(
+    client,  # noqa: F811
+    model,
+    monkeypatch,
+) -> None:
+    """The workers of a swarm share one set of messages, and a burst's brain is
+    never Claude on his own plan: with the chat in the messages, no burst."""
+    _daily_choice(monkeypatch, model)
+    legs: list[tuple[str, Any]] = []
+
+    def swarm(_make_agent, messages, **how) -> Iterator[dict[str, Any]]:
+        legs.append((str(messages), how["make_cloud_agent"]))
+        return iter(({"type": "text", "text": DONE}, {"type": "done"}))
+
+    monkeypatch.setattr(swarm_module, "run_swarm", swarm)
+    monkeypatch.setattr(generate_pipeline, "profile_allows_cloud_burst", lambda: True)
+    monkeypatch.setattr(
+        generate_pipeline, "_side_job_cloud", lambda _runtime: ("bedrock", Model())
+    )
+    _ask(client, IDEA)
+    _work(client, "write it", swarm=True)
+    _work(client, "write a python program to print hello world", swarm=True)
+    (with_chat, no_burst), (without, burst) = legs
+    assert IDEA in with_chat and no_burst is None
+    assert IDEA not in without and burst is not None
 
 
 def test_an_ordinary_request_takes_nothing_of_the_chat_along(

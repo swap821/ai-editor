@@ -1473,7 +1473,16 @@ def _stream_generate(
         # The registry's first configured cloud brain, as every side job
         # takes it (2026-11-09: this was "bedrock or gemini").
         picked = _side_job_cloud(runtime)
-        if picked is not None:
+        # A swarm's workers share one set of messages. With the chat in them, a
+        # brain that may not read it takes no part.
+        if picked is not None and (
+            not earlier
+            or readers_of_the_chat(
+                picked[1],
+                provider=picked[0],
+                model=str(getattr(picked[1], "model", "") or ""),
+            )
+        ):
             cloud_provider, cloud_client = picked
             cloud_model = str(getattr(cloud_client, "model", "") or "")
 
