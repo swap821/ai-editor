@@ -209,6 +209,10 @@ class TestAProposalLeavesTheProcess:
         assert all(row["accepted"] is False for row in rows), (
             "a proposal recorded as already accepted is not a proposal"
         )
+        _mine_curriculum(CurriculumManager(db_path=db), None)
+        assert len(trail.read_text().splitlines()) == len(rows), (
+            "the next turn wrote the same proposals down again"
+        )
 
     def test_an_unwritable_trail_cannot_break_a_turn(
         self, db, tmp_path, monkeypatch

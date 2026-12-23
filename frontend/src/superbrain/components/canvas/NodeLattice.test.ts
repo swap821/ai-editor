@@ -16,6 +16,7 @@ import {
   EDGE_K,
   hubKeyForTool,
   hubIndexForEvent,
+  looksAlike,
 } from './nodeLatticeData';
 import type { QualityTier } from '@/components/QualityTierProvider';
 
@@ -125,5 +126,23 @@ describe('NodeLattice P2 firing map (DATA-TRUE event -> hub)', () => {
     expect(hubIndexForEvent({ type: 'approval-required' })).toBeNull();
     expect(hubIndexForEvent({ type: 'telemetry' })).toBeNull();
     expect(hubIndexForEvent({ type: 'voice-speaking' })).toBeNull();
+  });
+});
+
+describe('NodeLattice with real trails', () => {
+  const trail = { skill_id: 1, goal_pattern: 'write a test', status: 'candidate', quarantined: false,
+    success_count: 1, reuse_success_count: 0, failure_count: 0, reuse_failure_count: 0, strength: 0.5, freshness: 0.900001 };
+
+  it('one trail alone gives a node and no edge', () => {
+    const { nodes, edges } = buildLatticeData('high', { trails: [trail] });
+    expect([nodes.length, edges.length]).toEqual([1, 0]);
+  });
+
+  it('is built anew for what the eye can see, not for an hour of fading', () => {
+    const shown = { graphEdges: [], trails: [trail] };
+    expect(looksAlike(shown, { graphEdges: [], trails: [{ ...trail, freshness: 0.899998 }] })).toBe(true);
+    expect(looksAlike(shown, { graphEdges: [], trails: [{ ...trail, strength: 0.6 }] })).toBe(false);
+    expect(looksAlike(shown, { graphEdges: [], trails: [trail, { ...trail, skill_id: 2 }] })).toBe(false);
+    expect(looksAlike(shown, { trails: [trail], graphEdges: [{ subject: 'a', predicate: 'uses', object: 'b', depth: 1 }] })).toBe(false);
   });
 });

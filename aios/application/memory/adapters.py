@@ -501,15 +501,14 @@ class SemanticFactsAdapter:
 
     def recall(self, query: str, context: MemoryRecallContext) -> tuple[MemoryHit, ...]:
         hits: list[MemoryHit] = []
-        for position, row in enumerate(
-            self.search(query, principal=context.principal_id)[: context.limit]
-        ):
+        for row in self.search(query, principal=context.principal_id)[: context.limit]:
             subject = str(row["subject"])
             predicate = str(row["predicate"])
             obj = str(row["object"])
             hits.append(
                 MemoryHit(
-                    record_id=f"fact:{position}",
+                    record_id=f"fact:{row['id']}",
+                    external_id=int(row["id"]),
                     memory_type="fact",
                     content_reference=f"semantic_facts:{subject}:{predicate}:{obj}",
                     text=f"{subject} {predicate} {obj}",

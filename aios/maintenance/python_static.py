@@ -353,10 +353,19 @@ def _ruff(project_root: Path, rel: str, text: str, *extra: str) -> list[dict]:
         raise StaticCheckUnavailable(
             f"ruff exited {proc.returncode}: {(proc.stderr or '').strip()[:300]}"
         )
+    _refuse_missing_ruff(proc)
     try:
         return json.loads(proc.stdout or "[]")
     except ValueError as exc:
         raise StaticCheckUnavailable(f"ruff's output is not JSON: {exc}") from exc
+
+
+def _refuse_missing_ruff(proc: subprocess.CompletedProcess) -> None:
+    """``python -m ruff`` ends with 1 where ruff is not installed, as it does
+    when it found something: no answer must not be read as a clean one."""
+    said = (proc.stderr or "").strip()
+    if proc.returncode and "No module named" in said:
+        raise StaticCheckUnavailable(f"ruff is not installed here: {said[:300]}")
 
 
 def format_python_text(project_root: Path, rel: str, text: str) -> str:
@@ -387,6 +396,7 @@ def format_python_text(project_root: Path, rel: str, text: str) -> str:
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise StaticCheckUnavailable(f"ruff could not run: {exc}") from exc
+    _refuse_missing_ruff(proc)
     return proc.stdout if proc.returncode == 0 and proc.stdout else text
 
 

@@ -19,9 +19,9 @@ Compilation guards (beyond the operator's activation):
      library's own policy (organ 43) and leaves the activated set.
   4. Goal pattern must be non-empty after secret redaction.
 
-Decompilation: 2 consecutive replay failures marks the playbook as
-'decompiled'.  It cannot recompile until the skill has earned more successes
-in the library than it had when it was decompiled.
+Decompilation: a reflex that fails is retired and its skill suspended, at the
+first harm or after 2 consecutive replay failures.  Earning more successes
+restores nothing: it returns only when the operator activates the skill again.
 
 Security: Every replayed step flows through ToolAgent._dispatch(), which
 calls the gateway classify(), scope_lock, audit_logger, and verifier.

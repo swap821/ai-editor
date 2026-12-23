@@ -372,7 +372,9 @@ def test_a_pid_it_cannot_prove_is_ours_is_never_killed(
     daily_backend._write_state(state)
     monkeypatch.setattr(daily_backend, "_wait_health", lambda port, s: 200)
     daily_backend.main(["up"])
-    assert [e for e in backend_up.events if e[0] == "kill"] == []
+    killed = [pid for kind, pid in backend_up.events if kind == "kill"]
+    # The executor beside a foreign pid is provably its own, and is stopped.
+    assert killed == ([] if record == "no creation time" else [5150])
 
 
 def test_the_executor_serves_on_the_loop_that_keeps_listening() -> None:
@@ -384,3 +386,16 @@ def test_the_executor_serves_on_the_loop_that_keeps_listening() -> None:
     command = daily_backend.executor_command()
     assert "aios.executor_service:app" in command
     assert command[command.index("--loop") + 1] == LOOP_FACTORY
+
+
+def test_an_executor_left_alone_is_stopped_before_a_new_one_starts(
+    backend_up, monkeypatch
+) -> None:
+    """The backend had died, its executor had not. A second one started, could
+    not take the port, and took the first one's place in the record (F1725)."""
+    daily_backend._write_state(_recorded())
+    del backend_up.created[5151]  # the backend is gone
+    monkeypatch.setattr(daily_backend, "_wait_health", lambda port, s: 200)
+    daily_backend.main(["up"])
+    assert backend_up.events[0] == ("kill", 5150)
+    assert [kind for kind, _ in backend_up.events].count("spawn") == 2

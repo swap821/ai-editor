@@ -84,6 +84,8 @@ class IdentityStore:
         self._init_schema()
 
     def _connect(self) -> sqlite3.Connection:
+        # Asked for every request, on the web server's only loop: waiting here
+        # stops everything, so it stays at SQLite's own 5 s.
         conn = sqlite3.connect(str(self.db_path))
         conn.row_factory = sqlite3.Row
         return conn
@@ -307,18 +309,17 @@ class IdentityStore:
         older generation becomes stale the moment a newer one is issued.
         """
         with closing(self._connect()) as conn:
-            conn.execute(
+            # RETURNING: read after the commit, two sign-ins at once both got
+            # the higher number, and the older session stayed valid.
+            row = conn.execute(
                 "INSERT INTO session_generations(operator_id, generation) "
                 "VALUES (?, 1) "
-                "ON CONFLICT(operator_id) DO UPDATE SET generation = generation + 1",
-                (operator_id,),
-            )
-            conn.commit()
-            row = conn.execute(
-                "SELECT generation FROM session_generations WHERE operator_id = ?",
+                "ON CONFLICT(operator_id) DO UPDATE SET generation = generation + 1 "
+                "RETURNING generation",
                 (operator_id,),
             ).fetchone()
-        return int(row[0]) if row else 0
+            conn.commit()
+        return int(row[0])
 
     def current_session_generation(self, operator_id: str) -> int:
         with closing(self._connect()) as conn:

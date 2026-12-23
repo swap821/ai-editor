@@ -47,7 +47,7 @@ from aios.infrastructure.missions.sqlite_mission_repository import (
 )
 from aios.agents.rollback_engine import RollbackError
 from aios.runtime.contracts import KingReport, RunLedger
-from aios.runtime.king_report import KingReportStore
+from aios.runtime.king_report import KING_REPORT_FILE, KingReportStore
 from aios.runtime.run_ledger import RunLedgerStore
 from aios.runtime.snapshots import SnapshotManager
 from aios.council import CouncilMissionRequest
@@ -366,10 +366,11 @@ def _write_council_decision(
         "decided_at": decided_at,
         "decided_by": principal_id,
     }
-    (mission_dir / "king_decision.json").write_text(
-        json.dumps(decision, indent=2),
-        encoding="utf-8",
-    )
+    if not request_id:  # a worker's one request is not the mission's decision
+        (mission_dir / "king_decision.json").write_text(
+            json.dumps(decision, indent=2),
+            encoding="utf-8",
+        )
     return {
         "missionId": safe_id,
         "decision": decision,
@@ -634,14 +635,20 @@ def council_missions(
 
     reports = KingReportStore(runtime_root)
     ledgers = RunLedgerStore(runtime_root)
+    stored: list[tuple[float, str]] = []
+    for report_path in mission_root.glob(f"*/{KING_REPORT_FILE}"):
+        try:
+            stored.append((report_path.stat().st_mtime, report_path.parent.name))
+        except OSError:  # removed meanwhile
+            continue
+    bounded_limit = max(1, min(int(limit), 100))
+
+    # Newest first, and no more are read than are shown.
     items: list[dict[str, Any]] = []
-    for mission_dir in mission_root.iterdir():
-        if not mission_dir.is_dir():
-            continue
-        mission_id = mission_dir.name
-        report_path = reports.path_for(mission_id)
-        if not report_path.exists():
-            continue
+    unreadable = 0
+    for written, mission_id in sorted(stored, reverse=True):
+        if len(items) == bounded_limit:
+            break
         try:
             report = reports.read(mission_id)
             ledger = (
@@ -655,6 +662,7 @@ def council_missions(
                 mission_id=mission_id,
                 exc_info=exc,
             )
+            unreadable += 1
             continue
         items.append(
             _council_summary_from_artifacts(
@@ -662,13 +670,11 @@ def council_missions(
                 mission_id=mission_id,
                 report=report,
                 ledger=ledger,
-                updated_at=report_path.stat().st_mtime,
+                updated_at=written,
             )
         )
 
-    items.sort(key=lambda item: item["updatedAt"], reverse=True)
-    bounded_limit = max(1, min(int(limit), 100))
-    return {"missions": items[:bounded_limit], "count": len(items)}
+    return {"missions": items, "count": len(stored) - unreadable}
 
 
 @router.get("/api/v1/council/missions/{mission_id}")

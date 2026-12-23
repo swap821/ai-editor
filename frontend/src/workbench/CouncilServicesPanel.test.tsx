@@ -114,21 +114,27 @@ describe('CouncilServicesPanel', () => {
     fireEvent.change(reasonInput, { target: { value: 'Too risky' } });
     
     window.alert = vi.fn();
-    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({}) });
+    const answer = (status, body) => ({ ok: status < 300, status, json: async () => body });
+    fetchMock
+      .mockResolvedValueOnce(answer(200, { missionAuthority: { contractDigest: 'd-1' } }))
+      .mockResolvedValueOnce(answer(428, { detail: { approvalToken: 'token-1', route: '/api/v1/council/reject' } }))
+      .mockResolvedValueOnce(answer(200, { status: 'rejected' }));
 
     const btn = screen.getByText('Force Reject');
     fireEvent.click(btn);
 
+    // It sent neither the contract nor the confirmation: every refusal failed.
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith(
+      expect(fetchMock).toHaveBeenLastCalledWith(
         expect.stringContaining('/api/v1/council/reject'),
         expect.objectContaining({
           method: 'POST',
-          body: JSON.stringify({ missionId: 'm-123', reason: 'Too risky' })
+          headers: expect.objectContaining({ 'X-AIOS-Capability': 'token-1' }),
+          body: JSON.stringify({ missionId: 'm-123', reason: 'Too risky', contractDigest: 'd-1' })
         })
       );
     });
-    
+
     await waitFor(() => {
       expect(window.alert).toHaveBeenCalledWith('Mission rejected.');
     });

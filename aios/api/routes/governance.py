@@ -501,15 +501,9 @@ def rollback_amendment_route(
     route()` now maintains, not an ephemeral pair of snapshots the caller
     happened to hold in memory.
 
-    Honest, named limitation: this reverts the operator's *current* live
-    constitution to its immediate predecessor. `ConstitutionalAmendmentProposalV1`
-    does not itself record which snapshot digest its own activation produced
-    (a real, separate schema gap, not invented here), so if another proposal
-    has activated since this one, rolling back "this" proposal_id still only
-    ever undoes the single most recent step, not specifically this
-    proposal's own change. `rollback_amendment()`'s own pre-existing
-    contract already has this shape -- this route does not weaken it
-    further, but does not silently claim more precision than it has either.
+    Only the amendment in force can be rolled back. The proposal records which
+    snapshot its activation produced, and when another one has been activated
+    since, `rollback_amendment()` refuses and this route answers 409.
     """
     try:
         emergency_stop.assert_operational()

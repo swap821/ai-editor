@@ -218,6 +218,12 @@ def _record_proposals(proposals: list, elapsed_ms: int) -> None:
             / "curriculum-proposals.jsonl"
         )
         path.parent.mkdir(parents=True, exist_ok=True)
+        # Every turn mines the same ones again until somebody accepts them: once
+        # is enough to read (audit F0497).
+        known = (
+            path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
+        )
+        proposals = [p for p in proposals if f'"{p.fingerprint}"' not in known]
         stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
         with path.open("a", encoding="utf-8") as fh:
             for proposal in proposals:
@@ -1615,13 +1621,9 @@ def _stream_generate(
                     payload={
                         "passed": passed,
                         "evidence": evidence[:2000],
-                        "strength": str(
-                            min(
-                                verify_strengths.values(),
-                                key=lambda st: getattr(st, "value", 0),
-                                default="",
-                            )
-                        ),
+                        # The name, as record_outcome writes it: str() of this enum
+                        # is a number, and organ 55 looks for "STRONG" (F0505).
+                        "strength": min(verify_strengths.values()).name,
                     },
                 )
             )

@@ -8,7 +8,10 @@ from typing import Sequence, Callable, Any
 
 from aios.domain.maintenance.scan_contracts import BoundedScanContract
 from aios.domain.maintenance.contracts import MaintenanceFinding
-from aios.domain.maintenance.lifecycle import MaintenanceLifecycleEngine
+from aios.domain.maintenance.lifecycle import (
+    SETTLED_STATES,
+    MaintenanceLifecycleEngine,
+)
 
 
 class ScanExecutionError(RuntimeError):
@@ -182,11 +185,10 @@ class AutonomousMaintenanceForce:
         # But we DO NOT resolve them automatically (missing != resolved).
         seen_fingerprints = {f.fingerprint for f in new_raw_findings}
         for fingerprint, existing in updated_findings.items():
-            if fingerprint not in seen_fingerprints and existing.status not in [
-                "VERIFIED_RESOLVED",
-                "FALSE_POSITIVE",
-                "HUMAN_SUPPRESSED",
-            ]:
+            if (
+                fingerprint not in seen_fingerprints
+                and existing.status not in SETTLED_STATES
+            ):
                 updated_findings[fingerprint] = (
                     self.lifecycle_engine.mark_missing_in_scan(existing)
                 )

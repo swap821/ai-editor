@@ -67,6 +67,7 @@ import {
   buildLatticeData,
   decayRegionalLight,
   hubIndexForEvent,
+  looksAlike,
   randomUnit,
 } from './nodeLatticeData';
 import type { RealLatticeData } from './nodeLatticeData';
@@ -115,7 +116,10 @@ export default function NodeLattice({
         ]);
         // Only set real if we have actual data — keeps synthetic alive offline.
         if (graphEdges.length > 0 || trails.length > 0) {
-          setReal({ graphEdges, trails });
+          // The same answer every 20 s must not build it anew: that put out the
+          // lights that were on.
+          const next = { graphEdges, trails };
+          setReal((shown) => (shown && looksAlike(shown, next) ? shown : next));
         }
       } finally {
         fetchingRef.current = false;
@@ -220,7 +224,8 @@ export default function NodeLattice({
       g.setAttribute('aSpeed', new THREE.BufferAttribute(sArr, 1));
       edgeTubes.push(g);
     });
-    const edgeGeo = mergeGeometries(edgeTubes);
+    // Trails without a neighbour give no edge, and nothing cannot be merged.
+    const edgeGeo = edgeTubes.length > 0 ? mergeGeometries(edgeTubes) : new THREE.BufferGeometry();
     edgeTubes.forEach((g) => g.dispose());
     const edgeMat = new THREE.ShaderMaterial({
       vertexShader: BACKBONE_VERTEX,

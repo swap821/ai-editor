@@ -148,3 +148,18 @@ def test_hit_rate_by_session_preserves_session_order() -> None:
     ]
     curve = telemetry.hit_rate_by_session(rows)
     assert curve == [("s1", 0.0), ("s2", 0.5)]
+
+
+def test_the_report_can_be_printed_from_what_is_stored(tmp_path: Path, capsys) -> None:
+    """``python -m aios.core.telemetry`` ended in an error after the first
+    recorded run (audit F0727)."""
+    db_path = tmp_path / "telemetry.db"
+    telemetry.record_run(
+        session_id="s1",
+        task_signature="sig",
+        dispatch_path=telemetry.DISPATCH_LLM,
+        verified_outcome=telemetry.OUTCOME_PASS,
+        db_path=db_path,
+    )
+    telemetry.print_report(telemetry.fetch_rows(db_path=db_path))
+    assert "llm: 100.0%" in capsys.readouterr().out

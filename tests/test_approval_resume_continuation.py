@@ -30,6 +30,7 @@ import shutil
 import tempfile
 from pathlib import Path
 from typing import Any, Iterator, Optional
+from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -45,6 +46,7 @@ from aios.api.main import (
     get_skill_memory,
 )
 from aios.core.executor import Executor
+from aios.core.verification_strength import VerificationStrength
 from aios.memory.skills import SkillMemory
 from aios.security import scope_lock
 from aios.security.gateway import RateLimiter
@@ -305,3 +307,26 @@ def test_two_pause_chain_replays_convo_tail_and_teaches_one_skill(
     steps = " | ".join(rows[0]["steps"])
     assert "test_a.py" in steps, f"recipe missing file A: {steps!r}"
     assert "test_b.py" in steps, f"recipe missing file B: {steps!r}"
+
+
+def test_a_paused_turn_names_the_strength_of_its_check(
+    client: TestClient, monkeypatch
+) -> None:
+    """It wrote "3" where every other turn writes the name, and organ 55, which
+    looks for "STRONG", read past it (audit F0505)."""
+    bus = MagicMock()
+    monkeypatch.setattr("aios.api.main._cortex_bus", bus)
+    body: dict[str, Any] = {
+        "messages": [
+            {"role": "user", "content": [{"text": "create both, then verify"}]}
+        ],
+        "modelId": "ollama.llama3.2:3b",
+        "approvalTokens": [],
+    }
+    token = _extract_approval_token(client.post("/api/generate", json=body).text)
+    paused = client.post("/api/generate", json={**body, "approvalTokens": [token]})
+    assert "event: human_required" in paused.text, "the second file waits"
+    events = [call.args[0] for call in bus.append.call_args_list]
+    verdicts = [e for e in events if e.event_type == "verification.completed"]
+    assert [v.payload["passed"] for v in verdicts] == [True]
+    assert verdicts[0].payload["strength"] in VerificationStrength.__members__

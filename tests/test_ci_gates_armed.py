@@ -214,3 +214,17 @@ def test_the_palette_canon_is_checked_in_ci() -> None:
     and tools/check_css_canon.py ran only by hand. CI runs it."""
     steps = _ci()["jobs"]["frontend-tests"]["steps"]
     assert any("tools/check_css_canon.py" in str(step.get("run", "")) for step in steps)
+
+
+def test_no_job_that_runs_a_pull_requests_code_may_change_the_checks() -> None:
+    """``actions: write`` let the code of a pull request cancel other runs, and
+    nothing in that job needed it (audit F0019)."""
+    assert "write" not in str(_ci().get("permissions"))
+    for name, job in _ci()["jobs"].items():
+        assert (job.get("permissions") or {}).get("actions") != "write", name
+
+
+def test_only_macos_may_fail_without_turning_the_run_red() -> None:
+    """GAGOS runs on Windows and in a Linux sandbox, and nowhere on macOS."""
+    tests = _ci()["jobs"]["backend-tests"]
+    assert tests["continue-on-error"] == "${{ matrix.os == 'macos-latest' }}"

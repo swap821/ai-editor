@@ -5,6 +5,9 @@ import { humanizeRedactionMarkers } from './aiosAdapter';
 import { isRecord, stringList } from '../../livingMirror/contracts';
 import { API_BASE } from '../../config';
 
+const SNAPSHOT_URL = `${API_BASE}/api/v1/mirror/snapshot`;
+const RENEW_MS = 30_000;
+
 let source: EventSource | null = null;
 let controller: AbortController | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -40,6 +43,20 @@ function reconnect(reason: string, immediate = false) {
   timer = setTimeout(() => { timer = null; startPromise = connect(generation); }, delay);
 }
 
+/** Reads again what no event brings, beside the live stream. Until 2026-12-23 the
+ *  healthy stream itself was ended for it, and the picture went stale every 30 s. */
+async function renewMeasures(owns: () => boolean): Promise<void> {
+  let data: unknown = null;
+  try {
+    const response = await fetch(SNAPSHOT_URL, { credentials: 'include', signal: controller?.signal });
+    if (response.ok) data = await response.json();
+  } catch { /* the reconnect below says what is wrong */ }
+  if (!owns()) return;
+  if (!validSnapshot(data)) { reconnect('Refreshing the last-known snapshot.', true); return; }
+  useMirrorStore.getState().setMeasures(data);
+  timer = setTimeout(() => void renewMeasures(owns), RENEW_MS);
+}
+
 async function connect(epoch: number): Promise<void> {
   const active = () => running && generation === epoch;
   const request = new AbortController();
@@ -48,7 +65,7 @@ async function connect(epoch: number): Promise<void> {
   if (!useMirrorStore.getState().snapshotReceivedAt) useMirrorStore.setState({ projection: 'synchronizing' });
   let watermark: number | null = null;
   try {
-    const response = await fetch(`${API_BASE}/api/v1/mirror/snapshot`, { credentials: 'include', signal: request.signal });
+    const response = await fetch(SNAPSHOT_URL, { credentials: 'include', signal: request.signal });
     if (!active()) return;
     if (!response.ok) throw new Error(response.status === 401 ? 'Connect your operator session to inspect operational state.' : `Snapshot unavailable (HTTP ${response.status}).`);
     const data: unknown = await response.json();
@@ -73,7 +90,7 @@ async function connect(epoch: number): Promise<void> {
     useMirrorStore.getState().setAnnouncement('Event transport connected. Replaying changes before declaring the picture current.');
     // The projection stays snapshot/stale until the server proves the
     // replay-to-live handoff with a named sync_complete frame.
-    timer = setTimeout(() => reconnect('Refreshing the last-known snapshot.', true), 30000);
+    timer = setTimeout(() => reconnect('Refreshing the last-known snapshot.', true), RENEW_MS);
   };
   stream.onerror = () => { if (owns()) reconnect('Event connection interrupted; displayed records are last-known.'); };
   stream.addEventListener('snapshot_required', (event) => {
@@ -94,6 +111,8 @@ async function connect(epoch: number): Promise<void> {
     }
     barrierCursor = cursor;
     streamSynchronized = true;
+    if (timer !== null) clearTimeout(timer);
+    timer = setTimeout(() => void renewMeasures(owns), RENEW_MS);
     useMirrorStore.getState().setAnnouncement('Live mirror synchronized.');
   });
   stream.onmessage = (event) => {

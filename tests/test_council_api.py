@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -328,3 +329,60 @@ def test_council_reject_writes_pending_approval_response_once(tmp_path: Path) ->
     assert response["approved"] is False
     assert response["reason"] == "scope too broad"
     assert repeated.status_code == 409
+
+
+def test_a_decision_on_one_request_is_not_the_missions_decision(
+    tmp_path: Path,
+) -> None:
+    """He approved the mission and later refused one request of its worker. The
+    panel then showed the whole mission as refused (audit F0143)."""
+    root = tmp_path / "runtime"
+    _seed_mission(root)
+    approvals = root / "missions" / "mission-api-1" / "approvals"
+    approvals.mkdir(parents=True)
+    (approvals / "r1.request.json").write_text(
+        json.dumps({"request_id": "r1", "mission_id": "mission-api-1"}),
+        encoding="utf-8",
+    )
+    stored = root / "missions" / "mission-api-1" / "king_decision.json"
+    stored.write_text(json.dumps({"approved": True}), encoding="utf-8")
+    app.dependency_overrides[get_council_runtime_root] = lambda: root
+    try:
+        with TestClient(app, client=("127.0.0.1", 12345)) as client:
+            refused = client.post(
+                "/api/v1/council/reject",
+                json={"missionId": "mission-api-1", "requestId": "r1"},
+            )
+    finally:
+        app.dependency_overrides.clear()
+    assert refused.status_code == 200, refused.text
+    assert refused.json()["decision"]["approved"] is False
+    assert json.loads(stored.read_text(encoding="utf-8")) == {"approved": True}
+
+
+def test_only_the_missions_shown_are_read(tmp_path: Path, monkeypatch) -> None:
+    """Every report GAGOS ever wrote was read for each look at the list (F0145)."""
+    root = tmp_path / "runtime"
+    for number in range(4):
+        _seed_mission(root, f"mission-{number}")
+        report = root / "missions" / f"mission-{number}" / "king_report.json"
+        assert report.exists()
+        os.utime(report, (1_000_000 + number, 1_000_000 + number))
+    # The newest cannot be read: the next one takes its place in the list.
+    broken = root / "missions" / "mission-3" / "king_report.json"
+    broken.write_text("{not valid json", encoding="utf-8")
+    os.utime(broken, (1_000_003, 1_000_003))
+    read: list[str] = []
+    real = KingReportStore.read
+    monkeypatch.setattr(
+        KingReportStore, "read", lambda s, m: (read.append(m), real(s, m))[1]
+    )
+    app.dependency_overrides[get_council_runtime_root] = lambda: root
+    try:
+        with TestClient(app, client=("127.0.0.1", 12345)) as client:
+            body = client.get("/api/v1/council/missions?limit=2").json()
+    finally:
+        app.dependency_overrides.clear()
+    assert read == ["mission-3", "mission-2", "mission-1"]
+    assert [m["missionId"] for m in body["missions"]] == ["mission-2", "mission-1"]
+    assert body["count"] == 3

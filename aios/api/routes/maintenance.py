@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import os
 from pathlib import Path
@@ -391,7 +392,7 @@ def approve_repair_mission(
 
 
 @router.post("/api/v1/maintenance/repairs/run")
-async def run_approved_repair(
+def run_approved_repair(
     payload: RunApprovedRepairRequest,
     http_request: Request,
     service: MaintenanceConvergenceService = Depends(
@@ -403,7 +404,11 @@ async def run_approved_repair(
     restore_checkpoint: Any = Depends(get_checkpoint_restorer),
     smoke_test: Any = Depends(get_promotion_smoke_verifier),
 ) -> dict[str, Any]:
-    """Execute one already-approved repair mission through canonical organs."""
+    """Execute one already-approved repair mission through canonical organs.
+
+    No coroutine: the repair takes minutes and awaits nothing, and on the web
+    server's own loop GAGOS answered nobody until it was over.
+    """
     try:
         emergency_stop.assert_operational()
     except EmergencyStopError as exc:
@@ -471,8 +476,8 @@ async def run_approved_repair(
                 http_request.state, "consumed_capability_proof", None
             ),
         )
-        if inspect.isawaitable(result):
-            result = await result
+        if inspect.iscoroutine(result):
+            result = asyncio.run(result)
     except MaintenanceConvergenceError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

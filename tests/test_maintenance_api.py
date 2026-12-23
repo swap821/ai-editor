@@ -654,3 +654,13 @@ def test_approve_blocked_by_emergency_stop(maintenance_env) -> None:
     assert resp.status_code in (403, 503), (
         f"Expected 403/503 on emergency stop, got {resp.status_code}"
     )
+
+
+def test_a_repair_does_not_stop_everything_else() -> None:
+    """It takes minutes and awaits nothing. As a coroutine it held the web
+    server's only loop; a plain function gets a thread of its own (F0384)."""
+    import inspect
+
+    from aios.api.routes import maintenance
+
+    assert not inspect.iscoroutinefunction(maintenance.run_approved_repair)

@@ -205,6 +205,10 @@ def _latest_intelligence(ledger: RunLedger) -> dict:
     }
 
 
+#: The report's name inside its mission's folder.
+KING_REPORT_FILE = "king_report.json"
+
+
 class KingReportStore:
     """Persist one KingReport per mission under the runtime root."""
 
@@ -218,7 +222,7 @@ class KingReportStore:
 
         base = self.runtime_root / "missions"
         candidate = sanitize_path(base, mission_id)
-        return candidate / "king_report.json"
+        return candidate / KING_REPORT_FILE
 
     def write(self, report: KingReport) -> Path:
         path = self.path_for(report.mission_id)
@@ -232,4 +236,9 @@ class KingReportStore:
         )
 
 
-__all__ = ["KingReportStore", "build_deliberation_report", "build_king_report"]
+__all__ = [
+    "KING_REPORT_FILE",
+    "KingReportStore",
+    "build_deliberation_report",
+    "build_king_report",
+]

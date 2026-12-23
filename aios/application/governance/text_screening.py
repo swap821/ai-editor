@@ -191,7 +191,7 @@ _LEET: dict[str, str] = {
     "7": "t",
 }
 
-_LEET_IN_WORD = re.compile(r"(?<=[^\W\d_])([013457])(?=[^\W\d_])", re.UNICODE)
+_LEET_IN_WORD = re.compile(r"(?<=[^\W\d_])([013457]+)(?=[^\W\d_])", re.UNICODE)
 _NON_WORD = re.compile(r"[^0-9a-z]+")
 
 
@@ -245,6 +245,9 @@ def _script_of(char: str) -> str | None:
 #: soft hyphen, the tag block), C0/C1 controls (CR, LF, TAB), private-use and
 #: surrogates. What to DO with them is the subtle part -- see below.
 _INVISIBLE_CATEGORIES = frozenset({"Cf", "Cc", "Co", "Cs"})
+#: Letters and symbols by category that show nothing: fillers and an empty
+#: braille cell. Each split a word into two harmless ones.
+_BLANK_GLYPHS = frozenset("\u115f\u1160\u2800\u3164\uffa0")
 
 
 def _strip_invisibles_and_marks(text: str, *, invisibles_as_space: bool) -> str:
@@ -267,19 +270,24 @@ def _strip_invisibles_and_marks(text: str, *, invisibles_as_space: bool) -> str:
     """
     replacement = " " if invisibles_as_space else ""
     rebuilt = "".join(
-        replacement if unicodedata.category(char) in _INVISIBLE_CATEGORIES else char
+        replacement
+        if char in _BLANK_GLYPHS or unicodedata.category(char) in _INVISIBLE_CATEGORIES
+        else char
         for char in text
     )
     decomposed = unicodedata.normalize("NFKD", rebuilt)
-    return "".join(char for char in decomposed if unicodedata.category(char) != "Mn")
+    return "".join(char for char in decomposed if unicodedata.category(char)[0] != "M")
 
 
 @lru_cache(maxsize=4096)
-def normalise_for_screening(text: str, invisibles_as_space: bool = False) -> str:
+def normalise_for_screening(
+    text: str, invisibles_as_space: bool = False, one: str = "l"
+) -> str:
     """Fold *text* to the canonical form the marker lists are matched against.
 
     Returns a space-delimited token string: lowercase ASCII words separated by
-    single spaces, with every punctuation and spacing difference erased.
+    single spaces, with every punctuation and spacing difference erased. *one*
+    is the letter a ``1`` inside a word stands for.
 
     Note the failure mode this deliberately no longer relies on. The final step
     maps anything outside ``[0-9a-z]`` to a space, so an unmappable letter
@@ -293,7 +301,10 @@ def normalise_for_screening(text: str, invisibles_as_space: bool = False) -> str
         text, invisibles_as_space=invisibles_as_space
     )
     folded = "".join(_CONFUSABLES.get(char, char) for char in stripped.casefold())
-    de_leet = _LEET_IN_WORD.sub(lambda m: _LEET[m.group(1)], folded)
+    letters = {**_LEET, "1": one}
+    de_leet = _LEET_IN_WORD.sub(
+        lambda m: "".join(letters[digit] for digit in m.group(1)), folded
+    )
     return " ".join(_NON_WORD.sub(" ", de_leet).split())
 
 
@@ -416,13 +427,16 @@ def _marker_tokens(marker: str) -> str:
 
 
 def _haystacks(text: str) -> tuple[str, ...]:
-    """Both invisible-character readings of *text*, space-padded for matching.
+    """Every reading of *text*, space-padded for matching: an invisible
+    character as nothing or as a space, a ``1`` as "l" (c1ear) or "i" (sk1p).
 
-    Deduplicated: for text containing no invisible characters -- the normal
-    case -- both readings are identical and only one is searched.
+    Deduplicated: for text containing neither -- the normal case -- all readings
+    are identical and only one is searched.
     """
     readings = {
-        f" {normalise_for_screening(text, as_space)} " for as_space in (False, True)
+        f" {normalise_for_screening(text, as_space, one)} "
+        for as_space in (False, True)
+        for one in "li"
     }
     return tuple(readings)
 
