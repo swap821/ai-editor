@@ -5,6 +5,26 @@ earlier sections keep the commit they were measured on). The whole story, from t
 `docs/HISTORY.md`.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
+## 2026-12-23 UTC, evening: one sign-in a day is live; GAGOS knows nothing about its operator; master takes only normal merges (branch `state/2026-12-23-evening`)
+
+- **Merged by the operator:** #972 (15:14), #971 (16:14). Live since 16:15 at `e3ee8469`; backend, executor and face answer, no error in the log.
+- **GitHub, on their yes:** master accepts only normal merge commits. Squash, rebase and the rule for a linear history are off, everything else in its protection is unchanged. Evidence gathered on a branch now stays valid after the merge.
+- **Their answers this evening:**
+  - The page about council and colony is right. The security queen may stop a job alone, the other queens only warn. The family practises on small jobs until it beats a single ant.
+  - GAGOS shall notice how the operator is, not only show its own doubt. It writes its own diary, Claude Code checks it.
+  - The first 12 sentences of the one memory stand word for word; the signed approval in the face is still to come.
+  - "Write it" may take the last two chat exchanges along to Claude, with secrets filtered out. To no other cloud model.
+- **Measured on the live data (read-only, or on copies):**
+  - GAGOS's chat is given nothing about its operator: 0 sentences. 94 of its 95 facts are leftovers of Claude Code's test harness, the last one has no owner and no signature. None of 250 stored memories was ever verified, so none was ever used.
+  - Reflexes: 13 in service, 7 ever used, in 8 runs, all of them test commands. About how the operator is: 0 entries, ever.
+  - "merged" is 209 of the operator's 1,094 messages since July. From merge to live it took a median of half an hour, a quarter took over 2.3 hours.
+- **Wrong until today, by Claude Code:** the operator was told that work requests mostly run on the small local model. By their own setting of 2026-11-03 coding and reasoning requests go to Claude first.
+- **The plan for the one memory** went through two readers, a design and an attack. The attack found two mistakes that would have refused the operator's first approval: the fact store keeps one sentence per kind, and it refuses a proposal that does not carry the operator's own id.
+- **Reviews of the day:** the shared conversation of chat and work (four of five findings right, for example one passing test written behind every file of a job), and the second group of faults (two findings, both right).
+- **Open: #973**, 41 of the 111 faults that can reach the operator or their data. GitHub's security scan reported one alert in it: a false alarm that master already has twice, written differently so that it is gone. macOS informs from now on and no longer turns a run red: GitHub had no Mac for master's tests twice today.
+- **Built, waiting for one independent look:** GAGOS updates itself after the operator's merge; "write it" for Claude.
+- **Still unproven:** real use. Last sign-in 2026-12-14, no chat message since 2026-12-08.
+
 ## 2026-12-23 UTC: he decides one sign-in a day and "fix the faults"; the fast chat is live; master red twice for a rewritten merge; my number 170 was wrong (branch `state/2026-12-23`)
 
 - **His merges:** #959, #961, #964, #965 (03:05 to 03:06), #966 (04:11), #968 (10:27), #967 (11:12, before its last tests had ended), #970 and #969 (13:53). Live since 12:40 at `42c5dd65`: backend, executor and face answer.
