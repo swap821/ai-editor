@@ -259,7 +259,10 @@ class _Envelope:
 
 
 @pytest.fixture()
-def brief_env(tmp_path):
+def brief_env(tmp_path, monkeypatch):
+    # Last night's backup.
+    monkeypatch.setattr(gagos_tasks.config, "BACKUP_DIR", tmp_path)
+    (tmp_path / "gagos-20261124T033000Z.tar.gz").write_bytes(b"")
     led = DailyLedger(tmp_path / "ledger.db")
     led.record_delivery(
         "gd-1", branch="gagos/daily", outcome="delivered", pr_url=PR.format(752)

@@ -95,18 +95,13 @@ if str(REPO_ROOT) not in sys.path:
 
 #: GitHub conclusions that mean "this broke", as opposed to cancelled/skipped.
 FAILED_CONCLUSIONS = frozenset({"failure", "timed_out", "startup_failure"})
-#: A pull request's check that failed, or was cancelled: it does not merge so.
+#: A pull request's check that failed.
 FAILED_CHECKS = frozenset(
-    {
-        "FAILURE",
-        "ERROR",
-        "TIMED_OUT",
-        "STARTUP_FAILURE",
-        "CANCELLED",
-        "ACTION_REQUIRED",
-        "STALE",
-    }
+    {"FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED", "STALE"}
 )
+#: One that gave no result. GitHub cancels a job it has no machine for (10 of 36
+#: macOS jobs, 12-20 to 12-22); then the merge state says whether it mattered.
+LOST_CHECKS = frozenset({"CANCELLED"})
 PASSED_CHECKS = frozenset({"SUCCESS", "NEUTRAL", "SKIPPED"})
 #: GitHub works out whether a pull request can merge only when asked, each time
 #: master moves: it is asked again this often, this many seconds apart.
@@ -405,9 +400,9 @@ def _verdict(check: dict) -> str:
 
 
 def pull_state(pull: dict) -> tuple[str, list[str]]:
-    """What one open pull request adds up to, and the names of its failing
-    checks: outside, draft, conflict, failing, running, behind, ready, blocked,
-    or unknown while GitHub works out whether it can merge."""
+    """What one open pull request adds up to, and the names of its checks that
+    failed or were lost: outside, draft, conflict, failing, running, behind,
+    ready, blocked, or unknown while GitHub works out whether it can merge."""
     if pull.get("isCrossRepository"):
         return "outside", []  # a stranger's fork: the repository is public
     if pull.get("isDraft"):
@@ -423,22 +418,28 @@ def pull_state(pull: dict) -> tuple[str, list[str]]:
             str(check.get("workflowName") or ""),
             str(check.get("name") or check.get("context") or "?"),
         )
-        done = _verdict(check) in FAILED_CHECKS | PASSED_CHECKS
+        done = _verdict(check) in FAILED_CHECKS | LOST_CHECKS | PASSED_CHECKS
         age = (not done, str(check.get("startedAt") or ""))
         if key not in latest or age >= latest[key][0]:
             latest[key] = (age, check)
     failing: list[str] = []
+    lost: list[str] = []
     running = not latest  # no check has reported yet
     for (_workflow, name), (_age, check) in latest.items():
         verdict = _verdict(check)
         if verdict in FAILED_CHECKS:
             failing.append(name)
+        elif verdict in LOST_CHECKS:
+            lost.append(name)
         elif verdict not in PASSED_CHECKS:
             running = True
-    if failing:
-        return "failing", sorted(failing)
+    # UNSTABLE: every check master requires has passed, another one has not.
+    if failing or (lost and not running and merge != "UNSTABLE"):
+        return "failing", sorted(failing + lost)
     if running:
         return "running", []
+    if lost:
+        return "ready", sorted(lost)
     return {
         "BEHIND": "behind",
         "BLOCKED": "blocked",
@@ -684,6 +685,7 @@ def gagos_brief() -> dict:
         skill_envelope=route.get_gagos_skill_envelope_authority().status(),
         stop_engaged=route._stop_engaged(),
         pulls_path=route.get_open_pulls_path(),
+        backup_dir=route.config.BACKUP_DIR,
     )
     return told.as_dict(whole=True)
 
