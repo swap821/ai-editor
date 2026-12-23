@@ -10,9 +10,11 @@ come back:
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -21,6 +23,66 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 def _ci() -> dict:
     with (REPO_ROOT / ".github" / "workflows" / "ci.yml").open(encoding="utf-8") as fh:
         return yaml.safe_load(fh)
+
+
+#: The jobs master requires that stand for other jobs (branch protection:
+#: backend, frontend, format-gate). ``format-gate`` does its own work.
+STANDING_FOR = {"backend": "backend-tests", "frontend": "frontend-tests"}
+
+
+@pytest.mark.parametrize("gate", STANDING_FOR)
+def test_a_required_gate_runs_when_the_tests_failed(gate) -> None:
+    """Without ``always()`` it is skipped then, and GitHub counts a skipped
+    required check as passed: #941 was merged with its backend tests failing on
+    all three systems (2026-12-20)."""
+    job = _ci()["jobs"][gate]
+    assert job["needs"] == STANDING_FOR[gate]
+    assert job.get("if") == "always()"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="runs the gate's own bash script")
+@pytest.mark.parametrize(
+    ("linux", "windows", "passes"),
+    [
+        ("success", "success", True),
+        ("failure", "success", False),
+        ("success", "failure", False),
+        ("success", "cancelled", False),
+        ("skipped", "skipped", False),
+        ("success", "", False),
+    ],
+)
+def test_the_backend_gate_asks_linux_and_windows(
+    tmp_path, linux, windows, passes
+) -> None:
+    """GitHub's answer is a stand-in; the script is the workflow's own."""
+    for name, body in {
+        "gh": f'case "$*" in *ubuntu*) echo "{linux}";; *windows*) echo "{windows}";;'
+        " *) exit 9;; esac",
+        "sleep": ":",
+    }.items():
+        (tmp_path / name).write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+        (tmp_path / name).chmod(0o755)
+    (step,) = _ci()["jobs"]["backend"]["steps"]
+    env = {**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}
+    done = subprocess.run(
+        ["bash", "-e", "-c", step["run"]],
+        env={**env, "JOBS": "jobs"},
+        capture_output=True,
+        text=True,
+    )
+    assert (done.returncode == 0) is passes, done.stdout + done.stderr
+
+
+@pytest.mark.skipif(os.name == "nt", reason="runs the gate's own bash script")
+@pytest.mark.parametrize("result", ["success", "failure", "cancelled", "skipped"])
+def test_the_frontend_gate_repeats_the_result(result) -> None:
+    (step,) = _ci()["jobs"]["frontend"]["steps"]
+    assert step["env"] == {"RESULT": "${{ needs.frontend-tests.result }}"}
+    done = subprocess.run(
+        ["bash", "-e", "-c", step["run"]], env={**os.environ, "RESULT": result}
+    )
+    assert (done.returncode == 0) is (result == "success")
 
 
 def test_the_reproducibility_gate_is_armed() -> None:
