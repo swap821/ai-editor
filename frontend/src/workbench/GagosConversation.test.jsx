@@ -103,6 +103,32 @@ describe('GagosConversation', () => {
     }
   });
 
+  it('asks again soon when it was refused: he opens the page signed out and signs in then', async () => {
+    vi.useFakeTimers();
+    let answer = new Response('{}', { status: 403 });
+    const asked = vi.fn(async () => answer);
+    vi.stubGlobal('fetch', asked);
+    const loads = () => asked.mock.calls.filter(([url]) => url.endsWith('/api/v1/chat/warm')).length;
+    try {
+      render(<GagosConversation {...makeProps({ setFocused: vi.fn() })} />);
+      const input = screen.getByRole('textbox', { name: 'Talk to GAGOS' });
+      const press = async () => { fireEvent.pointerDown(input); await vi.advanceTimersByTimeAsync(0); };
+      await press();
+      await press();
+      expect(loads()).toBe(1); // not with every key
+      await vi.advanceTimersByTimeAsync(5_000);
+      answer = new Response('{}');
+      await press();
+      expect(loads()).toBe(2);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await press();
+      expect(loads()).toBe(2); // it was loaded this time
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('submits on Enter and Send, but leaves Enter to an active input method', () => {
     const props = makeProps({ draft: 'build it' });
     render(<GagosConversation {...props} />);
