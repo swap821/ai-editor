@@ -47,7 +47,7 @@ from aios.infrastructure.missions.sqlite_mission_repository import (
 )
 from aios.agents.rollback_engine import RollbackError
 from aios.runtime.contracts import KingReport, RunLedger
-from aios.runtime.king_report import KingReportStore
+from aios.runtime.king_report import KING_REPORT_FILE, KingReportStore
 from aios.runtime.run_ledger import RunLedgerStore
 from aios.runtime.snapshots import SnapshotManager
 from aios.council import CouncilMissionRequest
@@ -636,12 +636,11 @@ def council_missions(
     reports = KingReportStore(runtime_root)
     ledgers = RunLedgerStore(runtime_root)
     stored: list[tuple[float, str]] = []
-    for mission_dir in mission_root.iterdir():
+    for report_path in mission_root.glob(f"*/{KING_REPORT_FILE}"):
         try:
-            written = reports.path_for(mission_dir.name).stat().st_mtime
-        except OSError:  # no report yet, or removed meanwhile
+            stored.append((report_path.stat().st_mtime, report_path.parent.name))
+        except OSError:  # removed meanwhile
             continue
-        stored.append((written, mission_dir.name))
     bounded_limit = max(1, min(int(limit), 100))
 
     # Newest first, and no more are read than are shown.
