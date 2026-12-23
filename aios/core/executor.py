@@ -628,21 +628,38 @@ class DockerRunner:
     def _end_container(self, name: str, env: dict[str, str]) -> None:
         """End the container of a run whose time is up. Only its docker client
         was ended before: the command ran on, up to 1 GiB each, while it was
-        reported as killed (audit F0644, 2026-12-23)."""
-        try:
-            self._process_runner(
-                [self.runtime, "kill", name],
-                shell=False,
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=15,
+        reported as killed (audit F0644, 2026-12-23).
+
+        Docker answers "success" for a container that is not there, so it is
+        looked for afterwards; twice, because one still being made when the time
+        was up appears a moment later.
+        """
+
+        def docker(*args: str) -> str:
+            return (
+                self._process_runner(
+                    [self.runtime, *args],
+                    shell=False,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                ).stdout
+                or ""
             )
+
+        try:
+            for pause in (0.0, 2.0):
+                time.sleep(pause)
+                docker("rm", "--force", name)
+            left = docker("ps", "--all", "--quiet", "--filter", f"name=^/{name}$")
         except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            left = type(exc).__name__
+        if left.strip():
             logger.warning(
-                "The container of a timed-out command could not be ended",
+                "The container of a timed-out command may still be running",
                 container=name,
-                error=type(exc).__name__,
+                detail=left.strip()[:200],
             )
 
     def _container_ran(self, returncode: int) -> bool:

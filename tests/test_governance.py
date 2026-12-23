@@ -87,6 +87,33 @@ def test_a_second_press_tries_again_what_failed(tmp_path: Path) -> None:
     assert controller.engage(press).engaged and calls == []
 
 
+def test_a_late_try_does_not_write_into_a_later_stop(tmp_path: Path) -> None:
+    """Its result would hide a part that failed in the later stop."""
+    controller = _controller(tmp_path, [])
+
+    def fails() -> None:
+        raise RuntimeError("no")
+
+    controller.hooks = replace(controller.hooks, kill_active_workers=fails)
+    with pytest.raises(EmergencyStopError):
+        controller.engage(_request())
+
+    def cleared_and_stopped_anew() -> None:
+        # While the second press's hook runs: the operator clears the stop, a new
+        # one is engaged, and there another part fails.
+        with controller._connect() as conn:
+            conn.execute(
+                "UPDATE emergency_stop_state SET generation = generation + 1, "
+                "failure = 'revoke_capabilities'"
+            )
+
+    controller.hooks = replace(
+        controller.hooks, kill_active_workers=cleared_and_stopped_anew
+    )
+    state = controller.engage(_request())
+    assert state.engaged and state.failure == "revoke_capabilities"
+
+
 def test_emergency_stop_is_idempotent_and_clear_requires_authentication(
     tmp_path: Path,
 ) -> None:

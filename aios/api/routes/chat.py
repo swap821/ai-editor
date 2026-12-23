@@ -5,6 +5,8 @@ Behaviour unchanged; ``main`` includes this router and re-exports ``chat``.
 
 from __future__ import annotations
 
+import uuid
+
 from fastapi import APIRouter
 
 from aios import config
@@ -124,7 +126,12 @@ def warm_chat_model(
         emergency_stop, boundary="api-main"
     )
     try:
-        client.load()
+        complete_compatibility_intelligence_request(
+            request_id=f"chat-warm:{uuid.uuid4().hex}",
+            target="local",
+            model_call=lambda: client.load_model() or "",
+            emergency_stop=emergency_stop,
+        )
     except LLMError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {"model": client.model}

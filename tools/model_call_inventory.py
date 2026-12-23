@@ -668,7 +668,14 @@ def _env(root: Path, ollama_url: str) -> dict[str, str]:
 #: CANDIDATE model call: some are calls on other objects, which is why the
 #: static list only measures coverage and never decides a verdict.
 MODEL_METHODS = frozenset(
-    {"chat", "complete", "stream_chat", "stream_chat_with_tools", "stream_complete"}
+    {
+        "chat",
+        "complete",
+        "load_model",
+        "stream_chat",
+        "stream_chat_with_tools",
+        "stream_complete",
+    }
 )
 
 

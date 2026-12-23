@@ -140,7 +140,9 @@ class EmergencyStopController:
                 if not again:
                     return self.state()
                 done = json.loads(row["actions_json"] or "{}")
-                return self._run_hooks(again, str(row["reason"]), done)
+                return self._run_hooks(
+                    again, str(row["reason"]), done, int(row["generation"])
+                )
             generation = int(row["generation"]) + 1 if row is not None else 1
             conn.execute(
                 """
@@ -170,13 +172,21 @@ class EmergencyStopController:
                 ),
             )
 
-        return self._run_hooks(self._HOOK_NAMES, safe_reason, {})
+        return self._run_hooks(self._HOOK_NAMES, safe_reason, {}, generation)
 
     def _run_hooks(
-        self, names: Sequence[str], reason: str, actions: dict[str, str]
+        self,
+        names: Sequence[str],
+        reason: str,
+        actions: dict[str, str],
+        generation: int,
     ) -> EmergencyStopState:
         """Run *names*, record what each did beside *actions*, and raise when one
-        failed. The latch is already engaged and stays so."""
+        failed. The latch is already engaged and stays so.
+
+        Recorded only for the stop these hooks belong to, *generation*: a hook
+        can take long, and a later stop's record is not this one's to write.
+        """
         failures: list[str] = []
         for name in names:
             callback = getattr(self.hooks, name)
@@ -191,15 +201,17 @@ class EmergencyStopController:
 
         failure = ",".join(failures) if failures else None
         with self._connect() as conn:
-            conn.execute(
+            written = conn.execute(
                 """
                 UPDATE emergency_stop_state
                 SET actions_json = ?, failure = ?
-                WHERE singleton = 1
+                WHERE singleton = 1 AND engaged = 1 AND generation = ?
                 """,
-                (json.dumps(actions, sort_keys=True), failure),
-            )
+                (json.dumps(actions, sort_keys=True), failure, generation),
+            ).rowcount
         result = self.state()
+        if not written:
+            return result  # cleared, or stopped anew, while these hooks ran
         if failure:
             raise EmergencyStopError(
                 "emergency stop engaged, but one or more stop hooks failed: " + failure
