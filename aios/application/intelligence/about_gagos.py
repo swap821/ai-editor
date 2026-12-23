@@ -9,6 +9,8 @@ from turn to turn.
 
 from __future__ import annotations
 
+from aios import config
+
 #: A message that starts with one of these is a work request, not chat. The face
 #: decides (``frontend/src/superbrain/lib/intentRouting.ts``); a test keeps the
 #: two lists equal.
@@ -35,14 +37,25 @@ def about_gagos(*, model: str, target: str) -> str:
         else "This reply may be written by a cloud model. What is sent to one is "
         "filtered for secrets first."
     )
+    kept = (
+        "This conversation is saved on the laptop, in your own memory, with secrets "
+        "masked."
+    )
+    if config.MEMORY_COMPACT_EPISODIC_DAYS > 0:
+        kept += (
+            " When the operator runs a memory clean-up, it removes chats older than "
+            f"{config.MEMORY_COMPACT_EPISODIC_DAYS:g} days."
+        )
+    asks = "ask for approval before you change a file"
+    if config.REPLAY_APPROVED_WRITES_ENABLED:
+        asks += ", unless it repeats exactly one the operator approved before"
     facts = (
         served,
-        "This conversation is saved on the laptop, in your own memory. It is not "
-        "deleted afterwards.",
+        kept,
         "In this chat you only talk. You change no file and run no command here.",
         "To have something made or changed, the operator starts a message with "
         f"{', '.join(WORK_WORDS[:-1])} or {WORK_WORDS[-1]}. Then you work on it, "
-        "and ask for approval before you change a file.",
+        f"and {asks}.",
         'Asked "update?", you answer from your own records: what you did, what '
         "waits for the operator, what is broken.",
         "Every hour you also work on your own code, in a separate copy. A finished "

@@ -7,12 +7,14 @@ turn is saved on his laptop.
 from __future__ import annotations
 
 import re
+import sqlite3
 from pathlib import Path
 from typing import Any, Iterator
 
 import pytest
 from fastapi.testclient import TestClient
 
+from aios import config
 from aios.api import main as api_main
 from aios.application.intelligence.about_gagos import WORK_WORDS, about_gagos
 
@@ -37,6 +39,22 @@ def test_it_names_the_model_and_whether_anything_leaves_the_laptop() -> None:
     assert "leaves the laptop" not in cloud, "it does then"
     for facts in (local, cloud):
         assert "is saved on the laptop" in facts and "never invent" in facts
+
+
+def test_what_it_says_follows_the_settings(monkeypatch) -> None:
+    """It said chats are never deleted; a clean-up removes old ones."""
+
+    def said() -> str:
+        return about_gagos(model="m", target="local")
+
+    monkeypatch.setattr(config, "MEMORY_COMPACT_EPISODIC_DAYS", 30.0)
+    monkeypatch.setattr(config, "REPLAY_APPROVED_WRITES_ENABLED", False)
+    assert "removes chats older than 30 days" in said()
+    assert "ask for approval before you change a file." in said()
+    monkeypatch.setattr(config, "MEMORY_COMPACT_EPISODIC_DAYS", 0.0)
+    monkeypatch.setattr(config, "REPLAY_APPROVED_WRITES_ENABLED", True)
+    assert "older than" not in said()
+    assert "unless it repeats exactly one the operator approved before" in said()
 
 
 class Model:
@@ -82,6 +100,17 @@ def test_the_model_reads_the_facts_of_this_very_turn(ask) -> None:
     assert "Nothing in this conversation leaves the laptop" in system["content"]
     ((system, _),) = ask("https://ollama.example.com", "hello")
     assert "Nothing in this conversation leaves" not in system["content"]
+
+
+def test_the_conversation_really_is_saved(ask) -> None:
+    """It says so, so it must be so: on disk, not only in memory."""
+    ask("http://127.0.0.1:11434", "remember the blue bicycle")
+    with sqlite3.connect(config.MEMORY_DB_PATH) as db:
+        saved = db.execute(
+            "SELECT role FROM episodic_memory WHERE content = ?",
+            ("remember the blue bicycle",),
+        ).fetchall()
+    assert saved == [("user",)]
 
 
 def test_what_comes_first_does_not_change_between_turns(ask) -> None:
