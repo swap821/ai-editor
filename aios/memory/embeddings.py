@@ -18,6 +18,8 @@ Two collaborators live here:
 
 from __future__ import annotations
 
+import os
+import tempfile
 import threading
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -261,9 +263,16 @@ class VectorIndex:
         """Atomically flush the index to its on-disk path."""
         with self._lock:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.path.with_suffix(self.path.suffix + ".tmp")
-            faiss.write_index(self._index, str(tmp))
-            tmp.replace(self.path)
+            # A name of its own: two processes wrote into one file before.
+            fd, name = tempfile.mkstemp(
+                prefix=f"{self.path.name}.", suffix=".tmp", dir=self.path.parent
+            )
+            os.close(fd)
+            try:
+                faiss.write_index(self._index, name)
+                os.replace(name, self.path)
+            finally:
+                Path(name).unlink(missing_ok=True)
             self._loaded_mtime_ns = self._mtime_ns()
 
     @property
