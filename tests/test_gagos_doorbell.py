@@ -31,6 +31,7 @@ def _cycle(tmp_path: Path, told):
         ollama_check=lambda: ({"available": True}, []),
         ci_runs=lambda: [],
         recent_runs=lambda: [],
+        open_pulls=lambda: [],
         brief=read,
         sandbox=lambda seen: ({}, [], seen),
         attestation=lambda seen: ({}, [], seen),
@@ -144,6 +145,7 @@ def test_the_doorbell_reads_the_brief_through_the_faces_providers(monkeypatch) -
         route, "get_organ_ledger_path", lambda: Path("organs-from-the-route.json")
     )
     monkeypatch.setattr(route, "_stop_engaged", lambda: True)
+    monkeypatch.setattr(route, "get_open_pulls_path", lambda: Path("pulls.json"))
     seen: dict = {}
 
     def gather(**kwargs):
@@ -157,4 +159,5 @@ def test_the_doorbell_reads_the_brief_through_the_faces_providers(monkeypatch) -
     assert seen["mission_envelope"] == {"live": True}
     assert seen["skill_envelope"] == {"live": False}
     assert seen["stop_engaged"] is True
+    assert seen["pulls_path"] == Path("pulls.json")
     assert seen["now"] - seen["since"] == route.BRIEF_FIRST_LOOK

@@ -168,6 +168,7 @@ def test_a_cycle_rings_it_logs_it_and_remembers_it(tmp_path: Path) -> None:
             ollama_check=lambda: ({"available": True}, []),
             ci_runs=lambda: [],
             recent_runs=lambda: listing,
+            open_pulls=lambda: [],
             brief=lambda: {},
             sandbox=lambda seen: ({}, [], seen),
             attestation=lambda seen: ({}, [], seen),

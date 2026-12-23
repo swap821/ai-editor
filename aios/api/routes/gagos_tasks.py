@@ -271,6 +271,11 @@ def get_organ_ledger_path() -> Path:
     return config.PROJECT_ROOT / ".aios" / "state" / "ORGAN_GREEN_LEDGER.json"
 
 
+def get_open_pulls_path() -> Path:
+    """Where the health watch leaves its last reading of the open pull requests."""
+    return Path(config.DATA_DIR) / "health_watch" / "pulls.json"
+
+
 def _stop_engaged() -> bool:
     stop = get_emergency_stop()
     try:
@@ -310,5 +315,6 @@ def brief(
         mission_envelope=envelope.status(),
         skill_envelope=skills.status(),
         stop_engaged=stop_engaged,
+        pulls_path=get_open_pulls_path(),
     )
     return {"brief": told.as_dict()}
