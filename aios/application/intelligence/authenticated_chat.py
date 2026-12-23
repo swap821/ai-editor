@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from aios.application.intelligence.about_gagos import about_gagos
 from aios.application.intelligence.gateway import (
     IntelligenceGatewayError,
     StreamingIntelligenceGatewayResult,
@@ -157,6 +158,7 @@ class AuthenticatedChatRepresentation:
                 )
                 return (
                     f"{chat_system_prompt}\n\n"
+                    f"{about_gagos(model=model, target=target)}\n\n"
                     "Authenticated representative context (the only "
                     f"personalization source for this reply):\n{rendered_context}"
                 )
