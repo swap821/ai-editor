@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { fetchGagosBrief } from '../../superbrain/lib/aiosAdapter';
+import { askingLine } from '../statusQuestion';
 import { speakAsGagos } from '../voiceSpeak';
 
 /**
@@ -36,8 +37,10 @@ useEffect(() => {
       if (brief.broke.length > 0) {
         lines.push('Broken:', ...brief.broke.map((item) => `- ${item}`));
       }
-      pushMessageRef.current('gagos', lines.join('\n'));
-      spoken = lines.map((line) => line.replace(/^- /, '')).join(' ');
+      const asked = brief.questions ?? [];
+      lines.push(...askingLine(asked));
+      pushMessageRef.current('gagos', lines.join('\n'), { questions: asked });
+      spoken = [...lines.map((line) => line.replace(/^- /, '')), ...asked.map(({ text }) => text)].join(' ');
       window.addEventListener('pointerdown', sayBrief);
       window.addEventListener('keydown', sayBrief);
       dropListeners = () => {

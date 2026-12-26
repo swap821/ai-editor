@@ -1,0 +1,31 @@
+/* What GAGOS asks, under the message that asks it. The buttons are those of the
+   conversation (.gagos-next, .gagos-retry in GagosChrome.css). */
+.gagos-questions {
+  display: grid;
+  gap: 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gagos-questions__item {
+  display: block;
+  padding-top: 10px;
+  border-top: 1px solid rgba(180, 210, 240, 0.12);
+  overflow-wrap: anywhere;
+}
+
+.gagos-questions__item > [role] {
+  display: block;
+  margin-top: 6px;
+}
+
+.gagos-questions__detail {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.gagos-questions__detail p {
+  margin: 4px 0 0;
+  white-space: pre-line;
+}

@@ -1,0 +1,71 @@
+import { useState } from 'react';
+import { sendGuardedCommand } from '../livingMirror/commands';
+import { openWorkspacePanel } from '../superbrain/lib/tabStore';
+import './GagosQuestions.css';
+
+const SAID = {
+  let: 'Yes. I do it in one of my next working hours, and you see it before it becomes part of me.',
+  cancel: 'No. I leave it.',
+};
+
+function whyNot({ httpStatus, message }) {
+  if (httpStatus === 404 || httpStatus === 409) return 'This was already answered.';
+  if (httpStatus === 401) return 'You are signed out. Sign in, then answer again.';
+  if (httpStatus === 403) return 'This needs your key. In Sovereign Bond, enter it and choose Rotate session, then answer again.';
+  return message;
+}
+
+function Goal({ question }) {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const answer = async (choice) => {
+    setBusy(true);
+    setNotice('');
+    const result = await sendGuardedCommand(`/api/gagos/tasks/${encodeURIComponent(question.id)}/${choice}`, {});
+    if (result.status === 'accepted') setSaid(SAID[choice]);
+    else setNotice(whyNot(result));
+    setBusy(false);
+  };
+
+  return (
+    <li className="gagos-questions__item">
+      <span>{question.text}</span>
+      {question.detail && !question.text.endsWith(question.detail) ? (
+        <details className="gagos-questions__detail">
+          <summary>All of it</summary>
+          <p>{question.detail}</p>
+        </details>
+      ) : null}
+      {said ? <span role="status">{said}</span> : (
+        <span className="gagos-next">
+          <button type="button" className="gagos-retry" disabled={busy} aria-label={`Yes: ${question.text}`} onClick={() => answer('let')}>Yes</button>
+          <button type="button" className="gagos-retry" disabled={busy} aria-label={`No: ${question.text}`} onClick={() => answer('cancel')}>No</button>
+        </span>
+      )}
+      {notice ? <span role="alert">{notice}</span> : null}
+    </li>
+  );
+}
+
+/** What GAGOS asks its operator, answered where it is asked. Until 2026-12-27 a goal
+ *  that needed their word could only be answered in a terminal. */
+export function GagosQuestions({ questions }) {
+  return (
+    <ul className="gagos-questions" aria-label="Questions from GAGOS">
+      {questions.map((question) => (question.kind === 'goal'
+        ? <Goal key={question.id} question={question} />
+        : (
+          <li key={question.id} className="gagos-questions__item">
+            <span>{question.text}</span>
+            {question.kind === 'sentences' ? (
+              <span className="gagos-next">
+                <button type="button" className="gagos-retry" onClick={() => openWorkspacePanel('profile', 'Human preferences')}>Show them</button>
+              </span>
+            ) : null}
+          </li>
+        )))}
+    </ul>
+  );
+}

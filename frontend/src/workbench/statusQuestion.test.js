@@ -124,4 +124,10 @@ describe('statusAnswer', () => {
       /^Nothing waits on you, .*\nIn the plan, nothing is open and nothing waits for you\./,
     );
   });
+
+  it.each(['update?', 'what is left?'])('leads over to its questions, which stand below ("%s")', (text) => {
+    const questions = [{ kind: 'goal', id: 'gt-1', text: 'May I?', detail: '' }];
+    expect(statusAnswer(brief({ plan, questions }), text)).toMatch(/\nI have a question for you:$/);
+    expect(statusAnswer(brief({ questions: [...questions, ...questions] }), text)).toBe('I have 2 questions for you:');
+  });
 });

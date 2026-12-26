@@ -85,8 +85,14 @@ const count = (n, one, many) => (n === 1 ? `1 ${one}` : `${n === 0 ? 'nothing' :
 const openThings = (n) => (n === 0 ? 'nothing is open' : count(n, 'thing is open', 'things are open'));
 const part = (title, items) => (items.length > 0 ? [title, ...items.map((item) => `- ${item}`)] : []);
 
+/** The line that leads over to GAGOS's questions, which stand below with their answers. */
+export const askingLine = (questions) => {
+  if (!questions?.length) return [];
+  return [questions.length === 1 ? 'I have a question for you:' : `I have ${questions.length} questions for you:`];
+};
+
 /** What the short list says to *plain*, or null when that asks for something else. */
-function fromThePlan(plain, { plan, broke, waiting }) {
+function fromThePlan(plain, { plan, broke, waiting, questions }) {
   if (!plan) return null;
   const day = new Date(`${plan.asOf}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
   if (ABOUT_DECISIONS.test(plain)) return part(`Decided, as of ${day}:`, plan.decided);
@@ -96,6 +102,7 @@ function fromThePlan(plain, { plan, broke, waiting }) {
     ...part('Broken:', broke),
     ...part('Waiting on you:', [...waiting, ...plan.waiting]),
     ...part('Open, in this order:', plan.open),
+    ...askingLine(questions),
   ];
 }
 
@@ -125,5 +132,6 @@ export function statusAnswer(brief, text = '') {
   if (plan) {
     lines.push(`In the plan, ${openThings(plan.open.length)} and ${count(plan.waiting.length, 'waits', 'wait')} for you. Ask "what is left?" to see the list.`);
   }
+  lines.push(...askingLine(brief.questions));
   return lines.join('\n');
 }

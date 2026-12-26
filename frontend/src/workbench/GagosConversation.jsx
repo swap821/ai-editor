@@ -9,6 +9,7 @@ import { useBrainstemIntake } from './brainstemIntake';
 import { latestFinishedReply, transcriptIsShown } from './transcriptOnDemand';
 import { useBeingRestViewport } from '../livingMirror/beingRest';
 import { beginRetractingMaterializedTab, getTabStoreSnapshot, openWorkspacePanel } from '../superbrain/lib/tabStore';
+import { GagosQuestions } from './GagosQuestions';
 import { interruptSpeech, setVoiceSpeakMuted } from './voiceSpeak';
 import { useWarmModel } from './hooks/useWarmModel';
 import { setSwarmMode } from '../superbrain/lib/aiosAdapter';
@@ -200,6 +201,7 @@ export function GagosConversation({
                           ) : null}
                         </span>
                       ) : null}
+                      {m.questions?.length > 0 ? <GagosQuestions questions={m.questions} /> : null}
                       {m.question && m.modelId === ASK_CLAUDE ? (
                         <span className="gagos-msg__model">Answered by Claude</span>
                       ) : null}

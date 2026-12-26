@@ -62,6 +62,7 @@ describe('fetchGagosBrief', () => {
           waiting: null,
           broke: ['issue', false],
           plan: { as_of: '2026-12-27', open: ['a window', 3], waiting: null },
+          questions: [{ kind: 'goal', id: 'gt-1', text: 'May I?' }, { kind: 'goal', text: 'no id' }, 'x', null],
           quiet: 1,
         },
       }),
@@ -76,6 +77,7 @@ describe('fetchGagosBrief', () => {
       broke: ['issue'],
       standing: [],
       plan: { asOf: '2026-12-27', open: ['a window'], waiting: [], decided: [] },
+      questions: [{ kind: 'goal', id: 'gt-1', text: 'May I?', detail: '' }],
       quiet: true,
     });
     expect(fetchMock.mock.calls[0][0]).toContain('?since=a%20%26%20b');

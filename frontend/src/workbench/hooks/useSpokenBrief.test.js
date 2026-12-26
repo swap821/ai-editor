@@ -18,6 +18,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+const QUESTION = { kind: 'goal', id: 'gt-1', text: 'May I work on day.py?', detail: '' };
+
 describe('useSpokenBrief', () => {
   it('posts the brief, records it, and speaks once on the first interaction', async () => {
     vi.spyOn(Storage.prototype, 'getItem').mockReturnValue('previous');
@@ -26,6 +28,7 @@ describe('useSpokenBrief', () => {
       did: ['Built the page'],
       waiting: ['Review it'],
       broke: ['A check'],
+      questions: [QUESTION],
       now: 'current',
     });
     const pushMessage = vi.fn();
@@ -37,7 +40,8 @@ describe('useSpokenBrief', () => {
     expect(fetchGagosBrief).toHaveBeenCalledWith('previous');
     expect(pushMessage).toHaveBeenCalledWith(
       'gagos',
-      'Since you last looked:\n- Built the page\nWaiting on you:\n- Review it\nBroken:\n- A check',
+      'Since you last looked:\n- Built the page\nWaiting on you:\n- Review it\nBroken:\n- A check\nI have a question for you:',
+      { questions: [QUESTION] },
     );
     expect(store).toHaveBeenCalledWith('gagos-brief-seen', 'current');
     expect(speakAsGagos).not.toHaveBeenCalled();
@@ -47,7 +51,7 @@ describe('useSpokenBrief', () => {
 
     expect(speakAsGagos).toHaveBeenCalledTimes(1);
     expect(speakAsGagos).toHaveBeenCalledWith(
-      'Since you last looked: Built the page Waiting on you: Review it Broken: A check',
+      'Since you last looked: Built the page Waiting on you: Review it Broken: A check I have a question for you: May I work on day.py?',
     );
   });
 
@@ -70,7 +74,7 @@ describe('useSpokenBrief', () => {
     });
 
     expect(first).not.toHaveBeenCalled();
-    expect(latest).toHaveBeenCalledWith('gagos', 'Waiting on you:\n- Decide');
+    expect(latest).toHaveBeenCalledWith('gagos', 'Waiting on you:\n- Decide', { questions: [] });
     expect(fetchGagosBrief).toHaveBeenCalledTimes(1);
   });
 

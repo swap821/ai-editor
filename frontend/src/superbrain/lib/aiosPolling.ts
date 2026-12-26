@@ -187,6 +187,14 @@ export async function fetchOnboardingState(): Promise<OnboardingState> {
   }
 }
 
+/** Something GAGOS asks its operator; the face puts the answers beside it. */
+export interface GagosQuestion {
+  kind: string;
+  id: string;
+  text: string;
+  detail: string;
+}
+
 export interface GagosBrief {
   since: string;
   now: string;
@@ -197,10 +205,18 @@ export interface GagosBrief {
   standing: string[];
   /** The short list at the top of HONEST_STATE.md, and the day it was written. */
   plan: { asOf: string; open: string[]; waiting: string[]; decided: string[] } | null;
+  questions: GagosQuestion[];
   quiet: boolean;
 }
 
 const BRIEF_PATH = ['api', 'gagos', 'brief'].join('/');
+
+const questionsIn = (value: unknown): GagosQuestion[] => (Array.isArray(value) ? value : [])
+  .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+  .map(({ kind, id, text, detail }) => ({
+    kind: String(kind ?? ''), id: String(id ?? ''), text: String(text ?? ''), detail: String(detail ?? ''),
+  }))
+  .filter(({ id, text }) => id !== '' && text !== '');
 
 /** Read GAGOS's own brief of what happened since `since`.
  *  Returns null when the backend is unreachable or has no brief. */
@@ -233,6 +249,7 @@ export async function fetchGagosBrief(since: string | null): Promise<GagosBrief 
           decided: strings(plan.decided),
         }
         : null,
+      questions: questionsIn(brief.questions),
       quiet: Boolean(brief.quiet),
     };
   } catch {
