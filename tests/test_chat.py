@@ -1,4 +1,4 @@
-"""Tests for the lean Hinglish conversational endpoint (POST /api/v1/chat).
+"""Tests for the lean conversational endpoint (POST /api/v1/chat).
 
 The Jarvis voice mind, Slice 1: a conversation-only endpoint that reuses the
 router + memory + REAL personalization facts and streams a reply, running NO
@@ -12,8 +12,8 @@ from typing import Iterator, Optional
 
 import pytest
 from fastapi.testclient import TestClient
-from aios.api.deps import get_optional_principal
 
+from aios.api.deps import get_optional_principal
 from aios.api.main import (
     CHAT_SYSTEM_PROMPT,
     app,
@@ -23,6 +23,7 @@ from aios.api.main import (
     get_semantic_facts,
     get_semantic_indexer,
 )
+from aios.application.intelligence.about_gagos import MAKE_IT_A_JOB
 
 
 class CapturingChatOllama:
@@ -177,7 +178,7 @@ def test_chat_consumes_real_stream_chunks_when_available() -> None:
     assert indexer.added and "Arre stream ho raha hai" in indexer.added[0]
 
 
-def test_chat_system_prompt_is_hinglish_conversational(
+def test_chat_system_prompt_is_a_conversation_in_his_language(
     chat_setup: tuple[TestClient, CapturingChatOllama],
 ) -> None:
     client, ollama = chat_setup
@@ -186,13 +187,14 @@ def test_chat_system_prompt_is_hinglish_conversational(
         json={"transcript": "thoda baat karein"},
     )
     assert response.status_code == 200
-    # the system prompt is the first message and is the Hinglish persona.
+    # the system prompt is the first message.
     system = ollama.calls[0][0]
     assert system["role"] == "system"
     assert CHAT_SYSTEM_PROMPT in system["content"]
-    # Hinglish + conversational, NOT the coding forge.
-    assert "HINGLISH" in system["content"]
-    assert "forge NAHI" in system["content"]
+    # Conversational, NOT the coding forge, and no word of his starts work.
+    assert "in the language the operator writes in" in CHAT_SYSTEM_PROMPT
+    assert "you do nothing else here" in CHAT_SYSTEM_PROMPT
+    assert MAKE_IT_A_JOB in CHAT_SYSTEM_PROMPT and "'write'" not in CHAT_SYSTEM_PROMPT
     # the operator's turn is carried as the user message.
     user = ollama.calls[0][1]
     assert user == {"role": "user", "content": "thoda baat karein"}
