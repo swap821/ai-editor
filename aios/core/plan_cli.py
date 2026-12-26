@@ -393,10 +393,9 @@ class PlanCliClient:
         name = model.removesuffix(WEB)
         return name in (self.models() if name == model else self.claude_models)
 
-    def _look_up(self, model: str, messages: list[dict[str, Any]]) -> str:
-        """The newest question of the operator, answered from the internet. Nothing
-        else of the conversation goes along."""
-        from aios.core.web_reader import look_up
+    def web_reader(self, model: str) -> dict[str, Any]:
+        """What :mod:`aios.core.web_reader` reads with: one sealed session of *model*
+        (``ask``), and the filter for all that is told to it (``safe``)."""
 
         def safe(text: str) -> str:
             return str(
@@ -413,8 +412,16 @@ class PlanCliClient:
             with tempfile.TemporaryDirectory(prefix="gagos-web-") as tmp:
                 return self._call(argv, prompt, tmp, seconds=_WEB_SECONDS)
 
+        return {"ask": ask, "safe": safe}
+
+    def _look_up(self, model: str, messages: list[dict[str, Any]]) -> str:
+        """The newest question of the operator, answered from the internet. Nothing
+        else of the conversation goes along."""
+        from aios.core.web_reader import look_up
+
         asked = [m for m in messages if m.get("role") == "user"]
-        return look_up(str(asked[-1]["content"]) if asked else "", ask=ask, safe=safe)
+        question = str(asked[-1]["content"]) if asked else ""
+        return look_up(question, **self.web_reader(model))
 
     # egress
     def _filtered_for_egress(

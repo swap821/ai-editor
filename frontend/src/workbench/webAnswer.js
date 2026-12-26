@@ -25,7 +25,8 @@ export function withoutSources(text) {
   return at < 0 ? text : text.slice(0, at);
 }
 
-function address(line) {
+/** *line* as a web address, or null: only http and https become a link. */
+export function address(line) {
   try {
     const url = new URL(line);
     return url.protocol === 'https:' || url.protocol === 'http:' ? url : null;

@@ -66,7 +66,8 @@ SOURCES = "Sources:"
 Ask = Callable[[str, str, dict[str, Any], str], Any]
 
 
-def _form(**fields: dict[str, Any]) -> dict[str, Any]:
+def form(**fields: dict[str, Any]) -> dict[str, Any]:
+    """The form of an answer: every field given, and no other."""
     return {
         "type": "object",
         "properties": fields,
@@ -75,13 +76,14 @@ def _form(**fields: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-_WORDS: dict[str, Any] = {"type": "string"}
-_LIST: dict[str, Any] = {"type": "array", "items": _WORDS}
-_PAGES_FORM = _form(pages=_LIST)
+#: What a field of a form holds.
+WORDS: dict[str, Any] = {"type": "string"}
+LIST: dict[str, Any] = {"type": "array", "items": WORDS}
+_PAGES_FORM = form(pages=LIST)
 #: The language stands first, so that it is settled before the answer is written: the
 #: results come in many, and an English question got a German answer (2026-12-27).
-_ANSWER_FORM = _form(
-    language_of_the_question=_WORDS, answer=_WORDS, rests_on=_LIST, search_for=_WORDS
+_ANSWER_FORM = form(
+    language_of_the_question=WORDS, answer=WORDS, rests_on=LIST, search_for=WORDS
 )
 
 
@@ -199,8 +201,8 @@ def _in_words(url: str) -> str:
     return " ".join(re.split(r"[^\w]+", f"{parts.hostname} {parts.path}")).strip()
 
 
-class _LookUp:
-    """One question on its way: the material so far, and what was done for it."""
+class Reading:
+    """One question on its way: the pages opened for it, and what was said of them."""
 
     def __init__(
         self,
@@ -217,6 +219,8 @@ class _LookUp:
         self.search_said: list[str] = []
         self.picked: list[tuple[str, str]] = []
         self.notes: list[str] = []
+        #: The last answer, in the form asked for.
+        self.said: dict[str, Any] = {}
         self.did: dict[str, Any] = {
             "searched": [],
             "found": [],
@@ -302,8 +306,8 @@ class _LookUp:
                 text = result.text[:_FOUND_CHARS]
                 self._keep(Page(result.url, result.title or title, text))
 
-    def answer(self) -> tuple[str, list[tuple[str, str]], str]:
-        """``(answer, sources, what to search for instead)``."""
+    def answer(self, rules: Callable[[datetime], str], form: dict[str, Any]) -> None:
+        """What a session without any tool says of the material, in *form*."""
         parts = {
             f"{name}, titled {page.title!r}": page.text
             for name, page in self.pages.items()
@@ -319,19 +323,20 @@ class _LookUp:
                 f"The question again: {self.question}",
             ]
         )
-        said = self._session(_answer_rules(self.now), prompt, _ANSWER_FORM, "").answer
-        text = str((said or {}).get("answer") or "").strip()
-        if not text:
-            raise LLMError("Claude could not look it up: its answer was empty")
-        rests_on = [str(name).strip().lower() for name in said.get("rests_on") or ()]
-        sources = [
+        self.said = self._session(rules(self.now), prompt, form, "").answer or {}
+
+    def pages_named(self, names: Any) -> list[tuple[str, str]]:
+        """``(address, title)`` of the pages an answer says it rests on, as far as
+        GAGOS opened them."""
+        listed = names if isinstance(names, list) else []
+        wanted = dict.fromkeys(str(name).strip().lower() for name in listed)
+        return [
             (self.pages[name].url, self.pages[name].title)
-            for name in dict.fromkeys(rests_on)
+            for name in wanted
             if name in self.pages
         ]
-        return text, sources, str(said.get("search_for") or "").strip()
 
-    def run(self) -> str:
+    def run(self, rules: Callable[[datetime], str], form: dict[str, Any]) -> None:
         started = time.monotonic()
         words = self.open_named(links_in(self.question))
         for number in range(_ROUNDS):
@@ -339,35 +344,24 @@ class _LookUp:
                 break
             if words:
                 self.search(words)
-            text, sources, words = self.answer()
-        if not sources and self.picked:
-            self.notes.append(
-                "I could not open a page that says this. It is what the search says "
-                "about these:"
-            )
-            sources = self.picked[:_READ]
-        body = "\n\n".join([text, *self.notes])
-        if not sources:
-            return body
-        named = [
-            f"{i}. {urlsplit(url).hostname}: {title}\n{url}"
-            for i, (url, title) in enumerate(sources, 1)
-        ]
-        return f"{body}\n\n{SOURCES}\n" + "\n".join(named)
+            self.answer(rules, form)
+            words = str(self.said.get("search_for") or "").strip()
 
 
-def look_up(
+def read_up(
     question: str,
     *,
+    rules: Callable[[datetime], str],
+    form: dict[str, Any],
     ask: Ask,
     safe: Callable[[str], str],
     now: Optional[datetime] = None,
     read: Callable[..., Page] = read_page,
     record: Callable[..., Any] = log_action,
     count: Callable[[datetime], int] = looked_up_since,
-) -> str:
-    """The answer to *question* with its sources. *safe* is the filter for everything
-    that leaves this machine."""
+) -> Reading:
+    """Searches, reads and answers *question* in *form*, whose ``search_for`` asks for
+    one more round. *safe* is the filter for everything that leaves this machine."""
     now = (now or datetime.now()).astimezone()
     most = config.WEB_LOOKUPS_PER_DAY
     if most <= 0:
@@ -387,12 +381,12 @@ def look_up(
             f"I looked something up {today} times today. That is the limit until "
             "midnight."
         )
-    task = _LookUp(question, ask=ask, safe=safe, read=read, now=now)
+    task = Reading(question, ask=ask, safe=safe, read=read, now=now)
     ended = "failed"
     try:
-        text = task.run()
+        task.run(rules, form)
         ended = "answered"
-        return text
+        return task
     except LLMError as exc:
         ended = str(exc)[:200]
         raise
@@ -403,4 +397,46 @@ def look_up(
             logger.warning("The pages opened were not written down", exc_info=True)
 
 
-__all__ = ["ACTOR", "SEARCH", "SOURCES", "Ask", "look_up", "looked_up_since"]
+def look_up(question: str, **reader: Any) -> str:
+    """The answer to the operator's *question*, with the pages it rests on.
+    *reader*: see :func:`read_up`."""
+    done = read_up(question, rules=_answer_rules, form=_ANSWER_FORM, **reader)
+    text = str(done.said.get("answer") or "").strip()
+    if not text:
+        raise LLMError("Claude could not look it up: its answer was empty")
+    sources, notes = done.pages_named(done.said.get("rests_on")), done.notes
+    if not sources and done.picked:
+        notes = [
+            *notes,
+            "I could not open a page that says this. It is what the search says "
+            "about these:",
+        ]
+        sources = done.picked[:_READ]
+    body = "\n\n".join([text, *notes])
+    if not sources:
+        return body
+    return f"{body}\n\n{SOURCES}\n" + "\n".join(listed(sources))
+
+
+def listed(sources: Sequence[tuple[str, str]]) -> list[str]:
+    """Pages as lines of text: the site's name and the title, then the address."""
+    return [
+        f"{i}. {urlsplit(url).hostname}: {title}\n{url}"
+        for i, (url, title) in enumerate(sources, 1)
+    ]
+
+
+__all__ = [
+    "ACTOR",
+    "LIST",
+    "SEARCH",
+    "SOURCES",
+    "WORDS",
+    "Ask",
+    "Reading",
+    "form",
+    "listed",
+    "look_up",
+    "looked_up_since",
+    "read_up",
+]

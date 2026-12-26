@@ -28,3 +28,8 @@
 .gagos-sources a:focus-visible {
   text-decoration: underline;
 }
+
+.gagos-questions__detail a {
+  color: #aef3ff;
+  overflow-wrap: anywhere;
+}

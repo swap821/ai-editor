@@ -1,4 +1,5 @@
-import { sourcesOf } from './webAnswer';
+import { Fragment } from 'react';
+import { address, sourcesOf } from './webAnswer';
 import './WebSources.css';
 
 /** The pages an answer from the internet rests on, as links. */
@@ -18,5 +19,22 @@ export function WebSources({ text }) {
         ))}
       </ol>
     </span>
+  );
+}
+
+/** What a sentence of GAGOS rests on: its lines, a web address among them as a link. */
+export function Proofs({ lines }) {
+  return (
+    <p>
+      {lines.flatMap((line) => line.split('\n')).map((line, i) => {
+        const url = address(line);
+        return (
+          <Fragment key={i}>
+            {i > 0 ? '\n' : null}
+            {url ? <a href={url.href} target="_blank" rel="noopener noreferrer">{line}</a> : line}
+          </Fragment>
+        );
+      })}
+    </p>
   );
 }

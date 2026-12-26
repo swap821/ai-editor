@@ -939,7 +939,8 @@ def check_morning(
     day = at.date().isoformat()
     if seen.get("day") == day or at.hour not in MORNING:
         return {"told": False}, [], seen
-    said = "\n".join(sentence["text"] for sentence in read(at))
+    lines = (told.get("short", told["text"]) for told in read(at))
+    said = "\n".join(dict.fromkeys(filter(None, lines)))
     return {"told": True}, [Finding("morning", "Good morning", said)], {"day": day}
 
 

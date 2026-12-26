@@ -2,7 +2,7 @@ import { StarterPaths } from '../livingMirror/StarterPaths';
 import { BootstrapReadiness } from '../livingMirror/BootstrapReadiness';
 import { ASK_CLAUDE, EXAMPLE_DIRECTIVE, LOOK_IT_UP, deriveCoachCards, renderWithRedactionChips, revealAccessoryFocus } from './gagosChromeHelpers';
 import { withoutSources } from './webAnswer';
-import { WebSources } from './WebSources';
+import { Proofs, WebSources } from './WebSources';
 import { HumanStateHint, LocalWorkRouteStatus, LocalWorkSetupCheck, MicIcon, SendIcon, SpeakerIcon, StopIcon } from './GagosChromeParts';
 import { ReceiptCard } from '../livingMirror/experience/ReceiptCard';
 import { flushSync } from 'react-dom';
@@ -212,7 +212,7 @@ export function GagosConversation({
                       {m.proofs?.length > 0 ? (
                         <details className="gagos-questions__detail">
                           <summary>How I know</summary>
-                          <p>{m.proofs.join('\n')}</p>
+                          <Proofs lines={m.proofs} />
                         </details>
                       ) : null}
                       {m.questions?.length > 0 ? <GagosQuestions questions={m.questions} /> : null}
