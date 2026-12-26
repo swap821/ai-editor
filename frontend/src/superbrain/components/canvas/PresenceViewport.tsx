@@ -132,10 +132,14 @@ export default function PresenceViewport({ phoneFocusRef, workPaneRef, motionHel
         // letting a rear resting pose consume that final control-edge gap.
         const desktopFocusRest = desktopRest && host!.getAttribute('data-being-focus') === 'true';
         let bottom = top + height - (desktopFocusRest ? 12 : 0);
+        // Only what stands above the being takes room from its top. At rest the
+        // Guided/Expert switch waits at the intake, near the bottom, since #851;
+        // read as a top band it left the being a strip as high as a thumb.
+        const middle = top + height / 2;
         for (const element of host!.querySelectorAll('.lm-header, .gagos-experience-mode')) {
           const rect = element.getBoundingClientRect();
           if (rect.width > 0 && rect.height > 0 && rect.left < left + width && rect.right > left
-            && rect.bottom > top && rect.top < bottom) top = Math.max(top, rect.bottom + 12);
+            && rect.bottom > top && rect.bottom <= middle) top = Math.max(top, rect.bottom + 12);
         }
         if (desktopFocusRest) {
           // Focus expands the presence marker, not the space behind controls.
