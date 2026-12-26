@@ -14,16 +14,21 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from aios.agents import swarm as swarm_module
 from aios.api.deps import get_identity_service, get_memory_authority, get_ollama_client
 from aios.api import main as api_main
 from aios.api.main import app
+from aios.application.turns import generate_pipeline
 from aios.application.turns.one_conversation import (
     WorkDone,
     chat_so_far,
+    readers_of_the_chat,
     refers_back,
     remember_work,
+    without_secrets,
 )
 from aios.core.failover import FailoverChatClient
+from aios.core.llm import LLMError
 
 # Reuses test_api's fixture rather than rebuilding it: a fake executor and a fake
 # indexer, and no live Ollama.
@@ -66,10 +71,11 @@ def _ask(client: TestClient, text: str) -> None:  # noqa: F811
     assert answer.status_code == 200 and "event: done" in answer.text, answer.text
 
 
-def _work(client: TestClient, text: str) -> None:  # noqa: F811
+def _work(client: TestClient, text: str, **more: Any) -> None:  # noqa: F811
     body = {
         "messages": [{"role": "user", "content": [{"text": text}]}],
         "modelId": "ollama.llama3.2:3b",
+        **more,
     }
     answer = client.post("/api/generate", json=body)
     assert answer.status_code == 200 and "event: done" in answer.text, answer.text
@@ -135,25 +141,106 @@ def test_a_brain_elsewhere_never_gets_the_chat(client, model) -> None:  # noqa: 
     assert IDEA not in str(model.work_prompts[0])
 
 
-@pytest.mark.parametrize(("second", "gets_it"), [("ollama", True), ("bedrock", False)])
-def test_a_chain_of_brains_is_judged_by_every_member(
+def _daily_choice(monkeypatch, model: Model) -> tuple[Model, Model]:
+    """The operator's own setting: Claude first, then a GPT model, then local."""
+    claude, gpt = Model(), Model()
+    chain = FailoverChatClient(
+        [
+            (claude, "claude-sonnet-5-5", "plan"),
+            (gpt, "gpt-6.1-sol", "plan"),
+            (model, "llama3.2:3b", "ollama"),
+        ]
+    )
+    monkeypatch.setattr(
+        api_main, "_select_chat_client", lambda *a, **k: (chain, "claude-sonnet-5-5")
+    )
+    return claude, gpt
+
+
+def test_claude_gets_the_last_two_exchanges_and_no_other_cloud(
     client,  # noqa: F811
     model,
     monkeypatch,
-    second,
-    gets_it,
 ) -> None:
-    """If one fails in mid-request, the next is sent the same messages. A chain of
-    local ones was taken for a cloud, and "write it" meant nothing again."""
-    chain = FailoverChatClient(
-        [(model, "llama3.2:3b", "ollama"), (model, "another", second)]
-    )
+    """The operator's yes of 2026-12-23 was for Claude. If it fails, the request
+    goes to the local model and not to the next brain in the cloud."""
+    claude, gpt = _daily_choice(monkeypatch, model)
+    for said in ("An old question.", "A newer question.", IDEA):
+        _ask(client, said)
+    _work(client, "write it")
+    assert [text for role, text in _said(claude.work_prompts[0]) if role == "user"] == [
+        "A newer question.",
+        IDEA,
+        "write it",
+    ]
+
+    def fails(*_args, **_kwargs):
+        raise LLMError("the plan's limit is reached")
+
+    claude.chat = fails
+    _work(client, "make that shorter")
+    assert gpt.work_prompts == []
+    assert "make that shorter" in str(model.work_prompts[-1])
+
+
+def test_a_swarm_takes_no_other_cloud_along(
+    client,  # noqa: F811
+    model,
+    monkeypatch,
+) -> None:
+    """The workers of a swarm share one set of messages, and a burst's brain is
+    never Claude on his own plan: with the chat in the messages, no burst."""
+    _daily_choice(monkeypatch, model)
+    legs: list[tuple[str, Any]] = []
+
+    def swarm(_make_agent, messages, **how) -> Iterator[dict[str, Any]]:
+        legs.append((str(messages), how["make_cloud_agent"]))
+        return iter(({"type": "text", "text": DONE}, {"type": "done"}))
+
+    monkeypatch.setattr(swarm_module, "run_swarm", swarm)
+    monkeypatch.setattr(generate_pipeline, "profile_allows_cloud_burst", lambda: True)
     monkeypatch.setattr(
-        api_main, "_select_chat_client", lambda *a, **k: (chain, "llama3.2:3b")
+        generate_pipeline, "_side_job_cloud", lambda _runtime: ("bedrock", Model())
     )
     _ask(client, IDEA)
-    _work(client, "write it")
-    assert (IDEA in str(model.work_prompts[0])) is gets_it
+    _work(client, "write it", swarm=True)
+    _work(client, "write a python program to print hello world", swarm=True)
+    (with_chat, no_burst), (without, burst) = legs
+    assert IDEA in with_chat and no_burst is None
+    assert IDEA not in without and burst is not None
+
+
+def test_an_ordinary_request_takes_nothing_of_the_chat_along(
+    client,  # noqa: F811
+    model,
+    monkeypatch,
+) -> None:
+    claude, _ = _daily_choice(monkeypatch, model)
+    _ask(client, IDEA)
+    _work(client, "write a python program to print hello world")
+    assert IDEA not in str(claude.work_prompts[0])
+
+
+def test_who_may_read_the_chat(model) -> None:
+    def reads(provider: str, name: str, brain: object = None) -> bool:
+        brain = brain or object()
+        return readers_of_the_chat(brain, provider=provider, model=name) is brain
+
+    assert reads("ollama", "qwen3.5:9b", model)
+    assert reads("plan", "claude-sonnet-5-5")
+    assert not reads("plan", "gpt-6.1-sol")
+    assert not reads("bedrock", "claude-sonnet-5-5"), "another road than his own plan"
+    model.host = "https://ollama.example.com"
+    assert not reads("ollama", "qwen3.5:9b", model)
+    only_gpt = FailoverChatClient([(model, "gpt-6.1-sol", "plan")])
+    assert readers_of_the_chat(only_gpt, provider="plan", model="gpt-6.1-sol") is None
+
+
+def test_what_leaves_is_scrubbed_like_the_request_itself() -> None:
+    said = [{"role": "user", "content": "my key is AKIAIOSFODNN7EXAMPLE, use it"}]
+    (sent,) = without_secrets(said)
+    assert sent["role"] == "user" and "use it" in sent["content"]
+    assert "AKIAIOSFODNN7EXAMPLE" not in sent["content"]
 
 
 def _memory(client: TestClient):  # noqa: F811

@@ -83,9 +83,6 @@ def _make_runtime(*, extra_overrides: dict[str, object] | None = None) -> Runtim
         "index_turn": lambda indexer, user_text, answer, *, authority=None, principal: (
             principals.append(("index", principal))
         ),
-        "operator_facts_block": lambda facts, *, authority=None, principal: (
-            principals.append(("facts", principal)) or ""
-        ),
         "recall_memory": lambda user_text, *, principal: (
             principals.append(("recall", principal)) or ""
         ),
@@ -220,7 +217,6 @@ def test_stream_conversation_authenticated_representation_uses_gateway_before_ro
         extra_overrides={
             "authenticated_representation": _AuthenticatedRepresentation(),
             "record_human_state": lambda sid, tid, hyp: 73,
-            "operator_facts_block": _legacy_prompt_path,
             "recall_memory": _legacy_prompt_path,
             "stream_chat_chunks": _legacy_prompt_path,
         }
@@ -324,7 +320,6 @@ def test_a_chat_turn_reads_and_writes_learned_memory_as_its_caller() -> None:
     list(stream_conversation(_make_context(session_id="session-4c"), runtime))
 
     assert sorted(runtime.extra["_principals"]) == [
-        ("facts", "principal:alice"),
         ("index", "principal:alice"),
         ("recall", "principal:alice"),
     ]

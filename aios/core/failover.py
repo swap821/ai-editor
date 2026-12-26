@@ -152,6 +152,15 @@ class FailoverChatClient:
     def candidates(self) -> list[Candidate]:
         return list(self._candidates)
 
+    def narrowed(self, keep: list[Candidate]) -> "FailoverChatClient":
+        """The same chain with only *keep*, for a request the others may not see."""
+        return FailoverChatClient(
+            keep,
+            on_failover=self._on_failover,
+            provider_health=self._provider_health,
+            privacy_audit_tracker=self._privacy_audit_tracker,
+        )
+
     def chat(
         self,
         messages: list[dict[str, Any]],

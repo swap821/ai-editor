@@ -88,6 +88,10 @@ export function renderWithRedactionChips(text) {
   return out;
 }
 
+/** The brain behind "Ask Claude": one question of the operator goes there, on their
+ *  own plan, and the chosen chat brain stays what it was. */
+export const ASK_CLAUDE = 'plan.claude-sonnet-5-5';
+
 /**
  * The chat brain the expert toggle cycles through (2026-11-03: the operator's
  * own plans at the counter). Local is the laptop's model; Auto lets GAGOS route
@@ -97,7 +101,7 @@ export function renderWithRedactionChips(text) {
 export const CHAT_MODELS = [
   { id: undefined, label: 'LOCAL', name: 'Local (Ollama)' },
   { id: 'auto', label: 'AUTO', name: 'Auto (your routing rules)' },
-  { id: 'plan.claude-sonnet-5-5', label: 'SONNET', name: 'Claude Sonnet (your plan)' },
+  { id: ASK_CLAUDE, label: 'SONNET', name: 'Claude Sonnet (your plan)' },
   { id: 'plan.gpt-6.1-sol', label: 'GPT', name: 'GPT-6.1 sol (your plan)' },
 ];
 

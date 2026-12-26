@@ -4,15 +4,22 @@ The face sends a question to the chat and a request to Work, and each kept its o
 thread: right after GAGOS had made a file, the chat said it had made nothing, and
 "write it" reached Work without a word of what "it" was. The chat's thread is now
 the conversation. Work adds what it did, and reads its newest part when a request
-refers to it. It stays in memory, screened, and is read by a model on this
-machine only.
+refers to it. It stays in memory, screened. A model on this machine may read it;
+of the brains elsewhere only Claude on the operator's own plan, only for such a
+request, only its last two exchanges, with secrets filtered out. That is the
+operator's decision of 2026-12-23.
 """
 
 from __future__ import annotations
 
 import logging
 import re
-from typing import Any
+from typing import Any, Optional
+
+from aios.application.intelligence.transport_target import classify_transport
+from aios.core.failover import FailoverChatClient
+from aios.core.router import PROVIDER_PLAN
+from aios.runtime.secret_policy import SecretPolicy
 
 logger = logging.getLogger(__name__)
 
@@ -60,9 +67,35 @@ def refers_back(request: str) -> bool:
     return bool(_AT_ONCE.match(request) or (short and _LATER.search(request)))
 
 
+def _may_read_it(client: Any, model: str, provider: str) -> bool:
+    claude = provider == PROVIDER_PLAN and str(model).startswith("claude-")
+    return claude or classify_transport(provider=provider, clients=[client]) == "local"
+
+
+def readers_of_the_chat(
+    chat_client: Any, *, provider: str, model: str
+) -> Optional[Any]:
+    """*chat_client* with only the brains that may read the chat; None when it has
+    none. When Claude fails, the next brain is sent the same messages: another cloud
+    model must not be that next one."""
+    if not isinstance(chat_client, FailoverChatClient):
+        return chat_client if _may_read_it(chat_client, model, provider) else None
+    keep = [member for member in chat_client.candidates if _may_read_it(*member)]
+    return chat_client.narrowed(keep) if keep else None
+
+
+def without_secrets(messages: list[dict[str, str]]) -> list[dict[str, str]]:
+    """*messages* as they may leave this machine: scrubbed like the request itself.
+    The brain's own privacy filter follows on top."""
+    policy = SecretPolicy()
+    return [
+        {**m, "content": policy.inspect_text(m["content"]).scrubbed} for m in messages
+    ]
+
+
 def chat_so_far(memory: Any, session_id: str) -> list[dict[str, str]]:
-    """The newest whole exchanges of the conversation, for a work request that a
-    model on this machine serves. The caller checks that."""
+    """The newest whole exchanges of the conversation, for a work request. Who may
+    read them: :func:`readers_of_the_chat`."""
     try:
         messages = memory.local_conversation_history(session_id, thread="chat")
     except Exception as exc:  # noqa: BLE001 - the request still works without it

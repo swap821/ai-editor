@@ -198,8 +198,8 @@ def test_chat_system_prompt_is_hinglish_conversational(
     assert user == {"role": "user", "content": "thoda baat karein"}
 
 
-def test_chat_injects_operator_facts_when_present() -> None:
-    """REAL approved operator facts are injected into the system prompt."""
+def test_a_signed_out_chat_is_told_nothing_about_the_operator() -> None:
+    """Who asks is not known, so it might be somebody else at the laptop."""
     ollama = CapturingChatOllama()
     facts = FakeFacts(
         rows=[
@@ -227,22 +227,10 @@ def test_chat_injects_operator_facts_when_present() -> None:
             )
         assert response.status_code == 200
         system_content = ollama.calls[0][0]["content"]
-        assert "KNOWN FACTS ABOUT THE OPERATOR" in system_content
-        assert "operator prefers concise Hinglish" in system_content
-        assert "operator is an independent developer" in system_content
+        assert "concise Hinglish" not in system_content
+        assert "an independent developer" not in system_content
     finally:
         app.dependency_overrides.clear()
-
-
-def test_chat_omits_facts_block_when_dormant(
-    chat_setup: tuple[TestClient, CapturingChatOllama],
-) -> None:
-    """Honesty law: no facts -> no invented personalization block."""
-    client, ollama = chat_setup  # default fixture has zero facts
-    response = client.post("/api/v1/chat", json={"transcript": "hi"})
-    assert response.status_code == 200
-    system_content = ollama.calls[0][0]["content"]
-    assert "KNOWN FACTS ABOUT THE OPERATOR" not in system_content
 
 
 def test_chat_runs_no_file_write_tools(

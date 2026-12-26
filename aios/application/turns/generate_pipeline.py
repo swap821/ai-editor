@@ -19,7 +19,6 @@ from typing import Any, Callable, Iterator, Optional
 from fastapi import HTTPException
 
 from aios.application.capabilities.authority import CapabilityAuthority, CapabilityError
-from aios.application.intelligence.transport_target import classify_chat_client
 from aios.application.intelligence.gateway import (
     GovernedAdvisoryCompletionClient,
     complete_compatibility_intelligence_request,
@@ -30,11 +29,14 @@ from aios.core.alignment import AlignmentInterpreter
 from aios.core import turn_failures
 from aios.core.llm import LLMError
 from aios.core.model_selector import supports_tool_protocol
+from aios.application.memory.about_operator import about_operator, as_prompt
 from aios.application.turns.one_conversation import (
     WorkDone,
     chat_so_far,
+    readers_of_the_chat,
     refers_back,
     remember_work,
+    without_secrets,
 )
 from aios.application.turns.crag_model_calls import crag_model_calls
 from aios.application.turns.local_turn_stop import local_stop_checkpoint
@@ -403,33 +405,10 @@ def _prepare_generation_state(
             ),
             **({"llm_picker": False} if reflex_match is not None else {}),
         )
-    provider, model = _active_route(
-        chat_client,
-        runtime.bedrock,
-        runtime.gemini,
-        model,
-        openai=runtime.openai_client,
-        anthropic=runtime.anthropic_client,
-        vertex_maas=runtime.vertex_maas_client,
-    )
-    # "write it" means what was said in the chat before. Only for a model on this
-    # machine, with no cloud model to fall over to; a resumed turn already carries
-    # its context, Local-only its own.
-    if (
-        refers_back(user_text)
-        and not local_only
-        and not req.approval_tokens
-        and runtime.memory_authority is not None
-        and [message.get("role") for message in chat_messages] == ["user"]
-        and classify_chat_client(provider=provider, chat_client=chat_client) == "local"
-    ):
-        chat_messages = [
-            *chat_so_far(runtime.memory_authority, session_id),
-            *chat_messages,
-        ]
 
-    def route_meta() -> dict[str, Any]:
-        provider, served_model = _active_route(
+    def active() -> tuple[str, str]:
+        """The provider and model that serve now; it changes when one fails."""
+        return _active_route(
             chat_client,
             runtime.bedrock,
             runtime.gemini,
@@ -438,6 +417,29 @@ def _prepare_generation_state(
             anthropic=runtime.anthropic_client,
             vertex_maas=runtime.vertex_maas_client,
         )
+
+    provider, model = active()
+    # "write it" means what was said in the chat before, and goes only to brains
+    # that may read it. A resumed turn already carries its context, Local-only its
+    # own.
+    earlier: list[dict[str, str]] = []
+    if (
+        refers_back(user_text)
+        and not local_only
+        and not req.approval_tokens
+        and runtime.memory_authority is not None
+        and [message.get("role") for message in chat_messages] == ["user"]
+    ):
+        readers = readers_of_the_chat(chat_client, provider=provider, model=model)
+        if readers is not None:
+            earlier = chat_so_far(runtime.memory_authority, session_id)
+        if earlier:
+            chat_client = readers
+            chat_messages = [*earlier, *chat_messages]
+            provider, model = active()
+
+    def route_meta() -> dict[str, Any]:
+        provider, served_model = active()
         return {
             "provider": provider,
             "model": served_model,
@@ -640,6 +642,7 @@ def _prepare_generation_state(
         "reflex_checked": reflex_checked,
         "chat_client": chat_client,
         "chat_messages": chat_messages,
+        "earlier": earlier,
         "continue_local_conversation": continue_local_conversation,
         "consolidator": runtime.consolidator,
         "crag_cloud_source": crag_cloud_source,
@@ -849,6 +852,7 @@ def _stream_generate(
     cerebellum = state["cerebellum"]
     chat_client = state["chat_client"]
     chat_messages = state["chat_messages"]
+    earlier = state["earlier"]
     consolidator = state["consolidator"]
     crag_cloud_source = state["crag_cloud_source"]
     crag_judge = state["crag_judge"]
@@ -1470,7 +1474,16 @@ def _stream_generate(
         # The registry's first configured cloud brain, as every side job
         # takes it (2026-11-09: this was "bedrock or gemini").
         picked = _side_job_cloud(runtime)
-        if picked is not None:
+        # A swarm's workers share one set of messages. With the chat in them, a
+        # brain that may not read it takes no part.
+        if picked is not None and (
+            not earlier
+            or readers_of_the_chat(
+                picked[1],
+                provider=picked[0],
+                model=str(getattr(picked[1], "model", "") or ""),
+            )
+        ):
             cloud_provider, cloud_client = picked
             cloud_model = str(getattr(cloud_client, "model", "") or "")
 
@@ -1986,6 +1999,13 @@ def _stream_generate(
             except Exception:
                 gateway_target = "cloud"
 
+        known = about_operator(
+            runtime.memory_authority,
+            principal_id,
+            chat_client=chat_client,
+            provider=provider if candidates is None else "",
+        )
+
         def governed_agent_events(compiled_context):
             nonlocal resume_tail, grant_ids
             rendered_context = json.dumps(
@@ -1998,7 +2018,10 @@ def _stream_generate(
             if compiled_context.privacy_classification == "cloud":
                 governed_recall = None
                 governance = rendered_context
-                governed_messages = [{"role": "user", "content": compiled_context.goal}]
+                governed_messages = [
+                    *without_secrets(earlier),
+                    {"role": "user", "content": compiled_context.goal},
+                ]
             else:
                 governed_recall = memory_context
                 governance = (
@@ -2007,6 +2030,7 @@ def _stream_generate(
                     + rendered_context
                 )
                 governed_messages = chat_messages
+            governance = "\n\n".join(filter(None, (as_prompt(known), governance)))
             if req.approval_tokens:
                 try:
                     resume_tail, grant_ids = state["redeem_generate_approvals"]()
@@ -2066,7 +2090,12 @@ def _stream_generate(
                     if gateway_target == "local"
                     else "policy_permitted_cloud"
                 ),
-                consent_scope=("authenticated-forge", f"target:{gateway_target}"),
+                consent_scope=(
+                    "authenticated-forge",
+                    f"target:{gateway_target}",
+                    *((f"local-conversation:{len(earlier)}",) if earlier else ()),
+                    *((f"operator-sentences:{len(known)}",) if known else ()),
+                ),
                 created_at=receipt_now.isoformat(),
                 expires_at=receipt_expires.isoformat(),
             )

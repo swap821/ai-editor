@@ -364,6 +364,10 @@ REPLAY_APPROVED_COMMANDS_ENABLED: Final[bool] = _env_bool(
 # LLM call + latency per non-reflex turn.
 PLAN_STAGE_ENABLED: Final[bool] = _env_bool("AIOS_PLAN_STAGE", True)
 
+# What the operator approved about themselves goes in front of every prompt they
+# may see it in (aios/application/memory/about_operator.py). 0 leaves it out at once.
+OPERATOR_MEMORY_ENABLED: Final[bool] = _env_bool("AIOS_OPERATOR_MEMORY", True)
+
 # Narrative self: inject a grounded, verified-only autobiographical self-model
 # into the agent's recalled context. Local SQLite reads only — no model calls.
 # Default on per the operator's 2026-07-02 four-layer directive (narrative
