@@ -183,6 +183,7 @@ def watchdog(monkeypatch, tmp_path):
     monkeypatch.setattr(daily_backend, "_running_ours", lambda state, name: 5)
     monkeypatch.setattr(daily_backend, "_stop_ours", lambda: did.append("stop"))
     monkeypatch.setattr(daily_backend, "_tell", lambda text: did.append(text))
+    monkeypatch.setattr(daily_backend.face_check, "look", lambda: "")
     monkeypatch.setattr(
         follow_master, "take", lambda repo, s: did.append("take") or True
     )
@@ -214,6 +215,26 @@ def test_the_new_code_starts_itself(watchdog) -> None:
         "start",
         "Your merge is live: Merge pull request #7; One sign-in a day",
     ]
+
+
+@pytest.mark.parametrize(
+    ("look", "added"),
+    [
+        (
+            lambda: "the being is not drawn",
+            ". But look at the face: the being is not drawn",
+        ),
+        (lambda: 1 / 0, ""),
+    ],
+)
+def test_live_is_said_of_the_face_only_when_it_is_there(watchdog, look, added) -> None:
+    did, _, _, monkeypatch = watchdog
+    monkeypatch.setattr(daily_backend, "_up_again", lambda args: 0)
+    monkeypatch.setattr(daily_backend.face_check, "look", look)
+    daily_backend.main(["up"])
+    assert did[-1] == (
+        "Your merge is live: Merge pull request #7; One sign-in a day" + added
+    )
 
 
 def test_a_merge_that_does_not_start_is_undone_once(watchdog) -> None:

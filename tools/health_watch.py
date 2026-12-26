@@ -54,6 +54,10 @@ One run (``--once``; a scheduled task runs it every 30 minutes):
   the spine changes again. It only reads the attestation log, and remembers
   the baseline it last saw, so a log that vanishes, or starts again at
   first_boot trusting another hash, rings too.
+* **GAGOS's face** (2026-12-27). For 19 days the operator's GAGOS showed a black
+  screen while the server answered and every test was green. With its first run of a
+  day it opens the face in a headless browser and rings when the being is not drawn
+  (``tools/face_check.py``).
 * **Notify.** A Windows notification for anything that needs him, and one
   JSON line per run in the log either way -- the log is the record, the
   notification is only the doorbell. Each check runs on its own, and one
@@ -140,7 +144,8 @@ class Finding:
     """One thing the operator should know about."""
 
     kind: (
-        str  # "ollama" | "ci" | "stuck" | "brief" | "sandbox" | "attestation" | "watch"
+        # "ollama" | "ci" | "stuck" | "brief" | "sandbox" | "attestation" | "face" | "watch"
+        str
     )
     title: str
     detail: str
@@ -156,6 +161,7 @@ class RunReport:
     brief: dict = field(default_factory=dict)
     sandbox: dict = field(default_factory=dict)
     attestation: dict = field(default_factory=dict)
+    face: dict = field(default_factory=dict)
     crashed: dict = field(default_factory=dict)
     findings: list[Finding] = field(default_factory=list)
 
@@ -878,6 +884,31 @@ def check_sandbox(
 
 
 # --------------------------------------------------------------------------- #
+# GAGOS's face
+# --------------------------------------------------------------------------- #
+def check_face(
+    seen: dict,
+    *,
+    look: Optional[Callable[[], str]] = None,
+    now: Optional[datetime] = None,
+) -> tuple[dict, list[Finding], dict]:
+    """(state, findings, seen now). Looks once a day; a look that could not be made
+    raises, is rung as the watch's own failure, and is made again next time."""
+    day = (now or datetime.now(timezone.utc)).date().isoformat()
+    if seen.get("day") == day:
+        return {"looked": False, "wrong": seen.get("wrong")}, [], seen
+    if look is None:
+        from tools.face_check import look
+    wrong = look()
+    findings = (
+        [Finding("face", "GAGOS's face is not there", f"When you open GAGOS, {wrong}.")]
+        if wrong
+        else []
+    )
+    return {"looked": True, "wrong": wrong}, findings, {"day": day, "wrong": wrong}
+
+
+# --------------------------------------------------------------------------- #
 # The security spine's boot attestation
 # --------------------------------------------------------------------------- #
 def attestation_reading(root: Path) -> dict:
@@ -1116,6 +1147,7 @@ def run_once(
     brief: Callable[[], dict] = gagos_brief,
     sandbox: Callable[[dict], tuple[dict, list[Finding], dict]] = check_sandbox,
     attestation: Callable[[dict], tuple[dict, list[Finding], dict]] = check_attestation,
+    face: Optional[Callable[[dict], tuple[dict, list[Finding], dict]]] = None,
     now: Optional[datetime] = None,
 ) -> RunReport:
     """One watch cycle. Returns what it saw; writes the log and state.
@@ -1195,6 +1227,14 @@ def run_once(
         lambda: attestation(attestation_was),
         ({"crashed": True}, [], attestation_was),
     )
+    face_path = data_dir / "face_seen.json"
+    face_was = load_seen(face_path)
+    # It opens a browser, so only the operator's own run asks for it.
+    report.face, face_findings, face_seen = guard(
+        "face",
+        lambda: ({"looked": False}, [], face_was) if face is None else face(face_was),
+        ({"crashed": True}, [], face_was),
+    )
     report.crashed = crashed
     crash_path = data_dir / "crash_seen.json"
     crash_today = {
@@ -1229,6 +1269,7 @@ def run_once(
         + brief_findings
         + sandbox_findings
         + attestation_findings
+        + face_findings
         + crash_findings
     )
 
@@ -1266,6 +1307,8 @@ def run_once(
     persist("sandbox", lambda: save_seen(sandbox_path, sandbox_seen))
     if shown(attestation_findings):
         persist("attestation", lambda: save_seen(attestation_path, attestation_seen))
+    if face is not None and shown(face_findings):
+        persist("face", lambda: save_seen(face_path, face_seen))
     if shown(crash_findings):
         persist("crashes", lambda: save_seen(crash_path, crash_seen))
 
@@ -1283,6 +1326,7 @@ def run_once(
                         "brief": report.brief,
                         "sandbox": report.sandbox,
                         "attestation": report.attestation,
+                        "face": report.face,
                         "crashed": report.crashed,
                         "findings": [f.__dict__ for f in report.findings],
                         "notified": notified,
@@ -1383,7 +1427,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         # their own failure; the state goes where config would have put it.
         data_dir = REPO_ROOT / "data" / "health_watch"
     try:
-        report = run_once(data_dir=data_dir, quiet=args.quiet)
+        report = run_once(data_dir=data_dir, quiet=args.quiet, face=check_face)
     except Exception as exc:  # noqa: BLE001 - last resort: say the watch is down
         # Under the scheduled task (pythonw.exe, no console) a crash here is
         # otherwise invisible, every half hour, for as long as it lasts.
@@ -1408,6 +1452,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 "brief": report.brief,
                 "sandbox": report.sandbox,
                 "attestation": report.attestation,
+                "face": report.face,
                 "crashed": report.crashed,
                 "findings": [f.title for f in report.findings],
             },
