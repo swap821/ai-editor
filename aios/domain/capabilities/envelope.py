@@ -156,6 +156,9 @@ GATE_SUPPORT = frozenset(
         "aios/core/privacy_filter.py",
         "aios/runtime/secret_policy.py",
         "aios/core/injection_scan.py",
+        # Its one door to the internet, and who reads behind it (2026-12-27).
+        "aios/core/web_page.py",
+        "aios/core/web_reader.py",
         "aios/maintenance/crew_workspace.py",
         "tools/gagos_crew_files.py",
         "aios/runtime/backends.py",
