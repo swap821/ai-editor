@@ -131,4 +131,10 @@ describe('statusAnswer', () => {
     expect(statusAnswer(brief({ plan, questions }), text)).toMatch(/\nI have a question for you:$/);
     expect(statusAnswer(brief({ questions: [...questions, ...questions] }), text)).toBe('I have 2 questions for you:');
   });
+
+  it('tells yesterday when asked for yesterday, and only then', () => {
+    const told = brief({ did: ['Took 1 goal.'], yesterday: [{ text: 'I delivered #9.', proof: ['gd-1'] }] });
+    expect(statusAnswer(told, 'what did you do yesterday?')).toBe('Yesterday:\n- I delivered #9.');
+    expect(statusAnswer(told, 'update?')).toBe('In the last 24 hours:\n- Took 1 goal.');
+  });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { fetchGagosBrief } from '../../superbrain/lib/aiosAdapter';
 import { subscribeSovereignStatus } from '../../superbrain/lib/sovereignIdentity';
-import { askingLine } from '../statusQuestion';
+import { askingLine, proofsOf, yesterdayLines } from '../statusQuestion';
 import { speakAsGagos } from '../voiceSpeak';
 
 /**
@@ -31,9 +31,9 @@ useEffect(() => {
       try { seen = window.localStorage.getItem('gagos-brief-seen'); } catch { seen = null; }
       const brief = await fetchGagosBrief(seen);
       if (!alive || !brief || brief.quiet) return;
-      const lines = brief.did.length > 0
-        ? ['Since you last looked:', ...brief.did.map((item) => `- ${item}`)]
-        : [];
+      const greeting = new Date().getHours() < 12 ? 'Good morning. Yesterday:' : 'Yesterday:';
+      const lines = yesterdayLines(brief.yesterday, greeting);
+      if (brief.did.length > 0) lines.push('Since you last looked:', ...brief.did.map((item) => `- ${item}`));
       if (brief.waiting.length > 0) {
         lines.push('Waiting on you:', ...brief.waiting.map((item) => `- ${item}`));
       }
@@ -42,7 +42,7 @@ useEffect(() => {
       }
       const asked = brief.questions ?? [];
       lines.push(...askingLine(asked));
-      pushMessageRef.current('gagos', lines.join('\n'), { questions: asked });
+      pushMessageRef.current('gagos', lines.join('\n'), { questions: asked, proofs: proofsOf(brief.yesterday) });
       spoken = [...lines.map((line) => line.replace(/^- /, '')), ...asked.map(({ text }) => text)].join(' ');
       window.addEventListener('pointerdown', sayBrief);
       window.addEventListener('keydown', sayBrief);

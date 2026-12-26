@@ -8,7 +8,7 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 ### Open
 - Your 12 sentences are put before you in the chat, each with a yes and a no.
 - GAGOS's hour and its council know you too; the empty stores about you go.
-- A morning message: what happened, what waits for you, three sentences of GAGOS's diary.
+- GAGOS writes its diary in its own words, at night; today it counts, and shows its proof.
 - A window to the internet, reading only: you ask, GAGOS answers with its sources.
 - Once a day GAGOS explores the internet to understand and improve itself.
 - GAGOS's own work stands in the signed record.
@@ -50,6 +50,8 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - **#980:** the four forgotten repairs named below.
 - **#981, one entrance:** GAGOS's questions stand in the chat with a yes and a no; "Make it a job" starts work in place of nine first words; "Local only" holds for questions too; the chat's basic text is English and claims less; the conversation opens with the first words. Looked at whole in a normal browser window.
 - **#982: GAGOS looks at its own face,** once a day and after every update, in a headless browser: is the input field there, and is anything painted where the being stands? With the being 20 to 28 percent of the place is painted, on the black screen 0.0. Tried on four faces: the repaired one, master, the operator's running one (it called it black) and none.
+- **#983, the morning:** once a day GAGOS tells yesterday in three sentences, bad news first: what broke, what it did, what it did with its operator; each with its proof, counted from its records, no model involved. Read from the live records: "I wrote 6 changes and delivered none", "You did not talk to me".
+- **Rehearsed whole on a separate copy,** with the real backend, the real face in a normal window and a throwaway operator: sign-in, brief, 12 answers in nine seconds, a question whose answer used a sentence. The first two runs failed where every test was green: no brief after the sign-in, and no yes counted without the key a second time. Both are repaired in #981.
 - **Wrong until today, by Claude Code:**
   - The missing access to the internet stood in its notes of open ends and was not said until the operator named it.
   - It said that nothing tells the operator when a backup is missing. GAGOS has done so since 12-23. The backups of 24, 25 and 26 December exist.

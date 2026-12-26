@@ -73,7 +73,7 @@ const workSurfaceOwners = new Map();
  * @typedef {{ id: number, role: string, text: string, streaming?: boolean,
  * retry?: string, retryLocalOnly?: boolean, retryWork?: boolean, retryModelId?: string,
  * localRequestToEdit?: string, checkLocalWorkSetup?: boolean, question?: string, modelId?: string,
- * questions?: import('../../superbrain/lib/aiosPolling').GagosQuestion[],
+ * questions?: import('../../superbrain/lib/aiosPolling').GagosQuestion[], proofs?: string[],
  * localModel?: string, interruptedReply?: string, reauthenticationRequired?: boolean, operatorSessionRequired?: boolean,
  * humanState?: import('../../superbrain/lib/aiosAdapter').HumanStateHypothesis & { corrected?: string | null } }} ConversationMessage
  */

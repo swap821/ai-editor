@@ -58,7 +58,7 @@ describe('useSpokenBrief', () => {
     expect(pushMessage).toHaveBeenCalledWith(
       'gagos',
       'Since you last looked:\n- Built the page\nWaiting on you:\n- Review it\nBroken:\n- A check\nI have a question for you:',
-      { questions: [QUESTION] },
+      { questions: [QUESTION], proofs: [] },
     );
     expect(store).toHaveBeenCalledWith('gagos-brief-seen', 'current');
     expect(speakAsGagos).not.toHaveBeenCalled();
@@ -91,7 +91,7 @@ describe('useSpokenBrief', () => {
     });
 
     expect(first).not.toHaveBeenCalled();
-    expect(latest).toHaveBeenCalledWith('gagos', 'Waiting on you:\n- Decide', { questions: [] });
+    expect(latest).toHaveBeenCalledWith('gagos', 'Waiting on you:\n- Decide', { questions: [], proofs: [] });
     expect(fetchGagosBrief).toHaveBeenCalledTimes(1);
   });
 
@@ -158,4 +158,24 @@ describe('useSpokenBrief', () => {
     unmount();
     expect(sign.listeners.size).toBe(0);
   });
+
+  it.each([[7, 'Good morning. Yesterday:'], [15, 'Yesterday:']])(
+    'opens the first look of a day with yesterday and its proofs (at %s)',
+    async (hour, greeting) => {
+      vi.spyOn(Storage.prototype, 'getItem').mockReturnValue(null);
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
+      vi.spyOn(Date.prototype, 'getHours').mockReturnValue(hour);
+      fetchGagosBrief.mockResolvedValue({
+        did: ['Took 1 goal.'], waiting: [], broke: [], now: 'n',
+        yesterday: [{ text: 'My hour ran 2 times.', proof: ['01:20, 02:20'] }, { text: 'You did not talk to me.', proof: ['No receipt.'] }],
+      });
+      const pushMessage = vi.fn();
+      await act(async () => { renderHook(() => useSpokenBrief(pushMessage)); });
+      expect(pushMessage).toHaveBeenCalledExactlyOnceWith(
+        'gagos',
+        `${greeting}\n- My hour ran 2 times.\n- You did not talk to me.\nSince you last looked:\n- Took 1 goal.`,
+        { questions: [], proofs: ['01:20, 02:20', 'No receipt.'] },
+      );
+    },
+  );
 });

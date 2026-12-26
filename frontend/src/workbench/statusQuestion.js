@@ -91,6 +91,13 @@ const count = (n, one, many) => (n === 1 ? `1 ${one}` : `${n === 0 ? 'nothing' :
 const openThings = (n) => (n === 0 ? 'nothing is open' : count(n, 'thing is open', 'things are open'));
 const part = (title, items) => (items.length > 0 ? [title, ...items.map((item) => `- ${item}`)] : []);
 
+/** Yesterday, as GAGOS tells it: what broke, what it did, what it did with the operator. */
+export const yesterdayLines = (yesterday, greeting = 'Yesterday:') => (
+  yesterday?.length ? [greeting, ...yesterday.map(({ text }) => `- ${text}`)] : []
+);
+/** What each of these sentences rests on, for "How I know". */
+export const proofsOf = (yesterday) => (yesterday ?? []).flatMap(({ proof }) => proof);
+
 /** The line that leads over to GAGOS's questions, which stand below with their answers. */
 export const askingLine = (questions) => {
   if (!questions?.length) return [];
@@ -120,8 +127,10 @@ export function statusAnswer(brief, text = '') {
   if (!brief) {
     return "I can't read my own records right now. Check that you are signed in and that my backend is running, then ask again.";
   }
-  const listed = fromThePlan(plainly(text), brief);
+  const plain = plainly(text);
+  const listed = fromThePlan(plain, brief);
   if (listed) return listed.join('\n');
+  if (/\byesterday$/.test(plain) && brief.yesterday?.length) return yesterdayLines(brief.yesterday).join('\n');
   const lines = [
     ...part('Broken:', brief.broke),
     ...part('Waiting on you:', brief.waiting),
