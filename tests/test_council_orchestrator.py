@@ -794,3 +794,110 @@ def test_queen_services_registry_can_be_used_for_deliberation(tmp_path: Path) ->
 
     assert "routing" in [verdict.queen for verdict in run.verdicts]
     assert run.report.status == "awaiting_approval"
+
+
+def _service_review_setup(tmp_path: Path):
+    from aios.council.queen_service import QueenService
+    from aios.runtime.contracts import MissionContract, QueenVerdict
+
+    class _Service(QueenService):
+        def __init__(self) -> None:
+            super().__init__("dummy")
+
+        async def _handle(self, contract: MissionContract) -> QueenVerdict:
+            return QueenVerdict(
+                queen="dummy", verdict="allow", risk="GREEN", reason="ok"
+            )
+
+    contract = MissionContract(
+        mission_id="mission-sync",
+        goal="goal",
+        worker_type="frontend",
+        created_by="tester",
+        workspace_root=str(tmp_path),
+    )
+    orchestrator = CouncilOrchestrator(
+        runtime_root=tmp_path / "runtime", emergency_stop=UNGOVERNED_FIXTURE
+    )
+    return orchestrator, _Service(), contract
+
+
+def test_two_sync_service_reviews_in_a_row_both_return(tmp_path: Path) -> None:
+    orchestrator, service, contract = _service_review_setup(tmp_path)
+    results: list[str] = []
+
+    def _go() -> None:
+        for _ in range(2):
+            results.append(
+                orchestrator._run_service_review_sync(service, contract).verdict
+            )
+
+    import threading
+
+    worker = threading.Thread(target=_go, daemon=True)
+    worker.start()
+    worker.join(timeout=15)
+
+    assert not worker.is_alive()
+    assert results == ["allow", "allow"]
+
+
+def test_service_review_inside_a_running_loop_returns(tmp_path: Path) -> None:
+    orchestrator, service, contract = _service_review_setup(tmp_path)
+
+    async def _in_loop() -> str:
+        # Same shape as run() -> deliberate(): sync code on the loop thread.
+        return orchestrator._run_service_review_sync(service, contract).verdict
+
+    # The deadlock blocks the loop thread itself, so a timeout inside the loop
+    # cannot fire; run the whole loop in a thread we can give up on.
+    import threading
+
+    results: list[str] = []
+    worker = threading.Thread(
+        target=lambda: results.append(asyncio.run(_in_loop())), daemon=True
+    )
+    worker.start()
+    worker.join(timeout=15)
+
+    assert not worker.is_alive()
+    assert results == ["allow"]
+
+
+def test_concurrent_sync_service_reviews_all_return(tmp_path: Path) -> None:
+    """2026-12-20: four threads reviewing through one shared service swapped
+    its inbox under each other, and 75 of 100 reviews never returned."""
+    import threading
+
+    orchestrator, service, contract = _service_review_setup(tmp_path)
+    results: list[str] = []
+
+    def _go() -> None:
+        for _ in range(10):
+            results.append(
+                orchestrator._run_service_review_sync(service, contract).verdict
+            )
+
+    workers = [threading.Thread(target=_go, daemon=True) for _ in range(4)]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join(timeout=30)
+
+    assert not any(worker.is_alive() for worker in workers)
+    assert results == ["allow"] * 40
+
+
+def test_sync_service_review_defers_when_kept_waiting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import aios.council.council_orchestrator as orchestrator_module
+
+    orchestrator, service, contract = _service_review_setup(tmp_path)
+    monkeypatch.setattr(orchestrator_module, "SYNC_SERVICE_REVIEW_WAIT_SECONDS", 0.05)
+    service.sync_lock.acquire()
+    try:
+        verdict = orchestrator._run_service_review_sync(service, contract)
+    finally:
+        service.sync_lock.release()
+    assert verdict.verdict == "defer" and "busy" in verdict.reason

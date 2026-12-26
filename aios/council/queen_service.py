@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 from abc import ABC, abstractmethod
 from typing import Any
 
@@ -23,13 +24,36 @@ class QueenService(ABC):
         ] = asyncio.Queue(maxsize=queue_depth)
         self._task: asyncio.Task[None] | None = None
         self._running = False
+        self._drain_loop_ref: asyncio.AbstractEventLoop | None = None
+        # A synchronous caller runs the service on an event loop of its own,
+        # and start() then gives it a fresh inbox. Two at once on different
+        # threads swapped the inbox under each other and reviews never
+        # returned (2026-12-20: 4 threads, 75 of 100 reviews hung), so such
+        # callers take this lock for the whole review.
+        self.sync_lock = threading.Lock()
         self._processed = 0
         self._errors = 0
 
     async def start(self) -> None:
-        if self._running:
+        # _running alone is not enough: asyncio.run() cancels the drain task
+        # and closes its loop without calling stop(), so a later sync review
+        # on a fresh loop would otherwise wait forever on a dead drain.
+        task = self._task
+        loop = asyncio.get_running_loop()
+        if (
+            self._running
+            and task is not None
+            and not task.done()
+            and task.get_loop() is loop
+        ):
             return
+        if self._drain_loop_ref is not None and self._drain_loop_ref is not loop:
+            # An asyncio.Queue binds to the first loop that waits on it, so the
+            # old one cannot be drained from a new loop. Items left in it
+            # belong to futures of a dead loop; start with a fresh inbox.
+            self._inbox = asyncio.Queue(maxsize=self._inbox.maxsize)
         self._running = True
+        self._drain_loop_ref = loop
         self._task = asyncio.create_task(self._drain_loop())
 
     async def stop(self) -> None:
