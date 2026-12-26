@@ -1,9 +1,65 @@
 # Honest State of Sovereignty
 
-**Last updated:** 2026-12-13 (12-08 night to 12-12: #844-#854 merged; master red since #848's merge broke the consistency register, fixed in #855; ASK-01 failed on the shipped build; GAGOS ran 64 hours and delivered nothing: Codex wrote and reviewed, but every change also needs Claude's accept, and Claude was at its weekly limit; his two decisions on that outage, #858-#861 opened; 12-12 evening: #856-#859 merged, GAGOS delivering again (#862), ASK-01 not yet re-run; 12-13 early: #860-#864 merged, CI keeps the embedding model and runs the suite offline (#864), GAGOS delivered #865; 12-13 day: his yes to a 7-item plan, #867-#870 merged, four escalated goals let on his word, GAGOS delivered #873, 41 tests that fail only in GAGOS's sandbox found and fixed (#872), the laptop's memory measured and #871 opened; 12-13 afternoon: #871-#874 merged, one local model switched on (18 of the 9B's layers on the GPU), the clerk's briefs were still from qwen2.5:3b (50 of its 79 carried no goal) until he moved the job to the 9B at 13:16, #875 merged;
-earlier sections keep the commit they were measured on). The whole story, from the first commit, is
-`docs/HISTORY.md`.
+The whole story, from the first commit, is `docs/HISTORY.md`. Each section below keeps the commit it was measured on.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
+
+## In short, 2026-12-27
+
+### Open
+- GAGOS updates itself after your merge (built, waits for its pull request).
+- Your yes or no to a sentence about you counts again (built).
+- "Write it" knows what you mean (built).
+- One memory: chat and work know you (built; the speed on the small model is still to be measured).
+- A button "Ask Claude" under each answer (built).
+- "Everything done?" is answered from this list (built).
+- Yes and no buttons for GAGOS's own questions.
+- A button "Make it a job"; the list of nine words that start work goes.
+- A morning message: what happened, what waits for you, three sentences of GAGOS's diary.
+- A window to the internet, reading only: you ask, GAGOS answers with its sources.
+- Once a day GAGOS explores the internet to understand and improve itself.
+- GAGOS's own work stands in the signed record.
+- From 8 January: your job becomes a mission at once, with one yes; the old direct way goes.
+
+### Waiting for you
+- One appointment of 15 minutes: about 13 small decisions, each with a recommendation.
+- Your 12 sentences: a yes to each in the face, once its buttons work.
+- Two questions of GAGOS: the goals gt-04787f2b62 and gt-5ce06935e8.
+- On 8 January: your signature under the permission for missions.
+
+### Decided
+- One system in small steps. A step is done when your real request takes the new way and the old one is gone.
+- GAGOS writes no code until 8 January. Its health watch, backups and learning go on.
+- Your 30 days start on 8 January: GAGOS is useful to you on 20 of them, or we find out why not.
+- The chat stays on the laptop. "Ask Claude" sends one question, "write it" the last two exchanges, without secrets.
+- GAGOS may read the internet freely to understand and improve itself. To act there it needs your yes each time.
+- The security queen may stop a job alone, the others warn. When queens disagree, you decide.
+- From January GAGOS sets its own goals. Its first question: what does my operator need?
+- The README stays as it is.
+
+## 2026-12-24 to 12-27 UTC: the operator's face had been black for 19 days; the plan for one system approved; GAGOS's own coding rests (branch `state/2026-12-27`)
+
+- **Found on 12-27 at 20:40 UTC: the operator's GAGOS had shown a black screen since 12-08.** #851 moved the switch "Guided / Expert" from the top of the face to the input field. The being is given the room below what stands at the top, and the switch still counted: a strip of 80 pixels behind the input field, and black above it. About 3,000 face tests stayed green, because each kept the switch at the top. Claude Code had photographed the face on 12-23, with the 3D part switched off, and did not notice. #977 repairs it; a new test uses the places measured on the operator's laptop.
+- **Seen in the same pictures:** the conversation was closed by default, so answers beyond 360 characters and every button under them were there and unseen. It opens with the first words now (in the request for one entrance).
+- **Merged by the operator:** #974 (12-23, 19:29). Master is green at `5df49592`, the Nightly runs of 24, 25 and 26 December too.
+- **Approved on 24 December: the plan "GAGOS becomes one system".** Twenty steps in the order of the list above, the first fifteen before 8 January. The operator's additions while it was made:
+  - Access to the internet is the most important missing piece. First use: GAGOS explores it every day to understand and improve itself. It may read freely, without a list of allowed sites.
+  - They merge as many small pull requests as come.
+- **What the plan rests on, measured:**
+  - All 937 program parts have a destination; all 3,421 files of the repository have a kind; 464 documents were read, 57 borrowed skills only sorted. 511 open ends each have a step.
+  - A change the operator asks for shares 16% of its way with GAGOS's own hour. It meets no council, no contract, no foundry, no proof and no takeover.
+  - The approval of a sentence about the operator has failed in the face since 2026-07-15: the button ignored the backend's request for the key.
+- **GAGOS, 12-24 to 12-26:** 28 hours ran, all to their end; then the laptop slept from 12-25 02:51 to 12-26 evening. In those hours it wrote 18 changes and delivered none: 5 rejected by the reviewer, 13 refused before, 6 of them because Claude's weekly limit was reached. That is why its coding rests.
+- **Opened, each containing the one before:** #975 (GAGOS's coding rests until 8 January, with the end in the code), #976 (GAGOS updates itself after a merge; the Mac tests run apart), #977 (the being is visible again).
+- **Measured with the operator's own model and their 12 sentences:** the first word takes 2.6 s at the first message, 2.4 s without any sentence, then under one second.
+- **Built, each waiting for its turn:** the repaired approval; "write it"; the one memory; "Ask Claude"; this list as an answer; yes and no for GAGOS's questions; "Make it a job".
+- **Wrong until today, by Claude Code:**
+  - The missing access to the internet stood in its notes of open ends and was not said until the operator named it.
+  - It said that nothing tells the operator when a backup is missing. GAGOS has done so since 12-23. The backups of 24, 25 and 26 December exist.
+  - Sixteen readers and three explorers cost about a tenth of a week's budget. The plan allows no more such rounds.
+  - One of its tests read the real clock and fails on every branch from 26 December on. #975 fixes it.
+  - Four finished repairs of 12-20 lay forgotten in its working copies: a reply that starts with "[1, 2, 3]" ended a work request, an empty folder name would have deleted every staged workspace, a question whether the launcher runs sent it a Ctrl+C, and the council's services could hang. They come with a request of their own.
+  - Testing a new face, it rewrote a cache the live face shares, and the live face showed "App Error" from 20:37 to 20:41 UTC on 12-26. It was started again; tests use finished builds now.
+- **Still unproven:** real use. Last sign-in 2026-12-14.
 
 ## 2026-12-23 UTC, evening: one sign-in a day is live; GAGOS knows nothing about its operator; master takes only normal merges (branch `state/2026-12-23-evening`)
 
