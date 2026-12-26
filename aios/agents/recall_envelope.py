@@ -231,7 +231,6 @@ RECALL_CHANNELS: tuple[tuple[str, str], ...] = (
     ("VERIFIED TRUSTED MEMORY", "verified memory"),
     ("RELEVANT LESSONS", "lesson"),
     ("VERIFIED REUSABLE WORKFLOWS", "skill"),
-    ("KNOWN FACTS ABOUT THE OPERATOR", "human-approved fact about the operator"),
     ("RELEVANT APPROVED FACTS", "approved fact"),
     ("Self-model from my verified work", "self-model"),
 )
