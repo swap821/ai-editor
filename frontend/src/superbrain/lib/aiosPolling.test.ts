@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  approveFactProposal,
   fetchGagosBrief,
   fetchOperatorModel,
   previewIntent,
+  rejectFactProposal,
   trailLabel,
 } from './aiosPolling';
 
@@ -117,5 +119,30 @@ describe('fetchOperatorModel', () => {
     await expect(fetchOperatorModel()).rejects.toThrow(
       'Local operator records are unavailable.',
     );
+  });
+});
+
+describe('the operator answers a proposed sentence', () => {
+  const answered = (status: number, body: unknown) => ({ ok: status < 300, status, json: async () => body });
+  const challenge = (path: string) => answered(428, { detail: { approvalToken: 'once', route: path } });
+
+  it.each(['approve', 'reject'] as const)('sends the token of the server back with "%s"', async (answer) => {
+    const path = `/api/v1/memory/facts/pending/7/${answer}`;
+    const fetchMock = vi.fn().mockResolvedValueOnce(challenge(path)).mockResolvedValueOnce(answered(200, { committed: true }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(answer === 'approve' ? await approveFactProposal(7) : await rejectFactProposal(7))
+      .toBe(answer === 'approve' ? 'approved' : true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toContain(path);
+    expect(fetchMock.mock.calls[1][1].headers).toMatchObject({ 'X-AIOS-Capability': 'once' });
+  });
+
+  it('says a contradiction and a refusal apart', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answered(409, { detail: { reason: 'contradiction' } })));
+    expect(await approveFactProposal(7)).toBe('contradiction');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answered(403, { detail: 'reauthentication_required' })));
+    expect(await approveFactProposal(7)).toBe('failed');
+    expect(await rejectFactProposal(7)).toBe(false);
   });
 });

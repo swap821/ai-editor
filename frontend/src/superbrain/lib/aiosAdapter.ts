@@ -19,7 +19,7 @@ import { ensureSession } from './sessionId';
 import { resetSwarmHUD } from './swarmHUDStore';
 import { AIOS_BASE, FETCH_CREDENTIALS, authHeaders } from './aiosHttp';
 import { pendingApproval, pendingApprovalRevision, setPendingApprovalState } from './pendingApprovalStore';
-export { __resetAiosAdapterForTests, approveFactProposal, fetchFactGraph, fetchGagosBrief, fetchHiringProposals, fetchMaintenanceFindings, fetchMaintenanceScans, fetchOnboardingState, fetchOperatorModel, fetchPendingFacts, fetchSkills, getAutonomy, getKnownTrails, getLastTelemetry, getLinkState, pollOnce, previewIntent, rejectFactProposal, startAiosPolling, subscribeTelemetry, trailLabel } from './aiosPolling';
+export { __resetAiosAdapterForTests, answerFactProposal, approveFactProposal, fetchFactGraph, fetchGagosBrief, fetchHiringProposals, fetchMaintenanceFindings, fetchMaintenanceScans, fetchOnboardingState, fetchOperatorModel, fetchPendingFacts, fetchSkills, getAutonomy, getKnownTrails, getLastTelemetry, getLinkState, pollOnce, previewIntent, rejectFactProposal, startAiosPolling, subscribeTelemetry, trailLabel } from './aiosPolling';
 export type { AiosTelemetry, AutonomySnapshot, FactEdge, FactProposal, GagosBrief, IntentPreview, OnboardingState, OperatorModel, ProposalResolution, TelemetryListener, TrailRow } from './aiosPolling';
 export { getPendingApproval, subscribePendingApproval } from './pendingApprovalStore';
 export { AIOS_BASE } from './aiosHttp';
