@@ -354,6 +354,8 @@ from tools.gagos_daily_parts.deliver import (  # noqa: E402
     publish_pending,
 )
 from tools.gagos_daily_parts.goals import (  # noqa: E402
+    CODING_RESTS_UNTIL,
+    coding_rests,
     COLONY_LEG_TIMEOUT_S,
     ESCALATED_WAIT_DAYS,
     GOALS_PER_HOUR,
@@ -487,6 +489,8 @@ from tools.gagos_daily_parts.day import (  # noqa: E402
     BATCH_PROPOSALS,
     CLERK_SCHEMA,
     REVIEW_LIMIT,
+    _goals_and_missions,
+    _judge_and_deliver,
     _pr_state,
     _slot,
     clerk_summarise,

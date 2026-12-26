@@ -1150,7 +1150,7 @@ def run_once(
     reported = load_reported(state_path)
     report.ci, ci_findings, new_reported = guard(
         "CI",
-        lambda: check_ci(reported, runs=ci_runs, first_run=first_run),
+        lambda: check_ci(reported, runs=ci_runs, first_run=first_run, now=when),
         ({"crashed": True}, [], reported),
     )
     stuck_path = data_dir / "stuck_seen.json"
