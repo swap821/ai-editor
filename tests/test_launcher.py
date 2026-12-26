@@ -158,3 +158,65 @@ def test_production_frontend_build_uses_relative_api_base() -> None:
     config = Path("frontend/src/config.js").read_text(encoding="utf-8")
     assert "mode === 'production' ? ''" in vite
     assert "import.meta.env.PROD ? ''" in config
+
+
+def _fake_kernel32(monkeypatch: pytest.MonkeyPatch, exit_codes: dict[int, int]):
+    """Fake the Windows process calls; exit_codes maps pid -> exit code."""
+    import ctypes
+
+    closed: list[int] = []
+
+    def open_process(access: int, inherit: int, pid: int) -> int | None:
+        assert access == 0x1000
+        return pid + 1000 if pid in exit_codes else None
+
+    def get_exit_code(handle: int, ref: object) -> int:
+        ref._obj.value = exit_codes[handle - 1000]  # type: ignore[attr-defined]
+        return 1
+
+    kernel32 = SimpleNamespace(
+        OpenProcess=open_process,
+        GetExitCodeProcess=get_exit_code,
+        CloseHandle=lambda handle: closed.append(handle),
+    )
+    monkeypatch.setattr(
+        ctypes, "windll", SimpleNamespace(kernel32=kernel32), raising=False
+    )
+    monkeypatch.setattr(launcher, "_is_windows", lambda: True)
+    return closed
+
+
+def test_windows_liveness_never_sends_a_signal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail_kill(pid: int, sig: int) -> None:
+        raise AssertionError("os.kill must not be used on Windows")
+
+    _fake_kernel32(monkeypatch, {4321: 259})
+    monkeypatch.setattr(launcher.os, "kill", fail_kill)
+    assert launcher._pid_is_launcher(4321) is True
+    assert launcher._pid_is_launcher(999999) is False
+
+
+def test_windows_liveness_tells_live_from_exited_and_closes_handle(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    closed = _fake_kernel32(monkeypatch, {10: 259, 11: 0})
+    assert launcher._windows_pid_alive(10) is True
+    assert launcher._windows_pid_alive(11) is False
+    assert launcher._windows_pid_alive(12) is False
+    assert closed == [1010, 1011]
+
+
+@pytest.mark.skipif(not launcher._is_windows(), reason="the real Windows API")
+def test_windows_liveness_on_real_processes() -> None:
+    import os
+    import subprocess
+    import sys
+
+    assert launcher._windows_pid_alive(os.getpid()) is True
+    child = subprocess.Popen([sys.executable, "-c", "pass"])
+    child.wait()
+    # The handle Popen holds keeps the exited process's record, so the
+    # query reads its real exit code (0), not "still active".
+    assert launcher._windows_pid_alive(child.pid) is False
