@@ -6,24 +6,19 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 ## In short, 2026-12-27
 
 ### Open
-- GAGOS updates itself after your merge (built, waits for its pull request).
-- Your yes or no to a sentence about you counts again (built).
-- "Write it" knows what you mean (built).
-- One memory: chat and work know you (built; the speed on the small model is still to be measured).
-- A button "Ask Claude" under each answer (built).
-- "Everything done?" is answered from this list (built).
-- Yes and no buttons for GAGOS's own questions.
-- A button "Make it a job"; the list of nine words that start work goes.
+- Your 12 sentences are put before you in the chat, each with a yes and a no.
+- GAGOS looks at its own face every day and after every update, so that a black screen rings.
+- GAGOS's hour and its council know you too; the empty stores about you go.
 - A morning message: what happened, what waits for you, three sentences of GAGOS's diary.
 - A window to the internet, reading only: you ask, GAGOS answers with its sources.
 - Once a day GAGOS explores the internet to understand and improve itself.
 - GAGOS's own work stands in the signed record.
 - From 8 January: your job becomes a mission at once, with one yes; the old direct way goes.
+- From 8 January: the causes of failed runs, one by one, until 4 of 5 succeed.
 
 ### Waiting for you
 - One appointment of 15 minutes: about 13 small decisions, each with a recommendation.
-- Your 12 sentences: a yes to each in the face, once its buttons work.
-- Two questions of GAGOS: the goals gt-04787f2b62 and gt-5ce06935e8.
+- Your look at the new face: the being, the conversation beside it, the buttons.
 - On 8 January: your signature under the permission for missions.
 
 ### Decided
@@ -51,7 +46,10 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - **GAGOS, 12-24 to 12-26:** 28 hours ran, all to their end; then the laptop slept from 12-25 02:51 to 12-26 evening. In those hours it wrote 18 changes and delivered none: 5 rejected by the reviewer, 13 refused before, 6 of them because Claude's weekly limit was reached. That is why its coding rests.
 - **Opened, each containing the one before:** #975 (GAGOS's coding rests until 8 January, with the end in the code), #976 (GAGOS updates itself after a merge; the Mac tests run apart), #977 (the being is visible again).
 - **Measured with the operator's own model and their 12 sentences:** the first word takes 2.6 s at the first message, 2.4 s without any sentence, then under one second.
-- **Built, each waiting for its turn:** the repaired approval; "write it"; the one memory; "Ask Claude"; this list as an answer; yes and no for GAGOS's questions; "Make it a job".
+- **#978:** "everything done?" is answered from the list above; the operator's yes to a sentence counts again; "Ask Claude" under an answer.
+- **#979:** one memory: chat and work read what the operator approved, through one door with one switch; "write it" knows what "it" is.
+- **#980:** the four forgotten repairs named below.
+- **#981, one entrance:** GAGOS's questions stand in the chat with a yes and a no; "Make it a job" starts work in place of nine first words; "Local only" holds for questions too; the chat's basic text is English and claims less; the conversation opens with the first words. Looked at whole in a normal browser window.
 - **Wrong until today, by Claude Code:**
   - The missing access to the internet stood in its notes of open ends and was not said until the operator named it.
   - It said that nothing tells the operator when a backup is missing. GAGOS has done so since 12-23. The backups of 24, 25 and 26 December exist.
