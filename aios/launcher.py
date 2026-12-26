@@ -222,11 +222,37 @@ def _pid_is_launcher(pid: int) -> bool:
         except OSError:
             return False
         return "-m aios" in command
+    if _is_windows():
+        return _windows_pid_alive(pid)
     try:
         os.kill(pid, 0)
     except OSError:
         return False
     return True
+
+
+def _is_windows() -> bool:
+    return os.name == "nt"
+
+
+def _windows_pid_alive(pid: int) -> bool:
+    """Liveness without signals: on Windows os.kill(pid, 0) is CTRL_C_EVENT."""
+    import ctypes
+
+    process_query_limited_information = 0x1000
+    still_active = 259
+    kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    handle = kernel32.OpenProcess(process_query_limited_information, 0, pid)
+    if not handle:
+        return False
+    try:
+        exit_code = ctypes.c_ulong()
+        if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+            return False
+        return exit_code.value == still_active
+    finally:
+        kernel32.CloseHandle(handle)
 
 
 def _start_local(config: LauncherConfig, *, foreground: bool) -> int:

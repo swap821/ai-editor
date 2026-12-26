@@ -8,6 +8,7 @@ every verdict and lifecycle event to a durable CouncilState store (best-effort).
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import logging
 import time
 from collections.abc import Callable
@@ -93,6 +94,10 @@ from aios.application.capabilities.authority import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# How long a synchronous queen-service review waits for another one on the
+# same service before it defers (QueenService.sync_lock).
+SYNC_SERVICE_REVIEW_WAIT_SECONDS = 300.0
 
 
 def _utc_now() -> str:
@@ -963,13 +968,27 @@ class QueenCouncilAuthority:
             await svc.start()
             return await svc.submit(contract)
 
+        # One synchronous review of a service at a time (QueenService.sync_lock);
+        # a caller kept waiting too long defers, as a full queue does.
+        if not svc.sync_lock.acquire(timeout=SYNC_SERVICE_REVIEW_WAIT_SECONDS):
+            return QueenVerdict(
+                queen=svc.name,
+                verdict="defer",
+                risk="YELLOW",
+                reason="queen service busy: another synchronous review holds it",
+            )
         try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:
-            return asyncio.run(_start_and_submit())
-        # If we are already inside an event loop, schedule on it without blocking.
-        future = asyncio.run_coroutine_threadsafe(_start_and_submit(), loop)
-        return future.result()
+            try:
+                asyncio.get_running_loop()
+            except RuntimeError:
+                return asyncio.run(_start_and_submit())
+            # Already inside a running loop on this thread: scheduling the review
+            # on that loop and blocking here would deadlock it. Run the review on
+            # its own loop in a single-use worker thread and wait for that thread.
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+                return pool.submit(asyncio.run, _start_and_submit()).result()
+        finally:
+            svc.sync_lock.release()
 
     def _council_evidence(
         self,

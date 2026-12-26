@@ -36,8 +36,10 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - From January GAGOS sets its own goals. Its first question: what does my operator need?
 - The README stays as it is.
 
-## 2026-12-24 to 12-27 UTC: the plan for one system approved; every part of the repository has a destination; GAGOS's own coding rests (branch `state/2026-12-27`)
+## 2026-12-24 to 12-27 UTC: the operator's face had been black for 19 days; the plan for one system approved; GAGOS's own coding rests (branch `state/2026-12-27`)
 
+- **Found on 12-27 at 20:40 UTC: the operator's GAGOS had shown a black screen since 12-08.** #851 moved the switch "Guided / Expert" from the top of the face to the input field. The being is given the room below what stands at the top, and the switch still counted: a strip of 80 pixels behind the input field, and black above it. About 3,000 face tests stayed green, because each kept the switch at the top. Claude Code had photographed the face on 12-23, with the 3D part switched off, and did not notice. #977 repairs it; a new test uses the places measured on the operator's laptop.
+- **Seen in the same pictures:** the conversation was closed by default, so answers beyond 360 characters and every button under them were there and unseen. It opens with the first words now (in the request for one entrance).
 - **Merged by the operator:** #974 (12-23, 19:29). Master is green at `5df49592`, the Nightly runs of 24, 25 and 26 December too.
 - **Approved on 24 December: the plan "GAGOS becomes one system".** Twenty steps in the order of the list above, the first fifteen before 8 January. The operator's additions while it was made:
   - Access to the internet is the most important missing piece. First use: GAGOS explores it every day to understand and improve itself. It may read freely, without a list of allowed sites.
@@ -47,13 +49,16 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
   - A change the operator asks for shares 16% of its way with GAGOS's own hour. It meets no council, no contract, no foundry, no proof and no takeover.
   - The approval of a sentence about the operator has failed in the face since 2026-07-15: the button ignored the backend's request for the key.
 - **GAGOS, 12-24 to 12-26:** 28 hours ran, all to their end; then the laptop slept from 12-25 02:51 to 12-26 evening. In those hours it wrote 18 changes and delivered none: 5 rejected by the reviewer, 13 refused before, 6 of them because Claude's weekly limit was reached. That is why its coding rests.
-- **#975 opened:** the rest until 8 January, with its end in the code.
-- **Built, each waiting for its turn:** the update after a merge together with a Mac run of its own; the repaired approval; "write it"; the one memory; "Ask Claude"; this list as an answer.
+- **Opened, each containing the one before:** #975 (GAGOS's coding rests until 8 January, with the end in the code), #976 (GAGOS updates itself after a merge; the Mac tests run apart), #977 (the being is visible again).
+- **Measured with the operator's own model and their 12 sentences:** the first word takes 2.6 s at the first message, 2.4 s without any sentence, then under one second.
+- **Built, each waiting for its turn:** the repaired approval; "write it"; the one memory; "Ask Claude"; this list as an answer; yes and no for GAGOS's questions; "Make it a job".
 - **Wrong until today, by Claude Code:**
   - The missing access to the internet stood in its notes of open ends and was not said until the operator named it.
   - It said that nothing tells the operator when a backup is missing. GAGOS has done so since 12-23. The backups of 24, 25 and 26 December exist.
   - Sixteen readers and three explorers cost about a tenth of a week's budget. The plan allows no more such rounds.
   - One of its tests read the real clock and fails on every branch from 26 December on. #975 fixes it.
+  - Four finished repairs of 12-20 lay forgotten in its working copies: a reply that starts with "[1, 2, 3]" ended a work request, an empty folder name would have deleted every staged workspace, a question whether the launcher runs sent it a Ctrl+C, and the council's services could hang. They come with a request of their own.
+  - Testing a new face, it rewrote a cache the live face shares, and the live face showed "App Error" from 20:37 to 20:41 UTC on 12-26. It was started again; tests use finished builds now.
 - **Still unproven:** real use. Last sign-in 2026-12-14.
 
 ## 2026-12-23 UTC, evening: one sign-in a day is live; GAGOS knows nothing about its operator; master takes only normal merges (branch `state/2026-12-23-evening`)
