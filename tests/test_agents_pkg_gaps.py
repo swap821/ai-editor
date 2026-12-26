@@ -52,6 +52,7 @@ from aios.core.planner import Planner
 from aios.core.stream_protocol import StreamFinished
 from aios.core.verification_strength import VerificationStrength
 from aios.core.verifier import Verifier, VerifierResult
+from aios.core.web_page import Page, PageUnreadable
 from aios.security import scope_lock
 from aios.security.gateway import RateLimiter
 from aios.core.autonomy import UNGOVERNED_FIXTURE
@@ -1268,153 +1269,48 @@ class TestCreateFileHandlerGaps:
 
 
 class TestBrowseUrlHandlerGaps:
-    def test_browse_disallowed_scheme_is_blocked(self) -> None:
-        # Lines 486-487.
-        url = "ftp://example.com/file"
-        output, status, failed = tool_handlers.browse_url(
-            url, approved_commands={f"browse {url}"}
-        )
-        assert status == "blocked"
-        assert "scheme" in output.lower()
+    """What the tool makes of a page or a refusal; the door itself is tested in
+    tests/test_web_page.py."""
 
-    def test_browse_missing_hostname_is_blocked(self) -> None:
-        # Lines 488-489.
-        url = "http:///no-host-path"
-        output, status, failed = tool_handlers.browse_url(
-            url, approved_commands={f"browse {url}"}
-        )
-        assert status == "blocked"
-        assert "hostname" in output.lower()
+    @staticmethod
+    def _browse(url: str) -> tuple[str, str, bool]:
+        return tool_handlers.browse_url(url, approved_commands={f"browse {url}"})
 
-    def test_browse_local_hostname_variants_are_blocked(self) -> None:
-        # Lines 491-493: localhost / loopback / .local suffix.
-        for host in ("localhost", "127.0.0.1", "myhost.local"):
-            url = f"http://{host}/"
-            output, status, failed = tool_handlers.browse_url(
-                url, approved_commands={f"browse {url}"}
-            )
-            assert status == "blocked", host
-            assert "local" in output.lower(), host
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "ftp://example.com/file",
+            "http:///no-host-path",
+            "http://localhost/",
+            "http://127.0.0.1/",
+            "http://192.168.1.1/admin",
+            "http://127.0.0.1:8000/health",
+        ],
+    )
+    def test_an_approved_address_at_home_stays_shut(self, url) -> None:
+        output, status, failed = self._browse(url)
+        assert status == "blocked" and failed is False
+        assert output.startswith("[BLOCKED] ")
 
-    def test_browse_dns_resolution_to_private_ip_is_blocked(self, monkeypatch) -> None:
-        # Lines 494-499: getaddrinfo resolves to a private/loopback/reserved IP.
-        import socket as socket_mod
+    def test_a_page_that_cannot_be_read_is_no_mistake(self, monkeypatch) -> None:
+        def shut(url):
+            raise PageUnreadable("example.com answered 403")
 
-        def fake_getaddrinfo(host, port):
-            return [(socket_mod.AF_INET, None, None, "", ("10.0.0.5", 0))]
-
-        monkeypatch.setattr(tool_handlers.socket, "getaddrinfo", fake_getaddrinfo)
-        url = "http://internal.example.com/"
-        output, status, failed = tool_handlers.browse_url(
-            url, approved_commands={f"browse {url}"}
-        )
-        assert status == "blocked"
-        assert "non-public" in output.lower()
-
-    def test_browse_dns_failure_is_a_soft_error_not_a_block(self, monkeypatch) -> None:
-        # Lines 500-501: getaddrinfo raising -> ERROR status "ok"/failed True
-        # (an environment issue, not a security mistake).
-        def exploding_getaddrinfo(host, port):
-            raise OSError("DNS lookup failed (simulated)")
-
-        monkeypatch.setattr(tool_handlers.socket, "getaddrinfo", exploding_getaddrinfo)
-        url = "http://doesnotresolve.example.invalid/"
-        output, status, failed = tool_handlers.browse_url(
-            url, approved_commands={f"browse {url}"}
-        )
-        assert status == "ok"
-        assert failed is True
-        assert "could not resolve" in output.lower()
-
-    def test_browse_redirect_response_is_blocked_as_ssrf(self, monkeypatch) -> None:
-        # Lines 513-514: resp.is_redirect True -> blocked.
-        import socket as socket_mod
-
-        def fake_getaddrinfo(host, port):
-            return [(socket_mod.AF_INET, None, None, "", ("93.184.216.34", 0))]
-
-        monkeypatch.setattr(tool_handlers.socket, "getaddrinfo", fake_getaddrinfo)
-
-        class FakeResp:
-            is_redirect = True
-            is_permanent_redirect = False
-            headers: dict[str, str] = {}
-            text = ""
-
-            def raise_for_status(self):
-                pass
-
-        class FakeRequests:
-            @staticmethod
-            def get(url, timeout=15, headers=None, allow_redirects=False):
-                return FakeResp()
-
-        monkeypatch.setitem(__import__("sys").modules, "requests", FakeRequests)
-        url = "http://example.com/redirecting"
-        output, status, failed = tool_handlers.browse_url(
-            url, approved_commands={f"browse {url}"}
-        )
-        assert status == "blocked"
-        assert "redirect" in output.lower()
-
-    def test_browse_html_response_strips_tags_and_returns_text(
-        self, monkeypatch
-    ) -> None:
-        # Lines 516-527: text/html content-type -> BeautifulSoup extraction path.
-        import socket as socket_mod
-
-        def fake_getaddrinfo(host, port):
-            return [(socket_mod.AF_INET, None, None, "", ("93.184.216.34", 0))]
-
-        monkeypatch.setattr(tool_handlers.socket, "getaddrinfo", fake_getaddrinfo)
-
-        class FakeResp:
-            is_redirect = False
-            is_permanent_redirect = False
-            headers = {"Content-Type": "text/html; charset=utf-8"}
-            text = "<html><body><script>evil()</script><p>Hello Page</p></body></html>"
-
-            def raise_for_status(self):
-                pass
-
-        class FakeRequests:
-            @staticmethod
-            def get(url, timeout=15, headers=None, allow_redirects=False):
-                return FakeResp()
-
-        monkeypatch.setitem(__import__("sys").modules, "requests", FakeRequests)
-        url = "http://example.com/page"
-        output, status, failed = tool_handlers.browse_url(
-            url, approved_commands={f"browse {url}"}
-        )
-        assert status == "ok"
-        assert "Hello Page" in output
-        assert "evil()" not in output, (
-            "script tags must be stripped before returning text"
+        monkeypatch.setattr(tool_handlers, "read_page", shut)
+        assert self._browse("http://example.com/") == (
+            "[ERROR] browse failed: example.com answered 403",
+            "ok",
+            True,
         )
 
-    def test_browse_fetch_exception_is_a_soft_error(self, monkeypatch) -> None:
-        # Lines 528-529: any exception during the fetch -> ERROR, status ok, failed True.
-        import socket as socket_mod
-
-        def fake_getaddrinfo(host, port):
-            return [(socket_mod.AF_INET, None, None, "", ("93.184.216.34", 0))]
-
-        monkeypatch.setattr(tool_handlers.socket, "getaddrinfo", fake_getaddrinfo)
-
-        class FakeRequests:
-            @staticmethod
-            def get(url, timeout=15, headers=None, allow_redirects=False):
-                raise ConnectionError("connection reset (simulated)")
-
-        monkeypatch.setitem(__import__("sys").modules, "requests", FakeRequests)
-        url = "http://example.com/flaky"
-        output, status, failed = tool_handlers.browse_url(
-            url, approved_commands={f"browse {url}"}
+    def test_a_page_says_in_front_what_it_is_and_is_cut(self, monkeypatch) -> None:
+        monkeypatch.setattr(
+            tool_handlers, "read_page", lambda url: Page(url, "T", "word " * 4_000)
         )
-        assert status == "ok"
-        assert failed is True
-        assert "browse failed" in output.lower()
+        output, status, failed = self._browse("http://example.com/")
+        assert (status, failed) == ("ok", False)
+        assert output.startswith(tool_handlers.FROM_THE_WEB + "\nword word")
+        assert output.endswith("[truncated]") and len(output) < 8_300
 
 
 class TestPlanTaskHandlerGaps:

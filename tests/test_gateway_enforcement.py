@@ -298,7 +298,6 @@ ADAPTERS = {
 
 #: Every other module that can open a connection, and what it talks to.
 NOT_A_MODEL = {
-    "aios/agents/tool_handlers.py": "the browse tool's GET of a web page",
     "aios/application/executor/service.py": "the executor service's own API",
     "aios/application/intelligence/transport_target.py": (
         "resolves a host name to decide local or cloud; sends nothing"
