@@ -10,14 +10,18 @@ The brief is three short lists of facts, each read from GAGOS's own stores:
 * **did** -- since he last looked: the pull requests GAGOS delivered, its
   changes accepted, rejected and refused by their reviewers, the goals it took;
 * **waiting** -- now: GAGOS's pull requests not yet seen merged, an envelope
-  that has ended, organs whose evidence waits on his attestation, council goals
-  the clerk escalated that run only on his word (2026-12-08);
+  that has ended, organs whose evidence waits on his attestation;
 * **broke** -- now: the emergency stop engaged, an hour that was blocked or
   failed, the hourly job gone silent, no backup for days.
 
 A fourth list, **standing**, says how things stand when nothing is wrong and
 nothing is his to do: checks still running, when GitHub was last read. The
 doorbell never rings for it; it answers him when he asks "update?" (2026-12-22).
+
+The **questions** are what GAGOS itself asks him: council goals the clerk
+escalated, which run only on his word (2026-12-08), and sentences about him that
+become memory only on his yes. The face puts the answers beside each (2026-12-27);
+the doorbell reads them among what waits.
 
 The **plan** is not GAGOS's own finding: it is the short list at the top of
 HONEST_STATE.md, what is open, what waits for him and what is decided, as whoever
@@ -65,8 +69,10 @@ MASTER_FAILED = "Master's checks failed"
 #: A backup is made every night. Without one this long, it is said as broken:
 #: from 12-12 to 12-22 none was made, and nothing told him.
 BACKUP_MISSING_AFTER = timedelta(days=3)
-#: A pull request's title is said up to this many characters.
+#: A pull request's title is said up to this many characters, a goal's first
+#: sentence up to the second.
 _TITLE_SHOWN = 90
+_ASKED = 180
 #: At most this many lines in a list; the rest are counted, never dropped silently.
 MAX_LINES = 6
 _PR_NUMBER = re.compile(r"/pull/(\d+)$")
@@ -100,21 +106,27 @@ class Brief:
     standing: tuple[str, ...] = ()
     #: :func:`short_list`; ``None``: there is none.
     plan: Mapping[str, Any] | None = None
+    #: What GAGOS asks him: ``kind`` ("goal", "sentences"), ``id``, ``text``, and the
+    #: whole ``detail`` of a goal.
+    questions: tuple[Mapping[str, Any], ...] = ()
 
     @property
     def quiet(self) -> bool:
-        return not (self.did or self.waiting or self.broke)
+        return not (self.did or self.waiting or self.broke or self.questions)
 
     def as_dict(self, *, whole: bool = False) -> dict[str, Any]:
         """The brief as it is shown: at most ``MAX_LINES`` lines a list, the rest
         counted. The doorbell takes it *whole*: behind an unchanged "and 3 more"
-        it would miss a new wait."""
+        it would miss a new wait, and it has no buttons, so it says the questions
+        as lines that wait."""
         shown = list if whole else _capped
+        asked = [f"GAGOS asks: {q['text']}" for q in self.questions]
         return {
             "since": self.since,
             "now": self.now,
             "did": list(shown(self.did)),
-            "waiting": list(shown(self.waiting)),
+            "waiting": list(shown(self.waiting)) + (asked if whole else []),
+            "questions": [dict(question) for question in self.questions],
             "broke": list(shown(self.broke)),
             "standing": list(shown(self.standing)),
             "plan": dict(self.plan) if self.plan is not None else None,
@@ -169,8 +181,8 @@ class Facts:
     #: ``limited_since``, ``last_limited_at``, ``calls``, ``detail`` (the
     #: ledger's ``plan_limit``).
     limits: tuple[Mapping[str, Any], ...] = ()
-    #: Council goals the clerk escalated, waiting for his word (``task let``):
-    #: ``task_id``, ``rel``, ``severity``, ``area``, oldest first.
+    #: Council goals the clerk escalated, waiting for his word: ``task_id``,
+    #: ``rel``, ``text``, ``severity``, ``area``, oldest first.
     escalated: tuple[Mapping[str, Any], ...] = ()
     #: Every open pull request, whoever opened it, as the health watch last read
     #: them: ``number``, ``title``, ``state``, ``failing`` (check names).
@@ -183,6 +195,13 @@ class Facts:
     master_running: bool = False
     #: The short list of HONEST_STATE.md, as it stands there.
     plan: Mapping[str, Any] | None = None
+    #: Sentences about him that wait for his yes.
+    sentences_waiting: int = 0
+
+
+def _first_sentence(text: Any) -> str:
+    first = re.split(r"(?<=[.!?])\s", " ".join(str(text or "").split()), maxsplit=1)[0]
+    return first if len(first) <= _ASKED else first[: _ASKED - 1].rstrip() + "…"
 
 
 def _when(value: Any) -> datetime | None:
@@ -333,13 +352,25 @@ def compose(facts: Facts) -> Brief:
         )
     # 2026-12-08, his choice A: a council goal the clerk escalates runs only on
     # his word. The self-critic's first two of that day waited unseen.
-    for goal in facts.escalated:
-        name = PurePosixPath(str(goal.get("rel") or "")).name
-        waiting.append(
-            f"Goal {goal['task_id']} on {name} waits for your word: the clerk "
-            f"escalated it ({goal.get('severity')}, {goal.get('area')}). "
-            f"`task let {goal['task_id']}` lets it run as a mission; "
-            f"`task cancel {goal['task_id']}` drops it."
+    questions = [
+        {
+            "kind": "goal",
+            "id": goal["task_id"],
+            "text": f"May I work on {PurePosixPath(str(goal.get('rel') or '')).name}? "
+            f"{_first_sentence(goal.get('text'))}".strip(),
+            "detail": str(goal.get("text") or ""),
+        }
+        for goal in facts.escalated
+    ]
+    if facts.sentences_waiting:
+        n = facts.sentences_waiting
+        questions.append(
+            {
+                "kind": "sentences",
+                "id": "sentences",
+                "text": f"May I remember this about you? {_plural(n, 'sentence')} "
+                f"{'waits' if n == 1 else 'wait'} for your yes.",
+            }
         )
     for organ_id, name, reason in facts.organ_waits:
         waiting.append(
@@ -469,6 +500,7 @@ def compose(facts: Facts) -> Brief:
         broke=tuple(broke + github_broke),
         standing=tuple(standing),
         plan=facts.plan,
+        questions=tuple(questions),
     )
 
 
@@ -565,7 +597,7 @@ def escalated_waiting(conn: sqlite3.Connection) -> tuple[dict[str, Any], ...]:
     has none)."""
     try:
         rows = conn.execute(
-            "SELECT t.task_id, t.rel, i.clerk FROM tasks t "
+            "SELECT t.task_id, t.rel, t.text, i.clerk FROM tasks t "
             "JOIN council_goals c ON c.task_id = t.task_id "
             "JOIN goal_intake i ON i.task_id = t.task_id "
             "WHERE t.status = 'open' AND i.state = 'escalated' "
@@ -584,6 +616,7 @@ def escalated_waiting(conn: sqlite3.Connection) -> tuple[dict[str, Any], ...]:
             {
                 "task_id": r["task_id"],
                 "rel": r["rel"],
+                "text": r["text"],
                 "severity": triage.get("severity"),
                 "area": triage.get("area"),
             }
@@ -718,6 +751,7 @@ def gather(
     pulls_path: Path | None = None,
     backup_dir: Path | None = None,
     state_path: Path | None = None,
+    sentences_waiting: int = 0,
 ) -> Brief:
     """The brief from the stores as they are now; reads only."""
     found = ledger_facts(ledger_db, since)
@@ -739,6 +773,7 @@ def gather(
             skill_envelope=skill_envelope,
             organ_waits=organs_waiting_on_operator(organ_ledger(organ_ledger_path)),
             stop_engaged=stop_engaged,
+            sentences_waiting=sentences_waiting,
             **found,
         )
     )

@@ -110,6 +110,7 @@ class ActionType(str, Enum):
     MAINTENANCE_REPAIR_RUN = "maintenance_repair_run"
     GAGOS_TASK_ADD = "gagos_task_add"
     GAGOS_TASK_CANCEL = "gagos_task_cancel"
+    GAGOS_TASK_LET = "gagos_task_let"
     GAGOS_ENVELOPE_SIGN = "gagos_envelope_sign"
     GAGOS_ENVELOPE_REVOKE = "gagos_envelope_revoke"
     GAGOS_SKILL_ENVELOPE_SIGN = "gagos_skill_envelope_sign"

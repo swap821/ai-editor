@@ -245,14 +245,20 @@ def test_the_powerful_acts_still_want_the_key(face, route, body) -> None:
     assert answer.headers["x-aios-rejection-code"] == "reauthentication_required"
 
 
-def test_only_the_stop_was_exempted_in_the_policy() -> None:
+def test_what_the_policy_exempts_from_the_key() -> None:
+    """The stop, and the yes and no to a goal of GAGOS's own (2026-12-27), whose
+    routes ask for the key themselves where others can reach the API."""
     routes = {**_ROUTE_AUTHORITY, **_METHOD_ROUTE_AUTHORITY}
     exempt = [
         route
         for route, authority in routes.items()
         if authority.authority_class != "GREEN" and not authority.needs_fresh_key
     ]
-    assert exempt == [f"{STOP}/engage"]
+    assert exempt == [
+        f"{STOP}/engage",
+        "/api/gagos/tasks/{task_id}/cancel",
+        "/api/gagos/tasks/{task_id}/let",
+    ]
 
 
 def test_a_reachable_gagos_keeps_the_strict_rule(face, monkeypatch) -> None:

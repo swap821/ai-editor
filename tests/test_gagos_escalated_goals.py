@@ -225,20 +225,46 @@ def test_task_let_says_why_not(led, capsys) -> None:
 # -- his brief --------------------------------------------------------------------
 
 
-def test_his_brief_names_each_goal_waiting_for_his_word(led, tmp_path) -> None:
+def test_his_brief_asks_about_each_goal_waiting_for_his_word(led, tmp_path) -> None:
+    """In the face with a yes and a no beside it (2026-12-27); on the doorbell, which
+    has no buttons, as a line that waits."""
     now = datetime(2026, 12, 8, 4, tzinfo=timezone.utc)
     tid = _council_goal(led)
     found = brief.ledger_facts(tmp_path / "ledger.db", now - timedelta(days=1))
     assert found["escalated"] == (
-        {"task_id": tid, "rel": TEST, "severity": "high", "area": "backend"},
+        {
+            "task_id": tid,
+            "rel": TEST,
+            "text": WORDS,
+            "severity": "high",
+            "area": "backend",
+        },
     )
-    said = brief.compose(
-        brief.Facts(since=now - timedelta(days=1), now=now, **found)
-    ).waiting
-    line = next(w for w in said if tid in w)
-    assert line.startswith(f"Goal {tid} on tabStore.test.ts waits for your word")
-    assert f"`task let {tid}`" in line and f"`task cancel {tid}`" in line
+    told = brief.compose(brief.Facts(since=now - timedelta(days=1), now=now, **found))
+    (asked,) = told.questions
+    assert (asked["kind"], asked["id"], asked["detail"]) == ("goal", tid, WORDS)
+    assert asked["text"].startswith("May I work on tabStore.test.ts? ")
+    assert not told.quiet
+
+    shown, rung = told.as_dict(), told.as_dict(whole=True)
+    assert shown["questions"] == [asked]
+    line = f"GAGOS asks: {asked['text']}"
+    assert line not in shown["waiting"] and line in rung["waiting"]
 
     led.let_goal(tid, said_by="the operator (command line)")
     after = brief.ledger_facts(tmp_path / "ledger.db", now - timedelta(days=1))
     assert after["escalated"] == ()
+
+
+def test_a_long_goal_is_asked_in_its_first_sentence(led, tmp_path) -> None:
+    now = datetime(2026, 12, 27, tzinfo=timezone.utc)
+    goals = (
+        {"task_id": "gt-1", "rel": "a/b.py", "text": "Fix the bell.\nIt rings twice."},
+        {"task_id": "gt-2", "rel": "c.py", "text": "word " * 200},
+        {"task_id": "gt-3", "rel": "d.py", "text": None},
+    )
+    asked = brief.compose(brief.Facts(since=now, now=now, escalated=goals)).questions
+    assert asked[0]["text"] == "May I work on b.py? Fix the bell."
+    assert asked[0]["detail"] == "Fix the bell.\nIt rings twice."
+    assert len(asked[1]["text"]) < 220 and asked[1]["text"].endswith("…")
+    assert asked[2]["text"] == "May I work on d.py?"

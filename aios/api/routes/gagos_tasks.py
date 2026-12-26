@@ -27,7 +27,9 @@ from aios.api.action_guard import enforce_action_boundary
 from aios.api.deps import (
     get_authenticated_principal,
     get_emergency_stop,
+    get_memory_authority,
     require_privileged_operator,
+    require_work_operator,
 )
 from aios.application.observability import brief as gagos_brief
 from aios.application.capabilities.envelope import EnvelopeAuthority, EnvelopeRefused
@@ -136,10 +138,25 @@ def add_task(
     return {"task": ledger.task(task_id)}
 
 
+@router.post("/api/gagos/tasks/{task_id}/let")
+def let_task(
+    task_id: str,
+    principal: Principal = Depends(require_work_operator),
+    ledger: DailyLedger = Depends(get_gagos_task_ledger),
+) -> dict:
+    """The operator's yes to a goal GAGOS asked about. Until 2026-12-27 only a
+    command in a terminal could give it."""
+    _known_task(ledger, task_id)
+    refused = ledger.let_goal(task_id, said_by=_SAID_BY)
+    if refused:
+        raise HTTPException(status_code=409, detail=refused)
+    return {"task": ledger.task(task_id)}
+
+
 @router.post("/api/gagos/tasks/{task_id}/cancel")
 def cancel_task(
     task_id: str,
-    principal: Principal = Depends(require_privileged_operator),
+    principal: Principal = Depends(require_work_operator),
     ledger: DailyLedger = Depends(get_gagos_task_ledger),
 ) -> dict:
     task = _known_task(ledger, task_id)
@@ -281,6 +298,15 @@ def get_honest_state_path() -> Path:
     return config.PROJECT_ROOT / "HONEST_STATE.md"
 
 
+def _sentences_waiting(principal_id: str) -> int:
+    """How many sentences about the operator wait for their yes."""
+    try:
+        memory = get_memory_authority()
+        return len(memory.facts_pending_proposals(principal=principal_id))
+    except Exception:  # noqa: BLE001 - a brief without them is still a brief
+        return 0
+
+
 def _stop_engaged() -> bool:
     stop = get_emergency_stop()
     try:
@@ -323,5 +349,6 @@ def brief(
         pulls_path=get_open_pulls_path(),
         backup_dir=config.BACKUP_DIR,
         state_path=get_honest_state_path(),
+        sentences_waiting=_sentences_waiting(principal.principal_id),
     )
     return {"brief": told.as_dict()}

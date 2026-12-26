@@ -243,7 +243,7 @@ def test_a_new_wait_rings_though_many_pull_requests_wait(tmp_path) -> None:
     assert len(_cycle(tmp_path, lambda: many)[1]) == 1
     goal = {"task_id": "gt-1", "rel": "aios/x.py", "severity": "high", "area": "x"}
     rang = _cycle(tmp_path, lambda: many[:7], escalated=(goal,))[1]
-    assert len(rang) == 1 and "gt-1" in rang[0][1]
+    assert len(rang) == 1 and "May I work on x.py?" in rang[0][1]
 
 
 def test_a_red_master_rings_once_not_twice(tmp_path) -> None:

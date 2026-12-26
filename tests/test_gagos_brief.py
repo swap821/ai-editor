@@ -318,6 +318,28 @@ def test_the_operator_reads_his_brief(brief_env) -> None:
     assert told["broke"] == [] and told["quiet"] is False
 
 
+def test_sentences_about_him_wait_as_one_question(brief_env, monkeypatch) -> None:
+    assert brief_env.get("/api/gagos/brief").json()["brief"]["questions"] == []
+
+    class _Memory:
+        def facts_pending_proposals(self, *, principal):
+            assert principal, "only his own"
+            return [{"id": 1}, {"id": 2}]
+
+    monkeypatch.setattr(gagos_tasks, "get_memory_authority", _Memory)
+    (asked,) = brief_env.get("/api/gagos/brief").json()["brief"]["questions"]
+    assert asked["kind"] == "sentences"
+    assert asked["text"] == (
+        "May I remember this about you? 2 sentences wait for your yes."
+    )
+
+    def locked():
+        raise OSError("the memory is locked")
+
+    monkeypatch.setattr(gagos_tasks, "get_memory_authority", locked)
+    assert brief_env.get("/api/gagos/brief").json()["brief"]["questions"] == []
+
+
 def test_a_signed_in_operator_needs_no_fresh_re_authentication(brief_env) -> None:
     """The brief only reads: a plain sign-in is enough, unlike every route that
     changes something."""
