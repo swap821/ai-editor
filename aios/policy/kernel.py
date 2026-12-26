@@ -45,10 +45,11 @@ class RouteAuthority:
     policy_version: str = "v1"
     #: Whether a YELLOW route wants the operator's key from the last 15 minutes.
     #: Pressing the emergency stop does not: whoever has to look for a key first
-    #: cannot stop anything in time (releasing it does). Nor do the yes and no to a
-    #: goal of GAGOS's own, whose result only the operator merges: like a work
-    #: request, they want it only where others can reach the API
-    #: (``require_work_operator``).
+    #: cannot stop anything in time (releasing it does). Nor do the answers to
+    #: GAGOS's questions: the yes and no to a goal of its own, whose result only the
+    #: operator merges, and to a sentence about the operator, which advises and
+    #: never replaces an approval. Like a work request, they want it only where
+    #: others can reach the API (``require_work_operator``).
     needs_fresh_key: bool = True
     #: True when an unbonded caller must not reach this route -- because it
     #: discloses the operator's own data, or spends the operator's resources.
@@ -650,6 +651,7 @@ _ROUTE_AUTHORITY: dict[str, RouteAuthority] = {
         "session",
         audit_event="fact_approve",
         action_type=ActionType.FACT_APPROVE,
+        needs_fresh_key=False,
     ),
     "/api/v1/memory/facts/pending/{proposal_id}/reject": RouteAuthority(
         "YELLOW",
@@ -657,6 +659,7 @@ _ROUTE_AUTHORITY: dict[str, RouteAuthority] = {
         "session",
         audit_event="fact_reject",
         action_type=ActionType.FACT_REJECT,
+        needs_fresh_key=False,
     ),
     "/api/v1/memory/facts": RouteAuthority(
         "GREEN",
