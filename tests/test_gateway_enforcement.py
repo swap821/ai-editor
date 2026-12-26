@@ -304,6 +304,10 @@ NOT_A_MODEL = {
         "resolves a host name to decide local or cloud; sends nothing"
     ),
     "aios/bootstrap.py": "Ollama's /api/tags health probe (GET, no model)",
+    "aios/core/web_page.py": (
+        "one page of the internet for the reader of the web: a GET to a public "
+        "address, no login, no model"
+    ),
     "aios/core/websearch.py": "the CRAG web-search provider",
     "aios/operations/github_app.py": (
         "GAGOS's own GitHub App: GitHub's REST API (an installation token, a "

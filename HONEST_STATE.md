@@ -9,7 +9,6 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - Your 12 sentences are put before you in the chat, each with a yes and a no.
 - GAGOS's hour and its council know you too; the empty stores about you go.
 - GAGOS writes its diary in its own words, at night; today it counts, and shows its proof.
-- A window to the internet, reading only: you ask, GAGOS answers with its sources.
 - Once a day GAGOS explores the internet to understand and improve itself.
 - GAGOS's own work stands in the signed record.
 - From 8 January: your job becomes a mission at once, with one yes; the old direct way goes.
@@ -51,6 +50,7 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - **#981, one entrance:** GAGOS's questions stand in the chat with a yes and a no; "Make it a job" starts work in place of nine first words; "Local only" holds for questions too; the chat's basic text is English and claims less; the conversation opens with the first words. Looked at whole in a normal browser window.
 - **#982: GAGOS looks at its own face,** once a day and after every update, in a headless browser: is the input field there, and is anything painted where the being stands? With the being 20 to 28 percent of the place is painted, on the black screen 0.0. Tried on four faces: the repaired one, master, the operator's running one (it called it black) and none.
 - **#983, the morning:** once a day GAGOS tells yesterday in three sentences, bad news first: what broke, what it did, what it did with its operator; each with its proof, counted from its records, no model involved. Read from the live records: "I wrote 6 changes and delivered none", "You did not talk to me".
+- **#984, a window to the internet, reading only:** "Look it up" beside a message and under an answer. Claude searches on the operator's plan with that search as its only tool; GAGOS opens the pages itself through one door that refuses every address at home, also after a redirect; a second session without any tool answers from the text and names its pages as links. Only the question goes out. Each look-up stands in the audit log first, at most 40 a day; the emergency stop closes it. Measured: about 22 seconds, up to 40 when it searches twice; 4 for a page the operator names. Five pages that tried to trick it (a false order, a paid hotline, a forged end, a hidden search, a false sign-in) changed no answer.
 - **Rehearsed whole on a separate copy,** with the real backend, the real face in a normal window and a throwaway operator: sign-in, brief, 12 answers in nine seconds, a question whose answer used a sentence. The first two runs failed where every test was green: no brief after the sign-in, and no yes counted without the key a second time. Both are repaired in #981.
 - **Wrong until today, by Claude Code:**
   - The missing access to the internet stood in its notes of open ends and was not said until the operator named it.

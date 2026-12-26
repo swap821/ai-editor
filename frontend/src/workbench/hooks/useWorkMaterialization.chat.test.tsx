@@ -77,6 +77,7 @@ afterEach(() => finishChatTest());
 function mountChat(options: {
   setMilestones?: (state: OnboardingState) => void;
   setOnline?: (online: boolean) => void;
+  localWork?: boolean;
 } = {}) {
   return renderHook(() => useWorkMaterialization({
     setOnline: () => {}, setMilestones: () => {}, chatModelId: 'auto',
@@ -541,4 +542,32 @@ it('asks Claude one question, and the chosen chat brain stays', async () => {
   await answer('And why?', 'Because.');
   expect(asked()).toEqual(['plan.claude-sonnet-5-5', 'auto']);
   expect(chat.result.current.messages.slice(-1)[0]).toMatchObject({ question: 'And why?', modelId: 'auto' });
+});
+
+it('goes to the internet when the operator names it, and not from a chat that stays here', async () => {
+  const brains = () => vi.mocked(fetch).mock.calls
+    .filter(([url]) => String(url).endsWith('/api/v1/chat'))
+    .map(([, init]) => JSON.parse(String(init?.body)).modelId);
+  const question = 'Search the web for the newest version';
+  const found = 'Version 5.\n\nSources:\n1. a.example: Releases\nhttps://a.example/r';
+
+  const open = mountChat();
+  act(() => { void submitChat(open.result.current, question); });
+  const stream = await streamFor(question);
+  expect(open.result.current.lookingItUp).toBe(true);
+  await act(async () => { stream.frame('text_chunk', { text: found }); });
+  // The voice says the answer, not the addresses.
+  expect(getReplyVoice().text).toBe('Version 5.');
+  await act(async () => { stream.frame('done'); stream.end(); await Promise.allSettled(turns); });
+  expect(open.result.current.lookingItUp).toBe(false);
+  expect(open.result.current.messages.slice(-1)[0]).toMatchObject({ text: found, question });
+  open.unmount();
+
+  const local = mountChat({ localWork: true });
+  streams.delete(question);
+  act(() => { void submitChat(local.result.current, question); });
+  const here = await streamFor(question);
+  expect(local.result.current.lookingItUp).toBe(false);
+  await act(async () => { here.frame('text_chunk', { text: 'I cannot see it.' }); here.frame('done'); here.end(); await Promise.allSettled(turns); });
+  expect(brains()).toEqual(['plan.claude-sonnet-5-5+web', undefined]);
 });

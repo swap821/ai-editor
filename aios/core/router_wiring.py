@@ -626,7 +626,7 @@ def _select_chat_client(
         )
     if model_id and model_id.startswith("plan."):
         plan = _plan_client()
-        if plan is not None and model_id[len("plan.") :] in plan.models():
+        if plan is not None and plan.serves(model_id[len("plan.") :]):
             return plan, model_id[len("plan.") :]
         raise HTTPException(
             status_code=503,

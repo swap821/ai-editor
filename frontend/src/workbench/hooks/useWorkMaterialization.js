@@ -11,6 +11,8 @@ import {
   OPERATOR_SESSION_REQUIRED,
 } from '../../superbrain/lib/aiosAdapter';
 import { publishCognition } from '../../superbrain/lib/cognitionBus';
+import { LOOK_IT_UP } from '../gagosChromeHelpers';
+import { asksTheWeb, withoutSources } from '../webAnswer';
 import {
   setConversationPhase,
   getConversationPhase,
@@ -88,7 +90,7 @@ export function useWorkMaterialization({
   emergencyStopped = false,
 }) {
   const [messages, setMessages] = useState(/** @type {ConversationMessage[]} */ ([]));
-  const [runningRoute, setRunningRoute] = useState(/** @type {'local' | 'default' | 'local-replay' | 'default-replay' | null} */ (null));
+  const [runningRoute, setRunningRoute] = useState(/** @type {'local' | 'default' | 'web' | 'local-replay' | 'default-replay' | null} */ (null));
   const [stopStatus, setStopStatus] = useState(/** @type {'requesting' | 'stopping' | null} */ (null));
   const busy = runningRoute !== null;
   const [draftRecord, setDraftRecord] = useState(readStoredDraft);
@@ -356,7 +358,8 @@ export function useWorkMaterialization({
     if (answering) return answering;
     // A job is what the operator calls one ("Make it a job"); no word in the text
     // decides it. Until 2026-12-27 nine verbs did, and "scaffold" was not among them.
-    const askedOf = retry?.modelId;
+    // The internet is asked when the operator names it, or by its button.
+    const askedOf = retry ? retry.modelId : (!localWork && asksTheWeb(text) ? LOOK_IT_UP : undefined);
     const forceLocalWork = !askedOf && (retry ? retry.localOnly === true : draftRequiresLocalWork);
     const workIntent = !askedOf && (forceLocalWork || retry?.work === true);
     const localOnly = workIntent && (forceLocalWork || (retry?.localOnly ?? localWork));
@@ -377,7 +380,7 @@ export function useWorkMaterialization({
     }
     releaseOwnedSurface();
     busyRef.current = true;
-    setRunningRoute(localOnly ? 'local' : 'default');
+    setRunningRoute(localOnly ? 'local' : askedOf === LOOK_IT_UP ? 'web' : 'default');
     if (!retry) setDraft('');
     onTurnAdmitted?.();
     if (abortRef.current) abortRef.current.abort();
@@ -624,7 +627,7 @@ export function useWorkMaterialization({
                 updateMessage(gagosId, chunk);
               }
               setConversationPhase('streaming');
-              publishCognition({ type: 'voice-speaking', source: 'gagos', intensity: 0.82, data: { phase: 'reply', reply: chunk } });
+              publishCognition({ type: 'voice-speaking', source: 'gagos', intensity: 0.82, data: { phase: 'reply', reply: askedOf === LOOK_IT_UP ? withoutSources(chunk) : chunk } });
             }
           },
           // Organ 30: advisory only -- never gates the turn, only attaches
@@ -706,6 +709,7 @@ export function useWorkMaterialization({
     busy,
     stopStatus,
     localWorkPending: runningRoute === 'local' || runningRoute === 'local-replay',
+    lookingItUp: runningRoute === 'web',
     approvalReplayPending: runningRoute === 'local-replay' || runningRoute === 'default-replay',
     draft,
     setDraft,

@@ -69,6 +69,26 @@ CLAUDE_SEALED: tuple[str, ...] = (
     "--strict-mcp-config",
 )
 
+#: What the name of a Claude model carries when it answers from the internet. Such a
+#: model is only ever chosen outright: :meth:`PlanCliClient.models`, which the router
+#: ranks, does not list it.
+WEB = "+web"
+#: Claude Code as GAGOS's reader of the web (2026-12-27; ``web_reader.py``), every
+#: event of the session on record; ``--safe-mode`` leaves out the operator's plugins,
+#: hooks and instructions. Its caller adds ``--tools``: the search, which runs at
+#: Anthropic, or none.
+CLAUDE_READER: tuple[str, ...] = (
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--safe-mode",
+    "--no-session-persistence",
+    "--strict-mcp-config",
+)
+#: For one session of it. A search takes about 14, an answer 6 to 8.
+_WEB_SECONDS = 90.0
+
 #: Codex, asked so it cannot act: a read-only sandbox, nothing kept, none of the
 #: operator's config or rules, every feature that acts turned off. Shared the
 #: same way as :data:`CLAUDE_SEALED`.
@@ -367,6 +387,35 @@ class PlanCliClient:
     def models(self) -> tuple[str, ...]:
         return self.claude_models + self.codex_models
 
+    def serves(self, model: str) -> bool:
+        """Whether *model* can be chosen outright: one of :meth:`models`, or a Claude
+        model as the reader of the web."""
+        name = model.removesuffix(WEB)
+        return name in (self.models() if name == model else self.claude_models)
+
+    def _look_up(self, model: str, messages: list[dict[str, Any]]) -> str:
+        """The newest question of the operator, answered from the internet. Nothing
+        else of the conversation goes along."""
+        from aios.core.web_reader import look_up
+
+        def safe(text: str) -> str:
+            return str(
+                self._filtered_for_egress([{"role": "user", "content": text}])[0][
+                    "content"
+                ]
+            )
+
+        def ask(rules: str, prompt: str, form: dict[str, Any], tool: str) -> Any:
+            model_calls.observe("plan", model, "web")
+            argv = [self.claude, *CLAUDE_READER, "--model", model, "--tools", tool]
+            argv += ["--allowedTools", tool] if tool else []
+            argv += ["--system-prompt", rules, "--json-schema", json.dumps(form)]
+            with tempfile.TemporaryDirectory(prefix="gagos-web-") as tmp:
+                return self._call(argv, prompt, tmp, seconds=_WEB_SECONDS)
+
+        asked = [m for m in messages if m.get("role") == "user"]
+        return look_up(str(asked[-1]["content"]) if asked else "", ask=ask, safe=safe)
+
     # egress
     def _filtered_for_egress(
         self, messages: list[dict[str, Any]]
@@ -438,7 +487,10 @@ class PlanCliClient:
             except ValueError as exc:
                 raise LLMError("Codex's answer is not the JSON asked for") from exc
 
-    def _call(self, argv: list, text: str, cwd: str) -> Any:
+    def _call(
+        self, argv: list, text: str, cwd: str, *, seconds: Optional[float] = None
+    ) -> Any:
+        seconds = seconds or self.timeout_s
         try:
             return self._run(
                 argv,
@@ -448,12 +500,10 @@ class PlanCliClient:
                 encoding="utf-8",
                 errors="replace",
                 cwd=cwd,
-                timeout=self.timeout_s,
+                timeout=seconds,
             )
         except subprocess.TimeoutExpired as exc:
-            raise LLMError(
-                f"the plan model timed out after {self.timeout_s:.0f}s"
-            ) from exc
+            raise LLMError(f"the plan model timed out after {seconds:.0f}s") from exc
         except OSError as exc:
             raise LLMError(
                 f"the plan tool could not run: {scrub_exception(exc)}"
@@ -484,9 +534,14 @@ class PlanCliClient:
         max_tokens: Optional[int] = None,
     ) -> dict[str, Any]:
         del max_tokens  # the tools hold their own output bounds
+        chosen = model or self.model
+        if chosen.endswith(WEB):
+            if tools or not self.serves(chosen):
+                raise LLMError(f"the plan model '{chosen}' only answers questions")
+            name = chosen.removesuffix(WEB)
+            return {"role": "assistant", "content": self._look_up(name, messages)}
         safe = self._filtered_for_egress(messages)
         sys_text, body = _transcript(safe, tools)
-        chosen = model or self.model
         if tools:
             result = _turn(self._ask(chosen, sys_text, body, TURN_SCHEMA), tools)
         else:
