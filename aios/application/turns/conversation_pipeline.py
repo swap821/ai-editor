@@ -118,16 +118,6 @@ def stream_conversation(context: TurnContext, runtime: RuntimeDeps) -> Iterator[
     else:
         prompt_sections = [
             PromptSection(
-                name="operator_facts",
-                priority=90,
-                render=lambda: extra["operator_facts_block"](
-                    runtime.facts,
-                    authority=runtime.memory_authority,
-                    principal=extra["principal_id"],
-                ),
-                max_tokens=800,
-            ),
-            PromptSection(
                 name="recall",
                 priority=70,
                 render=lambda: extra["recall_memory"](

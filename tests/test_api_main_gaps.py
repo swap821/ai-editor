@@ -1780,16 +1780,40 @@ def test_recall_facts_returns_text_for_matched_facts() -> None:
 
     init_memory_db()
     facts = SemanticFacts()
-    facts.add_fact("operator", "likes", "coffee", approved_by="operator")
+    facts.add_fact("alice", "likes", "coffee", approved_by="operator")
     result = _recall_facts(facts, "coffee", principal=None)
     assert result is not None
-    assert "operator likes coffee" in result.text
+    assert "alice likes coffee" in result.text
+
+
+def test_recall_facts_leaves_the_operator_to_their_own_door() -> None:
+    """What is about them stands in front of the prompt already (about_operator.py):
+    here it would come twice, and make commands with its words wait."""
+    about = {"subject": "operator-private", "predicate": "01-x", "object": "coffee"}
+    other = {"subject": "alice", "predicate": "likes", "object": "coffee"}
+
+    class Facts:
+        def __init__(self, *found):
+            self.found = list(found)
+
+        def search(self, text, principal_id=None):
+            return self.found
+
+        def neighbors(self, node, principal_id=None):
+            return [about, other]
+
+        def traverse_weighted(self, node, **_kwargs):
+            return []
+
+    assert _recall_facts(Facts(about), "coffee", principal=None) is None
+    result = _recall_facts(Facts(about, other), "coffee", principal=None)
+    assert result is not None and "operator" not in result.text
 
 
 def test_recall_facts_swallows_neighbor_lookup_exception() -> None:
     class PartialBoomFacts:
         def search(self, text, principal_id=None):
-            return [{"subject": "operator", "predicate": "likes", "object": "coffee"}]
+            return [{"subject": "alice", "predicate": "likes", "object": "coffee"}]
 
         def neighbors(self, node, principal_id=None):
             raise RuntimeError("neighbor lookup failed")
@@ -1801,13 +1825,13 @@ def test_recall_facts_swallows_neighbor_lookup_exception() -> None:
 
     result = _recall_facts(PartialBoomFacts(), "coffee", principal=None)
     assert result is not None
-    assert "operator likes coffee" in result.text
+    assert "alice likes coffee" in result.text
 
 
 def test_recall_facts_swallows_traverse_weighted_exception() -> None:
     class TraverseBoomFacts:
         def search(self, text, principal_id=None):
-            return [{"subject": "operator", "predicate": "likes", "object": "coffee"}]
+            return [{"subject": "alice", "predicate": "likes", "object": "coffee"}]
 
         def neighbors(self, node, principal_id=None):
             return []

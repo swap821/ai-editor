@@ -613,7 +613,14 @@ class SemanticFactsAdapter:
 
     def operator_model(self, *, principal: Optional[str]) -> dict[str, Any]:
         """Build *principal*'s operator snapshot from authority-owned fact reads."""
-        operator_facts = self.facts_for("operator", principal=principal)
+        operator_facts = sorted(
+            (
+                row
+                for subject in ("operator", "operator-private")
+                for row in self.facts_for(subject, principal=principal)
+            ),
+            key=lambda row: str(row["predicate"]),
+        )
         project_facts = self.facts_for("project", principal=principal)
         init_memory_db(self.store.db_path)
         with get_connection(self.store.db_path) as conn:

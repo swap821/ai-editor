@@ -25,6 +25,7 @@ from typing import Any, Optional
 
 from aios import config
 from aios.agents.reflection_agent import ReflectionAgent, ReflectionError
+from aios.application.memory.about_operator import ABOUT_OPERATOR
 from aios.api.deps import (
     get_human_state_hypothesis_store,
     get_memory_authority,
@@ -63,40 +64,6 @@ def _authority_owns(authority: Any | None, name: str, candidate: Any) -> bool:
         return bool(owns_store(name, candidate))
     except Exception:  # noqa: BLE001 - advisory recall must remain available
         return False
-
-
-def _operator_facts_block(
-    facts: SemanticFacts,
-    subject: str = "operator",
-    *,
-    authority: Any | None = None,
-    principal: Optional[str],
-) -> Optional[str]:
-    """Build a REAL-facts-only personalization block, or ``None`` when dormant.
-
-    Reads human-approved active facts for *subject* (newest-first) and renders
-    them as ``subject predicate object`` triples. Honesty law: when there are no
-    facts the block is ``None`` (personalization stays dormant — never fabricated).
-    Best-effort: any store error degrades to ``None`` rather than breaking chat.
-    """
-    try:
-        rows = (
-            authority.facts_for(subject, principal=principal)
-            if _authority_owns(authority, "facts", facts)
-            else facts.facts_for(subject, principal_id=principal)
-        )
-    except Exception as exc:  # noqa: BLE001 - personalization is an enhancement, never fatal
-        logger.warning("Failed to load operator facts block", exc_info=exc)
-        return None
-    if not rows:
-        return None
-    triples = "\n".join(
-        f"- {row['subject']} {row['predicate']} {row['object']}" for row in rows
-    )
-    return (
-        "KNOWN FACTS ABOUT THE OPERATOR (human-approved; use to personalize, "
-        "never invent beyond these):\n" + triples
-    )
 
 
 def _recall_self_model(
@@ -159,6 +126,10 @@ def _recall_facts(
     except Exception as exc:  # noqa: BLE001 - recall is advisory
         logger.warning("Failed to search semantic facts", exc_info=exc)
         return None
+    # What is about the operator has a door of its own, in front of the prompt
+    # (about_operator.py). Recalled here it would stand there twice, and a command
+    # with one of its words would wait for an approval (recall_envelope.py).
+    matched = [row for row in matched if row["subject"] not in ABOUT_OPERATOR]
     if not matched:
         return None
 
@@ -179,6 +150,8 @@ def _recall_facts(
                 else facts.neighbors(node, principal_id=principal)
             )
             for row in neighbor_rows:
+                if row["subject"] in ABOUT_OPERATOR:
+                    continue
                 expanded.add(
                     (str(row["subject"]), str(row["predicate"]), str(row["object"]))
                 )

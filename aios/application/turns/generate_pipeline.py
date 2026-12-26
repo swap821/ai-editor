@@ -29,6 +29,7 @@ from aios.core.alignment import AlignmentInterpreter
 from aios.core import turn_failures
 from aios.core.llm import LLMError
 from aios.core.model_selector import supports_tool_protocol
+from aios.application.memory.about_operator import about_operator, as_prompt
 from aios.application.turns.one_conversation import (
     WorkDone,
     chat_so_far,
@@ -1998,6 +1999,13 @@ def _stream_generate(
             except Exception:
                 gateway_target = "cloud"
 
+        known = about_operator(
+            runtime.memory_authority,
+            principal_id,
+            chat_client=chat_client,
+            provider=provider if candidates is None else "",
+        )
+
         def governed_agent_events(compiled_context):
             nonlocal resume_tail, grant_ids
             rendered_context = json.dumps(
@@ -2022,6 +2030,7 @@ def _stream_generate(
                     + rendered_context
                 )
                 governed_messages = chat_messages
+            governance = "\n\n".join(filter(None, (as_prompt(known), governance)))
             if req.approval_tokens:
                 try:
                     resume_tail, grant_ids = state["redeem_generate_approvals"]()
@@ -2085,6 +2094,7 @@ def _stream_generate(
                     "authenticated-forge",
                     f"target:{gateway_target}",
                     *((f"local-conversation:{len(earlier)}",) if earlier else ()),
+                    *((f"operator-sentences:{len(known)}",) if known else ()),
                 ),
                 created_at=receipt_now.isoformat(),
                 expires_at=receipt_expires.isoformat(),

@@ -21,6 +21,7 @@ from aios.application.intelligence.gateway import (
     stream_intelligence_request,
 )
 from aios.application.governance.organ_ledger import current_commit_sha
+from aios.application.memory.about_operator import as_prompt
 from aios.application.memory.authorities import ProjectPassportStaleError
 from aios.application.memory.human_representation import (
     is_operator_preference_expired,
@@ -111,6 +112,9 @@ class AuthenticatedChatRepresentation:
     #: The session's finished work requests, in the same shape: what was asked and
     #: what came of it (aios/application/turns/one_conversation.py). Local only too.
     work_done: Callable[[str], list[dict[str, str]]] | None = None
+    #: What the operator approved about themselves, as far as the brain of this reply
+    #: may read it (aios/application/memory/about_operator.py).
+    about_operator: Callable[..., tuple[str, ...]] | None = None
 
     def stream(
         self,
@@ -152,6 +156,16 @@ class AuthenticatedChatRepresentation:
             earlier: list[dict[str, str]] = []
 
             done = self._work_requests_done(target)
+            known = (
+                self.about_operator(chat_client=chat_client, provider=provider)
+                if self.about_operator is not None
+                else ()
+            )
+            if known:
+                consent_scope.append(f"operator-sentences:{len(known)}")
+            # In front of what changes from message to message, so that the local
+            # model has read it once and keeps it.
+            persona = "\n\n".join(filter(None, (chat_system_prompt, as_prompt(known))))
 
             def _system_text(compiled_context) -> str:
                 rendered_context = json.dumps(
@@ -164,10 +178,9 @@ class AuthenticatedChatRepresentation:
                     ensure_ascii=True,
                 )
                 return (
-                    f"{chat_system_prompt}\n\n"
+                    f"{persona}\n\n"
                     f"{about_gagos(model=model, target=target, done=done)}\n\n"
-                    "Authenticated representative context (the only "
-                    f"personalization source for this reply):\n{rendered_context}"
+                    f"Authenticated representative context:\n{rendered_context}"
                 )
 
             def _receipt_for(compiled_context):
