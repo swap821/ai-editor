@@ -22,6 +22,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -30,6 +31,7 @@ from aios.maintenance import daily_work as dw
 from aios.operations import github_app as gha
 from aios.operations import keystore as ks
 from tools import gagos_daily as tool
+from tools.gagos_daily_parts import goals
 from tests.test_gagos_daily import FINDING, _proposal
 
 
@@ -385,6 +387,12 @@ def _the_plan_offer_is_undone(monkeypatch):
     )
 
 
+@pytest.fixture(autouse=True)
+def awake(monkeypatch) -> None:
+    """These hours code; GAGOS's rest until 2027-01-08 has tests of its own below."""
+    monkeypatch.setattr(tool, "CODING_RESTS_UNTIL", datetime(2026, 1, 1, tzinfo=UTC))
+
+
 @pytest.fixture()
 def day(tmp_path, monkeypatch):
     led = dw.DailyLedger(tmp_path / "l.db")
@@ -415,6 +423,40 @@ def day(tmp_path, monkeypatch):
     )
     args = SimpleNamespace(project=str(tmp_path), model="m", region="r")
     return led, calls, args
+
+
+def test_while_its_coding_rests_the_hour_only_understands_and_reports(
+    day, monkeypatch, capsys
+) -> None:
+    """His yes of 2026-12-24: until his 30 days begin, the budget builds."""
+    led, _, args = day
+    codes = ["self_goals_hour", "critic_hour", "goals_hour", "missions_hour"]
+    codes += ["runs_hour", "cmd_propose", "cmd_test", "cmd_review", "cmd_reflect"]
+    codes += ["cmd_clerk", "cmd_deliver"]
+    goes_on = ["understanding_hour", "skills_hour", "knowledge_hour"]
+    goes_on += ["governance_hour", "self_model_hour"]
+    did: list[str] = []
+    for name in codes + goes_on:
+        monkeypatch.setattr(tool, name, lambda *a, _n=name, **k: did.append(_n) or 0)
+    monkeypatch.setattr(tool, "CODING_RESTS_UNTIL", datetime(2999, 1, 1, tzinfo=UTC))
+    assert tool.cmd_daily(args) == 0
+    assert did == goes_on
+    assert [d["status"] for d in led.days()] == ["ran"], "no alarm: it went as meant"
+    assert "its own coding rests until 2999-01-01" in capsys.readouterr().out
+
+    did.clear()
+    monkeypatch.setattr(tool, "CODING_RESTS_UNTIL", datetime(2026, 1, 1, tzinfo=UTC))
+    monkeypatch.setattr(tool, "_slot", lambda: "2026-11-01T06")
+    assert tool.cmd_daily(args) == 0
+    assert set(did) == {*codes, *goes_on}
+    assert did.index("goals_hour") < did.index("cmd_propose") < did.index("cmd_test")
+
+
+def test_its_coding_wakes_by_itself_on_8_january(monkeypatch) -> None:
+    monkeypatch.setattr(tool, "CODING_RESTS_UNTIL", goals.CODING_RESTS_UNTIL)
+    midnight_where_he_lives = datetime(2027, 1, 7, 18, 30, tzinfo=UTC)
+    assert tool.coding_rests(midnight_where_he_lives - timedelta(seconds=1))
+    assert not tool.coding_rests(midnight_where_he_lives)
 
 
 def test_an_open_pr_holds_back_delivery_not_work(day, monkeypatch) -> None:

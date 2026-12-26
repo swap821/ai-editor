@@ -110,6 +110,14 @@ class _FakePopen:
         _FakePopen.launched.append({"command": command, **kwargs})
 
 
+@pytest.fixture(autouse=True)
+def no_real_update(monkeypatch):
+    """The reflex to his merge has tests of its own; here it must never fetch."""
+    monkeypatch.setattr(
+        daily_backend.follow_master, "next_step", lambda *a, **k: (None, "a test")
+    )
+
+
 @pytest.fixture()
 def face(tmp_path, monkeypatch):
     frontend = tmp_path / "frontend"

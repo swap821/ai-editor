@@ -427,7 +427,8 @@ def test_the_intake_runs_before_the_writers_each_hour() -> None:
     src = executable_source(tool.cmd_daily)
     # cmd_daily lives in a part and reaches cmd_propose through the switchboard.
     propose = re.search(r"rc = (?:_g\.)?cmd_propose\(", src)
-    assert propose and src.index("goals_hour(led, root)") < propose.start()
+    assert propose and src.index("_goals_and_missions(args") < propose.start()
+    assert "goals_hour(led, root)" in executable_source(tool._goals_and_missions)
 
 
 # 2026-11-12, the clerk's first live goals: the cloud scrubbers took a document

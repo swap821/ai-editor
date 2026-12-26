@@ -38,6 +38,23 @@ def led(tmp_path, monkeypatch) -> DailyLedger:
     return ledger
 
 
+@pytest.fixture(autouse=True)
+def awake(monkeypatch) -> None:
+    """GAGOS's coding rest is over long before these goals were set."""
+    monkeypatch.setattr(tool, "CODING_RESTS_UNTIL", NOW - timedelta(days=60))
+
+
+def test_a_goal_set_before_the_rest_ends_waits_its_days_after_it(
+    led, monkeypatch
+) -> None:
+    """A goal cannot run while the coding rests: its days begin afterwards."""
+    monkeypatch.setattr(tool, "CODING_RESTS_UNTIL", NOW + timedelta(days=1))
+    old = _goal(led, CRITIC, age_days=20)
+    days = timedelta(days=1 + tool.ESCALATED_WAIT_DAYS)
+    assert tool.drop_unlet(led, now=NOW + days - timedelta(hours=1)) == []
+    assert tool.drop_unlet(led, now=NOW + days) == [old]
+
+
 def _goal(led, said_by, *, age_days, rel=TEST, now=NOW) -> str:
     tid = led.add_task(rel, WORDS, said_by=said_by, council=True)
     led.record_intake(tid, _escalated("medium", "backend"))
