@@ -34,8 +34,10 @@ const ALONE = [
   // is everything done? / are we done? / is it running? / r u working 24/7?
   /^(?:is|are|r) (?:(?:it|we|u|you|everything|all|all of it) )?(?:all )?(?:done|finished|complete|completed|ok|good|fine|working|running|stuck|alive)(?: 24\/7)?$/,
   // what's next? / what is left? / what is broken? / anything running?
-  /^(?:what is|what's|whats|what) (?:next|left|remaining|new|broken|happening|going on|running|pending)$/,
-  /^(?:is there )?anything (?:new|broken|running)$/,
+  /^(?:what is|what's|whats|what) (?:next|left|remaining|new|broken|happening|going on|running|pending|open|decided)$/,
+  /^(?:is there )?anything (?:new|broken|running|left|open)$/,
+  // what did we decide?
+  /^what (?:did|have) we (?:decide|decided)$/,
   // what did you do? / what happened?
   /^what (?:did|have|has) (?:you|u|it) (?:do|done|been doing)(?: so far)?$/,
   /^what(?: has|'s)? happened$/,
@@ -49,6 +51,20 @@ const ALONE_WHEN_ASKED = [
   /^(?:it|we|u|you|everything|all|all of it) (?:is |are |all )?(?:done|finished|complete|completed|ok|good|fine|working|running)$/,
 ];
 
+/** Which status questions the short list answers: "everything done?", "what's
+ *  next?". "What have you done?" is about the last day, not about the list. */
+const ABOUT_THE_PLAN = /\b(?:done|finished|completed?|left|remaining|next|pending|open)\b/;
+const ABOUT_THE_LAST_DAY = /^what (?:did|have|has) (?:you|u|it)\b/;
+const ABOUT_DECISIONS = /\bdecided?\b/;
+
+const plainly = (said) => said
+  .toLowerCase()
+  .replace(/[’‘`]/g, "'")
+  .replace(/[?!.,…]+/g, ' ')
+  .replace(FILLER, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
 /**
  * Whether *text*, as a whole, asks how GAGOS is doing. While *talking* (a turn
  * was just taken) "is it working?" is about what was just made, so only a
@@ -60,32 +76,54 @@ export function isStatusQuestion(text, talking = false) {
   const asked = said.includes('?');
   const alone = !talking || /\bgagos\b/i.test(said);
   if (!alone && !asked) return false;
-  const plain = said
-    .toLowerCase()
-    .replace(/[’‘`]/g, "'")
-    .replace(/[?!.,…]+/g, ' ')
-    .replace(FILLER, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const plain = plainly(said);
   const matches = (questions) => questions.some((question) => question.test(plain));
   return matches(ALWAYS) || (alone && (matches(ALONE) || (asked && matches(ALONE_WHEN_ASKED))));
 }
 
-/** The answer, as GAGOS says it: its brief of the last day, and how things stand. */
-export function statusAnswer(brief) {
+const count = (n, one, many) => (n === 1 ? `1 ${one}` : `${n === 0 ? 'nothing' : n} ${n === 0 ? one : many}`);
+const openThings = (n) => (n === 0 ? 'nothing is open' : count(n, 'thing is open', 'things are open'));
+const part = (title, items) => (items.length > 0 ? [title, ...items.map((item) => `- ${item}`)] : []);
+
+/** What the short list says to *plain*, or null when that asks for something else. */
+function fromThePlan(plain, { plan, broke, waiting }) {
+  if (!plan) return null;
+  const day = new Date(`${plan.asOf}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  if (ABOUT_DECISIONS.test(plain)) return part(`Decided, as of ${day}:`, plan.decided);
+  if (!ABOUT_THE_PLAN.test(plain) || ABOUT_THE_LAST_DAY.test(plain)) return null;
+  return [
+    `As of ${day}, ${openThings(plan.open.length)}.`,
+    ...part('Broken:', broke),
+    ...part('Waiting on you:', [...waiting, ...plan.waiting]),
+    ...part('Open, in this order:', plan.open),
+  ];
+}
+
+/**
+ * The answer to *text*, as GAGOS says it: its brief of the last day and how things
+ * stand, or, for "everything done?", the short list of what is open.
+ */
+export function statusAnswer(brief, text = '') {
   if (!brief) {
     return "I can't read my own records right now. Check that you are signed in and that my backend is running, then ask again.";
   }
-  const part = (title, items) => (items.length > 0 ? [title, ...items.map((item) => `- ${item}`)] : []);
+  const listed = fromThePlan(plainly(text), brief);
+  if (listed) return listed.join('\n');
   const lines = [
     ...part('Broken:', brief.broke),
     ...part('Waiting on you:', brief.waiting),
     ...part('In the last 24 hours:', brief.did),
     ...part('Right now:', brief.standing ?? []),
   ];
+  const { plan } = brief;
   if (brief.quiet) {
     // Not "nothing is broken": a failing pull request stands under "Right now".
-    lines.unshift('Nothing waits on you, and I delivered nothing in the last 24 hours.');
+    lines.unshift(plan?.waiting.length > 0
+      ? 'I delivered nothing in the last 24 hours.'
+      : 'Nothing waits on you, and I delivered nothing in the last 24 hours.');
+  }
+  if (plan) {
+    lines.push(`In the plan, ${openThings(plan.open.length)} and ${count(plan.waiting.length, 'waits', 'wait')} for you. Ask "what is left?" to see the list.`);
   }
   return lines.join('\n');
 }

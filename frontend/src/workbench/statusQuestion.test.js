@@ -14,7 +14,7 @@ describe('isStatusQuestion', () => {
     'is it running?', 'r u working?', 'Is GAGOS HONESTLY WORKING 24/7?', 'anything running?',
     "what's next?", 'what is left?', "what's waiting for me?", 'what happened?',
     'what did you do last night?', 'plz tell me what happened', 'which PRs are ready to merge?',
-    'do you need anything from me?',
+    'do you need anything from me?', 'anything left?', 'what is open?', 'what did we decide?',
   ])('answers %s from the records', (text) => {
     expect(isStatusQuestion(text)).toBe(true);
   });
@@ -79,5 +79,49 @@ describe('statusAnswer', () => {
     const old = brief({ did: ['Took 1 goal.'] });
     delete old.standing;
     expect(statusAnswer(old)).toBe('In the last 24 hours:\n- Took 1 goal.');
+  });
+
+  const plan = {
+    asOf: '2026-12-27',
+    open: ['One memory: chat and work know you.', 'A window to the internet, reading only.'],
+    waiting: ['Your 12 sentences: approve them in the face.'],
+    decided: ['GAGOS writes no code until 8 January.'],
+  };
+
+  it.each(['So everything done honestly?', "what's next?", 'what is left?', 'done?'])(
+    'answers "%s" with what is open, after what is broken and what waits',
+    (text) => {
+      const told = brief({ plan, waiting: ['Pull request #975 is ready for your merge.'], did: ['Took 1 goal.'] });
+      expect(statusAnswer(told, text)).toBe([
+        'As of 27 December, 2 things are open.',
+        'Waiting on you:',
+        '- Pull request #975 is ready for your merge.',
+        '- Your 12 sentences: approve them in the face.',
+        'Open, in this order:',
+        '- One memory: chat and work know you.',
+        '- A window to the internet, reading only.',
+      ].join('\n'));
+    },
+  );
+
+  it('says what was decided when asked for it', () => {
+    expect(statusAnswer(brief({ plan }), 'what did we decide?')).toBe(
+      'Decided, as of 27 December:\n- GAGOS writes no code until 8 January.',
+    );
+  });
+
+  it.each(['update?', 'what have you done?'])('counts the plan only in one line for "%s"', (text) => {
+    expect(statusAnswer(brief({ plan, quiet: true }), text)).toBe(
+      'I delivered nothing in the last 24 hours.\n'
+      + 'In the plan, 2 things are open and 1 waits for you. Ask "what is left?" to see the list.',
+    );
+  });
+
+  it('can say that everything is done', () => {
+    const done = { ...plan, open: [], waiting: [] };
+    expect(statusAnswer(brief({ plan: done }), 'everything done?')).toBe('As of 27 December, nothing is open.');
+    expect(statusAnswer(brief({ plan: done, quiet: true }), 'update?')).toMatch(
+      /^Nothing waits on you, .*\nIn the plan, nothing is open and nothing waits for you\./,
+    );
   });
 });
