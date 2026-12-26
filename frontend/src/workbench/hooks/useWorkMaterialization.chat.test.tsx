@@ -513,3 +513,32 @@ it("the operator's own message: a message of 5000 characters is shown whole in t
   expect(messages[0].text).toBe(prompt);
   await act(async () => { stream.frame('done'); stream.end(); await turn; });
 });
+
+it('asks Claude one question, and the chosen chat brain stays', async () => {
+  const chat = mountChat();
+  const asked = () => vi.mocked(fetch).mock.calls
+    .filter(([url]) => String(url).endsWith('/api/v1/chat'))
+    .map(([, init]) => JSON.parse(String(init?.body)).modelId);
+  const answer = async (prompt: string, text: string) => {
+    const stream = await streamFor(prompt);
+    await act(async () => {
+      stream.frame('text_chunk', { text });
+      stream.frame('done');
+      stream.end();
+      await Promise.allSettled(turns);
+    });
+  };
+
+  // "Fix ..." would be work; asked of one brain it is a question.
+  const question = 'Fix my idea: what is wrong with it?';
+  act(() => { turns.push(chat.result.current.submit(question, { modelId: 'plan.claude-sonnet-5-5' })); });
+  await answer(question, 'It has no test.');
+  expect(chat.result.current.messages.slice(-1)[0]).toMatchObject({
+    role: 'gagos', text: 'It has no test.', question, modelId: 'plan.claude-sonnet-5-5',
+  });
+
+  act(() => { void submitChat(chat.result.current, 'And why?'); });
+  await answer('And why?', 'Because.');
+  expect(asked()).toEqual(['plan.claude-sonnet-5-5', 'auto']);
+  expect(chat.result.current.messages.slice(-1)[0]).toMatchObject({ question: 'And why?', modelId: 'auto' });
+});
