@@ -29,7 +29,8 @@ export function WaitingSentences({ onAnswered = undefined, className = '' }) {
   const [busy, setBusy] = useState(null);
   const [notice, setNotice] = useState('');
   const [answered, setAnswered] = useState(false);
-  const load = useCallback(() => fetchPendingFacts().then(setWaiting), []);
+  // The oldest first: the backend lists the newest first.
+  const load = useCallback(() => fetchPendingFacts().then((list) => setWaiting([...list].sort((a, b) => a.id - b.id))), []);
   useEffect(() => { void load(); }, [load]);
 
   const answer = async (id, choice) => {

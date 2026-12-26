@@ -78,7 +78,10 @@ describe('GagosChrome W3 status chrome', () => {
     speakAsGagos.mockReset();
     fetchGagosBrief.mockReset().mockResolvedValue(null);
     getLastEmittedCode.mockReset().mockReturnValue(null);
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
+    // Signed in: GAGOS tells its brief to the operator, not to whoever opens the page.
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true, json: async () => ({ authenticated: true, operatorId: 'operator:1' }),
+    }));
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
       value: vi.fn().mockImplementation((query: string) => ({
@@ -95,7 +98,10 @@ describe('GagosChrome W3 status chrome', () => {
   });
 
   it('does not present the health link as connected before /health is measured', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    // Only this answer is missing: a sign-in that never answers would hang every later test.
+    vi.stubGlobal('fetch', vi.fn((url: string) => (String(url).endsWith('/health')
+      ? new Promise(() => {})
+      : Promise.resolve({ ok: true, json: async () => ({ authenticated: true, operatorId: 'operator:1' }) }))));
     const { default: GagosChrome } = await import('./GagosChrome');
     render(<GagosChrome />);
 
@@ -353,6 +359,8 @@ describe('GagosChrome W3 status chrome', () => {
   });
 
   it('keeps Guided account status human-readable while preserving the Expert ceremony', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }));
+    await (await import('../superbrain/lib/sovereignIdentity')).refreshSovereignStatus();
     const { default: GagosChrome } = await import('./GagosChrome');
     const { rerender } = render(<GagosChrome />);
 

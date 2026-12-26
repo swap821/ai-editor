@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchGagosBrief } from '../../superbrain/lib/aiosAdapter';
 import { speakAsGagos } from '../voiceSpeak';
 import { useSpokenBrief } from './useSpokenBrief';
@@ -11,6 +11,23 @@ vi.mock('../../superbrain/lib/aiosAdapter', () => ({
 vi.mock('../voiceSpeak', () => ({
   speakAsGagos: vi.fn(),
 }));
+
+// The operator's sign-in, as the face measures it.
+const sign = vi.hoisted(() => ({ status: null, listeners: new Set() }));
+const signedIn = { measured: 'measured', sessionActive: true, operatorId: 'operator:1' };
+const signedOut = { measured: 'measured', sessionActive: false, operatorId: null };
+vi.mock('../../superbrain/lib/sovereignIdentity', () => ({
+  subscribeSovereignStatus: (listener) => {
+    sign.listeners.add(listener);
+    listener(sign.status);
+    return () => sign.listeners.delete(listener);
+  },
+}));
+const measure = (status) => {
+  sign.status = status;
+  for (const listener of sign.listeners) listener(status);
+};
+beforeEach(() => { sign.status = signedIn; });
 
 afterEach(() => {
   cleanup();
@@ -113,5 +130,32 @@ describe('useSpokenBrief', () => {
     expect(pushMessage).not.toHaveBeenCalled();
     expect(store).not.toHaveBeenCalled();
     expect(speakAsGagos).not.toHaveBeenCalled();
+  });
+
+  it('tells the operator who signs in after opening the face, once for each sign-in', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockReturnValue(null);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
+    fetchGagosBrief.mockResolvedValue({ did: ['Built the page'], waiting: [], broke: [], now: 'n' });
+    sign.status = { measured: 'unknown', sessionActive: false, operatorId: null };
+    const pushMessage = vi.fn();
+    const { unmount } = renderHook(() => useSpokenBrief(pushMessage));
+
+    await act(async () => { measure(signedOut); });
+    expect(fetchGagosBrief).not.toHaveBeenCalled();
+    await act(async () => { measure(signedIn); });
+    expect(pushMessage).toHaveBeenCalledTimes(1);
+
+    // The status is measured again and again, and once it could not be.
+    await act(async () => {
+      measure({ ...signedIn });
+      measure({ measured: 'unknown', sessionActive: false, operatorId: null });
+      measure({ ...signedIn });
+    });
+    expect(fetchGagosBrief).toHaveBeenCalledTimes(1);
+    await act(async () => { measure(signedOut); measure(signedIn); });
+    expect(fetchGagosBrief).toHaveBeenCalledTimes(2);
+
+    unmount();
+    expect(sign.listeners.size).toBe(0);
   });
 });

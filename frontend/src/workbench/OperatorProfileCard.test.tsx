@@ -87,10 +87,13 @@ describe('OperatorProfileCard', () => {
 
   it('lists every sentence that waits, each with yes and no', async () => {
     fetchOperatorModel.mockResolvedValue({ preferences: [], attributes: {}, projectContext: [] });
-    fetchPendingFacts.mockResolvedValue([SENTENCE, NOTICED]);
+    fetchPendingFacts.mockResolvedValue([NOTICED, SENTENCE]);
     render(<OperatorProfileCard />);
 
     expect(await screen.findByText('Waiting for your yes (2)')).toBeInTheDocument();
+    expect(list().getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      expect.stringMatching(/^My daily work is building GAGOS\./), expect.stringMatching(/^GAGOS runs on one laptop/),
+    ]);
     expect(list().getByText('My daily work is building GAGOS.')).toBeInTheDocument();
     expect(list().getByText('GAGOS runs on one laptop')).toBeInTheDocument();
     expect(list().getAllByRole('button')).toHaveLength(4);
