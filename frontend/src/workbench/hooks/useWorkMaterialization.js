@@ -433,8 +433,10 @@ export function useWorkMaterialization({
     // "Update?" is read from GAGOS's own records: no turn, no model.
     const answering = retry ? null : answerStatus(text);
     if (answering) return answering;
-    const forceLocalWork = retry ? retry.localOnly === true : draftRequiresLocalWork;
-    const workIntent = forceLocalWork || isWorkIntent(text);
+    // Asked of one brain: always a question, whatever its first word is.
+    const askedOf = retry?.modelId;
+    const forceLocalWork = !askedOf && (retry ? retry.localOnly === true : draftRequiresLocalWork);
+    const workIntent = !askedOf && (forceLocalWork || isWorkIntent(text));
     const localOnly = workIntent && (forceLocalWork || (retry?.localOnly ?? localWork));
 
     const previousToken = turnTokenRef.current;
@@ -685,7 +687,7 @@ export function useWorkMaterialization({
       } else {
         const reply = await sendVoiceTurn(text, {
           signal: abortRef.current?.signal,
-          modelId: chatModelId,
+          modelId: askedOf || chatModelId,
           onChunk: (partial) => {
             if (turnTokenRef.current !== token) return;
             const chunk = cleanText(partial);
@@ -723,8 +725,9 @@ export function useWorkMaterialization({
         // The conversational reply is a real user-facing result, not only a
         // speech/3D event. Keep it in the DOM conversation log so Guided users
         // and assistive technology can read the same answer that voice speaks.
-        if (gagosId === null) pushMessage('gagos', cleanText(reply));
-        else updateMessage(gagosId, cleanText(reply));
+        const answered = { question: text, modelId: askedOf || chatModelId };
+        if (gagosId === null) pushMessage('gagos', cleanText(reply), answered);
+        else updateMessage(gagosId, cleanText(reply), answered);
         setConversationPhase('complete');
         setOnline(true);
       }
@@ -751,9 +754,9 @@ export function useWorkMaterialization({
         ? "I can't reach my backend right now. It may be offline; your words are safe, retry when it's back."
         : `That turn was interrupted (${detail}).`;
       if (gagosId !== null) {
-        updateMessage(gagosId, partialReply ? partialReply + '\n\n' + msg : msg, { retry: text, retryLocalOnly: localOnly, streaming: false });
+        updateMessage(gagosId, partialReply ? partialReply + '\n\n' + msg : msg, { retry: text, retryLocalOnly: localOnly, retryModelId: askedOf, streaming: false });
       } else {
-        pushMessage('gagos', msg, { retry: text, retryLocalOnly: localOnly });
+        pushMessage('gagos', msg, { retry: text, retryLocalOnly: localOnly, retryModelId: askedOf });
       }
       if (!localOnly) onTurnFailed?.(msg);
       setConversationPhase('error');
