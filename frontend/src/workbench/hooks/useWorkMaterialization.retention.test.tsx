@@ -41,7 +41,7 @@ function mountWork() {
 it('opens work for a new explicit submission from Conversation without treating later content as selection', async () => {
   const { result: work } = mountWork();
   act(() => focusWorkspace(null));
-  await act(async () => { await work.current.submit('create requested.py'); });
+  await act(async () => { await work.current.submit('create requested.py', { work: true }); });
   const requested = getTabStoreSnapshot().tabs.find((tab) => tab.content?.filepath === 'requested.py')!;
   expect(getTabStoreSnapshot().focusId).toBe(requested.id);
   expect(screen.getByText('print("completed")')).toBeVisible();
@@ -54,7 +54,7 @@ it.each([false, true])('merges a terminal actual-path result without stealing Co
   let finish!: (value: Awaited<ReturnType<typeof sendDirective>>) => void;
   vi.mocked(sendDirective).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
   let turn!: Promise<void>;
-  act(() => { turn = work.current.submit('create guessed.py'); });
+  act(() => { turn = work.current.submit('create guessed.py', { work: true }); });
   const writing = getTabStoreSnapshot().tabs.find((tab) => tab.id !== existing.id)!;
   act(() => focusWorkspace(writing.id));
   if (returnToConversation) fireEvent.click(screen.getByRole('button', { name: 'Conversation' }));
@@ -97,7 +97,7 @@ it.each([
     return new Promise((resolve) => { finish = resolve; });
   });
   let turn!: Promise<void>;
-  act(() => { turn = work.current.submit('create guessed.py'); });
+  act(() => { turn = work.current.submit('create guessed.py', { work: true }); });
   const writing = getTabStoreSnapshot().tabs.find((tab) => tab.content?.filepath === 'guessed.py')!;
   act(() => focusWorkspace(focus === 'source' ? writing.id : focus === 'other' ? other.id : null));
   const complete = 'print("partial")\nprint("finished")';
@@ -152,7 +152,7 @@ it.each([false, true])('settles a closed in-flight duplicate without reopening i
     return new Promise((resolve) => { finish = resolve; });
   });
   let turn!: Promise<void>;
-  act(() => { turn = work.current.submit('create guessed.py'); });
+  act(() => { turn = work.current.submit('create guessed.py', { work: true }); });
   const writing = getTabStoreSnapshot().tabs.find((tab) => tab.id !== existing.id)!;
   act(() => {
     focusWorkspace(writing.id);
@@ -176,7 +176,7 @@ it.each([false, true])('Close retains an empty in-flight workspace and its later
   let finish!: (value: Awaited<ReturnType<typeof sendDirective>>) => void;
   vi.mocked(sendDirective).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   let turn!: Promise<void>;
-  act(() => { turn = work.current.submit('create delayed.py'); });
+  act(() => { turn = work.current.submit('create delayed.py', { work: true }); });
   const writing = getTabStoreSnapshot().tabs.find(tab => tab.content?.filepath === 'delayed.py')!;
   expect(writing.content?.code).toBe('');
   act(() => focusWorkspace(writing.id));
@@ -203,7 +203,7 @@ it('keeps an interrupted partial readable and explicitly incomplete through Clos
     onChunk?.('```python\nprint("partial")');
     return { ok: false, paused: false, answer: 'Connection interrupted.' };
   });
-  await act(async () => { await work.current.submit('create partial.py'); });
+  await act(async () => { await work.current.submit('create partial.py', { work: true }); });
   const partial = getTabStoreSnapshot().tabs[0];
   const reader = screen.getByText('print("partial")');
   expect(reader).toBeVisible();
@@ -230,7 +230,7 @@ it('settles partial code and releases writing ownership when the request throws'
     onCode?.('print("partial")', 'python');
     throw new TypeError('Failed to fetch');
   });
-  await act(async () => { await work.current.submit('create partial.py'); });
+  await act(async () => { await work.current.submit('create partial.py', { work: true }); });
   expect(getTabStoreSnapshot().tabs[0]).toMatchObject({ content: { streaming: false, completion: 'incomplete', code: 'print("partial")' } });
   expect(screen.getByText('print("partial")')).toBeVisible();
   expect(work.current.busy).toBe(false);
@@ -250,14 +250,14 @@ it('marks only local cancellation and ignores old chunks or completion during a 
     return new Promise((resolve) => { finishOld = resolve; });
   }).mockImplementationOnce(() => new Promise((resolve) => { finishNew = resolve; }));
   let oldTurn!: Promise<void>;
-  act(() => { oldTurn = work.current.submit('create partial.py'); });
+  act(() => { oldTurn = work.current.submit('create partial.py', { work: true }); });
   const reader = screen.getByText('print("partial")');
   act(() => work.current.stopTurn());
   expect(oldSignal.aborted).toBe(true);
   expect(getTabStoreSnapshot().tabs[0]).toMatchObject({ content: { streaming: false, completion: 'cancelled' } });
   expect(screen.getByText('Generation cancelled locally. Partial result retained; backend termination is unconfirmed.')).toBeVisible();
   let newTurn!: Promise<void>;
-  act(() => { newTurn = work.current.submit('create next.py'); });
+  act(() => { newTurn = work.current.submit('create next.py', { work: true }); });
   await act(async () => {
     oldChunk('```python\nprint("late overwrite")');
     finishOld({ ok: true, paused: false, answer: '```python\nprint("late complete")\n```' });
@@ -277,7 +277,7 @@ it('marks only local cancellation and ignores old chunks or completion during a 
 it('does not keep an empty writing placeholder after failure', async () => {
   const { result: work } = mountWork();
   vi.mocked(sendDirective).mockRejectedValueOnce(new TypeError('Failed to fetch'));
-  await act(async () => { await work.current.submit('create empty.py'); });
+  await act(async () => { await work.current.submit('create empty.py', { work: true }); });
   expect(getTabStoreSnapshot().tabs[0]).toMatchObject({ lifecycle: 'retracting', content: { streaming: false } });
   expect(isWorkMaterializationClaimed()).toBe(false);
 });
@@ -288,14 +288,14 @@ it('a same-file retry clears the previous partial outcome and verifier before ne
     onChunk?.('```python\nprint("partial")');
     return { ok: false, paused: false, answer: '' };
   });
-  await act(async () => { await work.current.submit('create partial.py'); });
+  await act(async () => { await work.current.submit('create partial.py', { work: true }); });
   const partial = getTabStoreSnapshot().tabs[0];
   const reader = screen.getByText('print("partial")');
   act(() => updateMaterializedTab(partial.id, { content: { ...partial.content!, verifyVerdict: 'pass', verifyOutput: 'prior check' } }));
   let finish!: (value: Awaited<ReturnType<typeof sendDirective>>) => void;
   vi.mocked(sendDirective).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
   let turn!: Promise<void>;
-  act(() => { turn = work.current.submit('create partial.py'); });
+  act(() => { turn = work.current.submit('create partial.py', { work: true }); });
   const writing = getTabStoreSnapshot().tabs[0];
   expect(writing.id).toBe(partial.id);
   expect(writing.content?.completion).toBeUndefined();
@@ -317,7 +317,7 @@ it('settles an unexpected AbortError without claiming backend termination', asyn
     onChunk?.('```python\nprint("partial")');
     throw new DOMException('Transport aborted', 'AbortError');
   });
-  await act(async () => { await work.current.submit('create partial.py'); });
+  await act(async () => { await work.current.submit('create partial.py', { work: true }); });
   expect(getTabStoreSnapshot().tabs[0]).toMatchObject({ content: { streaming: false, completion: 'incomplete' } });
   expect(work.current.busy).toBe(false);
   expect(isWorkMaterializationClaimed()).toBe(false);
@@ -339,7 +339,7 @@ it('the real composer Stop cancels locally and the same cancelled reader reopens
   });
   const chrome = within(screen.getByLabelText('GAGOS conversation'));
   fireEvent.change(chrome.getByRole('textbox'), { target: { value: 'create partial.py' } });
-  fireEvent.click(chrome.getByRole('button', { name: 'Send' }));
+  fireEvent.click(chrome.getByRole('button', { name: 'Make it a job' }));
   const reader = screen.getByText('print("partial")');
   fireEvent.click(chrome.getByRole('button', { name: 'Stop' }));
   expect(signal.aborted).toBe(true);
@@ -370,7 +370,7 @@ it.each(['incomplete', 'cancelled'] as const)('Close/History cannot turn the lat
   const chrome = within(screen.getByLabelText('GAGOS conversation'));
   await act(async () => {
     fireEvent.change(chrome.getByRole('textbox'), { target: { value: 'create older.py' } });
-    fireEvent.click(chrome.getByRole('button', { name: 'Send' }));
+    fireEvent.click(chrome.getByRole('button', { name: 'Make it a job' }));
   });
   let finish!: (value: Awaited<ReturnType<typeof sendDirective>>) => void;
   vi.mocked(sendDirective).mockImplementationOnce((_text, _signal, onChunk) => {
@@ -378,7 +378,7 @@ it.each(['incomplete', 'cancelled'] as const)('Close/History cannot turn the lat
     return new Promise((resolve) => { finish = resolve; });
   });
   fireEvent.change(chrome.getByRole('textbox'), { target: { value: 'create partial.py' } });
-  fireEvent.click(chrome.getByRole('button', { name: 'Send' }));
+  fireEvent.click(chrome.getByRole('button', { name: 'Make it a job' }));
   const partial = getTabStoreSnapshot().tabs.find((tab) => tab.content?.filepath === 'partial.py')!;
   act(() => focusWorkspace(partial.id));
   if (completion === 'cancelled') fireEvent.click(chrome.getByRole('button', { name: 'Stop' }));
@@ -394,7 +394,7 @@ it.each(['incomplete', 'cancelled'] as const)('Close/History cannot turn the lat
   expect(screen.getByRole('status', { name: 'GAGOS organism status' })).toHaveTextContent('GAGOS could not complete the action.');
   await act(async () => {
     fireEvent.change(chrome.getByRole('textbox'), { target: { value: 'create next.py' } });
-    fireEvent.click(chrome.getByRole('button', { name: 'Send' }));
+    fireEvent.click(chrome.getByRole('button', { name: 'Make it a job' }));
   });
   expect(screen.getByRole('status', { name: 'GAGOS organism status' })).toHaveTextContent('GAGOS finished the work, but it is not verified yet.');
 });
@@ -407,7 +407,7 @@ it.each(['text', 'code'])('ignores a delayed %s callback after partial failure h
     late = () => kind === 'text' ? onChunk?.('```python\nprint("late")') : onCode?.('print("late")', 'python');
     return { ok: false, paused: false, answer: 'Interrupted.' };
   });
-  await act(async () => { await work.current.submit('create partial.py'); });
+  await act(async () => { await work.current.submit('create partial.py', { work: true }); });
   act(late);
   expect(getTabStoreSnapshot().tabs[0]).toMatchObject({ content: { streaming: false, completion: 'incomplete', code: 'print("partial")' } });
   expect(isWorkMaterializationClaimed()).toBe(false);
@@ -420,7 +420,7 @@ it('whole-session privacy cleanup also clears the retained local generation outc
     onChunk?.('```python\nprint("partial")');
     return { ok: false, paused: false, answer: 'Interrupted.' };
   });
-  await act(async () => { await work.current.submit('create partial.py'); });
+  await act(async () => { await work.current.submit('create partial.py', { work: true }); });
   expect(getTabStoreSnapshot()).toMatchObject({ workResultOutcome: { completion: 'incomplete' } });
   act(() => clearMaterializedTab());
   expect(getTabStoreSnapshot()).toMatchObject({ tabs: [], recoverableTabs: [], workResultOutcome: null });
@@ -428,13 +428,13 @@ it('whole-session privacy cleanup also clears the retained local generation outc
 
 it('retains the current pinned result and DOM through six real same-file submissions', async () => {
   const { result: work } = mountWork();
-  await act(async () => { await work.current.submit('create result.py'); });
+  await act(async () => { await work.current.submit('create result.py', { work: true }); });
   const initial = getTabStoreSnapshot().tabs[0];
   const text = screen.getByText('print("completed")');
   act(() => { pinWorkspace(initial.id); setMaterializedTabLifecycle(initial.id, 'live'); });
   text.focus();
   for (let turn = 2; turn <= 6; turn += 1) {
-    await act(async () => { await work.current.submit('create result.py'); });
+    await act(async () => { await work.current.submit('create result.py', { work: true }); });
     expect(getTabStoreSnapshot()).toMatchObject({ focusId: initial.id, tabs: [{
       id: initial.id, seatIndex: initial.seatIndex, pinned: true, lifecycle: 'live',
       content: { filepath: 'result.py', streaming: false, code: 'print("completed")' },
@@ -448,7 +448,7 @@ it('evicts only an older unprotected surface, not pinned work or the selected re
   const { result: work } = mountWork();
   const ids: string[] = [];
   for (let turn = 1; turn <= 6; turn += 1) {
-    await act(async () => { await work.current.submit(`create result${turn}.py`); });
+    await act(async () => { await work.current.submit(`create result${turn}.py`, { work: true }); });
     const tab = getTabStoreSnapshot().tabs.find((candidate) => candidate.content?.filepath === `result${turn}.py`)!;
     ids.push(tab.id);
     act(() => {
@@ -467,7 +467,7 @@ it('evicts only an older unprotected surface, not pinned work or the selected re
 
 it('reopens a real submitted result after geometry retires without resubmitting or replacing the reading DOM', async () => {
   const { result: work } = mountWork();
-  await act(async () => { await work.current.submit('create result.py'); });
+  await act(async () => { await work.current.submit('create result.py', { work: true }); });
   const initial = getTabStoreSnapshot().tabs[0];
   const output = screen.getByText('print("completed")');
   act(() => {
@@ -485,12 +485,12 @@ it('reopens a real submitted result after geometry retires without resubmitting 
 
 it('a same-file submission during retraction resumes one result and consumes its closed copy', async () => {
   const { result: work } = mountWork();
-  await act(async () => { await work.current.submit('create result.py'); });
+  await act(async () => { await work.current.submit('create result.py', { work: true }); });
   const initial = getTabStoreSnapshot().tabs[0];
   const output = screen.getByText('print("completed")');
   act(() => closeWorkspace(initial.id));
   const staleToken = getTabStoreSnapshot().tabs[0].retractionToken;
-  await act(async () => { await work.current.submit('create result.py'); });
+  await act(async () => { await work.current.submit('create result.py', { work: true }); });
   act(() => finishMaterializedTabRetraction(initial.id, staleToken));
   expect(getTabStoreSnapshot().recoverableTabs ?? []).toHaveLength(0);
   expect(getTabStoreSnapshot().tabs.filter((tab) => tab.kind === 'content')).toHaveLength(1);
@@ -511,7 +511,7 @@ it('keeps a partial result in real work tracking when a failed turn cannot close
     onChunk?.('```python\nprint("partial")');
     return { ok: false, paused: false, answer: 'Response interrupted.' };
   });
-  await act(async () => { await work.current.submit('create partial.py'); });
+  await act(async () => { await work.current.submit('create partial.py', { work: true }); });
   const partial = getTabStoreSnapshot().tabs.find((tab) => tab.content?.filepath === 'partial.py')!;
   expect(partial.lifecycle).not.toBe('retracting');
   expect(screen.getByText('print("partial")')).toBeVisible();
@@ -528,7 +528,7 @@ it('keeps Guided Forget reachable with twelve retained submissions and twelve oc
   const { default: GagosChrome } = await import('../GagosChrome');
   render(<GagosChrome integrated experienceMode="beginner" />);
   for (let n = 0; n < 24; n++) {
-    await act(async () => { await work.current.submit(`create result${n}.py`); });
+    await act(async () => { await work.current.submit(`create result${n}.py`, { work: true }); });
     act(() => {
       const tab = getTabStoreSnapshot().tabs.find((record) => record.content?.filepath === `result${n}.py`)!;
       setMaterializedTabLifecycle(tab.id, 'live');
@@ -572,7 +572,7 @@ it.each([false, true])('settles an empty retained writer when its terminal path 
     return new Promise(resolve => { finish = resolve; });
   });
   let turn!: Promise<void>;
-  act(() => { turn = work.current.submit('create guessed.py'); });
+  act(() => { turn = work.current.submit('create guessed.py', { work: true }); });
   const writing = getTabStoreSnapshot().tabs.find(tab => tab.id !== existing.id)!;
   act(() => {
     focusWorkspace(writing.id);

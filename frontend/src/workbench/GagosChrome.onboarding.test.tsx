@@ -54,7 +54,7 @@ describe('GagosChrome onboarding coach', () => {
     render(<GagosChrome />);
 
     await waitFor(() => {
-      expect(screen.getByText(/Type a goal and press Enter/i)).toBeInTheDocument();
+      expect(screen.getByText(/Ask me anything and press Enter/i)).toBeInTheDocument();
     });
   });
 
@@ -132,7 +132,7 @@ describe('GagosChrome onboarding coach', () => {
       ).toBeInTheDocument();
     });
     // ...alongside the safe first action.
-    expect(screen.getByText(/Type a goal and press Enter/i)).toBeInTheDocument();
+    expect(screen.getByText(/Ask me anything and press Enter/i)).toBeInTheDocument();
   });
 
   it('keeps later milestone guidance in human language in Guided mode', async () => {

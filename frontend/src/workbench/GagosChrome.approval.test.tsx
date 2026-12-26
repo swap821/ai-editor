@@ -56,13 +56,6 @@ const sendDirective = vi.fn(
   },
 );
 
-vi.mock('../superbrain/lib/intentRouting', async () => {
-  const actual = await vi.importActual<typeof import('../superbrain/lib/intentRouting')>(
-    '../superbrain/lib/intentRouting',
-  );
-  return { ...actual, isWorkIntent: () => true };
-});
-
 vi.mock('../superbrain/lib/aiosAdapter', async () => {
   const actual = await vi.importActual<typeof import('../superbrain/lib/aiosAdapter')>(
     '../superbrain/lib/aiosAdapter',
@@ -237,7 +230,7 @@ describe('GagosChrome DOM approval gate', () => {
     const input = screen.getByRole('textbox', { name: 'Talk to GAGOS' });
     await act(async () => {
       fireEvent.change(input, { target: { value: 'create hello_loop.py' } });
-      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
     });
     act(() => (window as unknown as ApprovalHost).__injectApproval?.({
       token: 'first-write-token', kind: 'create', filepath: 'hello_loop.py',
@@ -409,7 +402,7 @@ describe('GagosChrome DOM approval gate', () => {
     const input = screen.getByRole('textbox', { name: 'Talk to GAGOS' });
     await act(async () => {
       fireEvent.change(input, { target: { value: 'create hello_loop.py' } });
-      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
     });
 
     await waitFor(() => {

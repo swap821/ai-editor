@@ -8,13 +8,6 @@ vi.mock('../superbrain/SuperbrainApp', () => ({
 }));
 
 // Force the work path so the directive branch runs deterministically.
-vi.mock('../superbrain/lib/intentRouting', async () => {
-  const actual = await vi.importActual<typeof import('../superbrain/lib/intentRouting')>(
-    '../superbrain/lib/intentRouting',
-  );
-  return { ...actual, isWorkIntent: () => true };
-});
-
 let resolveDirective: (r: unknown) => void = () => {};
 const sendDirective = vi.fn(
   (_text: string, _signal?: AbortSignal) =>
@@ -68,7 +61,7 @@ describe('GagosChrome — backend redaction tokens render as chips, never raw', 
       fireEvent.change(input, { target: { value: 'save the token file for me' } });
     });
     await act(async () => {
-      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
     });
 
     // The turn resolves conversationally (no code) with a backend-redacted
@@ -99,7 +92,7 @@ describe('GagosChrome — backend redaction tokens render as chips, never raw', 
       fireEvent.change(input, { target: { value: 'explain the plan' } });
     });
     await act(async () => {
-      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
     });
     await act(async () => {
       resolveDirective({ paused: false, answer: 'Step [1 of 2]: read the file list.' });

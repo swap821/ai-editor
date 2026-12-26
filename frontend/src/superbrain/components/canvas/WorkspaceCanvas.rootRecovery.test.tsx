@@ -78,7 +78,7 @@ it.each(['shader', 'react'] as const)('keeps actual permission, draft and work o
   await waitFor(() => expect(driver.renderers.length).toBeGreaterThan(0));
   const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Talk to GAGOS' });
   fireEvent.change(input, { target: { value: 'Create a greeting example' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
   await waitFor(() => expect(fixture.getSnapshot().pending).toBe(true));
   await advance();
   fireEvent.change(input, { target: { value: 'Keep this draft through graphics recovery' } });

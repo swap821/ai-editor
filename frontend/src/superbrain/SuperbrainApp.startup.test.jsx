@@ -71,7 +71,7 @@ it('keeps the real composer and Stop available when a renderer dependency cannot
   // Real request/reader/decision owners stay active even before any renderer.
   // Every response and decision here is the isolated in-memory transport.
   fireEvent.change(input, { target: { value: 'Create a greeting example' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
   await waitFor(() => expect(fixture.getSnapshot().pending).toBe(true));
   await act(async () => { fixture.advance(); fixture.advance(); });
   const { getPendingApproval } = await import('./lib/aiosAdapter');

@@ -22,13 +22,6 @@ vi.mock('../livingMirror/being/useBeingPresentation', () => ({
   }),
 }));
 
-vi.mock('../superbrain/lib/intentRouting', async () => {
-  const actual = await vi.importActual<typeof import('../superbrain/lib/intentRouting')>(
-    '../superbrain/lib/intentRouting',
-  );
-  return { ...actual, isWorkIntent: () => true };
-});
-
 let resolveDirective: (r: unknown) => void = () => {};
 const sendDirective = vi.fn(
   (_text: string, _signal?: AbortSignal) =>
@@ -285,7 +278,7 @@ describe('GagosChrome W3 status chrome', () => {
     const input = screen.getByLabelText('Talk to GAGOS');
     await act(async () => {
       fireEvent.change(input, { target: { value: 'think before answering' } });
-      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
     });
 
     const echo = await screen.findByText('thinking…');
@@ -304,7 +297,7 @@ describe('GagosChrome W3 status chrome', () => {
     const input = screen.getByLabelText('Talk to GAGOS');
     await act(async () => {
       fireEvent.change(input, { target: { value: 'write a small file' } });
-      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
       setConversationPhase('streaming');
     });
 
@@ -323,7 +316,7 @@ describe('GagosChrome W3 status chrome', () => {
     const input = screen.getByLabelText('Talk to GAGOS');
     await act(async () => {
       fireEvent.change(input, { target: { value: 'reuse the verified routine' } });
-      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
       publishCognition({ type: 'reflex-recall', source: 'cerebellum', detail: 'verified routine replay' });
     });
 

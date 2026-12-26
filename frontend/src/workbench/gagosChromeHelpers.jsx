@@ -36,7 +36,7 @@ export function deriveCoachCards(state, guided = false) {
       guided
         ? 'GAGOS explains first and asks before it acts.'
         : 'GAGOS — a local-first AI that acts only with your approval.',
-      'Type a goal and press Enter.',
+      'Ask me anything and press Enter. To have it done, press "Make it a job".',
     ];
   if (!state.firstApproval) {
     return [guided

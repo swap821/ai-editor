@@ -11,7 +11,6 @@ import {
   OPERATOR_SESSION_REQUIRED,
 } from '../../superbrain/lib/aiosAdapter';
 import { publishCognition } from '../../superbrain/lib/cognitionBus';
-import { isWorkIntent } from '../../superbrain/lib/intentRouting';
 import {
   setConversationPhase,
   getConversationPhase,
@@ -72,7 +71,9 @@ const workSurfaceOwners = new Map();
 
 /**
  * @typedef {{ id: number, role: string, text: string, streaming?: boolean,
- * retry?: string, retryLocalOnly?: boolean, localRequestToEdit?: string, checkLocalWorkSetup?: boolean,
+ * retry?: string, retryLocalOnly?: boolean, retryWork?: boolean, retryModelId?: string,
+ * localRequestToEdit?: string, checkLocalWorkSetup?: boolean, question?: string, modelId?: string,
+ * questions?: import('../../superbrain/lib/aiosPolling').GagosQuestion[],
  * localModel?: string, interruptedReply?: string, reauthenticationRequired?: boolean, operatorSessionRequired?: boolean,
  * humanState?: import('../../superbrain/lib/aiosAdapter').HumanStateHypothesis & { corrected?: string | null } }} ConversationMessage
  */
@@ -90,16 +91,11 @@ export function useWorkMaterialization({
   const [runningRoute, setRunningRoute] = useState(/** @type {'local' | 'default' | 'local-replay' | 'default-replay' | null} */ (null));
   const [stopStatus, setStopStatus] = useState(/** @type {'requesting' | 'stopping' | null} */ (null));
   const busy = runningRoute !== null;
-  const [draftRecord, setDraftRecord] = useState(() => {
-    const stored = readStoredDraft();
-    return localWork && isWorkIntent(stored.text) ? { ...stored, localOnly: true } : stored;
-  });
+  const [draftRecord, setDraftRecord] = useState(readStoredDraft);
   const { text: draft, localOnly: draftRequiresLocalWork } = draftRecord;
   const setDraft = useCallback((text) => {
-    setDraftRecord((current) => text
-      ? { text, localOnly: current.localOnly || (localWork && isWorkIntent(text)) }
-      : EMPTY_DRAFT);
-  }, [localWork]);
+    setDraftRecord((current) => (text ? { text, localOnly: current.localOnly } : EMPTY_DRAFT));
+  }, []);
   const setDraftLocalOnly = useCallback((localOnly) => {
     setDraftRecord((current) => current.text && current.localOnly !== localOnly
       ? { ...current, localOnly }
@@ -358,11 +354,14 @@ export function useWorkMaterialization({
     // "Update?" is read from GAGOS's own records: no turn, no model.
     const answering = retry ? null : answerStatus(text);
     if (answering) return answering;
-    // Asked of one brain: always a question, whatever its first word is.
+    // A job is what the operator calls one ("Make it a job"); no word in the text
+    // decides it. Until 2026-12-27 nine verbs did, and "scaffold" was not among them.
     const askedOf = retry?.modelId;
     const forceLocalWork = !askedOf && (retry ? retry.localOnly === true : draftRequiresLocalWork);
-    const workIntent = !askedOf && (forceLocalWork || isWorkIntent(text));
+    const workIntent = !askedOf && (forceLocalWork || retry?.work === true);
     const localOnly = workIntent && (forceLocalWork || (retry?.localOnly ?? localWork));
+    // "Local only" keeps the chat on this laptop too, whatever brain is chosen for it.
+    const brain = askedOf || (localWork ? undefined : chatModelId);
 
     const previousToken = turnTokenRef.current;
     const token = previousToken + 1;
@@ -586,12 +585,12 @@ export function useWorkMaterialization({
                 || result?.localFailureCode === 'model_out_of_memory';
               const recovery = !canRetry && (localFailure || replyText)
                 ? { localRequestToEdit: text }
-                : { retry: text, retryLocalOnly: true };
+                : { retry: text, retryLocalOnly: true, retryWork: true };
               const checkLocalWorkSetup = Boolean(result?.routeError)
                 || result?.localFailureCode === LOCAL_MODEL_INVENTORY_UNAVAILABLE;
               pushMessage('gagos', message, localOnly || localFailure
                 ? {
-                  ...(localOnly ? recovery : { retry: text }),
+                  ...(localOnly ? recovery : { retry: text, retryWork: true }),
                   ...(checkLocalWorkSetup ? { checkLocalWorkSetup } : {}),
                   ...(result?.localFailureCode === 'reauthentication_required' ? { reauthenticationRequired: true } : {}),
                   ...(result?.localFailureCode === OPERATOR_SESSION_REQUIRED ? { operatorSessionRequired: true } : {}),
@@ -612,7 +611,7 @@ export function useWorkMaterialization({
       } else {
         const reply = await sendVoiceTurn(text, {
           signal: abortRef.current?.signal,
-          modelId: askedOf || chatModelId,
+          modelId: brain,
           onChunk: (partial) => {
             if (turnTokenRef.current !== token) return;
             const chunk = cleanText(partial);
@@ -650,7 +649,7 @@ export function useWorkMaterialization({
         // The conversational reply is a real user-facing result, not only a
         // speech/3D event. Keep it in the DOM conversation log so Guided users
         // and assistive technology can read the same answer that voice speaks.
-        const answered = { question: text, modelId: askedOf || chatModelId };
+        const answered = { question: text, modelId: brain };
         if (gagosId === null) pushMessage('gagos', cleanText(reply), answered);
         else updateMessage(gagosId, cleanText(reply), answered);
         setConversationPhase('complete');
@@ -679,9 +678,9 @@ export function useWorkMaterialization({
         ? "I can't reach my backend right now. It may be offline; your words are safe, retry when it's back."
         : `That turn was interrupted (${detail}).`;
       if (gagosId !== null) {
-        updateMessage(gagosId, partialReply ? partialReply + '\n\n' + msg : msg, { retry: text, retryLocalOnly: localOnly, retryModelId: askedOf, streaming: false });
+        updateMessage(gagosId, partialReply ? partialReply + '\n\n' + msg : msg, { retry: text, retryLocalOnly: localOnly, retryModelId: askedOf, retryWork: workIntent, streaming: false });
       } else {
-        pushMessage('gagos', msg, { retry: text, retryLocalOnly: localOnly, retryModelId: askedOf });
+        pushMessage('gagos', msg, { retry: text, retryLocalOnly: localOnly, retryModelId: askedOf, retryWork: workIntent });
       }
       if (!localOnly) onTurnFailed?.(msg);
       setConversationPhase('error');

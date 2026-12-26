@@ -156,7 +156,7 @@ async function heldWork(mode: ExperienceMode, closeInitial = true, initialEvent:
   const view = render(<><GagosChrome integrated experienceMode={mode} /><LivingWorkspaceShell experienceMode={mode} /></>);
   const input = screen.getByRole('textbox', { name: 'Talk to GAGOS' });
   fireEvent.change(input, { target: { value: 'create gated_file.py' } });
-  fireEvent.keyDown(input, { key: 'Enter' });
+  fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
   const initial = await stream('initial');
   await act(async () => {
     if (localStorage.getItem('gagos-work-local-only') === 'true') initial.frame('turn.started', { localOnly: true });
@@ -286,7 +286,7 @@ it('requires Stop before sending a new request during approval replay', async ()
   expect(input).toHaveValue('create next.py');
   expect(generatedRequests()).toHaveLength(2);
   fireEvent.click(screen.getByRole('button', { name: /^Stop$/ }));
-  fireEvent.keyDown(input, { key: 'Enter' });
+  fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
   const next = await stream('next');
   await act(async () => {
     replay.frame('code', { code: 'print("obsolete replay")', language: 'python', filepath: 'src/gated_file.py' });

@@ -149,7 +149,7 @@ async function heldWork(mode: ExperienceMode, closeInitial = true, initialEvent:
   const view = render(<><GagosChrome integrated experienceMode={mode} /><LivingWorkspaceShell experienceMode={mode} /></>);
   const input = screen.getByRole('textbox', { name: 'Talk to GAGOS' });
   fireEvent.change(input, { target: { value: 'create gated_file.py' } });
-  fireEvent.keyDown(input, { key: 'Enter' });
+  fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
   const initial = await stream('initial');
   await act(async () => {
     if (localStorage.getItem('gagos-work-local-only') === 'true') initial.frame('turn.started', { localOnly: true });
@@ -181,7 +181,7 @@ async function startLocalWork(mode: ExperienceMode) {
   fireEvent.change(input, { target: { value: 'create gated_file.py' } });
   const toggle = screen.getByRole('button', { name: 'Local-only Work' });
   if (toggle.getAttribute('aria-pressed') !== 'true') fireEvent.click(toggle);
-  fireEvent.keyDown(input, { key: 'Enter' });
+  fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
   return input;
 }
 async function submitLocalWork(mode: ExperienceMode) {

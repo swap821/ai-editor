@@ -12,7 +12,7 @@ import { setEmergencyStopPresentation } from '../livingMirror/emergencyStopPrese
 const LOCAL_TEST_VOICE: SpeechSynthesisVoice = {
   name: 'Local English', lang: 'en-US', localService: true, default: true, voiceURI: 'test-local',
 };
-const { sendDirective, sendVoiceTurn, approvePendingApproval, getLastEmittedCode, previewIntent, fetchOnboardingState, transcribeAudio, correctHumanState, isWorkIntent, recognitionProbe } = vi.hoisted(() => ({
+const { sendDirective, sendVoiceTurn, approvePendingApproval, getLastEmittedCode, previewIntent, fetchOnboardingState, transcribeAudio, correctHumanState, recognitionProbe } = vi.hoisted(() => ({
   sendDirective: vi.fn().mockResolvedValue({ paused: false, answer: 'ok' }),
   sendVoiceTurn: vi.fn().mockResolvedValue('ok'),
   approvePendingApproval: vi.fn().mockResolvedValue({ paused: false, ok: true, answer: 'approved' }),
@@ -27,7 +27,6 @@ const { sendDirective, sendVoiceTurn, approvePendingApproval, getLastEmittedCode
   }),
   transcribeAudio: vi.fn().mockResolvedValue({ text: 'hello world', language: 'en', confidence: 0.95 }),
   correctHumanState: vi.fn().mockResolvedValue(true),
-  isWorkIntent: vi.fn(() => true),
   recognitionProbe: { current: null as {
     onresult: ((event: unknown) => void) | null;
     onstart: (() => void) | null;
@@ -39,12 +38,6 @@ const { sendDirective, sendVoiceTurn, approvePendingApproval, getLastEmittedCode
 vi.mock('../superbrain/SuperbrainApp', () => ({
   default: () => <div data-testid="mock-being">being</div>,
 }));
-vi.mock('../superbrain/lib/intentRouting', async () => {
-  const actual = await vi.importActual<typeof import('../superbrain/lib/intentRouting')>(
-    '../superbrain/lib/intentRouting',
-  );
-  return { ...actual, isWorkIntent };
-});
 vi.mock('../superbrain/lib/aiosAdapter', async () => {
   const actual = await vi.importActual<typeof import('../superbrain/lib/aiosAdapter')>(
     '../superbrain/lib/aiosAdapter',
@@ -67,7 +60,6 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
     approvePendingApproval.mockClear().mockResolvedValue({ paused: false, ok: true, answer: 'approved' });
     transcribeAudio.mockClear();
     correctHumanState.mockClear().mockResolvedValue(true);
-    isWorkIntent.mockReset().mockReturnValue(true);
     recognitionProbe.current = null;
     localStorage.clear();
     Object.defineProperty(window, 'matchMedia', {
@@ -120,7 +112,6 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
   });
 
   it('omits modelId from sendVoiceTurn for a CHAT turn when Local is selected', async () => {
-    isWorkIntent.mockReturnValue(false);
     const { default: GagosChrome } = await import('./GagosChrome');
     render(<GagosChrome />);
 
@@ -138,7 +129,6 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
   });
 
   it('renders the real chat reply in the accessible conversation log', async () => {
-    isWorkIntent.mockReturnValue(false);
     sendVoiceTurn.mockResolvedValue('Here is what I can help with.');
     const { default: GagosChrome } = await import('./GagosChrome');
     render(<GagosChrome />);
@@ -158,7 +148,6 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
   });
 
   it('real composer Stop retires the streaming caption, keeps prior answers and the unsent draft, and rejects late chunks', async () => {
-    isWorkIntent.mockReturnValue(false);
     const firstAnswer = 'A completed answer remains readable.';
     sendVoiceTurn.mockImplementationOnce(async (_text: string, opts: { onChunk: (text: string) => void }) => {
       opts.onChunk(firstAnswer);
@@ -205,7 +194,6 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
   });
 
   const startEndlessReply = async () => {
-    isWorkIntent.mockReturnValue(false);
     let signal!: AbortSignal;
     sendVoiceTurn.mockImplementationOnce((_text: string, opts: { onChunk: (text: string) => void; signal: AbortSignal }) => {
       signal = opts.signal;
@@ -254,7 +242,6 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
   });
 
   it('chat stream: renders chunks in one log message and settles its busy announcement on completion', async () => {
-    isWorkIntent.mockReturnValue(false);
     let chunk!: (text: string) => void;
     let finish!: (text: string) => void;
     sendVoiceTurn.mockImplementationOnce((_text: string, opts: { onChunk: (text: string) => void }) => {
@@ -282,7 +269,6 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
   });
 
   it('chat stream: keeps an interrupted partial reply readable and clears the log busy state', async () => {
-    isWorkIntent.mockReturnValue(false);
     let interrupt!: (error: Error) => void;
     sendVoiceTurn.mockImplementationOnce((_text: string, opts: { onChunk: (text: string) => void }) => {
       opts.onChunk('An actual partial reply survives');
@@ -308,10 +294,8 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
     // engaged latch still lets Enter/Send/Retry clear a draft and start a new
     // model/work request. Exercise real UI/owner state, not the disabled label.
     it.each([
-      ['Enter', false], ['Send', false], ['Retry', false],
-      ['Enter', true], ['Send', true], ['Retry', true],
-    ] as const)('keeps a new draft/history while already stopped: %s work=%s; Clear does not send it', async (entry, work) => {
-      isWorkIntent.mockReturnValue(false);
+      ['Enter'], ['Send'], ['Retry'],
+    ] as const)('keeps a new draft/history while already stopped: %s; Clear does not send it', async (entry) => {
       const oldAnswer = 'A completed answer remains in history.';
       sendVoiceTurn.mockImplementation(async (_text: string, opts: { onChunk: (text: string) => void }) => {
         opts.onChunk(oldAnswer); return oldAnswer;
@@ -334,9 +318,10 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
       await act(async () => { setEmergencyStopPresentation('engaged'); });
       const history = screen.getByRole('log', { name: 'Conversation with GAGOS' });
       const historyBefore = history.textContent;
-      const draft = work ? 'Build a stopped draft without sending it' : 'Explain this stopped draft without sending it';
-      isWorkIntent.mockReturnValue(work);
+      const draft = 'Build a stopped draft without sending it';
       await act(async () => { fireEvent.change(input, { target: { value: draft } }); });
+      expect(screen.queryByRole('button', { name: 'Make it a job' })).not.toBeInTheDocument();
+      for (const job of screen.queryAllByRole('button', { name: /^Make it a job: / })) expect(job).toBeDisabled();
       await act(async () => {
         if (entry === 'Enter') fireEvent.keyDown(input, { key: 'Enter' });
         else fireEvent.click(screen.getByRole('button', {
@@ -361,7 +346,6 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
       expect(sendDirective).not.toHaveBeenCalled();
       expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
       // Clear is not replay. A NEW deliberate action starts the next turn.
-      isWorkIntent.mockReturnValue(false);
       sendVoiceTurn.mockImplementation(async (_text: string, opts: { onChunk: (text: string) => void }) => {
         opts.onChunk('A new explicitly submitted answer.'); return 'A new explicitly submitted answer.';
       });
@@ -374,7 +358,6 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
       expect(approvePendingApproval).not.toHaveBeenCalled();
     });
     it('an admitted Stop cancels the stream and caption without deleting prior answers or draft', async () => {
-      isWorkIntent.mockReturnValue(false);
       const firstAnswer = 'A completed answer remains readable.';
       sendVoiceTurn.mockImplementationOnce(async (_text: string, opts: { onChunk: (text: string) => void }) => {
         opts.onChunk(firstAnswer); return firstAnswer;
@@ -419,7 +402,6 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
     });
 
     it.each([true, false])('an observed Stop retires playing=%s after network completion and ignores stale audio callbacks', async playing => {
-      isWorkIntent.mockReturnValue(false);
       const answer = 'A completed answer remains in the conversation.';
       sendVoiceTurn.mockImplementation(async (_text: string, opts: { onChunk: (text: string) => void }) => {
         opts.onChunk(answer); return answer;
@@ -462,7 +444,6 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
   });
 
   it('organ 30: renders the human-state hint and submits a real correction', async () => {
-    isWorkIntent.mockReturnValue(false);
     sendVoiceTurn.mockImplementation(async (_text: string, opts: { onHumanState?: (h: unknown) => void }) => {
       opts.onHumanState?.({
         turnId: 'turn-test-1',
@@ -502,7 +483,6 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
   });
 
   it('organ 30: never submits a correction with a missing turnId (regression guard for a real closure-timing bug caught by live verification)', async () => {
-    isWorkIntent.mockReturnValue(false);
     sendVoiceTurn.mockImplementation(async (_text: string, opts: { onHumanState?: (h: unknown) => void }) => {
       opts.onHumanState?.({
         turnId: 'turn-test-2',
@@ -539,7 +519,6 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
   });
 
   it('reading position: a reader who scrolled up is not pulled down by a streaming reply, and their own next message brings them back', async () => {
-    isWorkIntent.mockReturnValue(false);
     let onChunk: ((text: string) => void) | undefined;
     let finish!: (text: string) => void;
     sendVoiceTurn.mockImplementation((_text: string, opts: { onChunk: (text: string) => void }) => {
@@ -576,7 +555,6 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
   });
 
   it("retry while busy: a failed turn's Retry is disabled while a newer reply streams, and works again after it", async () => {
-    isWorkIntent.mockReturnValue(false);
     let finish!: (text: string) => void;
     sendVoiceTurn
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))

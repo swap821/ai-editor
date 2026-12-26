@@ -11,7 +11,7 @@ import { setEmergencyStopPresentation } from '../livingMirror/emergencyStopPrese
 const LOCAL_TEST_VOICE: SpeechSynthesisVoice = {
   name: 'Local English', lang: 'en-US', localService: true, default: true, voiceURI: 'test-local',
 };
-const { sendDirective, sendVoiceTurn, approvePendingApproval, getLastEmittedCode, previewIntent, fetchOnboardingState, transcribeAudio, correctHumanState, isWorkIntent, recognitionProbe } = vi.hoisted(() => ({
+const { sendDirective, sendVoiceTurn, approvePendingApproval, getLastEmittedCode, previewIntent, fetchOnboardingState, transcribeAudio, correctHumanState, recognitionProbe } = vi.hoisted(() => ({
   sendDirective: vi.fn().mockResolvedValue({ paused: false, answer: 'ok' }),
   sendVoiceTurn: vi.fn().mockResolvedValue('ok'),
   approvePendingApproval: vi.fn().mockResolvedValue({ paused: false, ok: true, answer: 'approved' }),
@@ -26,7 +26,6 @@ const { sendDirective, sendVoiceTurn, approvePendingApproval, getLastEmittedCode
   }),
   transcribeAudio: vi.fn().mockResolvedValue({ text: 'hello world', language: 'en', confidence: 0.95 }),
   correctHumanState: vi.fn().mockResolvedValue(true),
-  isWorkIntent: vi.fn(() => true),
   recognitionProbe: { current: null as {
     onresult: ((event: unknown) => void) | null;
     onstart: (() => void) | null;
@@ -38,12 +37,6 @@ const { sendDirective, sendVoiceTurn, approvePendingApproval, getLastEmittedCode
 vi.mock('../superbrain/SuperbrainApp', () => ({
   default: () => <div data-testid="mock-being">being</div>,
 }));
-vi.mock('../superbrain/lib/intentRouting', async () => {
-  const actual = await vi.importActual<typeof import('../superbrain/lib/intentRouting')>(
-    '../superbrain/lib/intentRouting',
-  );
-  return { ...actual, isWorkIntent };
-});
 vi.mock('../superbrain/lib/aiosAdapter', async () => {
   const actual = await vi.importActual<typeof import('../superbrain/lib/aiosAdapter')>(
     '../superbrain/lib/aiosAdapter',
@@ -66,7 +59,6 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
     approvePendingApproval.mockClear().mockResolvedValue({ paused: false, ok: true, answer: 'approved' });
     transcribeAudio.mockClear();
     correctHumanState.mockClear().mockResolvedValue(true);
-    isWorkIntent.mockReset().mockReturnValue(true);
     recognitionProbe.current = null;
     localStorage.clear();
     Object.defineProperty(window, 'matchMedia', {
@@ -537,7 +529,6 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
   });
 
   it('threads the selected chat model into sendVoiceTurn for a CHAT turn', async () => {
-    isWorkIntent.mockReturnValue(false);
     const { default: GagosChrome } = await import('./GagosChrome');
     render(<GagosChrome experienceMode="expert" />);
 

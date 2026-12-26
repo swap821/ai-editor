@@ -6,7 +6,6 @@ turn is saved on his laptop.
 
 from __future__ import annotations
 
-import re
 import sqlite3
 from pathlib import Path
 from typing import Any, Iterator
@@ -16,18 +15,18 @@ from fastapi.testclient import TestClient
 
 from aios import config
 from aios.api import main as api_main
-from aios.application.intelligence.about_gagos import WORK_WORDS, about_gagos
+from aios.application.intelligence.about_gagos import MAKE_IT_A_JOB, about_gagos
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_the_words_that_start_work_are_the_faces_own() -> None:
-    source = (ROOT / "frontend/src/superbrain/lib/intentRouting.ts").read_text(
+def test_the_button_it_names_stands_in_the_face_twice() -> None:
+    """Beside the message he types, and under an answer."""
+    source = (ROOT / "frontend/src/workbench/GagosConversation.jsx").read_text(
         encoding="utf-8"
     )
-    pattern = re.search(r"WORK_INTENT_RE = /\^\(([a-z|]+)\)", source)
-    assert pattern is not None
-    assert tuple(pattern[1].split("|")) == WORK_WORDS
+    assert source.count(f">{MAKE_IT_A_JOB}</button>") == 2
+    assert MAKE_IT_A_JOB in about_gagos(model="m", target="local")
 
 
 def test_it_names_the_model_and_whether_anything_leaves_the_laptop() -> None:

@@ -14,6 +14,8 @@ import { interruptSpeech, setVoiceSpeakMuted } from './voiceSpeak';
 import { useWarmModel } from './hooks/useWarmModel';
 import { setSwarmMode } from '../superbrain/lib/aiosAdapter';
 
+const A_JOB = 'GAGOS does it instead of answering, and asks before it changes a file.';
+
 export function GagosConversation({
   backendVoice,
   bindReceiptRoot,
@@ -39,7 +41,8 @@ export function GagosConversation({
   integrated,
   intentHint,
   listening,
-  localWorkDraft,
+  jobDraft,
+  localDraft,
   messages,
   micLevel,
   milestones,
@@ -81,8 +84,6 @@ export function GagosConversation({
   voiceStatusNode,
   voiceSupported,
   waitingForWork,
-  workDraft,
-  workIntent,
   workTabIdsRef,
 }) {
   const warmModel = useWarmModel({ enabled: !emergencyStopped });
@@ -189,7 +190,7 @@ export function GagosConversation({
                             }}>{m.operatorSessionRequired ? 'Sign in again' : 'Open Sovereign Bond'}</button>
                           ) : null}
                           {m.retry ? (
-                            <button type="button" className="gagos-retry" onClick={() => submit(m.retry, { localOnly: m.retryLocalOnly, modelId: m.retryModelId })} disabled={emergencyStopped || busy} aria-label={`Retry: ${m.retry.slice(0, 40)}`}>
+                            <button type="button" className="gagos-retry" onClick={() => submit(m.retry, { localOnly: m.retryLocalOnly, modelId: m.retryModelId, work: m.retryWork })} disabled={emergencyStopped || busy} aria-label={`Retry: ${m.retry.slice(0, 40)}`}>
                               Retry
                             </button>
                           ) : null}
@@ -205,11 +206,16 @@ export function GagosConversation({
                       {m.question && m.modelId === ASK_CLAUDE ? (
                         <span className="gagos-msg__model">Answered by Claude</span>
                       ) : null}
-                      {m.question && m.modelId !== ASK_CLAUDE && depth === 0 ? (
+                      {m.question && depth === 0 ? (
                         <span className="gagos-next">
-                          <button type="button" className="gagos-retry" disabled={emergencyStopped || busy}
-                            title="Sends this one question to Claude on your own plan, with secrets filtered out. The rest of this chat stays here."
-                            onClick={() => submit(m.question, { modelId: ASK_CLAUDE })}>Ask Claude</button>
+                          {m.modelId === ASK_CLAUDE ? null : (
+                            <button type="button" className="gagos-retry" disabled={emergencyStopped || busy}
+                              title="Sends this one question to Claude on your own plan, with secrets filtered out. The rest of this chat stays here."
+                              onClick={() => submit(m.question, { modelId: ASK_CLAUDE })}>Ask Claude</button>
+                          )}
+                          <button type="button" className="gagos-retry" disabled={emergencyStopped || busy} title={A_JOB}
+                            aria-label={`Make it a job: ${m.question.slice(0, 40)}`}
+                            onClick={() => submit(`Do this: ${m.question}`, { work: true })}>Make it a job</button>
                         </span>
                       ) : null}
                     </span>}
@@ -290,17 +296,21 @@ export function GagosConversation({
       <div className="gagos-draft-route" hidden={!showDraftRoute && !waitingForWork}>
         {waitingForWork
           ? <p id={draftRouteId}>{waitingForWork}</p>
-          : localWorkDraft
-          ? <LocalWorkRouteStatus id={draftRouteId} />
+          : localDraft
+          ? <LocalWorkRouteStatus id={draftRouteId} job={jobDraft} />
           : <p id={draftRouteId} role="status">{draftRoute}</p>}
-        {workDraft ? (
-          <button type="button" className="gagos-local-work" aria-label="Local-only Work" aria-pressed={localWorkDraft}
+        {canSend && !jobDraft ? (
+          <button type="button" className="gagos-local-work" title={A_JOB}
+            onClick={() => { setDraft(''); setTranscriptPending(false); void submit(draft, { work: true }); }}>Make it a job</button>
+        ) : null}
+        {canSend ? (
+          <button type="button" className="gagos-local-work" aria-label="Local-only Work" aria-pressed={localDraft}
+            title="While this is on, what you write stays on this laptop: questions and jobs."
             onClick={() => {
-              const next = !localWorkDraft;
-              setDraftLocalOnly(next);
+              const next = !localDraft;
+              if (!next) setDraftLocalOnly(false);
               setLocalWork(next);
               try { localStorage.setItem('gagos-work-local-only', String(next)); } catch { /* storage blocked */ }
-              if (!next && !workIntent) inputRef.current?.focus();
             }}>Local only</button>
         ) : null}
       </div>
