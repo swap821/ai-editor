@@ -904,12 +904,12 @@
    "also": []
   },
   {
-   "id": "4c:P27 a chat turn's facts block names no one",
-   "file": "aios/application/turns/conversation_pipeline.py",
-   "old": "                    authority=runtime.memory_authority,\n                    principal=extra[\"principal_id\"],\n",
-   "new": "                    authority=runtime.memory_authority,\n                    principal=None,\n",
+   "id": "4c:P28 what is known about the operator is read as no one",
+   "file": "aios/application/memory/about_operator.py",
+   "old": "            for row in memory.facts_for(subject, principal=principal_id)\n",
+   "new": "            for row in memory.facts_for(subject, principal=None)\n",
    "tests": [
-    "tests/test_conversation_pipeline.py::test_a_chat_turn_reads_and_writes_learned_memory_as_its_caller"
+    "tests/test_about_operator.py::test_the_most_important_comes_first_and_all_of_it_has_a_limit"
    ],
    "also": []
   },
@@ -9379,6 +9379,11 @@
    "id": "gen:turn_pipeline:_recall_memory:546:never",
    "file": "aios/api/turn_pipeline.py",
    "reason": "its anchor no longer exists: 2026-10-29 removed recall's ungated fallback judge and cloud source (docs/ONE_GATEWAY.md, '2026-10-29'); the judge choice is now one conditional, attacked by gen:turn_pipeline:_recall_memory:513"
+  },
+  {
+   "id": "4c:P27 a chat turn's facts block names no one",
+   "file": "aios/application/turns/conversation_pipeline.py",
+   "reason": "its anchor no longer exists: 2026-12-27 the chat's own facts block left; chat and work read the operator's sentences through one door (aios/application/memory/about_operator.py), attacked by 4c:P28"
   }
  ],
  "guards": {
