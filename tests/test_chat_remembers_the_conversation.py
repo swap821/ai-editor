@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from aios.api import main as api_main
 from aios.api.deps import get_identity_service, get_memory_authority
+from aios.api.routes import chat as chat_route
 from aios.application.intelligence import authenticated_chat
 from aios.application.intelligence.authenticated_chat import (
     AuthenticatedChatRepresentation,
@@ -123,7 +124,7 @@ def test_what_claude_answered_belongs_to_the_conversation(model, monkeypatch) ->
         _say(client, FIRST)
         with monkeypatch.context() as asked:
             asked.setattr(
-                api_main, "_select_chat_client", lambda *a, **k: (chain, "claude")
+                chat_route, "_select_chat_client", lambda *a, **k: (chain, "claude")
             )
             _say(client, "And what does Claude say?")
         _say(client, NEXT)
