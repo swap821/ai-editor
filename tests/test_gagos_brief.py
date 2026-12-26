@@ -319,25 +319,30 @@ def test_the_operator_reads_his_brief(brief_env) -> None:
 
 
 def test_sentences_about_him_wait_as_one_question(brief_env, monkeypatch) -> None:
-    assert brief_env.get("/api/gagos/brief").json()["brief"]["questions"] == []
+    def asked(memory) -> list:
+        # The tests share one memory, and others leave sentences in it.
+        monkeypatch.setattr(gagos_tasks, "get_memory_authority", memory)
+        return brief_env.get("/api/gagos/brief").json()["brief"]["questions"]
 
-    class _Memory:
-        def facts_pending_proposals(self, *, principal):
-            assert principal, "only his own"
-            return [{"id": 1}, {"id": 2}]
+    def holding(*waiting):
+        class _Memory:
+            def facts_pending_proposals(self, *, principal):
+                assert principal, "only his own"
+                return list(waiting)
 
-    monkeypatch.setattr(gagos_tasks, "get_memory_authority", _Memory)
-    (asked,) = brief_env.get("/api/gagos/brief").json()["brief"]["questions"]
-    assert asked["kind"] == "sentences"
-    assert asked["text"] == (
+        return _Memory
+
+    assert asked(holding()) == []
+    (question,) = asked(holding({"id": 1}, {"id": 2}))
+    assert question["kind"] == "sentences"
+    assert question["text"] == (
         "May I remember this about you? 2 sentences wait for your yes."
     )
 
     def locked():
         raise OSError("the memory is locked")
 
-    monkeypatch.setattr(gagos_tasks, "get_memory_authority", locked)
-    assert brief_env.get("/api/gagos/brief").json()["brief"]["questions"] == []
+    assert asked(locked) == []
 
 
 def test_a_signed_in_operator_needs_no_fresh_re_authentication(brief_env) -> None:
