@@ -284,6 +284,7 @@ def test_a_site_has_to_prove_who_it_is(web, tmp_path) -> None:
         + made_up.public_bytes(serialization.Encoding.PEM)
     )
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(pem)
     web.server.socket = context.wrap_socket(web.server.socket, server_side=True)
     with pytest.raises(PageUnreadable, match="cannot prove"):
