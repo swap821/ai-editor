@@ -29,6 +29,11 @@ const ALWAYS = [
   /^what (?:(?:did|have|has) (?:you|u|it) (?:do|done|been doing)|(?:has )?happened) (?:last night|yesterday|while i was away)$/,
 ];
 
+/** The same, as a question only. "Is it done?" asks for what was just talked about. */
+const ALWAYS_WHEN_ASKED = [
+  /^(?:(?:is|are) )?(?:everything|all of it) (?:is |are |all )?(?:done|finished|complete|completed)$/,
+];
+
 /** About GAGOS only when nothing else is being talked about. */
 const ALONE = [
   // is everything done? / are we done? / is it running? / r u working 24/7?
@@ -78,7 +83,8 @@ export function isStatusQuestion(text, talking = false) {
   if (!alone && !asked) return false;
   const plain = plainly(said);
   const matches = (questions) => questions.some((question) => question.test(plain));
-  return matches(ALWAYS) || (alone && (matches(ALONE) || (asked && matches(ALONE_WHEN_ASKED))));
+  return matches(ALWAYS) || (asked && matches(ALWAYS_WHEN_ASKED))
+    || (alone && (matches(ALONE) || (asked && matches(ALONE_WHEN_ASKED))));
 }
 
 const count = (n, one, many) => (n === 1 ? `1 ${one}` : `${n === 0 ? 'nothing' : n} ${n === 0 ? one : many}`);

@@ -6,7 +6,9 @@ import { ReceiptCard } from '../livingMirror/experience/ReceiptCard';
 import { flushSync } from 'react-dom';
 import { useRef, useState } from 'react';
 import { useBrainstemIntake } from './brainstemIntake';
-import { latestFinishedReply, transcriptIsShown } from './transcriptOnDemand';
+import {
+  keepTranscriptChoice, latestFinishedReply, latestQuestions, readTranscriptChoice, transcriptIsShown,
+} from './transcriptOnDemand';
 import { useBeingRestViewport } from '../livingMirror/beingRest';
 import { beginRetractingMaterializedTab, getTabStoreSnapshot, openWorkspacePanel } from '../superbrain/lib/tabStore';
 import { GagosQuestions } from './GagosQuestions';
@@ -90,12 +92,13 @@ export function GagosConversation({
   const intakeRef = useRef(null);
   useBrainstemIntake(intakeRef);
   // Phase B, poster phase 3: the conversation is the being speaking (BodySpeech
-  // near the cortex). At rest on a wide screen the transcript waits closed and
-  // is summoned from the intake; a new receipt (a result and its actions)
-  // opens it. Elsewhere it is always shown (livingMirror.being.css).
-  const [transcriptOpen, setTranscriptOpen] = useState(false);
-  const [closedReceipt, setClosedReceipt] = useState(null);
-  const transcriptShown = transcriptIsShown({ open: transcriptOpen, receipt, closedReceipt });
+  // near the cortex). At rest on a wide screen the transcript opens beside it with
+  // the first words, and its toggle at the intake is remembered. Elsewhere it is
+  // always shown (livingMirror.being.css).
+  const [transcriptChoice, setTranscriptChoice] = useState(readTranscriptChoice);
+  const [closedOver, setClosedOver] = useState([]);
+  const wants = [receipt, latestQuestions(messages)];
+  const transcriptShown = transcriptIsShown({ choice: transcriptChoice, said: messages.length > 0, wants, closedOver });
   // The reply voice holds words only where the transcript can close (at rest
   // on a wide screen) and is closed; elsewhere the log alone speaks.
   const beingRest = useBeingRestViewport();
@@ -360,10 +363,10 @@ export function GagosConversation({
           aria-controls="gagos-chat-context"
           title={transcriptShown ? 'Hide the conversation transcript' : 'Show the conversation transcript'}
           onClick={() => {
-            if (transcriptShown) {
-              setTranscriptOpen(false);
-              setClosedReceipt(receipt ?? null);
-            } else setTranscriptOpen(true);
+            const choice = transcriptShown ? 'closed' : 'open';
+            setClosedOver(wants);
+            setTranscriptChoice(choice);
+            keepTranscriptChoice(choice);
           }}
         >Transcript</button>
         {integrated && guided && recentWorkAvailable && <button

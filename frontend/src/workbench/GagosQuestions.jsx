@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { sendGuardedCommand } from '../livingMirror/commands';
-import { openWorkspacePanel } from '../superbrain/lib/tabStore';
+import { WaitingSentences } from './WaitingSentences';
 import './GagosQuestions.css';
 
 const SAID = {
@@ -49,23 +49,33 @@ function Goal({ question }) {
   );
 }
 
+function Sentences({ question }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <li className="gagos-questions__item">
+      <span>{question.text}</span>
+      {shown ? <WaitingSentences /> : (
+        <span className="gagos-next">
+          <button type="button" className="gagos-retry" onClick={() => setShown(true)}>Show them</button>
+        </span>
+      )}
+    </li>
+  );
+}
+
+const KINDS = { goal: Goal, sentences: Sentences };
+
 /** What GAGOS asks its operator, answered where it is asked. Until 2026-12-27 a goal
  *  that needed their word could only be answered in a terminal. */
 export function GagosQuestions({ questions }) {
   return (
     <ul className="gagos-questions" aria-label="Questions from GAGOS">
-      {questions.map((question) => (question.kind === 'goal'
-        ? <Goal key={question.id} question={question} />
-        : (
-          <li key={question.id} className="gagos-questions__item">
-            <span>{question.text}</span>
-            {question.kind === 'sentences' ? (
-              <span className="gagos-next">
-                <button type="button" className="gagos-retry" onClick={() => openWorkspacePanel('profile', 'Human preferences')}>Show them</button>
-              </span>
-            ) : null}
-          </li>
-        )))}
+      {questions.map((question) => {
+        const Kind = KINDS[question.kind];
+        return Kind
+          ? <Kind key={question.id} question={question} />
+          : <li key={question.id} className="gagos-questions__item"><span>{question.text}</span></li>;
+      })}
     </ul>
   );
 }

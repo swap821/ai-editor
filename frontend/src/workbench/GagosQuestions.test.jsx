@@ -3,9 +3,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GagosQuestions } from './GagosQuestions';
 
-const mocks = vi.hoisted(() => ({ send: vi.fn(), open: vi.fn() }));
+const mocks = vi.hoisted(() => ({ send: vi.fn() }));
 vi.mock('../livingMirror/commands', () => ({ sendGuardedCommand: mocks.send }));
-vi.mock('../superbrain/lib/tabStore', () => ({ openWorkspacePanel: mocks.open }));
+vi.mock('./WaitingSentences', () => ({ WaitingSentences: () => <p>the sentences</p> }));
 
 const GOAL = {
   kind: 'goal', id: 'gt-04787f2b62', text: 'May I work on proposing.py? Say it once.',
@@ -14,7 +14,6 @@ const GOAL = {
 
 beforeEach(() => {
   mocks.send.mockReset().mockResolvedValue({ status: 'accepted', message: '', data: {}, httpStatus: 200 });
-  mocks.open.mockReset();
 });
 afterEach(cleanup);
 
@@ -47,14 +46,15 @@ describe('GagosQuestions', () => {
     expect(screen.queryByText('All of it')).toBeNull();
   });
 
-  it('opens the sentences about the operator, and only shows a kind it does not know', () => {
+  it('shows the sentences about the operator in place, and only the text of a kind it does not know', () => {
     render(<GagosQuestions questions={[
       { kind: 'sentences', id: 'sentences', text: 'May I remember this about you?', detail: '' },
       { kind: 'later', id: 'x', text: 'Something new?', detail: '' },
     ]} />);
     expect(screen.getAllByRole('button')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Show them' }));
-    expect(mocks.open).toHaveBeenCalledExactlyOnceWith('profile', 'Human preferences');
+    expect(screen.getByText('the sentences')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
     expect(screen.getByText('Something new?')).toBeInTheDocument();
   });
 });
