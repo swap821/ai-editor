@@ -38,6 +38,8 @@ const FILEPATH_FILLER = new Set([
   'method', 'component', 'simple', 'new', 'create', 'write', 'build', 'make', 'implement', 'generate',
   'add', 'fix', 'prints', 'print', 'returns', 'return', 'using', 'use', 'it', 'its', 'named', 'called',
   'do', 'thing', 'some', 'something',
+  // A question made into a job: "Do this: how could I keep my contacts?"
+  'this', 'how', 'what', 'could', 'would', 'should', 'is', 'are', 'i', 'we', 'u', 'plz', 'pls', 'want', 'need',
 ]);
 
 export function workFilepath(text, language) {

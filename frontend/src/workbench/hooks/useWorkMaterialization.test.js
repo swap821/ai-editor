@@ -17,6 +17,7 @@ describe('workFilepath', () => {
 
   it('falls back to work.txt when nothing meaningful is in the prompt', () => {
     expect(workFilepath('please do it', '')).toBe('work.txt');
+    expect(workFilepath('Do this: how could I keep my contacts?', '')).toBe('keep-contacts.txt');
     expect(workFilepath(null, '')).toBe('work.txt');
   });
 
