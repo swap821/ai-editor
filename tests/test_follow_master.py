@@ -157,12 +157,12 @@ def test_what_must_be_installed_first_is_for_a_person(world, name) -> None:
 def test_changes_of_his_own_are_never_touched(world) -> None:
     _, live, data, _ = world
     (live / "a.py").write_text("his own")
-    assert _ask(live)[1] == "this checkout has changes of its own"
+    assert _ask(live)[1] == follow_master.CHANGED_HERE
     _git(live, "checkout", "-q", "a.py")
     _commit(live, "mine.py")
-    assert _ask(live)[1] == "master does not continue what runs here"
+    assert _ask(live)[1] == follow_master.NOT_CONTINUED
     _git(live, "switch", "-qc", "other")
-    assert _ask(live)[1] == "this checkout has changes of its own"
+    assert _ask(live)[1] == follow_master.CHANGED_HERE
 
 
 # --- the watchdog that uses it ----------------------------------------------
@@ -209,8 +209,8 @@ def test_the_new_code_starts_itself(watchdog) -> None:
     )
     assert daily_backend.main(["up"]) == 0
     assert did == [
-        "stop",
         "take",
+        "stop",
         "start",
         "Your merge is live: Merge pull request #7; One sign-in a day",
     ]
@@ -227,11 +227,44 @@ def test_a_merge_that_does_not_start_is_undone_once(watchdog) -> None:
 
     monkeypatch.setattr(daily_backend, "_up_again", start)
     daily_backend.main(["up"])
-    assert did[:6] == ["stop", "take", "start", "stop", "back", "start"]
+    assert did[:6] == ["take", "stop", "start", "stop", "back", "start"]
     assert "did not start" in did[6] and "runs again" in did[6]
     did.clear()
     daily_backend.main(["up"])
     assert did == [], "a quarter-hour later it is not tried again"
+
+
+def test_what_git_refuses_stops_nothing_and_is_told_once(watchdog) -> None:
+    """An untracked file in the way would refuse it at every quarter-hour."""
+    did, _, _, monkeypatch = watchdog
+    monkeypatch.setattr(follow_master, "take", lambda repo, s: False)
+    daily_backend.main(["up"])
+    assert len(did) == 1 and did[0].startswith("Your merge is not live: git refused")
+    daily_backend.main(["up"])
+    assert len(did) == 1
+    assert "updating" not in daily_backend._read_state()
+
+
+def test_what_a_person_must_do_first_is_told_once(watchdog) -> None:
+    did, _, step, monkeypatch = watchdog
+    waits = {"for": f"{follow_master.INSTALL_FIRST}: requirements.txt"}
+    monkeypatch.setattr(
+        follow_master, "next_step", lambda repo, *, refused: (None, waits["for"])
+    )
+    for _ in range(2):
+        daily_backend.main(["up"])
+    assert did == [
+        "Your merge is not live yet: something must be installed first: "
+        "requirements.txt. Claude Code can do it."
+    ]
+    waits["for"] = "GitHub has not finished testing it"
+    daily_backend.main(["up"])
+    assert len(did) == 1, "what passes by itself is not told"
+
+
+def test_the_toast_is_loaded_before_the_files_change() -> None:
+    """Loaded after the update, it would be new code inside the old process."""
+    assert daily_backend.health_watch.windows_toast
 
 
 @pytest.mark.parametrize("reason", ["not ours", "no docker", "his hour", "late"])
@@ -251,8 +284,8 @@ def test_what_it_cannot_start_again_is_not_stopped(watchdog, reason) -> None:
 
 @pytest.mark.parametrize("taken", [True, False])
 def test_an_update_that_was_cut_off_is_finished(watchdog, taken) -> None:
-    """The power fails while nothing runs. At the next start the new code is tried
-    if it is here already; if not, the merge is simply still waiting."""
+    """The power fails in the middle. At the next start the new code is tried if it
+    is here already; if not, the merge is simply still waiting."""
     did, health, step, monkeypatch = watchdog
 
     class PowerCut(Exception):
@@ -261,17 +294,20 @@ def test_an_update_that_was_cut_off_is_finished(watchdog, taken) -> None:
     def cut(*_args):
         raise PowerCut
 
-    monkeypatch.setattr(daily_backend, "_up_again" if taken else "_stop_ours", cut)
-    with pytest.raises(PowerCut):
-        daily_backend.main(["up"])
+    with monkeypatch.context() as failing:
+        if taken:
+            failing.setattr(daily_backend, "_stop_ours", cut)
+        else:
+            failing.setattr(follow_master, "take", cut)
+        with pytest.raises(PowerCut):
+            daily_backend.main(["up"])
     did.clear()
     monkeypatch.setattr(follow_master, "runs_here", lambda repo, s: taken)
-    monkeypatch.setattr(daily_backend, "_stop_ours", lambda: did.append("stop"))
     monkeypatch.setattr(
         daily_backend, "_up_again", lambda args: did.append("start") or 0
     )
     daily_backend.main(["up"])
-    assert did[:-1] == (["start"] if taken else ["stop", "take", "start"])
+    assert did[:-1] == (["stop", "start"] if taken else ["take", "stop", "start"])
     assert did[-1].startswith("Your merge is live")
     assert "updating" not in daily_backend._read_state()
 

@@ -82,7 +82,9 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from tools import follow_master  # noqa: E402 - found through the line above
+# Found through the line above, and loaded now: after an update the files hold the
+# new code, while this process still runs the old one.
+from tools import follow_master, health_watch  # noqa: E402
 
 SERVICES = REPO / "data" / "services"
 STATE = SERVICES / "daily.json"
@@ -472,9 +474,7 @@ def _up_again(args: argparse.Namespace) -> int:
 
 
 def _tell(text: str) -> None:
-    from tools.health_watch import windows_toast
-
-    print("told the operator:", text, windows_toast("GAGOS", text))
+    print("told the operator:", text, health_watch.windows_toast("GAGOS", text))
 
 
 def _follow_master(args: argparse.Namespace, began: float) -> Optional[int]:
@@ -484,14 +484,17 @@ def _follow_master(args: argparse.Namespace, began: float) -> Optional[int]:
     state = _read_state()
     cut_off = state.get("updating")
     if cut_off:
-        # A power cut or a kill ended the last update between its stop and its end.
+        # A power cut or a kill ended the last update in the middle.
         step = follow_master.Step(**cut_off)
         if follow_master.runs_here(REPO, step):
-            return _finish_update(args, step, _up_again(args))
+            return _finish_update(args, step)
         _update_ended()
     step, why = follow_master.next_step(REPO, refused=state.get("refused_master"))
     if step is None:
         print("master:", why)
+        if why.startswith(follow_master.FOR_A_PERSON) and state.get("told") != why:
+            _write_state({**_read_state(), "told": why})
+            _tell(f"Your merge is not live yet: {why}. Claude Code can do it.")
         return None
     # Stopped is only what can be started again.
     if _health(BACKEND_PORT) is not None and _running_ours(state, "backend") is None:
@@ -508,25 +511,28 @@ def _follow_master(args: argparse.Namespace, began: float) -> Optional[int]:
         print("master:", why)
         return None
     _write_state({**state, "updating": asdict(step)})
-    _stop_ours()
+    what = "; ".join(step.titles[:3])
     if not follow_master.take(REPO, step):
-        print("master: git refused; what ran before starts again")
-        _update_ended()
-        return _up_again(args)
-    return _finish_update(args, step, _up_again(args))
+        # Nothing was stopped for it, and it is not tried every quarter-hour.
+        _update_ended(refused_master=step.after)
+        _tell(f"Your merge is not live: git refused it ({what}). Claude Code can look.")
+        return None
+    return _finish_update(args, step)
 
 
 def _update_ended(**more: Any) -> None:
     state = {**_read_state(), **more}
-    state.pop("updating", None)
+    for done in ("updating", "told"):
+        state.pop(done, None)
     _write_state(state)
 
 
-def _finish_update(
-    args: argparse.Namespace, step: follow_master.Step, code: int
-) -> int:
-    """Tell the operator that the update answers, or undo it once."""
+def _finish_update(args: argparse.Namespace, step: follow_master.Step) -> int:
+    """Start the new code that is here now, and tell the operator that it answers;
+    or undo it once."""
     what = "; ".join(step.titles[:3])
+    _stop_ours()
+    code = _up_again(args)
     if _health(BACKEND_PORT) == 200:
         _update_ended()
         _tell(f"Your merge is live: {what}")
@@ -652,9 +658,9 @@ def up(args: argparse.Namespace) -> int:
         "backend_health": _wait_health(BACKEND_PORT, 240),
     }
     # The state file is rewritten here; the face's record (if ours) must survive,
-    # and so must the merge that did not start here.
+    # and so must what the reflex to a merge has to remember.
     old = _read_state()
-    kept = ("face", "refused_master", "updating")
+    kept = ("face", "refused_master", "updating", "told")
     state.update({key: old[key] for key in kept if old.get(key)})
     _write_state(state)
     print(json.dumps({k: v for k, v in state.items() if k != "settings"}, indent=2))

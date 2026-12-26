@@ -8,8 +8,8 @@ watchdog that runs ``daily_backend.py up`` every 15 minutes now does it.
 Only the operator merges, so nothing runs here that they did not accept. The
 reflex waits for the next quarter-hour while GitHub has not passed the required
 checks, while GAGOS works its hour, and while somebody uses GAGOS or a permission
-is open. It leaves the step to a person when this checkout has changes of its own,
-or when something must be installed or built first.
+is open. It leaves the step to a person when files were changed here by hand, or
+when something must be installed or built first, and says so once.
 """
 
 from __future__ import annotations
@@ -32,6 +32,11 @@ from aios import config
 REQUIRED = ("backend", "frontend", "format-gate")
 #: A change here needs ``pip install``, ``npm ci`` or a new sandbox image first.
 BY_HAND = re.compile(r"(^|/)(requirements[^/]*\.txt|package-lock\.json|Dockerfile\S*)$")
+#: Reasons that do not pass by themselves: the operator is told.
+CHANGED_HERE = "files were changed here by hand"
+NOT_CONTINUED = "master does not continue what runs here"
+INSTALL_FIRST = "something must be installed first"
+FOR_A_PERSON = (CHANGED_HERE, NOT_CONTINUED, INSTALL_FIRST)
 #: Used this recently, a restart would cut somebody off.
 IN_USE_S = 10 * 60
 #: GAGOS's hourly job starts at this minute. An update takes a few minutes, twelve
@@ -182,13 +187,13 @@ def next_step(
     if git("branch", "--show-current") != "master" or git(
         "status", "--porcelain", "--untracked-files=no"
     ):
-        return None, "this checkout has changes of its own"
+        return None, CHANGED_HERE
     if git("merge-base", "--is-ancestor", before, after) is None:
-        return None, "master does not continue what runs here"
+        return None, NOT_CONTINUED
     changed = (git("diff", "--name-only", before, after) or "").splitlines()
     by_hand = [name for name in changed if BY_HAND.search(name)]
     if by_hand:
-        return None, f"something must be installed first: {', '.join(by_hand)}"
+        return None, f"{INSTALL_FIRST}: {', '.join(by_hand)}"
     why = why_not_now(now()) or _why_untested(repo, after, checks)
     if why:
         return None, why

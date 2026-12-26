@@ -42,7 +42,7 @@ The watchdog task `\GAGOS\backend` already runs `up` every 15 minutes, so the fa
 
 ## After the operator's merge
 
-`up` runs every 15 minutes, and since 2026-12-23 it also brings this checkout to master by itself: the operator merges, and nobody has to write "merged" any more. It stops the backend it started, takes the merge (`--ff-only`), starts the new code in a new process, and tells the operator "Your merge is live: ..." as a Windows notification.
+`up` runs every 15 minutes, and since 2026-12-23 it also brings this checkout to master by itself: the operator merges, and nobody has to write "merged" any more. It takes the merge (`--ff-only`), stops the backend it started, starts the new code in a new process, and tells the operator "Your merge is live: ..." as a Windows notification.
 
 It waits for the next quarter-hour while
 
@@ -51,9 +51,9 @@ It waits for the next quarter-hour while
 - GAGOS was used in the last 10 minutes, or a permission is open;
 - Docker does not answer, or more than 3 minutes of this run are gone: the scheduled starter ends a run after 15, and an update with its undoing takes up to 11.
 
-This is asked again right before anything stops, because GitHub's answer takes a while.
+This is asked again right before anything changes, because GitHub's answer takes a while.
 
-It leaves the step to a person when this checkout has changes of its own, when master does not continue what runs here, or when something must be installed or built first (`requirements*.txt`, `package-lock.json`, a Dockerfile). The reason stands in `data/services/gagos_backend_job.log` as `master: ...`.
+It leaves the step to a person when files were changed here by hand, when master does not continue what runs here, or when something must be installed or built first (`requirements*.txt`, `package-lock.json`, a Dockerfile). The operator is told so once, and the reason stands in `data/services/gagos_backend_job.log` as `master: ...`. When git refuses the merge (an untracked file is in the way), nothing is stopped, the operator is told, and it is not tried again.
 
 A merge that does not start is undone with `git reset --keep` (which refuses rather than lose a change), what ran before starts again, and the operator is told. The same merge is not tried twice (`refused_master` in `daily.json`); the next one is.
 
