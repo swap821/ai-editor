@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -313,3 +314,21 @@ def test_after_the_first_run_every_new_failure_is_reported_whatever_its_age(
     _cycle(tmp_path, [])
     _report, shown = _cycle(tmp_path, [_run(30, "failure", hours_ago=96)])
     assert [t for t, _ in shown] == ["CI failed on master: CI"]
+
+
+def test_a_mac_that_github_does_not_have_never_rings() -> None:
+    """It rang twice on 2026-12-23 while nothing was broken."""
+    now = datetime(2026, 12, 27, 12, 0, tzinfo=timezone.utc)
+    run = {"databaseId": 1, "createdAt": "2026-12-27T06:23:00Z", "headSha": "a" * 40}
+
+    def rings(workflow: str) -> list[str]:
+        failed = {**run, "status": "completed", "conclusion": "failure"}
+        waits = {**run, "status": "queued", "conclusion": ""}
+        for one in (failed, waits):
+            one["workflowName"] = workflow
+        red = hw.check_ci(set(), runs=lambda: [failed], now=now)[1]
+        stuck = hw.check_stuck_ci({}, runs=lambda: [waits], now=now)[1]
+        return [finding.kind for finding in (*red, *stuck)]
+
+    assert rings("macOS") == []
+    assert rings("CI") == ["ci", "stuck"]

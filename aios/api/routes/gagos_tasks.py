@@ -276,6 +276,11 @@ def get_open_pulls_path() -> Path:
     return Path(config.DATA_DIR) / "health_watch" / "pulls.json"
 
 
+def get_honest_state_path() -> Path:
+    """The document whose top says what is open, waiting and decided."""
+    return config.PROJECT_ROOT / "HONEST_STATE.md"
+
+
 def _stop_engaged() -> bool:
     stop = get_emergency_stop()
     try:
@@ -317,5 +322,6 @@ def brief(
         stop_engaged=stop_engaged,
         pulls_path=get_open_pulls_path(),
         backup_dir=config.BACKUP_DIR,
+        state_path=get_honest_state_path(),
     )
     return {"brief": told.as_dict()}

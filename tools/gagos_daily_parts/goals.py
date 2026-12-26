@@ -176,6 +176,19 @@ def council_goals(led: DailyLedger) -> set[str]:
     }
 
 
+#: GAGOS's own coding rests until the operator's 30 days begin, 8 January where
+#: he lives (his yes, 2026-12-24): until then the whole budget builds what he
+#: will use. The hour goes on understanding and reporting, and asks no writer and
+#: no reviewer. It wakes by itself.
+#: Here, behind the fence, because GAGOS does not decide when it wakes.
+CODING_RESTS_UNTIL = datetime(2027, 1, 7, 18, 30, tzinfo=timezone.utc)
+
+
+def coding_rests(now: datetime | None = None) -> bool:
+    """Whether the hour's coding steps rest at *now*."""
+    return (now or datetime.now(timezone.utc)) < _g.CODING_RESTS_UNTIL
+
+
 #: How long a goal GAGOS set itself waits for the operator's word once its
 #: clerk escalated it (2026-12-13, his yes to "a rule so escalated goals stop
 #: piling up"). The self-critic's goals of 2026-12-10 had waited three days,
@@ -196,8 +209,9 @@ def own_goal(task: dict) -> bool:
 
 def escalated_until(task: dict) -> datetime | None:
     """When an escalated goal of GAGOS's own is dropped without the operator's
-    word: ESCALATED_WAIT_DAYS after it was set. None for a goal that is not
-    GAGOS's own, or whose time cannot be read: that one waits for him."""
+    word: ESCALATED_WAIT_DAYS after it was set, or after GAGOS's rest ended when
+    it was set before that: a goal cannot run while the coding rests. None for a
+    goal that is not GAGOS's own, or whose time cannot be read: it waits for him."""
     if not own_goal(task):
         return None
     try:
@@ -206,7 +220,7 @@ def escalated_until(task: dict) -> datetime | None:
         return None
     if since.tzinfo is None:
         since = since.replace(tzinfo=timezone.utc)
-    return since + timedelta(days=ESCALATED_WAIT_DAYS)
+    return max(since, _g.CODING_RESTS_UNTIL) + timedelta(days=ESCALATED_WAIT_DAYS)
 
 
 def drop_unlet(led: DailyLedger, *, now: datetime | None = None) -> list[str]:

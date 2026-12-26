@@ -171,124 +171,42 @@ def _pr_state(url: str) -> str:
         return "UNKNOWN"
 
 
-def cmd_daily(args: argparse.Namespace) -> int:
-    """GAGOS's hour, run by its own scheduler around the clock, needing no one
-    to start it: one batch, then the reviews, then delivery. An open GAGOS PR
-    holds back only delivery; proposing and reviewing go on, on files no
-    unmerged GAGOS work touches (the operator, 2026-11-02)."""
-    root = Path(args.project).resolve()
-    led = _g.ledger()
-    today = _g._today()
-    slot = _g._slot()
-    if _g.withhold_bedrock_key():
-        print(
-            "  Bedrock is out of this hour: the key in GAGOS's keystore is not used "
-            "(AIOS_GAGOS_BEDROCK_WRITERS=1 brings it back)"
-        )
-    _g.offer_plan_to_council()
-    # Work an earlier hour committed but could not publish comes first: it is
-    # published (or its PR found) before anything new is delivered.
-    held = _g.publish_pending(led, root)
-    # Asked whether publishing failed or not: the files of every PR not known
-    # to be merged or closed stay GAGOS's, whatever else went wrong (Codex's
-    # review of #580: a failed publication left an open PR's files unguarded).
-    open_prs = unsettled_prs(led)
-    if held is None and open_prs:
-        held = f"GAGOS's previous PR is not merged or closed: {', '.join(open_prs)}"
-    if held:
-        print(f"{slot}: delivery waits -- {held}")
-    if not led.reserve_day(slot):
-        # The hour is claimed atomically before any proposal: two overlapping
-        # runs can never both propose (Codex's review of #566).
-        print(f"{slot}: this hour's batch already ran or is running")
-    else:
-        if _g._git(root, "status", "--porcelain"):
-            led.record_day(slot, "blocked", f"{root} has uncommitted changes")
-            print(f"refused: {root} has uncommitted changes")
-            return 2
-        _g._git(root, "fetch", "-q", "origin", "master")
-        _g._git(root, "checkout", "-q", "--detach", "origin/master")
-        # GAGOS's understanding of itself first (organ 28): the council reads
-        # it when it plans this hour's missions.
-        try:
-            _g.understanding_hour(root)
-        except Exception as exc:  # the hour's other work goes on; said
-            print(
-                f"  understanding: no passport this hour: {type(exc).__name__}: {exc}"[
-                    :400
-                ]
-            )
-        # The goals GAGOS takes on itself from its own gaps (step 2), before the
-        # clerk briefs this hour's goals, so they are briefed with the rest.
-        try:
-            _g.self_goals_hour(led, root, busy=in_flight(led, open_prs))
-        except Exception as exc:  # the hour's other work goes on; said
-            print(f"  self-goals: none this hour: {type(exc).__name__}: {exc}"[:400])
-        # GAGOS's self-critic (step 3 of the colony order, 2026-12-07): once a
-        # day its own evidence, read by a model that is neither a writer nor
-        # the reviewer, at most two goals, set before the clerk briefs the
-        # hour's goals so they go the way every goal goes.
-        try:
-            _g.critic_hour(led, root, busy=in_flight(led, open_prs))
-        except Exception as exc:  # the hour's other work goes on; said
-            print(f"  self-critic: none this hour: {type(exc).__name__}: {exc}"[:400])
-        # Goals first through the clerk (the one-system plan, phase 1).
-        try:
-            _g.goals_hour(led, root)
-        except Exception as exc:  # the hour's other work goes on; said
-            print(
-                f"  goals: the clerk's intake failed: {type(exc).__name__}: {exc}"[:400]
-            )
-        # Then briefed goals to the council, inside his envelope (move A2b).
-        try:
-            _g.missions_hour(led, root)
-        except Exception as exc:  # the hour's other work goes on; said
-            print(f"  missions: origination failed: {type(exc).__name__}: {exc}"[:400])
-        # Then the missions the council deliberated run, inside his envelope
-        # (move A3), before the batch: their goals are withheld from it.
-        try:
-            _g.runs_hour(led, root, region=args.region)
-        except Exception as exc:  # the hour's other work goes on; said
-            print(f"  missions: the runs failed: {type(exc).__name__}: {exc}"[:400])
-        # Its review-ready skills, activated inside his standing skill envelope
-        # (2026-11-18), never without one.
-        try:
-            _g.skills_hour()
-        except Exception as exc:  # the hour's other work goes on; said
-            print(f"  skills: none activated: {type(exc).__name__}: {exc}"[:400])
-        # GAGOS's own documents, kept current in its knowledge base (move C).
-        try:
-            _g.knowledge_hour(root)
-        except Exception as exc:  # the hour's other work goes on; said
-            print(f"  knowledge: the refresh failed: {type(exc).__name__}: {exc}"[:400])
-        # The friction it keeps meeting, proposed to organ 46 as lessons.
-        try:
-            _g.governance_hour(led)
-        except Exception as exc:  # the hour's other work goes on; said
-            print(
-                f"  governance: no lessons this hour: {type(exc).__name__}: {exc}"[:400]
-            )
-        # What it is missing, in its own words, and whose it is to fix.
-        try:
-            _g.self_model_hour(led, root)
-        except Exception as exc:  # the hour's other work goes on; said
-            print(
-                f"  self-model: not read this hour: {type(exc).__name__}: {exc}"[:400]
-            )
-        rc = _g.cmd_propose(
-            argparse.Namespace(
-                project=str(root),
-                budget=BATCH_PROPOSALS,
-                model=args.model,
-                region=args.region,
-                rules=None,
-                dry_run=False,
-                skip=in_flight(led, open_prs),
-            )
-        )
-        # The claim stands whatever propose did: a failed batch is not a
-        # reason to run a second one this hour.
-        led.record_day(slot, "ran", None if rc == 0 else f"propose exited {rc}")
+def _goals_and_missions(args, led: DailyLedger, root: Path, open_prs) -> None:
+    """The hour's way from a goal to a mission that ran."""
+    # The goals GAGOS takes on itself from its own gaps (step 2), before the
+    # clerk briefs this hour's goals, so they are briefed with the rest.
+    try:
+        _g.self_goals_hour(led, root, busy=in_flight(led, open_prs))
+    except Exception as exc:  # the hour's other work goes on; said
+        print(f"  self-goals: none this hour: {type(exc).__name__}: {exc}"[:400])
+    # GAGOS's self-critic (step 3 of the colony order, 2026-12-07): once a
+    # day its own evidence, read by a model that is neither a writer nor
+    # the reviewer, at most two goals, set before the clerk briefs the
+    # hour's goals so they go the way every goal goes.
+    try:
+        _g.critic_hour(led, root, busy=in_flight(led, open_prs))
+    except Exception as exc:  # the hour's other work goes on; said
+        print(f"  self-critic: none this hour: {type(exc).__name__}: {exc}"[:400])
+    # Goals first through the clerk (the one-system plan, phase 1).
+    try:
+        _g.goals_hour(led, root)
+    except Exception as exc:  # the hour's other work goes on; said
+        print(f"  goals: the clerk's intake failed: {type(exc).__name__}: {exc}"[:400])
+    # Then briefed goals to the council, inside his envelope (move A2b).
+    try:
+        _g.missions_hour(led, root)
+    except Exception as exc:  # the hour's other work goes on; said
+        print(f"  missions: origination failed: {type(exc).__name__}: {exc}"[:400])
+    # Then the missions the council deliberated run, inside his envelope
+    # (move A3), before the batch: their goals are withheld from it.
+    try:
+        _g.runs_hour(led, root, region=args.region)
+    except Exception as exc:  # the hour's other work goes on; said
+        print(f"  missions: the runs failed: {type(exc).__name__}: {exc}"[:400])
+
+
+def _judge_and_deliver(args, led: DailyLedger, root: Path, held: str | None) -> None:
+    """The hour's way from a proposal to a pull request."""
     # Before any reviewer reads a proposal, its tests run in the sandbox.
     _g.cmd_test(argparse.Namespace(project=str(root), again=None))
     # Finishing earlier reviews is not a new batch.
@@ -316,6 +234,104 @@ def cmd_daily(args: argparse.Namespace) -> int:
                 pr_footer="",
             )
         )
+
+
+def cmd_daily(args: argparse.Namespace) -> int:
+    """GAGOS's hour, run by its own scheduler around the clock, needing no one
+    to start it: one batch, then the reviews, then delivery. An open GAGOS PR
+    holds back only delivery; proposing and reviewing go on, on files no
+    unmerged GAGOS work touches (the operator, 2026-11-02)."""
+    root = Path(args.project).resolve()
+    led = _g.ledger()
+    today = _g._today()
+    slot = _g._slot()
+    if _g.withhold_bedrock_key():
+        print(
+            "  Bedrock is out of this hour: the key in GAGOS's keystore is not used "
+            "(AIOS_GAGOS_BEDROCK_WRITERS=1 brings it back)"
+        )
+    _g.offer_plan_to_council()
+    # Work an earlier hour committed but could not publish comes first: it is
+    # published (or its PR found) before anything new is delivered.
+    held = _g.publish_pending(led, root)
+    # Asked whether publishing failed or not: the files of every PR not known
+    # to be merged or closed stay GAGOS's, whatever else went wrong (Codex's
+    # review of #580: a failed publication left an open PR's files unguarded).
+    open_prs = unsettled_prs(led)
+    if held is None and open_prs:
+        held = f"GAGOS's previous PR is not merged or closed: {', '.join(open_prs)}"
+    if held:
+        print(f"{slot}: delivery waits -- {held}")
+    rests = _g.coding_rests()
+    if rests:
+        until = _g.CODING_RESTS_UNTIL
+        print(f"  its own coding rests until {until:%Y-%m-%d %H:%M} UTC, by his word")
+    if not led.reserve_day(slot):
+        # The hour is claimed atomically before any proposal: two overlapping
+        # runs can never both propose (Codex's review of #566).
+        print(f"{slot}: this hour's batch already ran or is running")
+    else:
+        if _g._git(root, "status", "--porcelain"):
+            led.record_day(slot, "blocked", f"{root} has uncommitted changes")
+            print(f"refused: {root} has uncommitted changes")
+            return 2
+        _g._git(root, "fetch", "-q", "origin", "master")
+        _g._git(root, "checkout", "-q", "--detach", "origin/master")
+        # GAGOS's understanding of itself first (organ 28): the council reads
+        # it when it plans this hour's missions.
+        try:
+            _g.understanding_hour(root)
+        except Exception as exc:  # the hour's other work goes on; said
+            print(
+                f"  understanding: no passport this hour: {type(exc).__name__}: {exc}"[
+                    :400
+                ]
+            )
+        if not rests:
+            _goals_and_missions(args, led, root, open_prs)
+        # Its review-ready skills, activated inside his standing skill envelope
+        # (2026-11-18), never without one.
+        try:
+            _g.skills_hour()
+        except Exception as exc:  # the hour's other work goes on; said
+            print(f"  skills: none activated: {type(exc).__name__}: {exc}"[:400])
+        # GAGOS's own documents, kept current in its knowledge base (move C).
+        try:
+            _g.knowledge_hour(root)
+        except Exception as exc:  # the hour's other work goes on; said
+            print(f"  knowledge: the refresh failed: {type(exc).__name__}: {exc}"[:400])
+        # The friction it keeps meeting, proposed to organ 46 as lessons.
+        try:
+            _g.governance_hour(led)
+        except Exception as exc:  # the hour's other work goes on; said
+            print(
+                f"  governance: no lessons this hour: {type(exc).__name__}: {exc}"[:400]
+            )
+        # What it is missing, in its own words, and whose it is to fix.
+        try:
+            _g.self_model_hour(led, root)
+        except Exception as exc:  # the hour's other work goes on; said
+            print(
+                f"  self-model: not read this hour: {type(exc).__name__}: {exc}"[:400]
+            )
+        rc = 0
+        if not rests:
+            rc = _g.cmd_propose(
+                argparse.Namespace(
+                    project=str(root),
+                    budget=BATCH_PROPOSALS,
+                    model=args.model,
+                    region=args.region,
+                    rules=None,
+                    dry_run=False,
+                    skip=in_flight(led, open_prs),
+                )
+            )
+        # The claim stands whatever propose did: a failed batch is not a
+        # reason to run a second one this hour.
+        led.record_day(slot, "ran", None if rc == 0 else f"propose exited {rc}")
+    if not rests:
+        _judge_and_deliver(args, led, root, held)
     reports = config.DATA_DIR / "gagos_daily" / "reports"
     reports.mkdir(parents=True, exist_ok=True)
     (reports / f"{today}.md").write_text(_g.report(led, day=today), encoding="utf-8")

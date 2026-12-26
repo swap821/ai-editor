@@ -21,6 +21,7 @@ vi.mock('../superbrain/lib/tabStore', () => ({
 }));
 vi.mock('../superbrain/lib/aiosAdapter', () => ({ setSwarmMode: mocks.swarmMode }));
 vi.mock('./gagosChromeHelpers', () => ({
+  ASK_CLAUDE: 'claude',
   EXAMPLE_DIRECTIVE: 'example directive',
   deriveCoachCards: () => [],
   renderWithRedactionChips: (value) => value,
@@ -215,5 +216,29 @@ describe('GagosConversation', () => {
 
     expect(update(false)).toBe(true);
     expect(mocks.swarmMode).toHaveBeenCalledWith(true);
+  });
+
+  const answer = (id, more = {}) => ({ id, role: 'gagos', text: `Answer ${id}`, question: 'What now?', ...more });
+
+  it('offers Claude under the newest finished answer, and sends that question', () => {
+    const submit = vi.fn();
+    render(<GagosConversation {...makeProps({ submit, messages: [answer(1), answer(2)] })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ask Claude' }));
+    expect(submit).toHaveBeenCalledExactlyOnceWith('What now?', { modelId: 'claude' });
+  });
+
+  it('says which answer came from Claude, and does not offer to ask again', () => {
+    render(<GagosConversation {...makeProps({ messages: [answer(1, { modelId: 'claude' })] })} />);
+    expect(screen.getByText('Answered by Claude')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ask Claude' })).toBeNull();
+  });
+
+  it('offers it neither for an unfinished answer nor while something runs or is stopped', () => {
+    const { rerender } = render(<GagosConversation {...makeProps({ messages: [{ id: 1, role: 'gagos', text: 'Ans', streaming: true }] })} />);
+    expect(screen.queryByRole('button', { name: 'Ask Claude' })).toBeNull();
+    rerender(<GagosConversation {...makeProps({ busy: true, messages: [answer(1)] })} />);
+    expect(screen.getByRole('button', { name: 'Ask Claude' })).toBeDisabled();
+    rerender(<GagosConversation {...makeProps({ emergencyStopped: true, messages: [answer(1)] })} />);
+    expect(screen.getByRole('button', { name: 'Ask Claude' })).toBeDisabled();
   });
 });
