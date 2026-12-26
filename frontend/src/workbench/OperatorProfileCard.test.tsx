@@ -58,6 +58,18 @@ describe('OperatorProfileCard', () => {
     expect(screen.queryByText('No operator model yet')).not.toBeInTheDocument();
   });
 
+  it('shows approved sentences whole and in their order, without the number that orders them', async () => {
+    fetchOperatorModel.mockResolvedValue({
+      preferences: [], projectContext: [],
+      attributes: { '02-work': 'They build GAGOS alone.', '01-language': 'They want plain English.' },
+    });
+    render(<OperatorProfileCard />);
+    await screen.findByText('They want plain English.');
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'They want plain English.', 'They build GAGOS alone.',
+    ]);
+  });
+
   it('keeps an unavailable operator model distinct from a confirmed empty model', async () => {
     fetchOperatorModel.mockRejectedValue(new Error('Local operator records are unavailable.'));
 
@@ -82,6 +94,16 @@ describe('OperatorProfileCard', () => {
     expect(list().getByText('My daily work is building GAGOS.')).toBeInTheDocument();
     expect(list().getByText('GAGOS runs on one laptop')).toBeInTheDocument();
     expect(list().getAllByRole('button')).toHaveLength(4);
+  });
+
+  it.each([
+    ['operator', 'May go along when you ask Claude or Codex.'],
+    ['operator-private', 'Never leaves this laptop.'],
+  ])('says before the yes who may ever read it (%s)', async (subject, said) => {
+    fetchOperatorModel.mockResolvedValue({ preferences: [], attributes: {}, projectContext: [] });
+    fetchPendingFacts.mockResolvedValue([{ ...SENTENCE, subject }]);
+    render(<OperatorProfileCard />);
+    expect(await screen.findByText(said)).toBeInTheDocument();
   });
 
   it.each([['Yes', 'approve'], ['No', 'reject']])('"%s" answers that one sentence and it leaves the list', async (button, answer) => {

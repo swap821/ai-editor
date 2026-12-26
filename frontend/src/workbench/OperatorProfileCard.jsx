@@ -15,6 +15,12 @@ function sentenceOf({ subject, predicate, object }) {
   return subject.startsWith('operator') ? object : `${subject} ${titleCase(predicate).toLowerCase()} ${object}`;
 }
 
+/** Who may ever read a sentence about the operator, once they said yes to it. */
+const WHERE_IT_GOES = {
+  operator: 'May go along when you ask Claude or Codex.',
+  'operator-private': 'Never leaves this laptop.',
+};
+
 function whyNot({ httpStatus, message }) {
   if (httpStatus === 409) return 'This contradicts something GAGOS already knows about you. The sentence stays here.';
   if (httpStatus === 401) return 'You are signed out. Sign in, then answer again.';
@@ -49,7 +55,10 @@ function WaitingSentences({ onAnswered }) {
       <ul>
         {waiting.map((fact) => (
           <li key={fact.id} className="operator-profile-card__waiting">
-            <span>{sentenceOf(fact)}</span>
+            <span>
+              {sentenceOf(fact)}
+              {WHERE_IT_GOES[fact.subject] ? <small>{WHERE_IT_GOES[fact.subject]}</small> : null}
+            </span>
             <span className="operator-profile-card__answers">
               <button type="button" disabled={busy !== null} aria-label={`Yes: ${sentenceOf(fact)}`} onClick={() => answer(fact.id, 'approve')}>Yes</button>
               <button type="button" disabled={busy !== null} aria-label={`No: ${sentenceOf(fact)}`} onClick={() => answer(fact.id, 'reject')}>No</button>
@@ -84,7 +93,7 @@ export default function OperatorProfileCard() {
   }, []);
 
   const preferences = model.preferences || [];
-  const attributeEntries = Object.entries(model.attributes || {});
+  const attributeEntries = Object.entries(model.attributes || {}).sort(([a], [b]) => a.localeCompare(b));
   const projectContext = model.projectContext || [];
   const isEmpty = !loading
     && preferences.length === 0
@@ -125,7 +134,8 @@ export default function OperatorProfileCard() {
               <ul>
                 {attributeEntries.map(([name, value]) => (
                   <li key={name}>
-                    <span className="operator-profile-card__predicate">{titleCase(name)}</span>
+                    {/* "01-language" is a sentence's place in the order, not its name. */}
+                    {/^\d/.test(name) ? null : <span className="operator-profile-card__predicate">{titleCase(name)}</span>}
                     <span className="operator-profile-card__object">{value}</span>
                   </li>
                 ))}

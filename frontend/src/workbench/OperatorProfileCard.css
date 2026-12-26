@@ -148,6 +148,12 @@
   line-height: 1.45;
 }
 
+.operator-profile-card__waiting small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  opacity: 0.75;
+}
 .operator-profile-card__answers {
   display: flex;
   gap: 8px;
