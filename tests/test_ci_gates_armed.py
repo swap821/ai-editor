@@ -41,44 +41,12 @@ def test_a_required_gate_runs_when_the_tests_failed(gate) -> None:
 
 
 @pytest.mark.skipif(os.name == "nt", reason="runs the gate's own bash script")
-@pytest.mark.parametrize(
-    ("linux", "windows", "passes"),
-    [
-        ("success", "success", True),
-        ("failure", "success", False),
-        ("success", "failure", False),
-        ("success", "cancelled", False),
-        ("skipped", "skipped", False),
-        ("success", "", False),
-    ],
-)
-def test_the_backend_gate_asks_linux_and_windows(
-    tmp_path, linux, windows, passes
-) -> None:
-    """GitHub's answer is a stand-in; the script is the workflow's own."""
-    for name, body in {
-        "gh": f'case "$*" in *ubuntu*) echo "{linux}";; *windows*) echo "{windows}";;'
-        " *) exit 9;; esac",
-        "sleep": ":",
-    }.items():
-        (tmp_path / name).write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
-        (tmp_path / name).chmod(0o755)
-    (step,) = _ci()["jobs"]["backend"]["steps"]
-    env = {**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}
-    done = subprocess.run(
-        ["bash", "-e", "-c", step["run"]],
-        env={**env, "JOBS": "jobs"},
-        capture_output=True,
-        text=True,
-    )
-    assert (done.returncode == 0) is passes, done.stdout + done.stderr
-
-
-@pytest.mark.skipif(os.name == "nt", reason="runs the gate's own bash script")
 @pytest.mark.parametrize("result", ["success", "failure", "cancelled", "skipped"])
-def test_the_frontend_gate_repeats_the_result(result) -> None:
-    (step,) = _ci()["jobs"]["frontend"]["steps"]
-    assert step["env"] == {"RESULT": "${{ needs.frontend-tests.result }}"}
+@pytest.mark.parametrize("gate", STANDING_FOR)
+def test_a_required_gate_repeats_the_result(gate, result) -> None:
+    """A matrix has one result: "success" only when each of its jobs passed."""
+    (step,) = _ci()["jobs"][gate]["steps"]
+    assert step["env"] == {"RESULT": "${{ needs.%s.result }}" % STANDING_FOR[gate]}
     done = subprocess.run(
         ["bash", "-e", "-c", step["run"]], env={**os.environ, "RESULT": result}
     )
@@ -224,7 +192,18 @@ def test_no_job_that_runs_a_pull_requests_code_may_change_the_checks() -> None:
         assert (job.get("permissions") or {}).get("actions") != "write", name
 
 
-def test_only_macos_may_fail_without_turning_the_run_red() -> None:
-    """GAGOS runs on Windows and in a Linux sandbox, and nowhere on macOS."""
+def test_macos_runs_apart_and_nothing_waits_for_it() -> None:
+    """GAGOS runs on Windows and in a Linux sandbox, and nowhere on macOS. In the
+    matrix a Mac that GitHub did not have turned the run red and skipped
+    release-authority, continue-on-error or not (2026-12-23)."""
     tests = _ci()["jobs"]["backend-tests"]
-    assert tests["continue-on-error"] == "${{ matrix.os == 'macos-latest' }}"
+    assert tests["strategy"]["matrix"]["os"] == ["ubuntu-latest", "windows-latest"]
+    assert "continue-on-error" not in tests
+    assert "macos-latest" not in str(_ci()["jobs"])
+
+    path = REPO_ROOT / ".github" / "workflows" / "macos.yml"
+    macos = yaml.safe_load(path.read_text(encoding="utf-8"))
+    # PyYAML reads the key `on` as True.
+    assert set(macos[True]) == {"workflow_dispatch", "schedule"}, "no push, no PR"
+    (job,) = macos["jobs"].values()
+    assert job["runs-on"] == "macos-latest"
