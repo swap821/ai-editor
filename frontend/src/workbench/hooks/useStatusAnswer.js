@@ -31,7 +31,7 @@ export function useStatusAnswer({ mountedRef, setDraft, pushMessage }) {
     say(1, { phase: 'question', text });
     return fetchGagosBrief(null).then((brief) => {
       if (!mountedRef.current) return;
-      const answer = statusAnswer(brief);
+      const answer = statusAnswer(brief, text);
       pushMessage('gagos', answer);
       say(0.82, { phase: 'reply', reply: answer.replace(/^- /gm, '') });
       say(0.6, { phase: 'reply-complete' });

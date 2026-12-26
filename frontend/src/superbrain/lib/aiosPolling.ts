@@ -194,6 +194,8 @@ export interface GagosBrief {
   broke: string[];
   /** How things stand when nothing is wrong and nothing is his to do. */
   standing: string[];
+  /** The short list at the top of HONEST_STATE.md, and the day it was written. */
+  plan: { asOf: string; open: string[]; waiting: string[]; decided: string[] } | null;
   quiet: boolean;
 }
 
@@ -214,6 +216,7 @@ export async function fetchGagosBrief(since: string | null): Promise<GagosBrief 
     if (!brief || typeof brief !== 'object') return null;
     const strings = (value: unknown): string[] =>
       Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+    const plan = brief.plan as Record<string, unknown> | null | undefined;
     return {
       since: String(brief.since ?? ''),
       now: String(brief.now ?? ''),
@@ -221,6 +224,14 @@ export async function fetchGagosBrief(since: string | null): Promise<GagosBrief 
       waiting: strings(brief.waiting),
       broke: strings(brief.broke),
       standing: strings(brief.standing),
+      plan: plan && typeof plan === 'object'
+        ? {
+          asOf: String(plan.as_of ?? ''),
+          open: strings(plan.open),
+          waiting: strings(plan.waiting),
+          decided: strings(plan.decided),
+        }
+        : null,
       quiet: Boolean(brief.quiet),
     };
   } catch {

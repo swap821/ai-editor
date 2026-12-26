@@ -59,6 +59,7 @@ describe('fetchGagosBrief', () => {
           did: ['one', 2],
           waiting: null,
           broke: ['issue', false],
+          plan: { as_of: '2026-12-27', open: ['a window', 3], waiting: null },
           quiet: 1,
         },
       }),
@@ -72,6 +73,7 @@ describe('fetchGagosBrief', () => {
       waiting: [],
       broke: ['issue'],
       standing: [],
+      plan: { asOf: '2026-12-27', open: ['a window'], waiting: [], decided: [] },
       quiet: true,
     });
     expect(fetchMock.mock.calls[0][0]).toContain('?since=a%20%26%20b');
