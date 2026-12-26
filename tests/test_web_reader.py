@@ -95,7 +95,6 @@ class Reader:
         return web_reader.look_up(
             question,
             ask=self.ask,
-            safe=lambda text: text.replace("SECRET", "[hidden]"),
             now=NOW,
             read=self.read,
             record=self.record,
@@ -128,11 +127,11 @@ def test_it_opens_only_what_the_search_returned() -> None:
 def test_a_named_page_is_read_without_a_search() -> None:
     url = "https://site.example/a_(b)"
     reader = Reader(_answer("It says so."))
-    said = reader(f"What does {url} say, SECRET?")
+    said = reader(f"What does {url} say?")
     assert said.endswith(f"1. site.example: Page at site.example\n{url}")
     ((tool, prompt),) = reader.asked
     assert tool == "" and url not in prompt, "the way out would mask an address"
-    assert "What does [page 1] say, [hidden]?" in prompt and "SECRET" not in prompt
+    assert "What does [page 1] say?" in prompt
 
 
 def test_a_named_page_that_cannot_be_read_is_searched_for() -> None:
@@ -274,9 +273,9 @@ def test_the_reader_gets_the_question_and_nothing_else(plan, monkeypatch) -> Non
     key = "AKIAIOSFODNN7EXAMPLE"
     got = {}
 
-    def look_up(question, *, ask, safe):
-        got["question"], got["safe"] = question, safe(f"my key is {key}")
-        ask("the rules", "the prompt", {"type": "object"}, web_reader.SEARCH)
+    def look_up(question, *, ask):
+        got["question"] = question
+        ask("the rules", f"my key is {key}", {"type": "object"}, web_reader.SEARCH)
         ask("the rules", "the prompt", {"type": "object"}, "")
         return "Found."
 
@@ -289,7 +288,7 @@ def test_the_reader_gets_the_question_and_nothing_else(plan, monkeypatch) -> Non
     ]
     said = client.chat(messages, model="claude-sonnet-5-5+web")
     assert said == {"role": "assistant", "content": "Found."}
-    assert got["question"] == "And now?" and key not in got["safe"]
+    assert got["question"] == "And now?"
     (search, how), (answer, _) = calls
     for argv in (search, answer):
         assert argv[:2] == ["claude-bin", "-p"] and "--safe-mode" in argv
@@ -299,7 +298,8 @@ def test_the_reader_gets_the_question_and_nothing_else(plan, monkeypatch) -> Non
     assert search[search.index("--tools") + 1] == "WebSearch"
     assert search[search.index("--allowedTools") + 1] == "WebSearch"
     assert answer[answer.index("--tools") + 1] == "" and "--allowedTools" not in answer
-    assert how["input"] == "the prompt" and "gagos-web-" in how["cwd"]
+    assert how["input"].startswith("my key is ") and key not in how["input"]
+    assert "gagos-web-" in how["cwd"]
 
 
 def test_the_reader_is_only_ever_chosen_outright(plan) -> None:

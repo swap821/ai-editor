@@ -23,10 +23,12 @@ APPLY = Gap(
     "ledger",
     GAGOS,
     6,
+    ("edit 1's SEARCH is not in the file", "edit 2's SEARCH matches 2 places"),
 )
 TESTS = Gap("untested", "10 of my files have no test", "measures", GAGOS, 4)
 HIS = Gap("organ-46", "a second machine is missing", "ledger", OPERATOR, 9)
-MODEL = compose([TESTS, HIS, APPLY])
+REST = Gap("friction:other", "refused for other reasons", "ledger", GAGOS, 12)
+MODEL = compose([TESTS, HIS, APPLY, REST])
 IDEA = {
     "idea": "Check that the search text occurs once before a change is tried.",
     "better_when": "fewer than 2 answers in 7 days do not apply",
@@ -75,12 +77,14 @@ def test_it_asks_about_its_heaviest_own_weakness_once_a_day(path, capsys) -> Non
     assert lo.choose(MODEL.owned(GAGOS), lo.Looks.read(path).looks, NOW + lo.AGAIN)
 
 
-def test_what_goes_out_names_no_file_and_nobody(path) -> None:
+def test_what_goes_out_is_the_weakness_with_its_messages_and_nobody(path) -> None:
     reader = Reader([])
     _g.outward_hour(MODEL, complete=reader, now=NOW, path=path)
     (question,) = reader.asked
-    assert "my writers' answers do not apply as written (6 in 7 days)" in question
+    said = "my writers' answers do not apply as written (6 times in the last 7 days)"
+    assert said in question and "\n- edit 2's SEARCH matches 2 places\n" in question
     assert "scheduler" not in question and "GAGOS" not in question
+    assert "newest messages" not in lo.question(TESTS)
 
 
 def test_without_an_answer_it_tries_again_and_not_for_ever(path, monkeypatch) -> None:
@@ -101,7 +105,7 @@ def test_without_an_answer_it_tries_again_and_not_for_ever(path, monkeypatch) ->
 
 
 def _reading(*ideas) -> Reading:
-    reading = Reading("?", ask=None, safe=str, read=None, now=NOW)
+    reading = Reading("?", ask=None, read=None, now=NOW)
     reading.pages["page 1"] = Page("https://a.example/post", "How we edit files", "...")
     reading.said = {"ideas": list(ideas), "search_for": ""}
     return reading
@@ -140,9 +144,9 @@ def test_the_reader_goes_through_the_gateway_as_one_call(monkeypatch) -> None:
             prompt, system=system
         )
 
-    def read_up(question, *, rules, form, ask, safe):
+    def read_up(question, *, rules, form, ask):
         assert (rules, form) == (lo.idea_rules, lo.IDEAS_FORM)
-        assert callable(ask) and safe("hello") == "hello"
+        assert ask.keywords == {"model": _g.OUTWARD_MODEL}
         return _reading({"idea": "I", "better_when": "B", "rests_on": ["page 1"]})
 
     monkeypatch.setattr(_g, "_governed", governed)
@@ -167,7 +171,7 @@ def test_the_morning_tells_it_with_its_pages(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(gagos_tasks, "three", lambda day: [{"text": "1", "proof": []}])
     first, idea = gagos_tasks.yesterday(morning, tmp_path / "ledger.db")
     assert first["text"] == "1"
-    assert "do not apply as written (6 in 7 days)" in idea["text"]
+    assert "do not apply as written (6 times in the last 7 days)" in idea["text"]
     assert IDEA["idea"] in idea["text"] and IDEA["better_when"] in idea["text"]
     assert idea["proof"] == ["1. a.example: How we edit files\nhttps://a.example/post"]
     # The notification has room for one line about it, however many ideas there are.

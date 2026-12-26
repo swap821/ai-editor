@@ -10,6 +10,7 @@ import json
 import os
 import uuid
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
@@ -48,7 +49,7 @@ class _ReadsUp:
             prompt,
             rules=lo.idea_rules,
             form=lo.IDEAS_FORM,
-            **self._client.web_reader(OUTWARD_MODEL),
+            ask=partial(self._client.web_session, model=OUTWARD_MODEL),
         )
         return json.dumps(lo.taken(reading))
 
@@ -103,7 +104,7 @@ def outward_hour(
     complete = complete or _g.outward_completer()
     request_id = f"gagos:outward:{today}:{uuid.uuid4().hex[:8]}"
     try:
-        ideas = json.loads(complete(lo.question(weakness.what), request_id))
+        ideas = json.loads(complete(lo.question(weakness), request_id))
     except Exception as exc:  # the next hour tries again, three times a day
         print(f"  outward: no answer ({type(exc).__name__}: {exc})"[:400])
         return None

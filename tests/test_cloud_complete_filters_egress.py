@@ -161,7 +161,7 @@ def test_the_system_prompt_still_arrives(name: str, client: Any) -> None:
 # --------------------------------------------------------------------------- #
 #: Every public method on a cloud client that transmits to a provider.
 _EGRESS_METHODS = frozenset(
-    {"complete", "chat", "stream_chat", "stream_chat_with_tools"}
+    {"complete", "chat", "stream_chat", "stream_chat_with_tools", "web_session"}
 )
 
 

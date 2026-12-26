@@ -62,7 +62,8 @@ _QUESTION_CHARS = 4_000
 #: The line between answer and sources. The face makes links of what follows it.
 SOURCES = "Sources:"
 
-#: ``(rules, prompt, form, tool)`` to the finished process of one sealed session.
+#: ``(rules, prompt, form, tool)`` to the finished process of one sealed session, which
+#: filters what it is told (``PlanCliClient.web_session``).
 Ask = Callable[[str, str, dict[str, Any], str], Any]
 
 
@@ -209,12 +210,11 @@ class Reading:
         question: str,
         *,
         ask: Ask,
-        safe: Callable[[str], str],
         read: Callable[..., Page],
         now: datetime,
     ) -> None:
         self.question, self.now = question, now
-        self._ask, self._safe, self._read = ask, safe, read
+        self._ask, self._read = ask, read
         self.pages: dict[str, Page] = {}
         self.search_said: list[str] = []
         self.picked: list[tuple[str, str]] = []
@@ -229,7 +229,7 @@ class Reading:
         }
 
     def _session(self, rules: str, prompt: str, form: dict, tool: str) -> _Session:
-        done = self._ask(rules, self._safe(prompt), form, tool)
+        done = self._ask(rules, prompt, form, tool)
         seen = _session(done.stdout or "")
         held = seen.tools - {tool, _FORM}
         if held:
@@ -354,14 +354,13 @@ def read_up(
     rules: Callable[[datetime], str],
     form: dict[str, Any],
     ask: Ask,
-    safe: Callable[[str], str],
     now: Optional[datetime] = None,
     read: Callable[..., Page] = read_page,
     record: Callable[..., Any] = log_action,
     count: Callable[[datetime], int] = looked_up_since,
 ) -> Reading:
     """Searches, reads and answers *question* in *form*, whose ``search_for`` asks for
-    one more round. *safe* is the filter for everything that leaves this machine."""
+    one more round. *ask* filters what leaves this machine."""
     now = (now or datetime.now()).astimezone()
     most = config.WEB_LOOKUPS_PER_DAY
     if most <= 0:
@@ -381,7 +380,7 @@ def read_up(
             f"I looked something up {today} times today. That is the limit until "
             "midnight."
         )
-    task = Reading(question, ask=ask, safe=safe, read=read, now=now)
+    task = Reading(question, ask=ask, read=read, now=now)
     ended = "failed"
     try:
         task.run(rules, form)

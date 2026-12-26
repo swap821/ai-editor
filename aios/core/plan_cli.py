@@ -29,6 +29,7 @@ import logging
 import shutil
 import subprocess
 import tempfile
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional, Sequence
 
@@ -393,26 +394,22 @@ class PlanCliClient:
         name = model.removesuffix(WEB)
         return name in (self.models() if name == model else self.claude_models)
 
-    def web_reader(self, model: str) -> dict[str, Any]:
-        """What :mod:`aios.core.web_reader` reads with: one sealed session of *model*
-        (``ask``), and the filter for all that is told to it (``safe``)."""
-
-        def safe(text: str) -> str:
-            return str(
-                self._filtered_for_egress([{"role": "user", "content": text}])[0][
-                    "content"
-                ]
-            )
-
-        def ask(rules: str, prompt: str, form: dict[str, Any], tool: str) -> Any:
-            model_calls.observe("plan", model, "web")
-            argv = [self.claude, *CLAUDE_READER, "--model", model, "--tools", tool]
-            argv += ["--allowedTools", tool] if tool else []
-            argv += ["--system-prompt", rules, "--json-schema", json.dumps(form)]
-            with tempfile.TemporaryDirectory(prefix="gagos-web-") as tmp:
-                return self._call(argv, prompt, tmp, seconds=_WEB_SECONDS)
-
-        return {"ask": ask, "safe": safe}
+    def web_session(
+        self, rules: str, prompt: str, form: dict[str, Any], tool: str, *, model: str
+    ) -> Any:
+        """One sealed session of *model* for the reader of the web (``web_reader.py``),
+        with the search in its hands or nothing. What it is told passes the filter
+        here, whoever calls."""
+        safe = self._filtered_for_egress(
+            [{"role": "system", "content": rules}, {"role": "user", "content": prompt}]
+        )
+        told, asked = (str(message["content"]) for message in safe)
+        model_calls.observe("plan", model, "web")
+        argv = [self.claude, *CLAUDE_READER, "--model", model, "--tools", tool]
+        argv += ["--allowedTools", tool] if tool else []
+        argv += ["--system-prompt", told, "--json-schema", json.dumps(form)]
+        with tempfile.TemporaryDirectory(prefix="gagos-web-") as tmp:
+            return self._call(argv, asked, tmp, seconds=_WEB_SECONDS)
 
     def _look_up(self, model: str, messages: list[dict[str, Any]]) -> str:
         """The newest question of the operator, answered from the internet. Nothing
@@ -421,7 +418,7 @@ class PlanCliClient:
 
         asked = [m for m in messages if m.get("role") == "user"]
         question = str(asked[-1]["content"]) if asked else ""
-        return look_up(question, **self.web_reader(model))
+        return look_up(question, ask=partial(self.web_session, model=model))
 
     # egress
     def _filtered_for_egress(
