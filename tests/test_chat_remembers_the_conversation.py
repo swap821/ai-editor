@@ -19,6 +19,7 @@ from aios.application.intelligence import authenticated_chat
 from aios.application.intelligence.authenticated_chat import (
     AuthenticatedChatRepresentation,
 )
+from aios.core.failover import FailoverChatClient
 
 FIRST = "How does a binary search work?"
 ANSWER = "It halves a sorted list again and again."
@@ -111,6 +112,23 @@ def test_a_cloud_model_never_reads_it_and_is_not_kept(model) -> None:
         )
     assert ANSWER not in str(model.sent[1])
     assert [m["content"] for m in kept] == [FIRST, ANSWER]
+
+
+def test_what_claude_answered_belongs_to_the_conversation(model, monkeypatch) -> None:
+    """ "Ask Claude" is one question of the same chat (2026-12-27): Claude reads
+    nothing of it, but the next message to the local model may mean its answer."""
+    claude = type(model)()
+    chain = FailoverChatClient([(claude, "claude-sonnet-5-5", "plan")])
+    with TestClient(api_main.app, client=("127.0.0.1", 12345)) as client:
+        _say(client, FIRST)
+        with monkeypatch.context() as asked:
+            asked.setattr(
+                api_main, "_select_chat_client", lambda *a, **k: (chain, "claude")
+            )
+            _say(client, "And what does Claude say?")
+        _say(client, NEXT)
+    assert FIRST not in str(claude.sent[0]) and ANSWER not in str(claude.sent[0])
+    assert "And what does Claude say?" in [m["content"] for m in model.sent[-1]]
 
 
 def test_local_work_and_the_chat_keep_their_own_threads(model) -> None:

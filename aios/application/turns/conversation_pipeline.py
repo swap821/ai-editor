@@ -22,6 +22,7 @@ from aios.application.intelligence.gateway import (
 )
 from aios.core.llm import LLMError
 from aios.core.prompt_writer import PromptSection, PromptWriter
+from aios.core.router import PROVIDER_PLAN
 from aios.memory.fact_extraction import extract_candidates
 
 
@@ -198,11 +199,15 @@ def stream_conversation(context: TurnContext, runtime: RuntimeDeps) -> Iterator[
     if (
         "".join(text_parts).strip()
         and representation_stream is not None
-        and getattr(representation_stream.receipt, "target", None) == "local"
+        and (
+            getattr(representation_stream.receipt, "target", None) == "local"
+            or provider == PROVIDER_PLAN
+        )
         and runtime.memory_authority is not None
     ):
-        # The next message can then say "explain it": the exchange stays in
-        # memory only, screened, and is read for local replies only.
+        # The next message can then say "explain it", also when Claude gave this
+        # answer. The exchange is kept on the laptop, screened, and read only by
+        # brains that may read the chat (one_conversation.py).
         try:
             runtime.memory_authority.record_local_conversation(
                 context.session_id, user_text, text, thread="chat"
