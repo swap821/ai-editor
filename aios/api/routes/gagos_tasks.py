@@ -315,6 +315,7 @@ def yesterday(now: datetime, ledger_db: Path) -> list[dict]:
             now.astimezone(),
             ledger_db=ledger_db,
             receipts_db=Path(config.REPRESENTATIVE_CONTEXT_DB_PATH),
+            journal_db=Path(config.CORTEX_BUS_DB),
             watch_log=get_watch_log_path(),
             record_db=Path(config.AUDIT_DB_PATH),
         )

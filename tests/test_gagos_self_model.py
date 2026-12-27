@@ -9,12 +9,13 @@ first, the heaviest first; the hour prints them and never fails the hour.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import sys
 from pathlib import Path
 
 from aios.application.observability import aliveness
 from aios.application.observability.aliveness import Part, Reading
+from aios.application.observability.how_it_went import Request
 from aios.operations import self_model as sm
 
 NOW = datetime(2026, 11, 24, 6, 0, tzinfo=timezone.utc)
@@ -213,6 +214,64 @@ def test_gagos_own_gaps_come_first_and_the_heaviest_first() -> None:
     assert lines[1:] == ["  - b", "  - and 1 more"]
 
 
+def _request(why: str = "", first_word: float | None = None) -> Request:
+    ended = "failed" if why else "answered"
+    return Request(NOW, "question", ended, why, first_word, 60.0)
+
+
+def test_what_went_wrong_for_the_operator_comes_before_everything_else() -> None:
+    """ "What does my operator need?" is the first question (their word, 2026-12-23)."""
+    asked = [
+        _request("Ollama chat to http://127.0.0.1:11434 failed: timed out"),
+        _request(
+            "Agent loop detected: the same call write_file({'content': 'my diary'})"
+        ),
+        _request("Ollama chat failed: timed out"),
+        _request(first_word=14.2),
+        _request(first_word=1.5),
+    ]
+    model = sm.compose(
+        [sm.Gap("friction:b", "b", "e", sm.GAGOS, 18)],
+        sm.operator_gaps(asked, days=7),
+    )
+    assert [(g.key, g.what) for g in model.owned(sm.GAGOS)] == [
+        (
+            "operator:too-slow",
+            "my operator's requests fail: the model took too long (2 of 5 in 7 days)",
+        ),
+        (
+            "operator:loop",
+            "my operator's requests fail: I did the same thing three times and "
+            "stopped (1 of 5 in 7 days)",
+        ),
+        (
+            "operator:waits",
+            "my operator waits for the first word of an answer, up to 14 seconds "
+            "(1 question in 7 days)",
+        ),
+        ("friction:b", "b"),
+    ]
+    # What they were working on is in no weakness: it is read by others.
+    assert "diary" not in repr(model)
+    assert model.gaps[1].examples == ("Agent loop detected: the same call write_file",)
+
+
+def test_what_is_not_gagos_own_to_heal_is_not_called_its_own() -> None:
+    gaps = sm.operator_gaps(
+        [
+            _request("Claude Code: run /login"),
+            _request("You have hit your weekly limit"),
+            _request("The emergency stop is engaged"),
+        ],
+        days=7,
+    )
+    assert [(g.key, g.owner) for g in gaps] == [
+        ("operator:signed-out", sm.OPERATOR),
+        ("operator:limit", sm.OUTSIDE),
+    ]
+    assert sm.operator_gaps([], days=7) == []
+
+
 class _Ledger:
     def friction(self, since):
         return [_friction("the bound for a whole-file proposal is 40000", "a/Big.jsx")]
@@ -231,6 +290,30 @@ CLEAN = {"rows": 58, "covered": 58, "open": [], "errors": []}
 class _Envelope:
     def status(self):
         return {"live": False, "reason": "the envelope has expired"}
+
+
+def test_the_hour_asks_the_journal_first(tmp_path, capsys, monkeypatch) -> None:
+    from aios.application.observability import how_it_went
+    from tools import gagos_daily
+
+    spans = []
+
+    def read(receipts, journal, start, end):
+        spans.append((journal.name, end - start, end))
+        return (_request("timed out"),)
+
+    monkeypatch.setattr(how_it_went, "read_requests", read)
+    gagos_daily.self_model_hour(
+        _Ledger(),
+        Path(tmp_path),
+        now=NOW,
+        readings=[],
+        envelope=_Envelope(),
+        consistency=CLEAN,
+    )
+    assert spans == [("cortex_bus.db", timedelta(days=7), NOW)]
+    first = capsys.readouterr().out.splitlines()[1]
+    assert first.strip().startswith("- my operator's requests fail")
 
 
 def test_the_hour_prints_gagos_own_list(tmp_path, capsys) -> None:

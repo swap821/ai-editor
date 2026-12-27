@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from aios.application.observability.how_it_went import JOB, QUESTION, Request
 from aios.application.observability.yesterday import Day, read_day, three
 from aios.maintenance.daily_work import DailyLedger
 from tests.test_gagos_brief import brief_env  # noqa: F401 - the route, isolated
@@ -52,8 +53,11 @@ def test_what_broke_comes_first_and_every_sentence_has_its_proof() -> None:
         changes=(("gd-1", "delivered"), ("gd-2", "rejected"), ("gd-3", "refused")),
         delivered=("#981", "#982"),
         merged=("#981",),
-        questions=(_at(10), _at(10, 4)),
-        jobs=(_at(11),),
+        requests=(
+            Request(_at(10), QUESTION, "answered", first_word=2.61, took=9.0),
+            Request(_at(10, 4), QUESTION, "failed", "It timed out", took=60.2),
+            Request(_at(11), JOB),
+        ),
         answered=(("gt-1", _at(12)),),
     )
     broke, mine, together = three(day)
@@ -72,9 +76,25 @@ def test_what_broke_comes_first_and_every_sentence_has_its_proof() -> None:
     ]
     assert together["text"] == (
         "You asked me 2 questions, gave me 1 job, said yes to 1 question of mine "
-        "and merged #981 of mine."
+        "and merged #981 of mine. 1 of your 3 requests failed, the first at 10:04: "
+        "the model took too long."
     )
-    assert together["proof"][0] == "Your questions: 10:00, 10:04"
+    assert together["proof"][:2] == [
+        "Your questions: 10:00 answered, first word after 2.6 s; "
+        "10:04 failed after 60 s (It timed out)",
+        "Your jobs: 11:00 no ending",
+    ]
+
+
+def test_one_request_that_failed_and_a_long_wait_are_said_plainly() -> None:
+    lost = Request(_at(0, 13), JOB, "failed", "Ollama timed out", took=240.3)
+    assert _said(requests=(lost,))[2] == (
+        "You gave me 1 job. It failed: the model took too long."
+    )
+    slow = Request(_at(9), QUESTION, "answered", first_word=14.2, took=20.0)
+    assert _said(requests=(slow,))[2] == (
+        "You asked me 1 question. The longest wait for a first word was 14 seconds."
+    )
 
 
 @pytest.mark.parametrize(
@@ -110,7 +130,7 @@ def stores(tmp_path):
     with sqlite3.connect(receipts) as db:
         db.execute(
             "CREATE TABLE representative_context_receipts "
-            "(recorded_at TEXT, receipt_json TEXT)"
+            "(request_id TEXT, recorded_at TEXT, receipt_json TEXT)"
         )
     log = tmp_path / "health_watch.jsonl"
     log.write_text("", encoding="utf-8")
@@ -120,8 +140,9 @@ def stores(tmp_path):
 def _asked(receipts: Path, when: datetime, scope: str) -> None:
     with sqlite3.connect(receipts) as db:
         db.execute(
-            "INSERT INTO representative_context_receipts VALUES (?, ?)",
+            "INSERT INTO representative_context_receipts VALUES (?, ?, ?)",
             (
+                when.isoformat(),
                 when.astimezone(timezone.utc).isoformat(),
                 json.dumps({"consent_scope": [scope, "target:local"]}),
             ),
@@ -143,6 +164,7 @@ def _read(stores) -> Day:
         MORNING,
         ledger_db=ledger.path,
         receipts_db=receipts,
+        journal_db=receipts.with_name("journal.db"),
         watch_log=log,
         record_db=log.with_name("record.db"),
     )
@@ -155,8 +177,8 @@ def test_the_day_is_the_operators_not_the_one_of_the_stores(stores) -> None:
         _asked(receipts, when, "authenticated-chat")
     _asked(receipts, _at(12), "authenticated-forge")
     day = _read(stores)
-    assert [f"{m:%H:%M}" for m in day.questions] == ["00:00", "23:59"]
-    assert [f"{m:%H:%M}" for m in day.jobs] == ["12:00"]
+    asked = [(f"{r.at:%H:%M}", r.kind) for r in day.requests]
+    assert asked == [("00:00", QUESTION), ("12:00", JOB), ("23:59", QUESTION)]
 
 
 def test_what_it_signed_that_day_is_part_of_its_proof(stores) -> None:
@@ -211,7 +233,7 @@ def test_the_watch_tells_whether_the_laptop_slept(stores) -> None:
 
 
 def test_missing_stores_are_an_empty_day_and_a_broken_one_is_not(tmp_path) -> None:
-    names = ("ledger_db", "receipts_db", "watch_log", "record_db")
+    names = ["ledger_db", "receipts_db", "journal_db", "watch_log", "record_db"]
     nowhere = dict.fromkeys(names, tmp_path / "no")
     assert read_day(MORNING, **nowhere).awake, "without a watch, nothing says it slept"
     assert _said_of(read_day(MORNING, **nowhere))[2] == "You did not talk to me."

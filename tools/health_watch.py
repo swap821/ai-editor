@@ -692,20 +692,19 @@ _RUNNING_COUNT = re.compile(
 def _sentences_waiting(memory_db: Path, identity_db: Path) -> int:
     """How many sentences about the enrolled operator wait for their yes. Reads
     only: the watch builds no memory of its own."""
+    from aios.application.memory.about_operator import enrolled_operator
+
+    who = enrolled_operator(identity_db)
+    if who is None:
+        return 0
     try:
-        with closing(
-            sqlite3.connect(f"file:{identity_db.as_posix()}?mode=ro", uri=True)
-        ) as db:
-            who = db.execute("SELECT operator_id FROM sovereign_operator").fetchone()
-        if who is None:
-            return 0
         with closing(
             sqlite3.connect(f"file:{memory_db.as_posix()}?mode=ro", uri=True)
         ) as db:
             return db.execute(
                 "SELECT COUNT(*) FROM fact_proposals "
                 "WHERE status = 'pending' AND principal_id = ?",
-                who,
+                (who,),
             ).fetchone()[0]
     except sqlite3.Error:  # a store that is not there yet asks nothing
         return 0

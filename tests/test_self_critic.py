@@ -214,6 +214,19 @@ def test_the_critics_rules_ask_for_quoted_evidence_and_json() -> None:
     assert "a goal's files must be among these:\n- critic.py: x\n" in scoped
 
 
+def test_what_the_operator_said_is_weighed_and_never_repeated() -> None:
+    """A goal's words end in a public pull request."""
+    own = "Do what is best without asking. Ask only about money and keys."
+    prompt = sc.critic_prompt(list(_pack(LINE).values()), (), [own])
+    assert own in prompt and "no goal repeats it" in prompt
+    assert "says about themselves" not in sc.critic_prompt(list(_pack(LINE).values()))
+    evidence = _pack(LINE)
+    assert sc.check_goal(_raw(), evidence, _resolve, [own]).files
+    told = _raw(goal="Change it, for they said: do what is BEST  without asking.")
+    with pytest.raises(sc.CriticRefused, match="the operator's own words"):
+        sc.check_goal(told, evidence, _resolve, [own])
+
+
 def test_the_critic_is_measured_by_the_fixes_the_operator_merged() -> None:
     def task(said_by, url=None, taken=True):
         return {
