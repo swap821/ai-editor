@@ -59,6 +59,17 @@ describe('"update?" in the chat', () => {
     expect(result.current.busy).toBe(false);
   });
 
+  it('answers "everything done?" with what is open in the plan', async () => {
+    briefResponse = () => new Response(JSON.stringify({ brief: {
+      since: 's', now: 'n', did: ['Took 1 goal.'], waiting: [], broke: [], standing: [], quiet: false,
+      plan: { as_of: '2026-12-27', open: ['One memory.'], waiting: [], decided: [] },
+    } }));
+    const result = hook();
+    await act(async () => { await result.current.submit('So everything done honestly?'); });
+    expect(models()).toEqual([]);
+    expect(result.current.messages[1].text).toBe('As of 27 December, 1 thing is open.\nOpen, in this order:\n- One memory.');
+  });
+
   it('leaves "is it working?" to the model right after a turn, but not "update?"', async () => {
     briefResponse = () => new Response(JSON.stringify({ brief: {
       since: 's', now: 'n', did: ['Took 1 goal.'], waiting: [], broke: [], standing: [], quiet: false,

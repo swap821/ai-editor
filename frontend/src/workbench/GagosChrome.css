@@ -709,6 +709,14 @@
   gap: 6px;
   margin-block-start: 6px;
 }
+/* What the operator may do with a finished answer. Its own class: the phone gives
+   .gagos-retry-actions more room, and an answer needs none. */
+.gagos-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block-start: 8px;
+}
 .gagos-local-check-result {
   flex-basis: 100%;
   order: 1;

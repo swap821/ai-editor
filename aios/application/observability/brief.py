@@ -19,6 +19,10 @@ A fourth list, **standing**, says how things stand when nothing is wrong and
 nothing is his to do: checks still running, when GitHub was last read. The
 doorbell never rings for it; it answers him when he asks "update?" (2026-12-22).
 
+The **plan** is not GAGOS's own finding: it is the short list at the top of
+HONEST_STATE.md, what is open, what waits for him and what is decided, as whoever
+wrote the day's state left it. It answers "everything done?" (2026-12-27).
+
 It is facts only, composed here without a model, so a line is never a guess.
 :func:`compose` is pure; :func:`gather` reads the stores read-only (organ 52,
 Observability and Health, beside the aliveness pulse) and changes nothing.
@@ -66,6 +70,13 @@ _TITLE_SHOWN = 90
 #: At most this many lines in a list; the rest are counted, never dropped silently.
 MAX_LINES = 6
 _PR_NUMBER = re.compile(r"/pull/(\d+)$")
+#: The short list: its heading carries its date, and it ends at the next heading
+#: of that size. It stands at the top, so only this much of the file is read.
+_PLAN = re.compile(
+    r"^## In short, (\d{4}-\d{2}-\d{2})\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL
+)
+_PLAN_WITHIN = 12_000
+_PLAN_PARTS = {"open": "open", "waiting for you": "waiting", "decided": "decided"}
 
 
 def _pr(url: str) -> str:
@@ -87,6 +98,8 @@ class Brief:
     waiting: tuple[str, ...] = ()
     broke: tuple[str, ...] = ()
     standing: tuple[str, ...] = ()
+    #: :func:`short_list`; ``None``: there is none.
+    plan: Mapping[str, Any] | None = None
 
     @property
     def quiet(self) -> bool:
@@ -104,6 +117,7 @@ class Brief:
             "waiting": list(shown(self.waiting)),
             "broke": list(shown(self.broke)),
             "standing": list(shown(self.standing)),
+            "plan": dict(self.plan) if self.plan is not None else None,
             "quiet": self.quiet,
         }
 
@@ -167,6 +181,8 @@ class Facts:
     pulls_read_at: datetime | None = None
     master_failed: bool | None = None
     master_running: bool = False
+    #: The short list of HONEST_STATE.md, as it stands there.
+    plan: Mapping[str, Any] | None = None
 
 
 def _when(value: Any) -> datetime | None:
@@ -452,6 +468,7 @@ def compose(facts: Facts) -> Brief:
         waiting=tuple(waiting),
         broke=tuple(broke + github_broke),
         standing=tuple(standing),
+        plan=facts.plan,
     )
 
 
@@ -669,6 +686,26 @@ def open_pulls(path: Path) -> dict[str, Any]:
     }
 
 
+def short_list(path: Path) -> dict[str, Any] | None:
+    """What is open, waits for him and is decided, from the top of *path*
+    (HONEST_STATE.md): ``as_of`` and the three lists. ``None``: it has none."""
+    try:
+        with path.open(encoding="utf-8") as state:
+            found = _PLAN.search(state.read(_PLAN_WITHIN))
+    except (OSError, UnicodeDecodeError):
+        return None
+    if found is None:
+        return None
+    lists: dict[str, list[str]] = {part: [] for part in _PLAN_PARTS.values()}
+    into: list[str] | None = None
+    for line in found[2].splitlines():
+        if line.startswith("### "):
+            into = lists.get(_PLAN_PARTS.get(line[4:].strip().lower(), ""))
+        elif line.startswith("- ") and into is not None:
+            into.append(line[2:].strip())
+    return {"as_of": found[1], **lists}
+
+
 def gather(
     *,
     since: datetime,
@@ -680,6 +717,7 @@ def gather(
     stop_engaged: bool,
     pulls_path: Path | None = None,
     backup_dir: Path | None = None,
+    state_path: Path | None = None,
 ) -> Brief:
     """The brief from the stores as they are now; reads only."""
     found = ledger_facts(ledger_db, since)
@@ -691,6 +729,8 @@ def gather(
             "backups_read": True,
             "newest_backup": None if age is None else now - timedelta(seconds=age),
         }
+    if state_path is not None:
+        found["plan"] = short_list(state_path)
     return compose(
         Facts(
             since=since,
@@ -721,4 +761,5 @@ __all__ = [
     "gather",
     "ledger_facts",
     "open_pulls",
+    "short_list",
 ]

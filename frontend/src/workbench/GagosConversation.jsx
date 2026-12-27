@@ -1,6 +1,6 @@
 import { StarterPaths } from '../livingMirror/StarterPaths';
 import { BootstrapReadiness } from '../livingMirror/BootstrapReadiness';
-import { EXAMPLE_DIRECTIVE, deriveCoachCards, renderWithRedactionChips, revealAccessoryFocus } from './gagosChromeHelpers';
+import { ASK_CLAUDE, EXAMPLE_DIRECTIVE, deriveCoachCards, renderWithRedactionChips, revealAccessoryFocus } from './gagosChromeHelpers';
 import { HumanStateHint, LocalWorkRouteStatus, LocalWorkSetupCheck, MicIcon, SendIcon, SpeakerIcon, StopIcon } from './GagosChromeParts';
 import { ReceiptCard } from '../livingMirror/experience/ReceiptCard';
 import { flushSync } from 'react-dom';
@@ -188,7 +188,7 @@ export function GagosConversation({
                             }}>{m.operatorSessionRequired ? 'Sign in again' : 'Open Sovereign Bond'}</button>
                           ) : null}
                           {m.retry ? (
-                            <button type="button" className="gagos-retry" onClick={() => submit(m.retry, { localOnly: m.retryLocalOnly })} disabled={emergencyStopped || busy} aria-label={`Retry: ${m.retry.slice(0, 40)}`}>
+                            <button type="button" className="gagos-retry" onClick={() => submit(m.retry, { localOnly: m.retryLocalOnly, modelId: m.retryModelId })} disabled={emergencyStopped || busy} aria-label={`Retry: ${m.retry.slice(0, 40)}`}>
                               Retry
                             </button>
                           ) : null}
@@ -198,6 +198,16 @@ export function GagosConversation({
                               aria-label={`Edit ${m.retry ? 'failed' : 'original'} request: ${localRequestToEdit.slice(0, 40)}`}
                               onClick={() => editLocalRequest(localRequestToEdit)}>Edit request</button>
                           ) : null}
+                        </span>
+                      ) : null}
+                      {m.question && m.modelId === ASK_CLAUDE ? (
+                        <span className="gagos-msg__model">Answered by Claude</span>
+                      ) : null}
+                      {m.question && m.modelId !== ASK_CLAUDE && depth === 0 ? (
+                        <span className="gagos-next">
+                          <button type="button" className="gagos-retry" disabled={emergencyStopped || busy}
+                            title="Sends this one question to Claude on your own plan, with secrets filtered out. The rest of this chat stays here."
+                            onClick={() => submit(m.question, { modelId: ASK_CLAUDE })}>Ask Claude</button>
                         </span>
                       ) : null}
                     </span>}

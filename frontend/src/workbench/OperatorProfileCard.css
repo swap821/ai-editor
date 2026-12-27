@@ -132,3 +132,51 @@
     max-height: 30vh;
   }
 }
+
+.operator-profile-card > .operator-profile-card__section {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px 0;
+}
+
+.operator-profile-card__waiting {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(180, 210, 240, 0.12);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.operator-profile-card__waiting small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+.operator-profile-card__answers {
+  display: flex;
+  gap: 8px;
+}
+
+.operator-profile-card__answers button {
+  min-width: 64px;
+  min-height: 32px;
+  border: 1px solid rgba(123, 245, 251, 0.34);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.operator-profile-card__answers button:disabled {
+  cursor: wait;
+  opacity: 0.5;
+}
+
+.operator-profile-card__notice {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.45;
+}

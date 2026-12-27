@@ -10,6 +10,7 @@ import { __resetSessionForTests } from './sessionId';
 import { setPendingApprovalState } from './pendingApprovalStore';
 import { setMetricBases, setMetricLink } from './metricsStore';
 import { parseSkills, type SkillContract } from '../../livingMirror/contracts';
+import { sendGuardedCommand, type CommandResult } from '../../livingMirror/commands';
 import { readResource } from '../../livingMirror/resource';
 
 // -------------------------------------------------------- trails + metrics
@@ -194,6 +195,8 @@ export interface GagosBrief {
   broke: string[];
   /** How things stand when nothing is wrong and nothing is his to do. */
   standing: string[];
+  /** The short list at the top of HONEST_STATE.md, and the day it was written. */
+  plan: { asOf: string; open: string[]; waiting: string[]; decided: string[] } | null;
   quiet: boolean;
 }
 
@@ -214,6 +217,7 @@ export async function fetchGagosBrief(since: string | null): Promise<GagosBrief 
     if (!brief || typeof brief !== 'object') return null;
     const strings = (value: unknown): string[] =>
       Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+    const plan = brief.plan as Record<string, unknown> | null | undefined;
     return {
       since: String(brief.since ?? ''),
       now: String(brief.now ?? ''),
@@ -221,6 +225,14 @@ export async function fetchGagosBrief(since: string | null): Promise<GagosBrief 
       waiting: strings(brief.waiting),
       broke: strings(brief.broke),
       standing: strings(brief.standing),
+      plan: plan && typeof plan === 'object'
+        ? {
+          asOf: String(plan.as_of ?? ''),
+          open: strings(plan.open),
+          waiting: strings(plan.waiting),
+          decided: strings(plan.decided),
+        }
+        : null,
       quiet: Boolean(brief.quiet),
     };
   } catch {
@@ -511,37 +523,25 @@ export async function fetchPendingFacts(): Promise<FactProposal[]> {
 
 export type ProposalResolution = 'approved' | 'contradiction' | 'failed';
 
+/** The operator's yes or no to one proposal. The server first answers 428 with a
+ *  one-time token that must come back; without that, no answer from the face counted
+ *  between 2026-07-15 and 2026-12-27. */
+export function answerFactProposal(id: number, answer: 'approve' | 'reject'): Promise<CommandResult> {
+  return sendGuardedCommand(`/api/v1/memory/facts/pending/${id}/${answer}`, { resolvedBy: 'operator' });
+}
+
 /** Approve one proposal — the operator's touch mints knowledge THROUGH the
  *  backend's contradiction check. 'contradiction' (409) means the fact stays
  *  pending for an explicit reconcile; the halo flares and holds the mote. */
 export async function approveFactProposal(id: number): Promise<ProposalResolution> {
-  try {
-    const res = await fetch(`${AIOS_BASE}/api/v1/memory/facts/pending/${id}/approve`, {
-      method: 'POST',
-      credentials: FETCH_CREDENTIALS,
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ resolvedBy: 'operator' }),
-    });
-    if (res.status === 409) return 'contradiction';
-    return res.ok ? 'approved' : 'failed';
-  } catch {
-    return 'failed';
-  }
+  const { status, httpStatus } = await answerFactProposal(id, 'approve');
+  if (httpStatus === 409) return 'contradiction';
+  return status === 'accepted' ? 'approved' : 'failed';
 }
 
 /** Reject one proposal — it resolves without ever touching recall. */
 export async function rejectFactProposal(id: number): Promise<boolean> {
-  try {
-    const res = await fetch(`${AIOS_BASE}/api/v1/memory/facts/pending/${id}/reject`, {
-      method: 'POST',
-      credentials: FETCH_CREDENTIALS,
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ resolvedBy: 'operator' }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+  return (await answerFactProposal(id, 'reject')).status === 'accepted';
 }
 
 /* ------------------------------------------------- living mirror extensions */
