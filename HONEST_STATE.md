@@ -3,18 +3,25 @@
 The whole story, from the first commit, is `docs/HISTORY.md`. Each section below keeps the commit it was measured on.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
-## In short, 2026-12-27
+## In short, 2026-12-28
 
 ### Open
 - The face comes first until 8 January: nothing stands still, every button does what it says, and a robot tries it before each change.
+- GAGOS watches Claude Code, at first only watching: agreed on 23 December for this week, then left out of the plan. Not begun.
+- Only the security queen may stop a job alone, and you decide when queens disagree: decided, not built. The memory queen can still stop one.
+- More sentences about you: 13 of the 50 to 80 planned are in. Then the test: 20 questions about you, at least 18 right.
+- The faults of the audit: 63 of the 111 that can reach you are repaired. The 390 rare ones are for GAGOS, from 8 January.
 - The second store for your preferences joins the one memory.
+- Two whole trial jobs on a separate copy: your yes is there; they wait until the face is repaired.
 - GAGOS writes its diary in its own words, at night; today it counts, and shows its proof.
 - From 8 January: the ideas GAGOS reads about become goals of its own.
 - A job for something other than GAGOS itself asks for a yes at every step. It gets one yes for the whole job.
 - From 8 January: the causes of failed runs, one by one, until 4 of 5 succeed.
 
 ### Waiting for you
+- Your first use of "Make it a job" and "write it", and a yes or no to GAGOS's questions. 11 of the plan's 20 steps are proven by your own use.
 - One command draws the line under the old signed record; from then on GAGOS signs its work.
+- One command gives the disk space back to Windows. Then the laptop wants a restart, the first since 11 December.
 - One appointment of 15 minutes: about 13 small decisions, each with a recommendation.
 - Your look at the new face: the being, the conversation beside it, the buttons.
 - On 8 January: your signature under the permission for missions.
@@ -25,9 +32,29 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - Your 30 days start on 8 January: GAGOS is useful to you on 20 of them, or we find out why not. Each morning after a day you used it, GAGOS asks, and only your yes counts.
 - The chat stays on the laptop. "Ask Claude" sends one question, "write it" the last two exchanges, without secrets.
 - GAGOS may read the internet freely to understand and improve itself. To act there it needs your yes each time.
-- The security queen may stop a job alone, the others warn. When queens disagree, you decide.
+- The security queen may stop a job alone, the others warn. When queens disagree, you decide. (Not built yet.)
 - From January GAGOS sets its own goals. Its first question: what does my operator need?
 - The README stays as it is.
+
+## 2026-12-27 UTC, night: "is everything we decided done?" held against the code; what had been lost without a word; GAGOS understands the question now (branch `fix/everything-done`)
+
+- **Merged by the operator:** #1001 at 18:42. GAGOS took it over by itself at 19:06; the first word comes sooner now. How much sooner in a real talk is not measured yet.
+- **The operator asked whether everything decided in the chat with Claude Code is done.** Claude Code read all 140 messages the operator wrote there since 8 December, with the question each one answered, and held the decisions against the code and the records.
+  - **The plan of 24 December:** 11 of its 20 steps are proven by the operator's own use (1, 2, 4, 6, 7, 8, 10, 13, 14, 15, 16). Five are live and not used yet (3, 9, 11, 12, 18), one waits for a command (17), two are half done (19, 20), the appointment is open (5).
+  - "Ask Claude" counts since the talk of 12-27: one question went to GPT, then to the internet, then to Claude, letter for letter the same, within three minutes.
+- **Lost without a word, by Claude Code:**
+  - GAGOS watches Claude Code, at first only watching. The operator agreed on 23 December, for 27 to 31 December. The plan of the next day did not name it, and nobody told them.
+  - That only the security queen may stop a job alone stood under "Decided" as if it were so. The memory queen still refuses a job that strongly resembles a verified failure, and a job with a "no" ends, instead of coming to the operator with both sides.
+  - The next sentences about the operator, promised for 24 December, and the test with 20 questions.
+  - From 8 December: the thread between the open transcript and the being, and the 3D view summoned in Expert. From 22 December: the upgrade of `transformers`, after which the check of the packages needs no exception.
+- **The faults of the audit, counted again.** Of the 111 entries that can reach the operator 63 are repaired, 12 wait for their word, 9 are left on purpose, and 27 are open, all in tools, tests, documents and code that nothing uses. Of all 1,294 entries the code of about 800 stands as it was.
+- **GAGOS could not have answered the question itself.** For "everything done?" it reads the list above, but it knew only the short forms. Among the operator's messages since June 14 ask the same in other words ("decided in this chat", "according to the plan", "how much of the plan"); each would have gone to a model, which cannot know. They are understood now, with or without a question mark, also in the middle of a conversation. Tried on all 2,437 different messages of the operator: these 14 are new, none is lost, and no request for work is taken for the question.
+- **A long answer stood below the window, and every answer drifted while it was written (the same branch).** Found by typing the question into the built face in a real browser: the list is 1,175 pixels high, the window shows 374, and the answer came under its lower edge.
+  - **The cause** is the fine line beside the messages. It begins at 8 percent of the conversation's height, and the browser had chosen it as what it holds in place: it moved the text by 8 percent of everything that was written, under the reader's eyes. The page took that for the reader's own scrolling and stopped following.
+  - **Now** the browser leaves the line out, the question goes up to the upper edge at most, and the answer is read from its beginning. Whoever scrolls is left in place, and the smallest move up is enough while words keep coming. A transcript that is closed and opened stands where it was; it had begun at the oldest message.
+  - **Two of Claude Code's repairs before this one passed their tests and failed in the browser.** The last one was held against eight checks in a real one: a slowly written answer, the wheel in the middle of it, the end, the transcript closed and opened.
+- **A review before the merge** (two reviewers, one skeptic) found two faults in the first version: "what's next in the plan?" would have been answered from GAGOS's list right after a model had made the operator another plan, and "so far" was never understood. Both are repaired: "the plan" is GAGOS's own only while no other plan was talked about.
+- **The part that notices how the operator is woke up with the talk of 12-27:** ten entries, one for each message, the first ever.
 
 ## 2026-12-24 to 12-27 UTC: the operator's face had been black for 19 days; the plan for one system approved; GAGOS's own coding rests (branch `state/2026-12-27`)
 

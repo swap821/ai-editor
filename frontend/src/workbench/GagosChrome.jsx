@@ -263,14 +263,6 @@ export default function GagosChrome({
     if (active === document.body || active === document.documentElement
       || (active === sendButtonRef.current && sendButtonRef.current?.disabled)) inputRef.current?.focus();
   }, [pendingApproval, approvalReplayPending, emergencyStopped, inputRef]);
-  const chatContextRef = useRef(null);
-  const followNewestRef = useRef(true);
-  const newestUserIdRef = useRef(null);
-  const onChatContextScroll = useCallback(() => {
-    const el = chatContextRef.current;
-    if (!el || el.clientHeight === 0) return;
-    followNewestRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 32;
-  }, []);
   const busyRef = useRef(busy);
   useEffect(() => {
     busyRef.current = busy;
@@ -334,26 +326,6 @@ export default function GagosChrome({
     const next = deriveReceipt({ ...input, verification: verdict });
     if (next.kind !== receipt.kind || next.message !== receipt.message) setReceipt(next);
   }, [liveTabs, recoverableTabs, receipt]);
-
-  // Keep the newest message in view only while the reader is at the bottom;
-  // a reader who scrolled up is left in place. Recheck when the conversation
-  // returns from the workspace, where compact mode can hide the scroller.
-  useEffect(() => {
-    const el = chatContextRef.current;
-    if (!el || messages.length === 0) return;
-    let newestUser = null;
-    for (let i = messages.length - 1; i >= 0; i -= 1) {
-      if (messages[i].role === 'user') {
-        newestUser = messages[i];
-        break;
-      }
-    }
-    if (newestUser && newestUser.id !== newestUserIdRef.current) {
-      newestUserIdRef.current = newestUser.id;
-      followNewestRef.current = true;
-    }
-    if (followNewestRef.current) el.scrollTop = el.scrollHeight;
-  }, [messages, workspaceFocusId]);
 
   // Focus intake on desktop mount
   useEffect(() => {
@@ -811,7 +783,6 @@ export default function GagosChrome({
         bondRecoveryTrigger={bondRecoveryTrigger}
         busy={busy}
         canSend={canSend}
-        chatContextRef={chatContextRef}
         chatModel={chatModel}
         correctMessageHumanState={correctMessageHumanState}
         cycleChatModel={cycleChatModel}
@@ -837,7 +808,6 @@ export default function GagosChrome({
         micLevel={micLevel}
         milestones={milestones}
         nextChatModel={nextChatModel}
-        onChatContextScroll={onChatContextScroll}
         onExperienceModeChange={onExperienceModeChange}
         onboarded={onboarded}
         openHumanStateMsgId={openHumanStateMsgId}
@@ -875,6 +845,7 @@ export default function GagosChrome({
         voiceSupported={voiceSupported}
         waitingForWork={waitingForWork}
         workTabIdsRef={workTabIdsRef}
+        workspaceFocusId={workspaceFocusId}
       />
     </div>
   );

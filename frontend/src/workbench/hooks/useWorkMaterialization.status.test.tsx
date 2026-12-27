@@ -70,6 +70,32 @@ describe('"update?" in the chat', () => {
     expect(result.current.messages[1].text).toBe('As of 27 December, 1 thing is open.\nOpen, in this order:\n- One memory.');
   });
 
+  it('takes "the plan" for its own, until the operator talks about another one', async () => {
+    briefResponse = () => new Response(JSON.stringify({ brief: {
+      since: 's', now: 'n', did: [], waiting: [], broke: [], standing: [], quiet: false,
+      plan: { as_of: '2026-12-27', open: ['The plan of the memory.'], waiting: [], decided: [] },
+    } }));
+    const result = hook();
+    const ask = (text: string) => act(async () => { await result.current.submit(text); });
+    const last = () => result.current.messages[result.current.messages.length - 1].text;
+    // What GAGOS and its operator say about GAGOS's plan is no other plan.
+    await ask('how much of the plan is done?');
+    await ask('what is a binary search?');
+    const turns = models().length;
+    expect(turns).toBeGreaterThan(0);
+    await ask("what's next in the plan?");
+    expect(models()).toHaveLength(turns);
+    expect(last()).toMatch(/^As of 27 December, 1 thing is open\./);
+
+    await ask('write me a plan for a trip');
+    const more = models().length;
+    expect(more).toBeGreaterThan(turns);
+    await ask("what's next in the plan?");
+    expect(models().length).toBeGreaterThan(more);
+    await ask('is everything we decided in this chat done?');
+    expect(last()).toMatch(/^As of 27 December, 1 thing is open\./);
+  });
+
   it('leaves "is it working?" to the model right after a turn, but not "update?"', async () => {
     briefResponse = () => new Response(JSON.stringify({ brief: {
       since: 's', now: 'n', did: ['Took 1 goal.'], waiting: [], broke: [], standing: [], quiet: false,
