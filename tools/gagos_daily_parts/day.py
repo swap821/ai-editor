@@ -261,8 +261,10 @@ def cmd_daily(args: argparse.Namespace) -> int:
     # to be merged or closed stay GAGOS's, whatever else went wrong (Codex's
     # review of #580: a failed publication left an open PR's files unguarded).
     open_prs = unsettled_prs(led)
-    if held is None and open_prs:
-        held = f"GAGOS's previous PR is not merged or closed: {', '.join(open_prs)}"
+    # A job of the operator's went alone and holds nothing back; its files stay its own.
+    own = [url for url in open_prs if url not in _g.job_pulls(led)]
+    if held is None and own:
+        held = f"GAGOS's previous PR is not merged or closed: {', '.join(own)}"
     if held:
         print(f"{slot}: delivery waits -- {held}")
     rests = _g.coding_rests()

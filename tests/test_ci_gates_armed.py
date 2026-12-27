@@ -27,7 +27,13 @@ def _ci() -> dict:
 
 #: The jobs master requires that stand for other jobs (branch protection:
 #: backend, frontend, format-gate). ``format-gate`` does its own work.
-STANDING_FOR = {"backend": "backend-tests", "frontend": "frontend-tests"}
+STANDING_FOR = {
+    "backend": {
+        "BACKEND_TESTS": "backend-tests",
+        "BACKEND_COVERAGE": "backend-coverage",
+    },
+    "frontend": {"RESULT": "frontend-tests"},
+}
 
 
 @pytest.mark.parametrize("gate", STANDING_FOR)
@@ -36,21 +42,57 @@ def test_a_required_gate_runs_when_the_tests_failed(gate) -> None:
     required check as passed: #941 was merged with its backend tests failing on
     all three systems (2026-12-20)."""
     job = _ci()["jobs"][gate]
-    assert job["needs"] == STANDING_FOR[gate]
+    needs = job["needs"] if isinstance(job["needs"], list) else [job["needs"]]
+    assert needs == list(STANDING_FOR[gate].values())
     assert job.get("if") == "always()"
 
 
 @pytest.mark.skipif(os.name == "nt", reason="runs the gate's own bash script")
 @pytest.mark.parametrize("result", ["success", "failure", "cancelled", "skipped"])
-@pytest.mark.parametrize("gate", STANDING_FOR)
-def test_a_required_gate_repeats_the_result(gate, result) -> None:
+@pytest.mark.parametrize(
+    ("gate", "asked"),
+    [(gate, name) for gate in STANDING_FOR for name in STANDING_FOR[gate]],
+)
+def test_a_required_gate_repeats_every_result(gate, asked, result) -> None:
     """A matrix has one result: "success" only when each of its jobs passed."""
     (step,) = _ci()["jobs"][gate]["steps"]
-    assert step["env"] == {"RESULT": "${{ needs.%s.result }}" % STANDING_FOR[gate]}
-    done = subprocess.run(
-        ["bash", "-e", "-c", step["run"]], env={**os.environ, "RESULT": result}
-    )
+    assert step["env"] == {
+        name: "${{ needs.%s.result }}" % job for name, job in STANDING_FOR[gate].items()
+    }
+    told = {**dict.fromkeys(STANDING_FOR[gate], "success"), asked: result}
+    done = subprocess.run(["bash", "-e", "-c", step["run"]], env={**os.environ, **told})
     assert (done.returncode == 0) is (result == "success")
+
+
+def test_the_parts_of_the_suite_are_all_of_it_once() -> None:
+    """A file in no part would be a test nobody runs any more, and nothing would say so."""
+    from scripts.suite_part import files_of
+
+    tests = _ci()["jobs"]["backend-tests"]
+    parts = tests["strategy"]["matrix"]["part"]
+    ran = [f for part in parts for f in files_of(part, len(parts))]
+    here = {
+        path.relative_to(REPO_ROOT).as_posix()
+        for path in (REPO_ROOT / "tests").rglob("*.py")
+        if path.name.startswith("test_") or path.name.endswith("_test.py")
+    }
+    assert len(ran) == len(set(ran)) and set(ran) == here
+    (run,) = [s["run"] for s in tests["steps"] if "suite_part.py" in str(s.get("run"))]
+    assert f"suite_part.py ${{{{ matrix.part }}}}/{len(parts)} " in run
+    with pytest.raises(ValueError, match="no part 5 of 4"):
+        files_of(5, 4)
+
+
+def test_the_floor_of_coverage_holds_for_the_parts_together() -> None:
+    job = _ci()["jobs"]["backend-coverage"]
+    tests = _ci()["jobs"]["backend-tests"]["strategy"]["matrix"]
+    assert job["needs"] == "backend-tests" and "if" not in job
+    assert job["strategy"]["matrix"]["os"] == tests["os"]
+    (run,) = [s["run"] for s in job["steps"] if "coverage combine" in str(s.get("run"))]
+    assert "coverage report -i " in run and "--fail-under=85" in run
+    assert f'wc -l)" = {len(tests["part"])}' in run, (
+        "a part that is missing is not enough"
+    )
 
 
 def test_the_reproducibility_gate_is_armed() -> None:

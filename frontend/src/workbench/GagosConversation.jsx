@@ -38,6 +38,7 @@ export function GagosConversation({
   draft,
   draftRoute,
   draftRouteId,
+  dropJobQuestion,
   editLocalRequest,
   emergencyStopped,
   experienceMode,
@@ -198,7 +199,7 @@ export function GagosConversation({
                             }}>{m.operatorSessionRequired ? 'Sign in again' : 'Open Sovereign Bond'}</button>
                           ) : null}
                           {m.retry ? (
-                            <button type="button" className="gagos-retry" onClick={() => submit(m.retry, { localOnly: m.retryLocalOnly, modelId: m.retryModelId, work: m.retryWork })} disabled={emergencyStopped || busy} aria-label={`Retry: ${m.retry.slice(0, 40)}`}>
+                            <button type="button" className="gagos-retry" onClick={() => submit(m.retry, { localOnly: m.retryLocalOnly, modelId: m.retryModelId, work: m.retryWork, jobQuestion: m.retryJobQuestion ?? null })} disabled={emergencyStopped || busy} aria-label={`Retry: ${m.retry.slice(0, 40)}`}>
                               Retry
                             </button>
                           ) : null}
@@ -217,6 +218,12 @@ export function GagosConversation({
                         </details>
                       ) : null}
                       {m.questions?.length > 0 ? <GagosQuestions questions={m.questions} /> : null}
+                      {m.asksAboutJob && depth === 0 ? (
+                        <span className="gagos-next">
+                          <span className="gagos-msg__model">Your next message answers this.</span>
+                          <button type="button" className="gagos-retry" onClick={dropJobQuestion}>Never mind</button>
+                        </span>
+                      ) : null}
                       {m.question && (m.modelId === ASK_CLAUDE || m.modelId === LOOK_IT_UP) ? (
                         <span className="gagos-msg__model">{m.modelId === LOOK_IT_UP ? 'Looked up on the internet' : 'Answered by Claude'}</span>
                       ) : null}

@@ -698,6 +698,11 @@ PLAN_CLAUDE_MODELS: Final[tuple[str, ...]] = tuple(
 PLAN_CODEX_MODELS: Final[tuple[str, ...]] = tuple(
     m.strip() for m in _env_str("AIOS_PLAN_CODEX_MODELS", "").split(",") if m.strip()
 )
+#: A Claude model that may choose which files a job of the operator's touches
+#: (aios/operations/job_scout.py) and does nothing else. The chat leaves Opus out, since it
+#: spends the plan the operator shares with their own sessions fastest (2026-11-03): only
+#: they say otherwise. Empty, the default: one the chat offers chooses.
+PLAN_JOB_MODEL: Final[str] = _env_str("AIOS_PLAN_JOB_MODEL", "").strip()
 PLAN_TIMEOUT_S: Final[int] = _env_int("AIOS_PLAN_TIMEOUT_S", 300)
 PLAN_CODEX_EFFORT: Final[str] = _env_str("AIOS_PLAN_CODEX_EFFORT", "medium")
 PLAN_ENABLED: Final[bool] = bool(PLAN_CLAUDE_MODELS or PLAN_CODEX_MODELS)

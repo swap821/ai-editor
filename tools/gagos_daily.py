@@ -443,6 +443,7 @@ from tools.gagos_daily_parts.job import (  # noqa: E402
     in_the_way,
     job_of,
     job_pull,
+    job_pulls,
     job_waits,
     jobs_hour,
     ring,

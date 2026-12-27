@@ -1,14 +1,20 @@
 /* The operator's jobs, above the line they write in: in sight whether the transcript is
-   open or not. The buttons are those of the conversation (.gagos-retry). */
+   open or not. They stand on the same ground as that line, or the being shines through the
+   words. The buttons are those of the conversation (.gagos-retry). */
 .gagos-jobs {
   display: grid;
   flex: 0 1 auto;
-  gap: 8px;
+  gap: 10px;
   max-height: 30vh;
   margin: 0;
-  padding: 0 12px;
+  padding: 10px 12px 10px 16px;
   overflow-y: auto;
   color: rgba(228, 236, 250, 0.86);
+  background: rgba(6, 4, 15, 0.66);
+  border: 1px solid rgba(123, 245, 251, 0.1);
+  border-radius: 18px;
+  backdrop-filter: blur(14px) saturate(140%) brightness(1.08);
+  -webkit-backdrop-filter: blur(14px) saturate(140%) brightness(1.08);
   font-size: 13px;
   line-height: 1.35;
   list-style: none;
@@ -16,16 +22,18 @@
 }
 
 .gagos-jobs__job {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 2px 10px;
+  gap: 2px 12px;
   overflow-wrap: anywhere;
 }
 
-.gagos-jobs__words {
-  flex: 1 1 100%;
-  font-weight: 560;
+.gagos-jobs__words,
+.gagos-jobs__stand { grid-column: 1; }
+.gagos-jobs__words { font-weight: 560; }
+.gagos-jobs__job > .gagos-retry {
+  display: inline-flex;
+  grid-area: 1 / 2 / span 2;
+  align-items: center;
 }
-
-.gagos-jobs__stand { flex: 1 1 14rem; }

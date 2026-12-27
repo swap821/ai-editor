@@ -35,9 +35,10 @@ from aios.domain.capabilities.envelope import is_test_file
 from aios.maintenance.python_static import tracked_files
 from aios.operations.operator_jobs import Found, changeable
 
-#: Who reads the long list, and who chooses. Measured on 27 December: Sonnet choosing
-#: named the right file for 13 of 18 new wishes; Opus for each of the 7 it was asked.
-READS, CHOOSES = "claude-sonnet-5-5", "claude-opus-5-5"
+#: Who reads the long list, and who chooses unless ``config.PLAN_JOB_MODEL`` names
+#: another. Measured on 27 December on wishes it had not seen: choosing itself it named the
+#: right file for 13 of 18, with Opus choosing for 15 of 15.
+READS = "claude-sonnet-5-5"
 #: ``(model, rules, prompt, form)`` to the filled-in form.
 Ask = Callable[[str, str, str, dict[str, Any]], dict[str, Any]]
 
@@ -46,6 +47,8 @@ _CODE = (".py", ".js", ".jsx", ".mjs", ".ts", ".tsx", ".css")
 _LOOKS = 3
 #: Of a file in the list: its first sentence, and the names it defines.
 _SENTENCE_CHARS, _NAMES_CHARS = 140, 320
+_OWN_WORD = re.compile(r"[A-Za-z][\w-]{3,}")
+_WHAT = "What should be different when it is done?"
 #: A word that stands in more files than this says nothing about where to look.
 _EVERYWHERE = 40
 _SHOWN_FILES, _SHOWN_LINES, _LINE_CHARS, _SHOWN_CHARS = 14, 60, 150, 60_000
@@ -60,8 +63,9 @@ _READ_RULES = (
     + "You get the owner's "
     "words and the list of its files, each with the first sentence it says about itself; "
     "it does not say everything.\n"
-    "job: what the owner wants, as one instruction a programmer can carry out, in plain "
-    "English. It is published, so nothing private is in it.\n"
+    "job: what the owner wants, as one short instruction for a programmer, in plain "
+    "English: what is different afterwards, not how to do it. It is published, so nothing "
+    "private is in it.\n"
     "maybe: up to eight files that may have to change, by their numbers.\n"
     "words: up to eight short strings you expect to stand in the code that must change: a "
     "text shown on the screen, a name in the code, a constant. They are searched for in "
@@ -242,7 +246,8 @@ class Code:
             out += [f"{number} {said}" for number, (_rel, said) in files]
         return "\n".join(out).strip()
 
-    def look_for(self, words: Iterable[str]) -> None:
+    def look_for(self, words: Iterable[str]) -> bool:
+        """Search *words* in every file. Whether anything found so far tells where."""
         for word in dict.fromkeys(w.strip() for w in words):
             hits = _search(self.texts, word) if len(word) >= 3 else {}
             if len(hits) > _EVERYWHERE:
@@ -250,6 +255,7 @@ class Code:
             for number, lines in hits.items():
                 self._score[number] = self._score.get(number, 0) + 1 / len(hits)
                 self._lines.setdefault(number, set()).update(lines[:4])
+        return bool(self._score)
 
     def open(self, numbers: Iterable[int]) -> None:
         for number in self.known(numbers):
@@ -298,9 +304,12 @@ class Code:
         return "\n".join(out)[:_SHOWN_CHARS]
 
 
-def find(wish: str, code: Code, ask: Ask, *, before: str = "") -> Answer:
-    """What the operator's *wish* means for GAGOS's code. *before*: what was said just
-    before it, for a wish that points back ("make that shorter")."""
+def find(
+    wish: str, code: Code, ask: Ask, *, chooses: str = READS, before: str = ""
+) -> Answer:
+    """What the operator's *wish* means for GAGOS's code. *chooses*: the model that
+    chooses the files. *before*: what was said just before it, for a wish that points
+    back ("make that shorter")."""
     words = f"The owner's words:\n{wish}"
     if before:
         words += f"\n\nWhat was said before, only to understand them:\n{before}"
@@ -308,16 +317,17 @@ def find(wish: str, code: Code, ask: Ask, *, before: str = "") -> Answer:
     read = ask(READS, _READ_RULES, prompt, _READ_FORM)
     if read["about"] == "outside":
         return None
-    if read["question"] and not read["maybe"]:
-        return Asks(read["question"])
-    code.look_for(read["words"])
-    words = list(read["words"])
+    # The operator's own words too: "doorbell" stands in the code and in no name of the
+    # list, and asked from the list alone "what is the doorbell?" came back (2026-12-27).
+    words = [*read["words"], *_OWN_WORD.findall(wish)]
+    if not code.look_for(words) and not read["maybe"]:
+        return Asks(read["question"] or _WHAT)
     chosen: dict[str, Any] = {}
     for look in range(1, _LOOKS + 1):
         last = "\n\nThis is the last look: choose now." if look == _LOOKS else ""
         prompt = f"The job:\n{read['job']}\n\nIn the owner's words: {wish}\n\n"
         prompt += f"The files:\n{code.shown(read['maybe'])}{last}"
-        chosen = ask(CHOOSES, _CHOOSE_RULES, prompt, _CHOOSE_FORM)
+        chosen = ask(chooses, _CHOOSE_RULES, prompt, _CHOOSE_FORM)
         words += chosen["words"]
         more = chosen["read"] or chosen["words"]
         if chosen["sure"] or chosen["question"] or not more:
@@ -326,7 +336,7 @@ def find(wish: str, code: Code, ask: Ask, *, before: str = "") -> Answer:
         code.open(chosen["read"])
     files = [code.names[n - 1] for n in code.known(chosen["files"])]
     if chosen["question"] or not files:
-        return Asks(chosen["question"] or "What should be different when it is done?")
+        return Asks(chosen["question"] or read["question"] or _WHAT)
     files += code.tests_of(files, words)
     return Found(read["job"], tuple(files), chosen["done_when"])
 

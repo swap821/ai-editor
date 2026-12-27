@@ -17,15 +17,13 @@ const NO_JOB = 'I could not find out whether your job began. If it did, it stand
 export async function askForJob(words) {
   const { status, httpStatus, data, message } = await sendGuardedCommand('/api/gagos/jobs', { words }, SCOUT_MS);
   if (status === 'accepted') return data.kind === 'outside' ? null : { kind: data.kind, text: data.text, id: data.id };
-  const again = { retry: words, retryWork: true };
   if (httpStatus === 401) {
-    return { kind: 'failed', text: 'You are signed out, so I did not begin.', extra: { ...again, operatorSessionRequired: true } };
+    return { kind: 'failed', text: 'You are signed out, so I did not begin.', extra: { operatorSessionRequired: true } };
   }
   if (httpStatus === 403) {
-    return { kind: 'failed', text: 'This needs your key first, so I did not begin.', extra: { ...again, reauthenticationRequired: true } };
+    return { kind: 'failed', text: 'This needs your key first, so I did not begin.', extra: { reauthenticationRequired: true } };
   }
-  const why = typeof data?.detail === 'string' ? data.detail : status === 'rejected' ? message : NO_JOB;
-  return { kind: 'failed', text: why, extra: again };
+  return { kind: 'failed', text: typeof data?.detail === 'string' ? data.detail : status === 'rejected' ? message : NO_JOB };
 }
 
 /** A job no writer has taken yet can be taken back. Whether it was. */
@@ -34,10 +32,14 @@ export async function takeBack(id) {
   return status === 'accepted';
 }
 
+/** Nobody is signed in, so nothing is told of the jobs. */
+export const SIGNED_OUT = 'signed out';
+
 /** How far each job is, the newest first; null when GAGOS cannot be asked now. */
 export async function fetchJobs() {
   try {
     const response = await fetch(`${API_BASE}/api/gagos/jobs`, { credentials: 'include' });
+    if (response.status === 401 || response.status === 403) return SIGNED_OUT;
     const { jobs } = response.ok ? await response.json() : {};
     return Array.isArray(jobs) ? jobs : null;
   } catch {

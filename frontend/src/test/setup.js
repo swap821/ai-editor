@@ -12,6 +12,7 @@ vi.mock('../workbench/jobs', () => ({
   askForJob: vi.fn(async () => null),
   fetchJobs: vi.fn(async () => null),
   takeBack: vi.fn(async () => true),
+  SIGNED_OUT: 'signed out',
   withTheQuestion: ({ words, question }, answer) => `${words} | ${question} | ${answer}`,
 }));
 

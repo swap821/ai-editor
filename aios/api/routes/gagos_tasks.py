@@ -54,6 +54,8 @@ from aios.application.turns.one_conversation import (
     without_secrets,
 )
 from aios.core.llm import LLMError
+from aios.core.privacy_filter import scrub_exception
+from aios.core.web_reader import SOURCES
 from aios.domain.capabilities.skill_envelope import (
     MAX_ACTIVATIONS,
     MAX_DAYS,
@@ -427,7 +429,8 @@ def get_job_scout(
             emergency_stop=get_emergency_stop(),
         )
         code = job_scout.Code(config.PROJECT_ROOT)
-        return job_scout.find(words, code, ask, before=before)
+        chooses = config.PLAN_JOB_MODEL or job_scout.READS
+        return job_scout.find(words, code, ask, chooses=chooses, before=before)
 
     return look
 
@@ -446,13 +449,16 @@ def make_it_a_job(
     answer's ``kind``: ``job`` (it has begun), ``question`` (their words fit two things),
     ``refused`` (GAGOS may not do it itself), or ``outside`` (it is not about GAGOS)."""
     session = _session_id_from_request(request)
-    # The chat goes along only for a job that points back to it (2026-12-23).
+    # The chat goes along only for a job that points back to it (2026-12-23), and never
+    # an answer from the internet: what a page says is no order.
     chat = chat_so_far(memory, session) if refers_back(body.words) else []
+    chat = [m for m in chat if f"\n{SOURCES}\n" not in m["content"]]
     before = "\n".join(f"{m['role']}: {m['content']}" for m in without_secrets(chat))
     try:
         found = scout(body.words, before)
     except LLMError as exc:
-        raise HTTPException(503, detail=operator_jobs.no_scout(exc)) from exc
+        logger.warning("The scout was not answered", error=scrub_exception(str(exc)))
+        raise HTTPException(503, detail=operator_jobs.no_scout(exc)) from None
     if found is None:
         return {"kind": "outside", "text": ""}
     if isinstance(found, job_scout.Asks):

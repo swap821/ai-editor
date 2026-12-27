@@ -34,6 +34,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional, Sequence
 
+from aios import config
 from aios.application.models.privacy_audit import PrivacyAuditTracker
 from aios.core import model_calls
 from aios.core.llm import LLMError
@@ -437,6 +438,8 @@ class PlanCliClient:
         told, asked = (str(message["content"]) for message in safe)
         if not self.claude:
             raise LLMError("the Claude Code CLI is not installed here")
+        if model not in self.claude_models and model != config.PLAN_JOB_MODEL:
+            raise LLMError(f"the plan model '{model}' is not offered here")
         model_calls.observe("plan", model, "form")
         with tempfile.TemporaryDirectory(prefix="gagos-plan-") as tmp:
             answer = self._claude_says(model, told, asked, form, tmp)

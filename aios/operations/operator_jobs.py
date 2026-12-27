@@ -124,22 +124,24 @@ def may_not(files: Iterable[str], *, root: Path, envelope: Any) -> str | None:
         )
     live = envelope.live()
     if live is None:
-        why = envelope.status().get("reason")
         return (
-            f"My mission permission does not hold ({why}). Sign it again, then press "
-            '"Make it a job" once more.'
+            "My mission permission does not hold: it has ended, or the emergency stop is "
+            'on. When it holds again, press "Make it a job" once more.'
         )
-    why = live.terms.refusal(files, mission_kind(files))
-    return f"My mission permission does not cover that: {why}." if why else None
+    if live.terms.refusal(files, mission_kind(files)):
+        named = ", ".join(rel.rpartition("/")[2] for rel in files)
+        return f"My mission permission does not cover this ({named})."
+    return None
 
 
 def no_scout(why: Exception) -> str:
-    """Why the operator's words could not be looked into, in plain words."""
+    """Why the operator's words could not be looked into, in plain words. The error
+    itself is for the log, never for an answer."""
     if is_usage_limit_error(why):
         return "Your Claude plan has reached its limit. Try again when it lifts."
     if needs_sign_in(why):
         return "Your Claude plan is signed out. Sign in with /login in Claude Code."
-    return f"I could not ask Claude what has to change: {_said(why, 200)}."
+    return "Claude did not answer. Try again in a few minutes."
 
 
 def _its_folder(data_dir: Path | None = None) -> Path:

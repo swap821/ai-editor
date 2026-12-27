@@ -3,8 +3,8 @@ name: CI
 # Cross-suite CI gate: backend pytest with coverage floor + marker discipline,
 # frontend typecheck + unit tests + production build. Mirrors AGENTS.md.
 # pytest.ini enforces strict markers (fast / slow / cloud); this workflow runs
-# the full suite on every push to master and every PR, and applies the
-# --cov-fail-under=85 gate.
+# the full suite on every push to master and every PR, the backend's in four
+# parts side by side, and holds the 85% floor over the parts together.
 #
 # Pushes to other branches do not run it (2026-12-14, the operator's yes): a
 # branch with a PR was run twice per push, once for the push and once for the
@@ -57,11 +57,13 @@ jobs:
         # for it, and a missing machine turned the whole run red and skipped
         # release-authority, in spite of continue-on-error (2026-12-23).
         os: [ubuntu-latest, windows-latest]
+        # Four parts side by side (2026-12-27): in one line the suite took 47
+        # minutes on Windows, and every merge waited for it.
+        part: [1, 2, 3, 4]
     runs-on: ${{ matrix.os }}
-    # A healthy run takes 25-60 minutes (Windows is the slowest). Without a
-    # bound, a stalled run held #863 for nearly three hours and would have
-    # held it for six, GitHub's default.
-    timeout-minutes: 120
+    # A part takes 10 to 22 minutes. Without a bound, a stalled run held #863
+    # for nearly three hours and would have held it for six, GitHub's default.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
         with:
@@ -129,31 +131,78 @@ jobs:
           path: ~/.cache/huggingface
           key: ${{ steps.hf-model.outputs.cache-primary-key }}
 
-      - name: Run test suite with coverage gate
+      - name: Run this part of the suite
+        shell: bash
         env:
+          COVERAGE_FILE: .coverage.part-${{ matrix.part }}
           AIOS_VERIFICATION_AUTHORITY_KEY: "ci-verification-authority-key-32-bytes-long!"
           AIOS_PROMOTION_AUTHORITY_KEY: "ci-promotion-authority-key-32-bytes-long!!"
           CHECKPOINT_AUTHORITY_KEY: "ci-checkpoint-authority-key-32-bytes-long!"
           # The model is in the cache restored above; nothing in the suite
           # may reach the Hub.
           HF_HUB_OFFLINE: "1"
-        run: python -m pytest -q --cov=aios --cov-report=term-missing --cov-report=xml --cov-fail-under=85
+        run: |
+          python scripts/suite_part.py ${{ matrix.part }}/4 > part.txt
+          python -m pytest -q --durations=10 --cov=aios --cov-report= @part.txt
+
+      - name: Hand on what this part covered
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.os }}-${{ matrix.part }}
+          path: .coverage.part-${{ matrix.part }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  # The floor of 85% holds for the whole suite, so for the four parts together, on
+  # each system as before. Same system, same checkout folder: nothing to translate.
+  backend-coverage:
+    needs: backend-tests
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-${{ matrix.os }}-*
+          merge-multiple: true
+
+      - name: The four parts together cover at least 85 percent
+        shell: bash
+        run: |
+          test "$(ls .coverage.part-* | wc -l)" = 4
+          pip install "$(grep '^coverage==' requirements.txt)"
+          python -m coverage combine .coverage.part-*
+          # -i: a test writes a module, uses it and removes it again.
+          python -m coverage report -i --show-missing --fail-under=85
 
   # `backend` and `frontend` are the checks master requires. Each needs
   # `always()`: without it a failing test SKIPS the job, and GitHub counts a
   # skipped required check as passed. #941 was merged that way with its backend
   # tests failing on all three systems (2026-12-20).
   backend:
-    needs: backend-tests
+    needs: [backend-tests, backend-coverage]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Linux and Windows backend tests passed
+      - name: Every part passed on Linux and Windows, and together they cover enough
         env:
-          RESULT: ${{ needs.backend-tests.result }}
+          BACKEND_TESTS: ${{ needs.backend-tests.result }}
+          BACKEND_COVERAGE: ${{ needs.backend-coverage.result }}
         run: |
-          echo "backend-tests: $RESULT"
-          test "$RESULT" = success
+          echo "backend-tests: $BACKEND_TESTS, backend-coverage: $BACKEND_COVERAGE"
+          test "$BACKEND_TESTS" = success
+          test "$BACKEND_COVERAGE" = success
 
   local-clerk-live:
     # Organs 35 and 37 have carried "no Ollama — live local clerk runtime
