@@ -64,6 +64,10 @@ def repo(tmp_path) -> tuple[Path, str]:
 
 @pytest.fixture()
 def world(tmp_path, monkeypatch, repo):
+    return _originated(tmp_path, monkeypatch, repo)
+
+
+def _originated(tmp_path, monkeypatch, repo, *, task=None, **terms):
     """A real deliberation of a GAGOS goal, its workspaces under tmp."""
     import aios.council.gateway_reasoning as reasoning
 
@@ -75,9 +79,9 @@ def world(tmp_path, monkeypatch, repo):
     monkeypatch.setattr(config, "EXECUTOR_WORKSPACE_ROOT", tmp_path / "stages")
     runtime = tmp_path / "runtime"
     runtime.mkdir()
-    envelope = _envelope(tmp_path)
+    envelope = _envelope(tmp_path, **terms)
     out = co.originate_goal(
-        _task(),
+        task or _task(),
         _briefed(),
         envelope=envelope,
         workspace_root=co.gagos_workspace(workspace_root),
@@ -133,6 +137,49 @@ def test_a_mission_runs_in_its_stage_and_is_promoted_to_gagoss_folder(world) -> 
     # and read the file as it was at the base commit.
     assert Path(seen["root"]).resolve() != folder.resolve()
     assert seen["base"] == BASE
+
+
+@pytest.mark.parametrize(
+    ("web", "state", "reason"),
+    [
+        (_passed(), "completed", ""),
+        (
+            sb.SandboxVerdict(sb.UNTESTED, "no test in the frontend imports this file"),
+            "failed",
+            "the sandbox: untested: no test in the frontend imports this file",
+        ),
+    ],
+)
+def test_a_mission_over_the_backend_and_the_face_needs_the_tests_of_both(
+    tmp_path, monkeypatch, repo, web, state, reason
+) -> None:
+    """2026-12-27: its proof was one command no test program is recognised in, so a job
+    over both could never be completed, however good its tests were."""
+    root, _base = repo
+    note = "tools/doorbell_note.py"
+    (root / note).parent.mkdir()
+    (root / note).write_text("LINES = 3\n", encoding="utf-8", newline="")
+    _git(root, "add", "-A")
+    _git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "a tool")
+    world = _originated(
+        tmp_path,
+        monkeypatch,
+        (root, _git(root, "rev-parse", "HEAD")),
+        task=_task(also=(note,)),
+        folders=["frontend/src/", "tools/"],
+        kinds=["code"],
+    )
+    change = {TEST: NEW, note: "LINES = 5\n"}
+    python = sb.SandboxVerdict(
+        sb.PASSED, "7 tests pass", tests=("tests/test_x.py",), passed_count=7
+    )
+    both = sb._combine([("Python tests", python), ("frontend tests", web)], 0, 1.0)
+    assert both.outcome == sb.PASSED
+    out, _record, _seen = _run(
+        world, write=lambda contract: change, verify=lambda edits: both
+    )
+    assert (out["state"], out["reason"]) == (state, reason)
+    assert out["files"] == (change if state == "completed" else {})
 
 
 def test_a_missions_verification_and_promotion_are_kept_durably(

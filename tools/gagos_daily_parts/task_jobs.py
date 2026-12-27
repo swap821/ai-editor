@@ -862,7 +862,7 @@ def second_try(work: Any, contract, why: str) -> dict[str, str] | None:
     from aios.runtime.gagos_writer import WriterRefused
 
     if work._verified is not None:
-        repairable = work._verified[1].outcome in (BROKE, PASSED)
+        repairable = all(v.outcome in (BROKE, PASSED) for v in work._verified[1].each)
     else:
         noes = [r["refusal"] for r in work._rows() if r["status"] == "refused"]
         repairable = bool(noes) and not noes[0].startswith(_g.NO_EDIT)
