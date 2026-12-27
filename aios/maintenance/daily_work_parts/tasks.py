@@ -88,7 +88,17 @@ PYTHON_TASK_SYSTEM = (
 )
 
 
+#: What a writer is told of a style file.
+STYLE_RULE = (
+    "A .css file keeps the operator's palette: take its colours from the var(--...) names "
+    "in use, never write one out again, and never animate a painted property (box-shadow, "
+    "border, background, top, left) on an element with backdrop-filter."
+)
+
+
 def task_system(rel: str) -> str:
+    if rel.endswith(".css"):
+        return f"{TASK_SYSTEM} {STYLE_RULE}"
     return PYTHON_TASK_SYSTEM if _dw.is_python(rel) else TASK_SYSTEM
 
 
@@ -295,6 +305,8 @@ def task_files_system(rels: Sequence[str]) -> str:
             "a frontend file must add no ESLint warning or error and never gain "
             "eslint-disable, @ts-ignore, @ts-nocheck or @ts-expect-error"
         )
+    if any(rel.endswith(".css") for rel in rels):
+        rules.append(STYLE_RULE[0].lower() + STYLE_RULE[1:].rstrip("."))
     if True in kinds:
         rules.append(
             "a Python file must add no ruff warning or error, keep every public "

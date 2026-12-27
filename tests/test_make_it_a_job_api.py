@@ -112,18 +112,16 @@ def test_what_is_no_job_is_said_and_nothing_starts(door, answer, said) -> None:
 
 def test_without_his_permission_no_job_begins(door) -> None:
     door.envelope.live = lambda: None
-    door.envelope.status = lambda: {"live": False, "reason": "the envelope has expired"}
     assert _press(door)["text"] == (
-        "My mission permission does not hold (the envelope has expired). Sign it again, "
-        'then press "Make it a job" once more.'
+        "My mission permission does not hold: it has ended, or the emergency stop is on. "
+        'When it holds again, press "Make it a job" once more.'
     )
     only_the_face = EnvelopeTerms.build(
         folders=["frontend/src"], kinds=["code"], max_missions=1, hours=1
     )
     door.envelope.live = lambda: SimpleNamespace(terms=only_the_face)
     assert _press(door)["text"] == (
-        "My mission permission does not cover that: tools/health_watch.py is outside the "
-        "envelope's folders."
+        "My mission permission does not cover this (health_watch.py)."
     )
     assert door.ledger.tasks() == []
 
