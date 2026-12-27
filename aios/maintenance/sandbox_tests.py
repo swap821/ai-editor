@@ -276,6 +276,14 @@ class SandboxVerdict:
     #: What the tests in :attr:`broken` say (2026-12-27), for the writer that is
     #: asked once more; the container's folders left out. "" when nothing broke.
     said: str = ""
+    #: Of a change to Python and the frontend at once, each kind's own verdict, in
+    #: that order (2026-12-27); empty for a change of one kind.
+    kinds: tuple[SandboxVerdict, ...] = ()
+
+    @property
+    def each(self) -> tuple[SandboxVerdict, ...]:
+        """The verdict of every kind of test the change needs."""
+        return self.kinds or (self,)
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), ensure_ascii=True)
@@ -283,12 +291,14 @@ class SandboxVerdict:
     @classmethod
     def from_json(cls, text: str) -> SandboxVerdict:
         data = json.loads(text)
+        kinds = [cls.from_json(json.dumps(kind)) for kind in data.pop("kinds", [])]
         return cls(
             **{
                 k: tuple(v) if isinstance(v, list) else v
                 for k, v in data.items()
                 if k in cls.__dataclass_fields__
-            }
+            },
+            kinds=tuple(kinds),
         )
 
     @property
@@ -1142,6 +1152,7 @@ def _combine(
         passed_count=sum(v.passed_count for _, v in results),
         failed_count=sum(v.failed_count for _, v in results),
         said="\n".join(v.said for _, v in results if v.said),
+        kinds=tuple(v for _, v in results) if len(results) > 1 else (),
     )
 
 
@@ -1315,6 +1326,20 @@ UNTESTED_EXIT = 5
 UNAVAILABLE_EXIT = 125
 
 
+def ledger_entries(verdict: SandboxVerdict, *, rels: Sequence[str]) -> list[dict]:
+    """A sandbox verdict as a worker's run ledger holds it: one command for each kind
+    of test the change needs, over the files of that kind and with that kind's own
+    counts. The council takes the weakest of them, so neither kind can stand in for
+    the other. Until 2026-12-27 a change of both kinds was one command that no runner
+    is recognised in, and no such mission could ever be completed."""
+    if not verdict.kinds:
+        return [ledger_entry(verdict, rels=rels)]
+    web = [r for r in rels if _is_frontend(r)]
+    python = [r for r in rels if r not in web]
+    pairs = zip(verdict.kinds, (python, web), strict=True)
+    return [ledger_entry(kind, rels=files) for kind, files in pairs]
+
+
 def ledger_entry(verdict: SandboxVerdict, *, rels: Sequence[str]) -> dict:
     """A sandbox verdict as one verification command of a worker's run ledger
     (2026-11-12): what the council's Testing queen reads, and what promotion
@@ -1324,7 +1349,8 @@ def ledger_entry(verdict: SandboxVerdict, *, rels: Sequence[str]) -> dict:
       changed files (vitest's ``related`` takes paths under ``frontend/``; the
       Python run, the test files it chose). A change spanning both kinds gets
       a ``sandbox:`` command no runner rule recognises, so it can never be
-      graded above WEAK: its counts cannot be told apart by runner;
+      graded above WEAK: its counts cannot be told apart by runner
+      (:func:`ledger_entries` tells them apart);
     * ``returncode`` is 0 only for a PASSED verdict; an untested change (no
       test exercises it) and an unavailable sandbox are not passes;
     * ``stdout`` states the counts in the runner's words ("N passed",

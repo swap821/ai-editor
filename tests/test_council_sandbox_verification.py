@@ -43,8 +43,8 @@ class _Ledger:
         self.verification = {"commands": list(entries)}
 
 
-def _testing(entry):
-    return TestingQueen().verify(contract=_contract(), ledger=_Ledger(entry))
+def _testing(*entries):
+    return TestingQueen().verify(contract=_contract(), ledger=_Ledger(*entries))
 
 
 # -- the planner ------------------------------------------------------------------
@@ -149,10 +149,50 @@ def test_a_python_change_is_recorded_under_pytest() -> None:
     assert _testing(entry).metadata["verification_strength"] == "STRONG"
 
 
-def test_a_change_of_both_kinds_can_never_be_strong() -> None:
+def test_a_change_of_both_kinds_can_never_be_strong_as_one_command() -> None:
     entry = sb.ledger_entry(_passed(), rels=[FILE, "aios/maintenance/daily_work.py"])
     assert entry["command"].startswith("sandbox: ")
     assert _testing(entry).metadata["verification_strength"] == "WEAK"
+
+
+def _both(web: SandboxVerdict) -> SandboxVerdict:
+    python = _passed(tests=("tests/test_x.py",), passed_count=7)
+    return sb._combine([("Python tests", python), ("frontend tests", web)], 0, 1.0)
+
+
+def test_a_change_of_both_kinds_is_strong_when_each_kinds_own_tests_pass() -> None:
+    """2026-12-27: until then such a job was lost before it began."""
+    rels = [FILE, "aios/maintenance/daily_work.py"]
+    verdict = _both(_passed())
+    entries = sb.ledger_entries(verdict, rels=rels)
+    assert [entry["command"] for entry in entries] == [
+        "python -m pytest -q tests/test_x.py",
+        "node node_modules/vitest/vitest.mjs related "
+        "src/superbrain/lib/tabStore.test.ts --run",
+    ]
+    assert [entry["stdout"].splitlines()[0] for entry in entries] == [
+        "7 passed",
+        "12 passed",
+    ]
+    assert _testing(*entries).metadata["verification_strength"] == "STRONG"
+    assert SandboxVerdict.from_json(verdict.to_json()) == verdict
+    # A change of one kind is one command, as it always was.
+    assert sb.ledger_entries(_passed(), rels=[FILE]) == [
+        sb.ledger_entry(_passed(), rels=[FILE])
+    ]
+
+
+@pytest.mark.parametrize(
+    ("web", "strength"),
+    [
+        (_passed(failing_anyway=("a.test.ts::old",), failed_count=1), "WEAK"),
+        (SandboxVerdict(sb.UNTESTED, "no test in the frontend imports it"), "NONE"),
+    ],
+)
+def test_neither_kind_stands_in_for_the_other(web, strength) -> None:
+    rels = [FILE, "aios/maintenance/daily_work.py"]
+    entries = sb.ledger_entries(_both(web), rels=rels)
+    assert _testing(*entries).metadata["verification_strength"] == strength
 
 
 def test_counts_survive_json_and_old_verdicts_still_load() -> None:
