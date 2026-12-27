@@ -47,6 +47,8 @@ _CODE = (".py", ".js", ".jsx", ".mjs", ".ts", ".tsx", ".css")
 _LOOKS = 3
 #: Of a file in the list: its first sentence, and the names it defines.
 _SENTENCE_CHARS, _NAMES_CHARS = 140, 320
+_OWN_WORD = re.compile(r"[A-Za-z][\w-]{3,}")
+_WHAT = "What should be different when it is done?"
 #: A word that stands in more files than this says nothing about where to look.
 _EVERYWHERE = 40
 _SHOWN_FILES, _SHOWN_LINES, _LINE_CHARS, _SHOWN_CHARS = 14, 60, 150, 60_000
@@ -243,7 +245,8 @@ class Code:
             out += [f"{number} {said}" for number, (_rel, said) in files]
         return "\n".join(out).strip()
 
-    def look_for(self, words: Iterable[str]) -> None:
+    def look_for(self, words: Iterable[str]) -> bool:
+        """Search *words* in every file. Whether anything found so far tells where."""
         for word in dict.fromkeys(w.strip() for w in words):
             hits = _search(self.texts, word) if len(word) >= 3 else {}
             if len(hits) > _EVERYWHERE:
@@ -251,6 +254,7 @@ class Code:
             for number, lines in hits.items():
                 self._score[number] = self._score.get(number, 0) + 1 / len(hits)
                 self._lines.setdefault(number, set()).update(lines[:4])
+        return bool(self._score)
 
     def open(self, numbers: Iterable[int]) -> None:
         for number in self.known(numbers):
@@ -312,10 +316,11 @@ def find(
     read = ask(READS, _READ_RULES, prompt, _READ_FORM)
     if read["about"] == "outside":
         return None
-    if read["question"] and not read["maybe"]:
-        return Asks(read["question"])
-    code.look_for(read["words"])
-    words = list(read["words"])
+    # The operator's own words too: "doorbell" stands in the code and in no name of the
+    # list, and asked from the list alone "what is the doorbell?" came back (2026-12-27).
+    words = [*read["words"], *_OWN_WORD.findall(wish)]
+    if not code.look_for(words) and not read["maybe"]:
+        return Asks(read["question"] or _WHAT)
     chosen: dict[str, Any] = {}
     for look in range(1, _LOOKS + 1):
         last = "\n\nThis is the last look: choose now." if look == _LOOKS else ""
@@ -330,7 +335,7 @@ def find(
         code.open(chosen["read"])
     files = [code.names[n - 1] for n in code.known(chosen["files"])]
     if chosen["question"] or not files:
-        return Asks(chosen["question"] or "What should be different when it is done?")
+        return Asks(chosen["question"] or read["question"] or _WHAT)
     files += code.tests_of(files, words)
     return Found(read["job"], tuple(files), chosen["done_when"])
 

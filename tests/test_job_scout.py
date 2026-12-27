@@ -111,7 +111,7 @@ def test_it_reads_the_list_searches_here_and_chooses(code) -> None:
     assert "5 lines plz" in first and "You: the bell shows 3" in first
     assert "1 bell.py: Rings the doorbell." in first and "return lines" not in first
     assert "3 clock.py" in second, "what it named first is shown, found or not"
-    assert "    2: LINES_SHOWN = 3\n    6: return lines[:LINES_SHOWN]" in second
+    assert "    2: LINES_SHOWN = 3" in second and "    6: return lines[" in second
     assert "Panel" not in second and "last look" not in second
 
 
@@ -122,6 +122,21 @@ def test_a_word_is_searched_as_written_and_then_in_any_case(code) -> None:
     js.find("x", code, model)
     assert "    3: const SAID = 'Good morning';" in model.asked[1][1]
     assert "    1: HOUR = 6" in model.asked[1][1]
+
+
+def test_it_looks_for_their_own_words_before_it_asks(code) -> None:
+    """A whole job tried on 2026-12-27 ended at once: the first model did not know what
+    the doorbell is, and nobody had looked."""
+    model = Model(
+        _read(question="What is the doorbell?"), _chosen(files=[BELL], sure=True)
+    )
+    found = js.find("doorbell with 5 lines", code, model)
+    assert (
+        "Rings the doorbell." in model.asked[1][1] and found.files[0] == "aios/bell.py"
+    )
+    # Neither the model nor the code knows the words: then it asks, after one question.
+    unknown = Model(_read(question="What is a zork?"))
+    assert js.find("zork 5", js.Code(code.root), unknown) == js.Asks("What is a zork?")
 
 
 def test_the_tests_that_would_notice_come_along(code, monkeypatch) -> None:
@@ -138,9 +153,10 @@ def test_the_tests_that_would_notice_come_along(code, monkeypatch) -> None:
 
 def test_a_word_that_stands_everywhere_says_nothing(code, monkeypatch) -> None:
     monkeypatch.setattr(js, "_EVERYWHERE", 1)
-    model = Model(_read(words=["ell"]), _chosen(files=[CSS], sure=True))
+    model = Model(_read(maybe=[CSS], words=["ell"]), _chosen(files=[CSS], sure=True))
     js.find("x", code, model)
-    assert model.asked[1][1].endswith("The files:\n")
+    shown = model.asked[1][1].partition("The files:\n")[2]
+    assert shown.startswith("5 panel.css") and "\n" not in shown
 
 
 def test_it_looks_again_at_most_three_times(code) -> None:
