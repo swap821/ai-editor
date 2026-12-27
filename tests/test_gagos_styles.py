@@ -48,7 +48,9 @@ def test_a_style_file_is_read_with_the_grammar_of_its_own() -> None:
 
 @pytest.fixture()
 def project(tmp_path):
-    """A project whose tools are there by name only: what is run is kept."""
+    """A project whose tools are there by name only: what is run is kept. Its folder is
+    called as on GitHub, where this test first failed: the name holds "-e"."""
+    tmp_path = tmp_path / "ai-editor"
     for rel in (
         "typescript/package.json",
         "eslint/bin/eslint.js",
@@ -76,24 +78,25 @@ def _smoke(project, monkeypatch, *names, palette=0):
         run=run,
         steps=[],
     )
-    return why, [
-        next(w for w in ("canon", "-e", "eslint", "vitest") if w in " ".join(argv))
-        for argv in ran
-    ]
+    # The program of each step: a script's name, or "-e" for one given in words.
+    return why, [Path(argv[1]).stem for argv in ran]
 
 
 def test_before_delivery_a_style_file_is_held_against_the_palette(
     project, monkeypatch
 ) -> None:
-    assert _smoke(project, monkeypatch, "a.css") == (None, ["canon", "vitest"])
+    assert _smoke(project, monkeypatch, "a.css") == (
+        None,
+        ["check_css_canon", "vitest"],
+    )
     assert _smoke(project, monkeypatch, "a.css", "b.jsx") == (
         None,
-        ["canon", "-e", "eslint", "vitest"],
+        ["check_css_canon", "-e", "eslint", "vitest"],
     ), "no linter for scripts is asked about a style"
     assert _smoke(project, monkeypatch, "b.jsx")[1] == ["-e", "eslint", "vitest"]
     assert _smoke(project, monkeypatch, "a.css", palette=1) == (
         "a style file leaves the operator's palette",
-        ["canon"],
+        ["check_css_canon"],
     )
 
 
