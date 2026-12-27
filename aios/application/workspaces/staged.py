@@ -214,13 +214,28 @@ class StagedWorkspaceAuthority:
         return candidate
 
     def cleanup(self, lease: StagedWorkspace, *, retain: bool = False) -> None:
-        path = (self.root / lease.lease_id).resolve()
+        lease_id = lease.lease_id
+        # One plain path segment: an empty or "." id resolves to the root itself,
+        # which would pass the containment check below and delete every workspace.
+        if (
+            not lease_id
+            or lease_id in {".", ".."}
+            or "/" in lease_id
+            or "\\" in lease_id
+            or Path(lease_id).name != lease_id
+        ):
+            raise WorkspacePathViolation(
+                "workspace cleanup lease id is not one path segment"
+            )
+        path = (self.root / lease_id).resolve()
         try:
             path.relative_to(self.root)
         except ValueError as exc:
             raise WorkspacePathViolation(
                 "workspace cleanup path escapes manager root"
             ) from exc
+        if path == self.root:
+            raise WorkspacePathViolation("workspace cleanup path is the manager root")
         if retain:
             return
         scope_lock.retire_staged_workspace(path)

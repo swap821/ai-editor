@@ -192,3 +192,32 @@ def test_security_queen_service_integration(monkeypatch: pytest.MonkeyPatch) -> 
             await service.stop()
 
     asyncio.run(_run())
+
+
+def test_service_restarts_on_a_second_event_loop() -> None:
+    """asyncio.run() kills the drain task without stop(); start() must revive it."""
+    service = DummyQueenService()
+
+    async def _review() -> QueenVerdict:
+        await service.start()
+        return await asyncio.wait_for(service.submit(_contract()), timeout=5)
+
+    first = asyncio.run(_review())
+    second = asyncio.run(_review())
+    third = asyncio.run(_review())
+
+    assert first.verdict == second.verdict == third.verdict == "allow"
+    assert service.health()["processed"] == 3
+
+
+def test_start_is_idempotent_on_the_same_loop() -> None:
+    service = DummyQueenService()
+
+    async def _run() -> None:
+        await service.start()
+        first_task = service._task
+        await service.start()
+        assert service._task is first_task
+        await service.stop()
+
+    asyncio.run(_run())
