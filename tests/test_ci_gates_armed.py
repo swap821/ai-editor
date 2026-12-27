@@ -89,7 +89,7 @@ def test_the_floor_of_coverage_holds_for_the_parts_together() -> None:
     assert job["needs"] == "backend-tests" and "if" not in job
     assert job["strategy"]["matrix"]["os"] == tests["os"]
     (run,) = [s["run"] for s in job["steps"] if "coverage combine" in str(s.get("run"))]
-    assert "--fail-under=85" in run
+    assert "coverage report -i " in run and "--fail-under=85" in run
     assert f'wc -l)" = {len(tests["part"])}' in run, (
         "a part that is missing is not enough"
     )

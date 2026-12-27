@@ -61,7 +61,7 @@ jobs:
         # minutes on Windows, and every merge waited for it.
         part: [1, 2, 3, 4]
     runs-on: ${{ matrix.os }}
-    # A part takes 10 to 20 minutes. Without a bound, a stalled run held #863
+    # A part takes 10 to 22 minutes. Without a bound, a stalled run held #863
     # for nearly three hours and would have held it for six, GitHub's default.
     timeout-minutes: 45
     steps:
@@ -183,7 +183,8 @@ jobs:
           test "$(ls .coverage.part-* | wc -l)" = 4
           pip install "$(grep '^coverage==' requirements.txt)"
           python -m coverage combine .coverage.part-*
-          python -m coverage report --show-missing --fail-under=85
+          # -i: a test writes a module, uses it and removes it again.
+          python -m coverage report -i --show-missing --fail-under=85
 
   # `backend` and `frontend` are the checks master requires. Each needs
   # `always()`: without it a failing test SKIPS the job, and GitHub counts a
