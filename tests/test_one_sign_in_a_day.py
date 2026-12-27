@@ -246,9 +246,9 @@ def test_the_powerful_acts_still_want_the_key(face, route, body) -> None:
 
 
 def test_what_the_policy_exempts_from_the_key() -> None:
-    """The stop, and the answers to GAGOS's questions (2026-12-27): to a goal of its
-    own and to a sentence about the operator. Their routes ask for the key themselves
-    where others can reach the API."""
+    """The stop, a job in the operator's own words, and the answers to GAGOS's questions
+    (2026-12-27): to a goal of its own and to a sentence about the operator. Their routes
+    ask for the key themselves where others can reach the API."""
     routes = {**_ROUTE_AUTHORITY, **_METHOD_ROUTE_AUTHORITY}
     exempt = [
         route
@@ -257,6 +257,7 @@ def test_what_the_policy_exempts_from_the_key() -> None:
     ]
     assert exempt == [
         f"{STOP}/engage",
+        "/api/gagos/jobs",
         "/api/gagos/tasks/{task_id}/cancel",
         "/api/gagos/tasks/{task_id}/let",
         "/api/v1/memory/facts/pending/{proposal_id}/approve",

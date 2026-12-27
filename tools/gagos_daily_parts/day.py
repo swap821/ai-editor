@@ -251,6 +251,9 @@ def cmd_daily(args: argparse.Namespace) -> int:
             "(AIOS_GAGOS_BEDROCK_WRITERS=1 brings it back)"
         )
     _g.offer_plan_to_council()
+    # The operator's own jobs before everything else (2026-12-27): the hour was
+    # started for them.
+    _g.jobs_hour(led, root, region=args.region)
     # Work an earlier hour committed but could not publish comes first: it is
     # published (or its PR found) before anything new is delivered.
     held = _g.publish_pending(led, root)
@@ -258,8 +261,10 @@ def cmd_daily(args: argparse.Namespace) -> int:
     # to be merged or closed stay GAGOS's, whatever else went wrong (Codex's
     # review of #580: a failed publication left an open PR's files unguarded).
     open_prs = unsettled_prs(led)
-    if held is None and open_prs:
-        held = f"GAGOS's previous PR is not merged or closed: {', '.join(open_prs)}"
+    # A job of the operator's went alone and holds nothing back; its files stay its own.
+    own = [url for url in open_prs if url not in _g.job_pulls(led)]
+    if held is None and own:
+        held = f"GAGOS's previous PR is not merged or closed: {', '.join(own)}"
     if held:
         print(f"{slot}: delivery waits -- {held}")
     rests = _g.coding_rests()
@@ -339,6 +344,8 @@ def cmd_daily(args: argparse.Namespace) -> int:
         led.record_day(slot, "ran", None if rc == 0 else f"propose exited {rc}")
     if not rests:
         _judge_and_deliver(args, led, root, held)
+    # And those that came while it worked.
+    _g.jobs_hour(led, root, region=args.region)
     # What it did since its last line, signed: nobody rewrites it unseen.
     try:
         _g.record_hour(led.path, _g._git(root, "rev-parse", "HEAD"))

@@ -19,6 +19,7 @@ AIOS_REPLAY_APPROVED_COMMANDS  1                                     2026-10-19
 AIOS_ROUTER_CLOUD_TASKS        reasoning,coding, or --cloud-tasks    2026-11-03
 AIOS_PLAN_CLAUDE_MODELS        claude-sonnet-5-5,claude-haiku-5-5    2026-11-03
 AIOS_PLAN_CODEX_MODELS         gpt-6.1-sol,gpt-6.1-terra,gpt-6-luna  2026-11-03
+AIOS_PLAN_JOB_MODEL            claude-opus-5-5                       2026-12-27
 AIOS_PROFILE                   production                            2026-11-09
 =============================  ====================================  ==========
 
@@ -27,7 +28,9 @@ codex models to counter also and C" (Claude through Claude Code, the GPT models
 through Codex; :mod:`aios.core.plan_cli`). Cloud tasks became his own
 user-wide choice, ``reasoning,coding``; general and fast turns stay local.
 Opus is left out: it would spend the plan he shares with his own sessions
-fastest. ``--cloud-tasks ""`` keeps every turn local.
+fastest. Since 2026-12-27 it chooses which files a job of his touches, one to
+three short questions a job, and nothing else (his yes: a wrong file wastes the
+whole job). ``--cloud-tasks ""`` keeps every turn local.
 
 The face (2026-11-03, D14: "plz honestly do all"). The frontend dev server on
 :5173 did not start by itself after a reboot. ``up`` now also makes sure it
@@ -143,6 +146,7 @@ def verify_image(repo: Path = REPO) -> str:
 CLOUD_TASKS = "reasoning,coding"
 PLAN_CLAUDE = ("claude-sonnet-5-5", "claude-haiku-5-5")
 PLAN_CODEX = ("gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna")
+PLAN_JOB = "claude-opus-5-5"
 
 
 def daily_settings(
@@ -166,6 +170,7 @@ def daily_settings(
         "AIOS_ROUTER_CLOUD_TASKS": cloud_tasks,
         "AIOS_PLAN_CLAUDE_MODELS": ",".join(PLAN_CLAUDE),
         "AIOS_PLAN_CODEX_MODELS": ",".join(PLAN_CODEX),
+        "AIOS_PLAN_JOB_MODEL": PLAN_JOB,
         # The operator, 2026-11-09: his counter runs as production, so every
         # command crosses the private executor with isolation proof. Unset,
         # GAGOS is development (aios/config.py DEFAULT_PROFILE).

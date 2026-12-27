@@ -165,7 +165,19 @@ describe('GagosConversation', () => {
 
     expect(screen.getByRole('button', { name: 'Edit failed request: hello' }).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Retry: hello' }));
-    expect(props.submit).toHaveBeenCalledWith('hello', { localOnly: true });
+    expect(props.submit).toHaveBeenCalledWith('hello', { localOnly: true, jobQuestion: null });
+  });
+
+  it('says under a question about a job that the next message answers it, until it is dropped', () => {
+    const asked = { id: 'm1', role: 'gagos', text: 'The bell or the list?', asksAboutJob: true };
+    const props = makeProps({ messages: [asked], dropJobQuestion: vi.fn() });
+    const { rerender } = render(<GagosConversation {...props} />);
+
+    expect(screen.getByText('Your next message answers this.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Never mind' }));
+    expect(props.dropJobQuestion).toHaveBeenCalledTimes(1);
+    rerender(<GagosConversation {...props} messages={[asked, { id: 'm2', role: 'user', text: 'the bell' }]} />);
+    expect(screen.queryByText('Your next message answers this.')).toBeNull();
   });
 
   it('persists the local-only choice when it is switched on', () => {

@@ -34,6 +34,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional, Sequence
 
+from aios import config
 from aios.application.models.privacy_audit import PrivacyAuditTracker
 from aios.core import model_calls
 from aios.core.llm import LLMError
@@ -390,6 +391,9 @@ class PlanCliClient:
         self._privacy_filter = PrivacyFilter(
             identifiers_shown=identifiers_shown, scope_files_shown=True
         )
+        self._code_filter = PrivacyFilter(
+            identifiers_shown=True, scope_files_shown=True
+        )
         self._privacy_audit_tracker = privacy_audit_tracker
         # The configured default, offered or not: a missing tool is said by
         # name when the model is asked for, not as an empty model (CI, 11-03).
@@ -421,6 +425,28 @@ class PlanCliClient:
         with tempfile.TemporaryDirectory(prefix="gagos-web-") as tmp:
             return self._call(argv, asked, tmp, seconds=_WEB_SECONDS)
 
+    def in_form(
+        self, rules: str, prompt: str, form: dict[str, Any], *, model: str
+    ) -> dict[str, Any]:
+        """One answer of a Claude *model*, without any tool, about GAGOS's own code: the
+        *form*, filled in. The names in its code are shown, as to its workshop
+        (2026-11-11); everything else is filtered as always."""
+        safe = self._filtered_for_egress(
+            [{"role": "system", "content": rules}, {"role": "user", "content": prompt}],
+            self._code_filter,
+        )
+        told, asked = (str(message["content"]) for message in safe)
+        if not self.claude:
+            raise LLMError("the Claude Code CLI is not installed here")
+        if model not in self.claude_models and model != config.PLAN_JOB_MODEL:
+            raise LLMError(f"the plan model '{model}' is not offered here")
+        model_calls.observe("plan", model, "form")
+        with tempfile.TemporaryDirectory(prefix="gagos-plan-") as tmp:
+            answer = self._claude_says(model, told, asked, form, tmp)
+        if not isinstance(answer, dict):
+            raise LLMError("the plan model did not fill in the form")
+        return answer
+
     def _look_up(self, model: str, messages: list[dict[str, Any]]) -> str:
         """The newest question of the operator, answered from the internet. Nothing
         else of the conversation goes along."""
@@ -432,14 +458,33 @@ class PlanCliClient:
 
     # egress
     def _filtered_for_egress(
-        self, messages: list[dict[str, Any]]
+        self, messages: list[dict[str, Any]], by: Optional[PrivacyFilter] = None
     ) -> list[dict[str, Any]]:
-        safe, audit = self._privacy_filter.filter(messages)
+        safe, audit = (by or self._privacy_filter).filter(messages)
         if any(v for k, v in audit.items() if k.startswith("redacted_") and v):
             logger.info("Plan privacy filter applied", extra=audit)
         if self._privacy_audit_tracker is not None:
             self._privacy_audit_tracker.record("plan", audit)
         return safe
+
+    def _claude_says(
+        self, model: str, system: str, prompt: str, schema: Optional[dict], tmp: str
+    ) -> Any:
+        argv = [self.claude, *CLAUDE_SEALED, "--model", model]
+        if system:
+            argv += ["--system-prompt", system]
+        if schema:
+            argv += ["--json-schema", json.dumps(schema)]
+        proc = self._call(argv, prompt, tmp)
+        try:
+            data = json.loads(proc.stdout or "")
+        except ValueError:
+            data = {}
+        if proc.returncode != 0 or data.get("is_error"):
+            # Scrubbed whole, then shortened: a cut could split a secret.
+            said = scrub_exception(str(data.get("result") or proc.stderr or ""))
+            raise LLMError(f"Claude Code exited {proc.returncode}: {said[-300:]}")
+        return data.get("structured_output") if schema else data.get("result")
 
     def _ask(self, model: str, system: str, prompt: str, schema: Optional[dict]) -> Any:
         if model not in self.models():
@@ -451,23 +496,7 @@ class PlanCliClient:
         model_calls.observe("plan", model, "chat")
         with tempfile.TemporaryDirectory(prefix="gagos-plan-") as tmp:
             if family(model) == "claude":
-                argv = [self.claude, *CLAUDE_SEALED, "--model", model]
-                if system:
-                    argv += ["--system-prompt", system]
-                if schema:
-                    argv += ["--json-schema", json.dumps(schema)]
-                proc = self._call(argv, prompt, tmp)
-                try:
-                    data = json.loads(proc.stdout or "")
-                except ValueError:
-                    data = {}
-                if proc.returncode != 0 or data.get("is_error"):
-                    # Scrubbed whole, then shortened: a cut could split a secret.
-                    said = scrub_exception(str(data.get("result") or proc.stderr or ""))
-                    raise LLMError(
-                        f"Claude Code exited {proc.returncode}: {said[-300:]}"
-                    )
-                return data.get("structured_output") if schema else data.get("result")
+                return self._claude_says(model, system, prompt, schema, tmp)
             out = Path(tmp, "answer.txt")
             argv = [
                 self.codex,

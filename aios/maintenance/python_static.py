@@ -111,7 +111,7 @@ def _run(argv: list[str], root: Path, text: str | None = None):
     )
 
 
-def _tracked(root: Path, *pathspec: str) -> list[str]:
+def tracked_files(root: Path, *pathspec: str) -> list[str]:
     git = shutil.which("git")
     if git is None:
         raise StaticCheckUnavailable("git is not installed")
@@ -290,7 +290,7 @@ def fence_refusal(project_root: Path, rel: str, text: str) -> str | None:
 def editable_python_files(project_root: Path) -> list[str]:
     """Tracked Python GAGOS may change, as POSIX paths, sorted."""
     root = Path(project_root)
-    tracked = _tracked(root, *PYTHON_SCOPE)
+    tracked = tracked_files(root, *PYTHON_SCOPE)
     evidence = organ_evidence(root)
     ci = judge_scripts(root)
     judges = judge_modules(root)
@@ -497,7 +497,7 @@ def import_refusal(
         return None
     module = module_of(rel)
     parent, _, last = module.rpartition(".")
-    tracked = _tracked(project_root, "*.py")
+    tracked = tracked_files(project_root, "*.py")
     from_here = re.compile(
         rf"from\s+{re.escape(module)}\s+import\s+(\([^)]*\)|[^\n]*)", re.S
     )

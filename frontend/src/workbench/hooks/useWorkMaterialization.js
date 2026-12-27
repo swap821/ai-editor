@@ -32,6 +32,7 @@ import {
   getContentSurfacePlacement,
   selectNextAvailableVertebraSeat,
 } from '../../superbrain/lib/surfacePlacement';
+import { useJobTurn } from './useJobTurn';
 import { useStatusAnswer } from './useStatusAnswer';
 import { isCompleteWorkResult, isEstablishedTurn, localWorkFailureMessage, signInMessage } from './turnOutcome';
 import { cleanText, extractStreamingCode, extractWork, stripAlignmentPreamble, workFilepath } from './workText';
@@ -74,6 +75,7 @@ const workSurfaceOwners = new Map();
 /**
  * @typedef {{ id: number, role: string, text: string, streaming?: boolean,
  * retry?: string, retryLocalOnly?: boolean, retryWork?: boolean, retryModelId?: string,
+ * retryJobQuestion?: { words: string, question: string } | null, asksAboutJob?: boolean,
  * localRequestToEdit?: string, checkLocalWorkSetup?: boolean, question?: string, modelId?: string,
  * questions?: import('../../superbrain/lib/aiosPolling').GagosQuestion[], proofs?: string[],
  * localModel?: string, interruptedReply?: string, reauthenticationRequired?: boolean, operatorSessionRequired?: boolean,
@@ -90,7 +92,7 @@ export function useWorkMaterialization({
   emergencyStopped = false,
 }) {
   const [messages, setMessages] = useState(/** @type {ConversationMessage[]} */ ([]));
-  const [runningRoute, setRunningRoute] = useState(/** @type {'local' | 'default' | 'web' | 'local-replay' | 'default-replay' | null} */ (null));
+  const [runningRoute, setRunningRoute] = useState(/** @type {'local' | 'default' | 'job' | 'web' | 'local-replay' | 'default-replay' | null} */ (null));
   const [stopStatus, setStopStatus] = useState(/** @type {'requesting' | 'stopping' | null} */ (null));
   const busy = runningRoute !== null;
   const [draftRecord, setDraftRecord] = useState(readStoredDraft);
@@ -161,6 +163,8 @@ export function useWorkMaterialization({
     setMessages((prev) => [...prev, { id, role, text, ...(extra || {}) }].slice(-MAX_MESSAGES));
     return id;
   }, []);
+
+  const { beginJob, dropJobQuestion, scoutingRef, takeQuestion } = useJobTurn({ mountedRef, pushMessage, setMessages });
 
   const updateMessage = useCallback((id, text, extra) => {
     setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, text, ...(extra || {}) } : m)));
@@ -254,7 +258,8 @@ export function useWorkMaterialization({
       setStopStatus(null);
       releaseWorkMaterialization();
       setConversationPhase('idle');
-      const status = confirmed ? 'Stop confirmed.' : 'Generation cancelled locally; backend termination is unconfirmed.';
+      const status = scoutingRef.current ? 'Stopped. Should your job begin all the same, I take it back.'
+        : confirmed ? 'Stop confirmed.' : 'Generation cancelled locally; backend termination is unconfirmed.';
       const signIn = operatorSessionRequired ? ' Sign in to continue.' : '';
       const write = writtenFile ? ` File write confirmed for ${writtenFile}.` : '';
       pushMessage('gagos', `${status}${signIn}${write}`, localRequestToEdit ? {
@@ -265,7 +270,7 @@ export function useWorkMaterialization({
     // Audio/glyph output can outlive the finished network request. The same
     // explicit stop retires queued/playing output without deleting DOM history.
     publishCognition({ type: 'voice-speaking', source: 'gagos', intensity: 0, data: { phase: 'stopped' } });
-  }, [pushMessage, settlePartialWork, retireChatReply]);
+  }, [pushMessage, settlePartialWork, retireChatReply, scoutingRef]);
 
   const stopTurn = useCallback((forceLocal = false) => {
     const work = activeReplayRef.current ?? activeWorkRef.current;
@@ -361,7 +366,9 @@ export function useWorkMaterialization({
     // The internet is asked when the operator names it, or by its button.
     const askedOf = retry ? retry.modelId : (!localWork && asksTheWeb(text) ? LOOK_IT_UP : undefined);
     const forceLocalWork = !askedOf && (retry ? retry.localOnly === true : draftRequiresLocalWork);
-    const workIntent = !askedOf && (forceLocalWork || retry?.work === true);
+    const answered = takeQuestion(retry);
+    const jobQuestion = askedOf || forceLocalWork ? null : answered;
+    const workIntent = !askedOf && (forceLocalWork || Boolean(jobQuestion) || retry?.work === true);
     const localOnly = workIntent && (forceLocalWork || (retry?.localOnly ?? localWork));
     // "Local only" keeps the chat on this laptop too, whatever brain is chosen for it.
     const brain = askedOf || (localWork ? undefined : chatModelId);
@@ -380,7 +387,7 @@ export function useWorkMaterialization({
     }
     releaseOwnedSurface();
     busyRef.current = true;
-    setRunningRoute(localOnly ? 'local' : askedOf === LOOK_IT_UP ? 'web' : 'default');
+    setRunningRoute(localOnly ? 'local' : askedOf === LOOK_IT_UP ? 'web' : workIntent ? 'job' : 'default');
     if (!retry) setDraft('');
     onTurnAdmitted?.();
     if (abortRef.current) abortRef.current.abort();
@@ -399,8 +406,16 @@ export function useWorkMaterialization({
       publishCognition({ type: 'directive', label: text.slice(0, 80), intensity: 1, source: 'gagos' });
     }
 
+    let work = workIntent;
     try {
-      if (workIntent) {
+      if (workIntent && !localOnly) {
+        if (await beginJob(text, jobQuestion, () => turnTokenRef.current === token)) return;
+        // Not about GAGOS itself: a model does it, as before. What was no answer to its
+        // question after all is a message like any other: the chat takes it.
+        work = !jobQuestion;
+        setRunningRoute('default');
+      }
+      if (work) {
         claimWorkMaterialization();
         const destinationSnapshot = getTabStoreSnapshot();
         // A late-discovered filename cannot replace work created or revised
@@ -665,7 +680,7 @@ export function useWorkMaterialization({
       if (turnTokenRef.current !== token) return;
       retireChatReply(token);
       settlePartialWork(token, 'incomplete');
-      if (workIntent) releaseWorkMaterialization();
+      if (work) releaseWorkMaterialization();
       const isAbort = error instanceof Error && error.name === 'AbortError';
       if (isAbort) {
         setConversationPhase('error');
@@ -681,9 +696,9 @@ export function useWorkMaterialization({
         ? "I can't reach my backend right now. It may be offline; your words are safe, retry when it's back."
         : `That turn was interrupted (${detail}).`;
       if (gagosId !== null) {
-        updateMessage(gagosId, partialReply ? partialReply + '\n\n' + msg : msg, { retry: text, retryLocalOnly: localOnly, retryModelId: askedOf, retryWork: workIntent, streaming: false });
+        updateMessage(gagosId, partialReply ? partialReply + '\n\n' + msg : msg, { retry: text, retryLocalOnly: localOnly, retryModelId: askedOf, retryWork: work, streaming: false });
       } else {
-        pushMessage('gagos', msg, { retry: text, retryLocalOnly: localOnly, retryModelId: askedOf, retryWork: workIntent });
+        pushMessage('gagos', msg, { retry: text, retryLocalOnly: localOnly, retryModelId: askedOf, retryWork: work });
       }
       if (!localOnly) onTurnFailed?.(msg);
       setConversationPhase('error');
@@ -698,9 +713,10 @@ export function useWorkMaterialization({
         setStopStatus(null);
       }
     }
-  }, [pushMessage, updateMessage, setOnline, setMilestones, chatModelId, localWork, draftRequiresLocalWork, setDraft, onTurnAdmitted, onTurnFailed, settlePartialWork, retireChatReply, emergencyStopped, ownsWorkSurface, releaseOwnedSurface, claimSurface, workControl, answerStatus]);
+  }, [pushMessage, updateMessage, setOnline, setMilestones, chatModelId, localWork, draftRequiresLocalWork, setDraft, onTurnAdmitted, onTurnFailed, settlePartialWork, retireChatReply, emergencyStopped, ownsWorkSurface, releaseOwnedSurface, claimSurface, workControl, answerStatus, beginJob, takeQuestion]);
 
   return {
+    dropJobQuestion,
     messages,
     setMessages,
     pushMessage,
@@ -710,6 +726,7 @@ export function useWorkMaterialization({
     stopStatus,
     localWorkPending: runningRoute === 'local' || runningRoute === 'local-replay',
     lookingItUp: runningRoute === 'web',
+    lookingIntoItself: runningRoute === 'job',
     approvalReplayPending: runningRoute === 'local-replay' || runningRoute === 'default-replay',
     draft,
     setDraft,

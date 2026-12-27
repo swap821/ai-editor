@@ -32,7 +32,7 @@ the operator's number.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -125,6 +125,7 @@ def originate_goal(
     bus: Any | None = None,
     guide: Callable[..., tuple[list, list]] | None = None,
     understood: Callable[[], Any] | None = None,
+    about_operator: Sequence[str] = (),
 ) -> dict[str, Any]:
     """GAGOS originates the council mission for one briefed goal, inside the
     operator's envelope: ``{"state", "reason", "mission_id", ...}`` where state
@@ -139,7 +140,8 @@ def originate_goal(
     notes)``; by default the local clerk judges, :func:`_guide`); *understood*
     gives GAGOS's own passport (organ 28, by default
     :func:`self_understanding.own_passport`), whose summary the council's
-    trail carries."""
+    trail carries; *about_operator* what the operator approved about themselves
+    (2026-12-27), which it carries too."""
     from aios.council import CouncilMissionRequest
     from aios.council.sandbox_spec import SANDBOX_KEY
     from aios.application.capabilities.envelope import EnvelopeRefused
@@ -215,6 +217,11 @@ def originate_goal(
             *understanding,
             *remembered,
             *(g.line() for g in guidance),
+            *(
+                ["The operator approved about themselves: " + " ".join(about_operator)]
+                if about_operator
+                else []
+            ),
         ],
         allowed_tools=["read_file", "write_file"],
         created_by=GAGOS_ORIGINATOR,

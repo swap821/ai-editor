@@ -13,12 +13,13 @@ import {
 } from './transcriptOnDemand';
 import { useBeingRestViewport } from '../livingMirror/beingRest';
 import { beginRetractingMaterializedTab, getTabStoreSnapshot, openWorkspacePanel } from '../superbrain/lib/tabStore';
+import { GagosJobs } from './GagosJobs';
 import { GagosQuestions } from './GagosQuestions';
 import { interruptSpeech, setVoiceSpeakMuted } from './voiceSpeak';
 import { useWarmModel } from './hooks/useWarmModel';
 import { setSwarmMode } from '../superbrain/lib/aiosAdapter';
 
-const A_JOB = 'GAGOS does it instead of answering, and asks before it changes a file.';
+const A_JOB = 'GAGOS does it instead of answering. A change to itself ends in a pull request that waits for your merge. For anything else it asks before it changes a file.';
 const THE_WEB = 'GAGOS searches the internet for this one question, reads the pages and names them. It takes about half a minute. The rest of this chat stays here.';
 
 export function GagosConversation({
@@ -37,6 +38,7 @@ export function GagosConversation({
   draft,
   draftRoute,
   draftRouteId,
+  dropJobQuestion,
   editLocalRequest,
   emergencyStopped,
   experienceMode,
@@ -197,7 +199,7 @@ export function GagosConversation({
                             }}>{m.operatorSessionRequired ? 'Sign in again' : 'Open Sovereign Bond'}</button>
                           ) : null}
                           {m.retry ? (
-                            <button type="button" className="gagos-retry" onClick={() => submit(m.retry, { localOnly: m.retryLocalOnly, modelId: m.retryModelId, work: m.retryWork })} disabled={emergencyStopped || busy} aria-label={`Retry: ${m.retry.slice(0, 40)}`}>
+                            <button type="button" className="gagos-retry" onClick={() => submit(m.retry, { localOnly: m.retryLocalOnly, modelId: m.retryModelId, work: m.retryWork, jobQuestion: m.retryJobQuestion ?? null })} disabled={emergencyStopped || busy} aria-label={`Retry: ${m.retry.slice(0, 40)}`}>
                               Retry
                             </button>
                           ) : null}
@@ -216,6 +218,12 @@ export function GagosConversation({
                         </details>
                       ) : null}
                       {m.questions?.length > 0 ? <GagosQuestions questions={m.questions} /> : null}
+                      {m.asksAboutJob && depth === 0 ? (
+                        <span className="gagos-next">
+                          <span className="gagos-msg__model">Your next message answers this.</span>
+                          <button type="button" className="gagos-retry" onClick={dropJobQuestion}>Never mind</button>
+                        </span>
+                      ) : null}
                       {m.question && (m.modelId === ASK_CLAUDE || m.modelId === LOOK_IT_UP) ? (
                         <span className="gagos-msg__model">{m.modelId === LOOK_IT_UP ? 'Looked up on the internet' : 'Answered by Claude'}</span>
                       ) : null}
@@ -311,6 +319,7 @@ export function GagosConversation({
       </div>
     
       <div className="gagos-intake" ref={intakeRef}>
+      {integrated ? <GagosJobs asked={messages.length} /> : null}
       <div className="gagos-draft-route" hidden={!showDraftRoute && !waitingForWork}>
         {waitingForWork
           ? <p id={draftRouteId}>{waitingForWork}</p>
