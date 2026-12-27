@@ -995,7 +995,8 @@
   .lm-app[data-experience-mode="beginner"][data-working="false"]:not([data-keyboard-open="true"])
     .gagos-chrome:not([data-approval-pending="true"]) > .gagos-chat:is(
       :has(.gagos-msg.is-latest .gagos-retry-actions),
-      :has(.gagos-retry-actions):has(.gagos-draft-route:not([hidden]))
+      :has(.gagos-retry-actions):has(.gagos-draft-route:not([hidden])),
+      :has(.gagos-jobs)
     ) {
     height: clamp(260px, 50dvh, 330px);
     max-height: clamp(260px, 50dvh, 330px);
