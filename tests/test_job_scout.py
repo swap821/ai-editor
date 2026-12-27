@@ -182,7 +182,8 @@ def test_every_question_goes_through_the_gateway(monkeypatch) -> None:
         emergency_stop=stop,
     )
     assert ask("m", "rules", "one", {"f": 1}) == {"said": "m: rules one {'f': 1}"}
-    ask("m", "rules", "two", {})
+    key = "sk-ant-api03-" + "x9Kq" * 20
+    assert key not in ask("m", "rules", f"two {key}", {})["said"]
     assert len({context.request_id for context in kept}) == 2
     stop.error = LLMError("the emergency stop is engaged")
     with pytest.raises(LLMError, match="stop is engaged"):
@@ -201,12 +202,13 @@ def test_a_form_is_filled_in_on_the_plan_without_any_tool(monkeypatch) -> None:
         claude_models=(js.READS,), run=run, claude="claude", codex=""
     )
     monkeypatch.setattr("aios.core.model_calls.observe", lambda *a: None)
-    key = "sk-ant-api03-" + "x9Kq" * 20
-    filled = client.in_form("rules", f"my key is {key}", {"f": 1}, model=js.READS)
+    asked = "password=Tr0ub4dor&3xyz, and has_blocking_verdict in C:\\Users\\me\\x.py"
+    filled = client.in_form("rules", asked, {"f": 1}, model=js.READS)
     assert filled == {"about": "gagos"}
     ((argv, how),) = ran
     assert argv[argv.index("--json-schema") + 1] == '{"f": 1}'
-    assert key not in str(how) and key not in str(argv)
+    assert "Tr0ub4dor" not in str(how) and "Users" not in str(how["input"])
+    assert "has_blocking_verdict" in how["input"], "the names in its own code are shown"
 
     def says_nothing(argv, **how):
         return SimpleNamespace(returncode=0, stdout='{"result": "no"}', stderr="")

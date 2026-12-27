@@ -390,6 +390,9 @@ class PlanCliClient:
         self._privacy_filter = PrivacyFilter(
             identifiers_shown=identifiers_shown, scope_files_shown=True
         )
+        self._code_filter = PrivacyFilter(
+            identifiers_shown=True, scope_files_shown=True
+        )
         self._privacy_audit_tracker = privacy_audit_tracker
         # The configured default, offered or not: a missing tool is said by
         # name when the model is asked for, not as an empty model (CI, 11-03).
@@ -410,7 +413,10 @@ class PlanCliClient:
         """One sealed session of *model* for the reader of the web (``web_reader.py``),
         with the search in its hands or nothing. What it is told passes the filter
         here, whoever calls."""
-        told, asked = self._filtered(rules, prompt)
+        safe = self._filtered_for_egress(
+            [{"role": "system", "content": rules}, {"role": "user", "content": prompt}]
+        )
+        told, asked = (str(message["content"]) for message in safe)
         model_calls.observe("plan", model, "web")
         argv = [self.claude, *CLAUDE_READER, "--model", model, "--tools", tool]
         argv += ["--allowedTools", tool] if tool else []
@@ -421,9 +427,19 @@ class PlanCliClient:
     def in_form(
         self, rules: str, prompt: str, form: dict[str, Any], *, model: str
     ) -> dict[str, Any]:
-        """One answer of *model*, without any tool: the *form*, filled in."""
-        told, asked = self._filtered(rules, prompt)
-        answer = self._ask(model, told, asked, form)
+        """One answer of a Claude *model*, without any tool, about GAGOS's own code: the
+        *form*, filled in. The names in its code are shown, as to its workshop
+        (2026-11-11); everything else is filtered as always."""
+        safe = self._filtered_for_egress(
+            [{"role": "system", "content": rules}, {"role": "user", "content": prompt}],
+            self._code_filter,
+        )
+        told, asked = (str(message["content"]) for message in safe)
+        if not self.claude:
+            raise LLMError("the Claude Code CLI is not installed here")
+        model_calls.observe("plan", model, "form")
+        with tempfile.TemporaryDirectory(prefix="gagos-plan-") as tmp:
+            answer = self._claude_says(model, told, asked, form, tmp)
         if not isinstance(answer, dict):
             raise LLMError("the plan model did not fill in the form")
         return answer
@@ -438,21 +454,34 @@ class PlanCliClient:
         return look_up(question, ask=partial(self.web_session, model=model))
 
     # egress
-    def _filtered(self, rules: str, prompt: str) -> tuple[str, str]:
-        safe = self._filtered_for_egress(
-            [{"role": "system", "content": rules}, {"role": "user", "content": prompt}]
-        )
-        return str(safe[0]["content"]), str(safe[1]["content"])
-
     def _filtered_for_egress(
-        self, messages: list[dict[str, Any]]
+        self, messages: list[dict[str, Any]], by: Optional[PrivacyFilter] = None
     ) -> list[dict[str, Any]]:
-        safe, audit = self._privacy_filter.filter(messages)
+        safe, audit = (by or self._privacy_filter).filter(messages)
         if any(v for k, v in audit.items() if k.startswith("redacted_") and v):
             logger.info("Plan privacy filter applied", extra=audit)
         if self._privacy_audit_tracker is not None:
             self._privacy_audit_tracker.record("plan", audit)
         return safe
+
+    def _claude_says(
+        self, model: str, system: str, prompt: str, schema: Optional[dict], tmp: str
+    ) -> Any:
+        argv = [self.claude, *CLAUDE_SEALED, "--model", model]
+        if system:
+            argv += ["--system-prompt", system]
+        if schema:
+            argv += ["--json-schema", json.dumps(schema)]
+        proc = self._call(argv, prompt, tmp)
+        try:
+            data = json.loads(proc.stdout or "")
+        except ValueError:
+            data = {}
+        if proc.returncode != 0 or data.get("is_error"):
+            # Scrubbed whole, then shortened: a cut could split a secret.
+            said = scrub_exception(str(data.get("result") or proc.stderr or ""))
+            raise LLMError(f"Claude Code exited {proc.returncode}: {said[-300:]}")
+        return data.get("structured_output") if schema else data.get("result")
 
     def _ask(self, model: str, system: str, prompt: str, schema: Optional[dict]) -> Any:
         if model not in self.models():
@@ -464,23 +493,7 @@ class PlanCliClient:
         model_calls.observe("plan", model, "chat")
         with tempfile.TemporaryDirectory(prefix="gagos-plan-") as tmp:
             if family(model) == "claude":
-                argv = [self.claude, *CLAUDE_SEALED, "--model", model]
-                if system:
-                    argv += ["--system-prompt", system]
-                if schema:
-                    argv += ["--json-schema", json.dumps(schema)]
-                proc = self._call(argv, prompt, tmp)
-                try:
-                    data = json.loads(proc.stdout or "")
-                except ValueError:
-                    data = {}
-                if proc.returncode != 0 or data.get("is_error"):
-                    # Scrubbed whole, then shortened: a cut could split a secret.
-                    said = scrub_exception(str(data.get("result") or proc.stderr or ""))
-                    raise LLMError(
-                        f"Claude Code exited {proc.returncode}: {said[-300:]}"
-                    )
-                return data.get("structured_output") if schema else data.get("result")
+                return self._claude_says(model, system, prompt, schema, tmp)
             out = Path(tmp, "answer.txt")
             argv = [
                 self.codex,

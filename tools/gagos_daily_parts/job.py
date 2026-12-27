@@ -70,7 +70,7 @@ def unfinished(led: DailyLedger) -> list[dict]:
     return [t for t in led.task_progress() if t["said_by"] == JOB_BY and goes_on(t)]
 
 
-def _in_the_way(led: DailyLedger, task: dict) -> str | None:
+def in_the_way(led: DailyLedger, task: dict) -> str | None:
     """A pull request of GAGOS's that changes one of the files and is not merged yet."""
     for url in _g.unsettled_prs(led):
         if led.rels_in_prs([url]) & set(task["files"]):
@@ -83,7 +83,7 @@ def run_job(led: DailyLedger, root: Path, task: dict, *, region: str) -> None:
     tid = task["task_id"]
     print(f"  job {tid}: {task['text'][:160]}")
     if task["status"] == "open":
-        if why := _in_the_way(led, task):
+        if why := in_the_way(led, task):
             print(f"    it waits: {why}")
             return job_waits(led, tid, why)
         # Worked on from now on: what it waited for is over. A mission its council has

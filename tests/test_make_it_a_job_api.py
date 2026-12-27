@@ -196,7 +196,7 @@ def test_the_scout_asks_through_the_gateway_with_the_operator_named(
     built = {}
 
     def through(client, **who):
-        built.update(who, models=client.claude_models)
+        built.update(who, client=client)
         return "the ask"
 
     monkeypatch.setattr(gagos_tasks.job_scout, "through_the_gateway", through)
@@ -206,9 +206,8 @@ def test_the_scout_asks_through_the_gateway_with_the_operator_named(
         "find",
         lambda words, code, ask, *, before: (words, code, ask, before),
     )
-    monkeypatch.setattr("aios.core.plan_cli.claude_executable", lambda: "claude")
     who = SimpleNamespace(principal_id="operator-1", constitution_digest="c" * 64)
-    look = gagos_tasks.get_job_scout(who)
+    look = gagos_tasks.get_job_scout(who, plan="the operator's plan")
     assert look("5 lines", "before") == (
         "5 lines",
         ("code", config.PROJECT_ROOT),
@@ -218,4 +217,6 @@ def test_the_scout_asks_through_the_gateway_with_the_operator_named(
     assert built["constitution_digest"] == "c" * 64
     assert built["emergency_stop"] is gagos_tasks.get_emergency_stop()
     assert "operator-1" not in str(built), "only a digest of who asks"
-    assert built["models"] == ("claude-sonnet-5-5", "claude-opus-5-5")
+    assert built["client"] == "the operator's plan"
+    with pytest.raises(LLMError, match="no Claude plan is set up"):
+        gagos_tasks.get_job_scout(who, plan=None)("5 lines", "")

@@ -613,26 +613,6 @@ def usage_limited(outcome: Mapping[str, Any]) -> bool:
     )
 
 
-#: Origination states of a goal that the hour never starts again: its
-#: origination or its run ended (``goals.SLOT_SPENT`` and ``goals.RUN_STATES``
-#: less the one still waiting and the one that delivered).
-ENDED = ("blocked", "failed", "run_failed", "run_refused")
-
-
-def never_to_run(led: DailyLedger) -> list[tuple[str, str, str]]:
-    """Each goal still open that the hour will never start again, as
-    ``(task_id, state, reason)``: its mission ended without delivering and it
-    was not given back. The council leaves it ended and the writers leave it
-    to the council, so nothing takes it. Said each hour, so it is seen: on
-    2026-12-13 gt-d58d8e4bd0 had waited five days unsaid."""
-    open_now = {t["task_id"] for t in led.tasks(status="open")}
-    return [
-        (tid, str(o.get("state")), str(o.get("reason") or "no reason was recorded"))
-        for tid, o in led.originations().items()
-        if tid in open_now and o.get("state") in ENDED
-    ]
-
-
 def _when(stamp: object) -> datetime | None:
     try:
         return datetime.fromisoformat(str(stamp))
@@ -739,8 +719,7 @@ def runs_hour(
     executed by the council with GAGOS's writer as the worker
     (aios.operations.council_origination.run_gagos_mission). A change the
     council promoted and the reviewer accepted is delivered with the hour's
-    work; anything else is withdrawn, and the hour says why. With *only*, that
-    one goal's mission and nothing else."""
+    work; anything else is withdrawn, and the hour says why. *only*: that goal alone."""
     if not _g.goals_through_clerk():
         return
     # A goal he cancelled, or GAGOS dropped, keeps its mission's row. It is not
@@ -760,7 +739,7 @@ def runs_hour(
     allowed, why = _g.cloud_coding_allowed()
     if not allowed:
         print(f"  missions wait: the '{_g.TASK}' task may not go to the cloud ({why})")
-        _g.job_waits(led, only, f"my work may not go to the cloud now ({why})")
+        _g.job_waits(led, only, why)
         return
     # A mission's change needs every required reviewer (2026-12-08). One that
     # cannot answer now would leave the writer's work, the sandbox's run and
@@ -790,7 +769,7 @@ def runs_hour(
                 "  missions wait: a run signs its evidence and promotion with keys "
                 f"not in the operator's keystore: {', '.join(missing)}"
             )
-            _g.job_waits(led, only, "the keys I sign my work with are missing")
+            _g.job_waits(led, only, "my signing keys are missing")
             return
         from aios.operations import council_origination
 

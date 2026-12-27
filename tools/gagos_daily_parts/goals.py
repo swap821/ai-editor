@@ -249,6 +249,26 @@ def drop_unlet(led: DailyLedger, *, now: datetime | None = None) -> list[str]:
     return dropped
 
 
+#: Origination states of a goal that the hour never starts again: its
+#: origination or its run ended (:data:`SLOT_SPENT` and :data:`RUN_STATES`
+#: less the one still waiting and the one that delivered).
+ENDED = ("blocked", "failed", "run_failed", "run_refused")
+
+
+def never_to_run(led: DailyLedger) -> list[tuple[str, str, str]]:
+    """Each goal still open that the hour will never start again, as
+    ``(task_id, state, reason)``: its mission ended without delivering and it
+    was not given back. The council leaves it ended and the writers leave it
+    to the council, so nothing takes it. Said each hour, so it is seen: on
+    2026-12-13 gt-d58d8e4bd0 had waited five days unsaid."""
+    open_now = {t["task_id"] for t in led.tasks(status="open")}
+    return [
+        (tid, str(o.get("state")), str(o.get("reason") or "no reason was recorded"))
+        for tid, o in led.originations().items()
+        if tid in open_now and o.get("state") in ENDED
+    ]
+
+
 def missions_hour(
     led: DailyLedger,
     root: Path,
@@ -352,7 +372,7 @@ def missions_hour(
                 "verification with keys not in the operator's keystore: "
                 f"{', '.join(missing)}"
             )
-            _g.job_waits(led, only, "the keys I sign my work with are missing")
+            _g.job_waits(led, only, "my signing keys are missing")
             return
         workspace = council_origination.gagos_workspace(config.COUNCIL_WORKSPACE_ROOT)
         config.COUNCIL_RUNTIME_DIR.mkdir(parents=True, exist_ok=True)

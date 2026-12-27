@@ -18,7 +18,6 @@ from __future__ import annotations
 import ast
 import json
 import re
-import subprocess
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from itertools import count, groupby
@@ -28,6 +27,7 @@ from typing import Any
 from aios.application.intelligence.gateway import GovernedAdvisoryCompletionClient
 from aios.core.web_reader import LIST, WORDS, form
 from aios.domain.capabilities.envelope import is_test_file
+from aios.maintenance.python_static import tracked_files
 from aios.operations.operator_jobs import Found
 
 #: Who reads the long list, and who chooses. Measured on 27 December: Sonnet choosing
@@ -196,13 +196,7 @@ class Code:
     """GAGOS's own files, as the scout sees them: a numbered list, and what was found."""
 
     def __init__(self, root: Path) -> None:
-        listed = subprocess.run(  # noqa: S603, S607 - fixed argv, no shell
-            ["git", "-C", str(root), "ls-files", *_FOLDERS],
-            capture_output=True,
-            text=True,
-            check=True,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        ).stdout.splitlines()
+        listed = tracked_files(root, *_FOLDERS)
         self.names = sorted(filter(_holds_code, listed), key=_folder_first)
         whole = [
             (root / rel).read_text(encoding="utf-8", errors="replace")

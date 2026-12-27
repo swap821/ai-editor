@@ -35,6 +35,7 @@ from aios.api.deps import (
     get_authenticated_principal,
     get_emergency_stop,
     get_memory_authority,
+    get_plan_client,
     require_privileged_operator,
     require_work_operator,
 )
@@ -53,7 +54,6 @@ from aios.application.turns.one_conversation import (
     without_secrets,
 )
 from aios.core.llm import LLMError
-from aios.core.plan_cli import PlanCliClient
 from aios.domain.capabilities.skill_envelope import (
     MAX_ACTIVATIONS,
     MAX_DAYS,
@@ -411,17 +411,16 @@ class JobRequest(BaseModel):
 
 def get_job_scout(
     principal: Principal = Depends(require_work_operator),
+    plan: Any = Depends(get_plan_client),
 ) -> Callable[[str, str], job_scout.Answer]:
     """Finds what the operator's words mean for GAGOS's own code, on their own Claude
     plan; tests override this."""
 
     def look(words: str, before: str) -> job_scout.Answer:
+        if plan is None:
+            raise LLMError("no Claude plan is set up here")
         ask = job_scout.through_the_gateway(
-            PlanCliClient(
-                claude_models=(job_scout.READS, job_scout.CHOOSES),
-                timeout_s=120,
-                identifiers_shown=True,
-            ),
+            plan,
             request_id=f"job:{uuid.uuid4().hex}",
             operator_identity_digest=credential_digest(principal.principal_id),
             constitution_digest=str(principal.constitution_digest or ""),

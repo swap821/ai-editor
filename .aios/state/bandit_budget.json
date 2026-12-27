@@ -56,6 +56,7 @@
     "B404:aios/maintenance/frontend_static.py": 1,
     "B404:aios/maintenance/python_static.py": 1,
     "B404:aios/maintenance/sandbox_tests.py": 1,
+    "B404:aios/operations/operator_jobs.py": 1,
     "B404:aios/runtime/worker_api.py": 1,
     "B404:aios/runtime/worktree_backend.py": 1,
     "B603:aios/application/governance/organ_ledger.py": 2,

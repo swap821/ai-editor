@@ -155,6 +155,7 @@ NOT_GATES: dict[str, str] = {
     "aios/runtime/king_report.py": "a mission's report, not its verdict",
     "aios/runtime/resource_ecology.py": PLUMBING,
     "tools/gagos_daily_parts/day.py": OPEN_PART,
+    "tools/health_watch.py": "rings the operator's bell when a job of theirs is over",
     "tools/gagos_daily_parts/learning.py": OPEN_PART,
     "tools/gagos_daily_parts/propose.py": OPEN_PART,
     "tools/gagos_daily_parts/report.py": OPEN_PART,
@@ -199,6 +200,10 @@ NOT_GATE_NAMES: dict[tuple[str, str], str] = {
         "the reviewers alike"
     ),
     ("tools/gagos_daily_parts/day.py", "_slot"): "the clock: this batch's UTC hour",
+    ("tools/gagos_daily_parts/day.py", "unsettled_prs"): (
+        "which pull requests of GAGOS's wait for a merge; for a job of the operator's it "
+        "decides only whether the job waits for one"
+    ),
     ("tools/gagos_daily_parts/report.py", "report"): (
         "the text of a pull request's body; the operator merges the diff"
     ),
