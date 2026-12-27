@@ -308,12 +308,19 @@ def cmd_daily(args: argparse.Namespace) -> int:
                 f"  governance: no lessons this hour: {type(exc).__name__}: {exc}"[:400]
             )
         # What it is missing, in its own words, and whose it is to fix.
+        picture = None
         try:
-            _g.self_model_hour(led, root)
+            picture = _g.self_model_hour(led, root)
         except Exception as exc:  # the hour's other work goes on; said
             print(
                 f"  self-model: not read this hour: {type(exc).__name__}: {exc}"[:400]
             )
+        # Once a day: how others dealt with one of these weaknesses (2026-12-27).
+        try:
+            if picture is not None:
+                _g.outward_hour(picture)
+        except Exception as exc:  # the hour's other work goes on; said
+            print(f"  outward: not looked: {type(exc).__name__}: {exc}"[:400])
         rc = 0
         if not rests:
             rc = _g.cmd_propose(

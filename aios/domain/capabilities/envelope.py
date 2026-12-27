@@ -103,6 +103,7 @@ GATE_FILES = frozenset(
         "tools/gagos_daily_parts/deliver.py",
         "tools/gagos_daily_parts/goals.py",
         "tools/gagos_daily_parts/missions.py",
+        "tools/gagos_daily_parts/outward.py",
         "tools/gagos_daily_parts/review.py",
         "tools/gagos_daily_parts/task_jobs.py",
         "tools/gagos_daily_parts/writers.py",
@@ -156,6 +157,11 @@ GATE_SUPPORT = frozenset(
         "aios/core/privacy_filter.py",
         "aios/runtime/secret_policy.py",
         "aios/core/injection_scan.py",
+        # Its one door to the internet, and who reads behind it (2026-12-27).
+        "aios/core/web_page.py",
+        "aios/core/web_reader.py",
+        # How often it looks there for itself, what it asks and what it takes.
+        "aios/operations/looks_outward.py",
         "aios/maintenance/crew_workspace.py",
         "tools/gagos_crew_files.py",
         "aios/runtime/backends.py",

@@ -1,6 +1,8 @@
 import { StarterPaths } from '../livingMirror/StarterPaths';
 import { BootstrapReadiness } from '../livingMirror/BootstrapReadiness';
-import { ASK_CLAUDE, EXAMPLE_DIRECTIVE, deriveCoachCards, renderWithRedactionChips, revealAccessoryFocus } from './gagosChromeHelpers';
+import { ASK_CLAUDE, EXAMPLE_DIRECTIVE, LOOK_IT_UP, deriveCoachCards, renderWithRedactionChips, revealAccessoryFocus } from './gagosChromeHelpers';
+import { withoutSources } from './webAnswer';
+import { Proofs, WebSources } from './WebSources';
 import { HumanStateHint, LocalWorkRouteStatus, LocalWorkSetupCheck, MicIcon, SendIcon, SpeakerIcon, StopIcon } from './GagosChromeParts';
 import { ReceiptCard } from '../livingMirror/experience/ReceiptCard';
 import { flushSync } from 'react-dom';
@@ -17,6 +19,7 @@ import { useWarmModel } from './hooks/useWarmModel';
 import { setSwarmMode } from '../superbrain/lib/aiosAdapter';
 
 const A_JOB = 'GAGOS does it instead of answering, and asks before it changes a file.';
+const THE_WEB = 'GAGOS searches the internet for this one question, reads the pages and names them. It takes about half a minute. The rest of this chat stays here.';
 
 export function GagosConversation({
   backendVoice,
@@ -179,7 +182,8 @@ export function GagosConversation({
                           <span>{renderWithRedactionChips(m.interruptedReply)}</span>
                         </span>
                       ) : null}
-                      {renderWithRedactionChips(m.text)}
+                      {renderWithRedactionChips(m.modelId === LOOK_IT_UP ? withoutSources(m.text) : m.text)}
+                      {m.modelId === LOOK_IT_UP ? <WebSources text={m.text} /> : null}
                       {streaming ? <span className="gagos-caret" aria-hidden="true" /> : null}
                       {m.localModel ? <span className="gagos-msg__model">Local model used · {m.localModel}</span> : null}
                       {m.retry || localRequestToEdit || m.checkLocalWorkSetup || m.reauthenticationRequired || m.operatorSessionRequired ? (
@@ -208,12 +212,12 @@ export function GagosConversation({
                       {m.proofs?.length > 0 ? (
                         <details className="gagos-questions__detail">
                           <summary>How I know</summary>
-                          <p>{m.proofs.join('\n')}</p>
+                          <Proofs lines={m.proofs} />
                         </details>
                       ) : null}
                       {m.questions?.length > 0 ? <GagosQuestions questions={m.questions} /> : null}
-                      {m.question && m.modelId === ASK_CLAUDE ? (
-                        <span className="gagos-msg__model">Answered by Claude</span>
+                      {m.question && (m.modelId === ASK_CLAUDE || m.modelId === LOOK_IT_UP) ? (
+                        <span className="gagos-msg__model">{m.modelId === LOOK_IT_UP ? 'Looked up on the internet' : 'Answered by Claude'}</span>
                       ) : null}
                       {m.question && depth === 0 ? (
                         <span className="gagos-next">
@@ -221,6 +225,11 @@ export function GagosConversation({
                             <button type="button" className="gagos-retry" disabled={emergencyStopped || busy}
                               title="Sends this one question to Claude on your own plan, with secrets filtered out. The rest of this chat stays here."
                               onClick={() => submit(m.question, { modelId: ASK_CLAUDE })}>Ask Claude</button>
+                          )}
+                          {m.modelId === LOOK_IT_UP ? null : (
+                            <button type="button" className="gagos-retry" disabled={emergencyStopped || busy} title={THE_WEB}
+                              aria-label={`Look it up: ${m.question.slice(0, 40)}`}
+                              onClick={() => submit(m.question, { modelId: LOOK_IT_UP })}>Look it up</button>
                           )}
                           <button type="button" className="gagos-retry" disabled={emergencyStopped || busy} title={A_JOB}
                             aria-label={`Make it a job: ${m.question.slice(0, 40)}`}
@@ -309,8 +318,12 @@ export function GagosConversation({
           ? <LocalWorkRouteStatus id={draftRouteId} job={jobDraft} />
           : <p id={draftRouteId} role="status">{draftRoute}</p>}
         {canSend && !jobDraft ? (
-          <button type="button" className="gagos-local-work" title={A_JOB}
-            onClick={() => { setDraft(''); setTranscriptPending(false); void submit(draft, { work: true }); }}>Make it a job</button>
+          <>
+            <button type="button" className="gagos-local-work" title={THE_WEB}
+              onClick={() => { setDraft(''); setTranscriptPending(false); void submit(draft, { modelId: LOOK_IT_UP }); }}>Look it up</button>
+            <button type="button" className="gagos-local-work" title={A_JOB}
+              onClick={() => { setDraft(''); setTranscriptPending(false); void submit(draft, { work: true }); }}>Make it a job</button>
+          </>
         ) : null}
         {canSend ? (
           <button type="button" className="gagos-local-work" aria-label="Local-only Work" aria-pressed={localDraft}

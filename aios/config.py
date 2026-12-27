@@ -701,6 +701,9 @@ PLAN_CODEX_MODELS: Final[tuple[str, ...]] = tuple(
 PLAN_TIMEOUT_S: Final[int] = _env_int("AIOS_PLAN_TIMEOUT_S", 300)
 PLAN_CODEX_EFFORT: Final[str] = _env_str("AIOS_PLAN_CODEX_EFFORT", "medium")
 PLAN_ENABLED: Final[bool] = bool(PLAN_CLAUDE_MODELS or PLAN_CODEX_MODELS)
+#: How often a day something may be looked up on the internet (aios/core/web_reader.py),
+#: counted in the audit log. 0 switches it off.
+WEB_LOOKUPS_PER_DAY: Final[int] = _env_int("AIOS_WEB_LOOKUPS_PER_DAY", 40)
 
 CLOUD_HISTORY_WINDOW: Final[int] = _env_int("AIOS_CLOUD_HISTORY_WINDOW", 2)
 CLOUD_CODING_HISTORY_WINDOW: Final[int] = _env_int(

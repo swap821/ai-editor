@@ -427,6 +427,16 @@ from tools.gagos_daily_parts.learning import (  # noqa: E402
     skill_outcome,
     understanding_hour,
 )
+from tools.gagos_daily_parts.outward import (  # noqa: E402
+    OUTWARD_MODEL,
+    OUTWARD_PURPOSE,
+    OUTWARD_TRIES,
+    _ReadsUp,
+    outward_completer,
+    outward_hour,
+    outward_on,
+    outward_path,
+)
 from tools.gagos_daily_parts.critic import (  # noqa: E402
     _LITERAL_EDGES,
     _names_in,

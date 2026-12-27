@@ -1,0 +1,35 @@
+/* The pages an answer from the internet rests on (WebSources.jsx). */
+.gagos-sources {
+  display: block;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(180, 210, 240, 0.12);
+  font-size: 13px;
+}
+
+.gagos-sources__name {
+  color: rgba(200, 222, 240, 0.72);
+}
+
+.gagos-sources ol {
+  margin: 4px 0 0;
+  padding-inline-start: 1.4em;
+}
+
+.gagos-sources a {
+  display: block;
+  padding: 4px 0;
+  color: #aef3ff;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.gagos-sources a:hover,
+.gagos-sources a:focus-visible {
+  text-decoration: underline;
+}
+
+.gagos-questions__detail a {
+  color: #aef3ff;
+  overflow-wrap: anywhere;
+}

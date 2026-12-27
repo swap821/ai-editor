@@ -91,6 +91,9 @@ export function renderWithRedactionChips(text) {
 /** The brain behind "Ask Claude": one question of the operator goes there, on their
  *  own plan, and the chosen chat brain stays what it was. */
 export const ASK_CLAUDE = 'plan.claude-sonnet-5-5';
+/** The brain behind "Look it up": the same plan as the reader of the internet. GAGOS
+ *  searches, opens the pages itself and names them (aios/core/web_reader.py). */
+export const LOOK_IT_UP = `${ASK_CLAUDE}+web`;
 
 /**
  * The chat brain the expert toggle cycles through (2026-11-03: the operator's

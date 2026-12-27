@@ -22,6 +22,7 @@ vi.mock('../superbrain/lib/tabStore', () => ({
 vi.mock('../superbrain/lib/aiosAdapter', () => ({ setSwarmMode: mocks.swarmMode }));
 vi.mock('./gagosChromeHelpers', () => ({
   ASK_CLAUDE: 'claude',
+  LOOK_IT_UP: 'web',
   EXAMPLE_DIRECTIVE: 'example directive',
   deriveCoachCards: () => [],
   renderWithRedactionChips: (value) => value,
@@ -262,6 +263,26 @@ describe('GagosConversation', () => {
     expect(screen.getByRole('button', { name: 'Ask Claude' })).toBeDisabled();
     rerender(<GagosConversation {...makeProps({ emergencyStopped: true, messages: [answer(1)] })} />);
     expect(screen.getByRole('button', { name: 'Ask Claude' })).toBeDisabled();
+  });
+
+  it('looks the question up on the internet, from the draft and under an answer', () => {
+    const submit = vi.fn();
+    const { rerender } = render(<GagosConversation {...makeProps({ submit, canSend: false, messages: [answer(1)] })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Look it up: What now?' }));
+    expect(submit).toHaveBeenLastCalledWith('What now?', { modelId: 'web' });
+    rerender(<GagosConversation {...makeProps({ submit, canSend: true, showDraftRoute: true, draft: 'And then?', messages: [] })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Look it up' }));
+    expect(submit).toHaveBeenLastCalledWith('And then?', { modelId: 'web' });
+  });
+
+  it('shows an answer from the internet with its pages as links', () => {
+    const text = 'Version 5.\n\nSources:\n1. a.example: Releases\nhttps://a.example/r';
+    render(<GagosConversation {...makeProps({ messages: [answer(1, { modelId: 'web', text })] })} />);
+    expect(screen.getByRole('link', { name: 'a.example Releases' })).toHaveAttribute('href', 'https://a.example/r');
+    expect(screen.getByText('Version 5.')).toBeInTheDocument();
+    expect(screen.getByText('Looked up on the internet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Look it up/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ask Claude' })).toBeInTheDocument();
   });
 
   it('says on request how it knows', () => {

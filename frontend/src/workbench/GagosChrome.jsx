@@ -201,6 +201,7 @@ export default function GagosChrome({
     busy,
     stopStatus,
     localWorkPending,
+    lookingItUp,
     approvalReplayPending,
     draft,
     setDraft,
@@ -459,7 +460,8 @@ export default function GagosChrome({
     ? (stopStatus === 'stopping' ? 'Stopping Local-only Work…' : 'Requesting stop…')
     : approvalReplayPending
     ? (localWorkPending ? 'Waiting for Local-only Work to resume.' : 'Waiting for work to resume.')
-    : (localWorkPending ? 'Waiting for Local-only Work.' : '');
+    : localWorkPending ? 'Waiting for Local-only Work.'
+    : lookingItUp ? 'Looking it up on the internet. That takes about half a minute.' : '';
 
   const closeBond = useCallback(() => {
     setBondOpen(null);

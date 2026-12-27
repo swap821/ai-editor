@@ -6,6 +6,7 @@ turn is saved on his laptop.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any, Iterator
@@ -15,7 +16,13 @@ from fastapi.testclient import TestClient
 
 from aios import config
 from aios.api import main as api_main
-from aios.application.intelligence.about_gagos import MAKE_IT_A_JOB, about_gagos
+from aios.application.intelligence.about_gagos import (
+    LOOK_IT_UP,
+    MAKE_IT_A_JOB,
+    about_gagos,
+)
+from aios.core.plan_cli import WEB, PlanCliClient
+from aios.core.web_reader import SOURCES
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -25,8 +32,20 @@ def test_the_button_it_names_stands_in_the_face_twice() -> None:
     source = (ROOT / "frontend/src/workbench/GagosConversation.jsx").read_text(
         encoding="utf-8"
     )
-    assert source.count(f">{MAKE_IT_A_JOB}</button>") == 2
-    assert MAKE_IT_A_JOB in about_gagos(model="m", target="local")
+    said = about_gagos(model="m", target="local")
+    for button in (MAKE_IT_A_JOB, LOOK_IT_UP):
+        assert source.count(f">{button}</button>") == 2 and button in said
+
+
+def test_the_reader_the_face_asks_for_is_one_the_plan_serves() -> None:
+    helpers = (ROOT / "frontend/src/workbench/gagosChromeHelpers.jsx").read_text(
+        encoding="utf-8"
+    )
+    claude = re.search(r"ASK_CLAUDE = 'plan\.([^']+)'", helpers)[1]
+    assert f"LOOK_IT_UP = `${{ASK_CLAUDE}}{WEB}`" in helpers
+    assert PlanCliClient(claude_models=(claude,), claude="here").serves(claude + WEB)
+    text = (ROOT / "frontend/src/workbench/webAnswer.js").read_text(encoding="utf-8")
+    assert f"\\n\\n{SOURCES}\\n" in text, "both sides split at the same line"
 
 
 def test_it_names_the_model_and_whether_anything_leaves_the_laptop() -> None:

@@ -25,6 +25,7 @@ from aios.agents.tool_agent import (
 )
 from aios.core.executor import Executor
 from aios.core.llm import LLMError
+from aios.core.web_page import Page
 from aios.security import scope_lock
 from aios.security.gateway import RateLimiter
 from aios.core.autonomy import UNGOVERNED_FIXTURE
@@ -2692,19 +2693,6 @@ def test_agent_no_auto_verify_for_non_python_write(sandbox, monkeypatch) -> None
 # --------------------------------------------------------------------------- #
 
 
-class FakeResponse:
-    def __init__(self, text, headers=None, status_code=200):
-        self.text = text
-        self.headers = headers or {"Content-Type": "text/html"}
-        self.status_code = status_code
-        self.is_redirect = False
-        self.is_permanent_redirect = False
-
-    def raise_for_status(self):
-        if self.status_code >= 400:
-            raise Exception(f"HTTP {self.status_code}")
-
-
 def test_browse_pauses_for_approval_without_pre_approval() -> None:
     chat = ScriptedChat(
         [
@@ -2729,7 +2717,7 @@ def test_browse_pauses_for_approval_without_pre_approval() -> None:
 def test_browse_blocks_local_and_private_urls() -> None:
     chat = ScriptedChat(
         [
-            _tool_call("browse", {"url": "http://localhost:8000"}),
+            _tool_call("browse", {"url": "http://localhost/"}),
             {"role": "assistant", "content": "blocked"},
         ]
     )
@@ -2738,21 +2726,17 @@ def test_browse_blocks_local_and_private_urls() -> None:
             chat,
             _executor(),
             max_iters=3,
-            approved_commands=["browse http://localhost:8000"],
+            approved_commands=["browse http://localhost/"],
         ).run([{"role": "user", "content": "read localhost"}])
     )
     blocked = [e for e in events if e["type"] == "tool_blocked"]
-    assert blocked and "local target" in blocked[0]["reason"].lower()
+    assert blocked and "not on the internet" in blocked[0]["reason"]
 
 
 def test_browse_fetches_and_extracts_text(monkeypatch) -> None:
-    def fake_get(url, *, timeout, headers, **kwargs):
-        return FakeResponse("<html><body><p>Hello world</p></body></html>")
-
-    monkeypatch.setattr("requests.get", fake_get)
     monkeypatch.setattr(
-        "socket.getaddrinfo",
-        lambda host, port: [(None, None, None, None, ("93.184.216.34", 0))],
+        "aios.agents.tool_handlers.read_page",
+        lambda url: Page(url, "Example", "Hello world"),
     )
 
     chat = ScriptedChat(
