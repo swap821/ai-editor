@@ -9,12 +9,12 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - GAGOS's hour and its council know you too; the empty stores about you go.
 - GAGOS writes its diary in its own words, at night; today it counts, and shows its proof.
 - From 8 January: the ideas GAGOS reads about become goals of its own.
-- GAGOS's own work stands in the signed record.
 - From 8 January: your job becomes a mission at once, with one yes; the old direct way goes.
 - From 8 January: the causes of failed runs, one by one, until 4 of 5 succeed.
 
 ### Waiting for you
 - Your yes or no to each of your 12 sentences: open GAGOS, sign in, press "Show them".
+- One command draws the line under the old signed record; from then on GAGOS signs its work.
 - One appointment of 15 minutes: about 13 small decisions, each with a recommendation.
 - Your look at the new face: the being, the conversation beside it, the buttons.
 - On 8 January: your signature under the permission for missions.
@@ -54,6 +54,7 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - **#983, the morning:** once a day GAGOS tells yesterday in three sentences, bad news first: what broke, what it did, what it did with its operator; each with its proof, counted from its records, no model involved. Read from the live records: "I wrote 6 changes and delivered none", "You did not talk to me".
 - **#984, a window to the internet, reading only:** "Look it up" beside a message and under an answer. Claude searches on the operator's plan with that search as its only tool; GAGOS opens the pages itself through one door that refuses every address at home, also after a redirect; a second session without any tool answers from the text and names its pages as links. Only the question goes out. The work agent's browse tool uses the same door now, with an approval for each address as before. Each look-up stands in the audit log first, at most 40 a day; the emergency stop closes it. Measured: about 22 seconds, up to 40 when it searches twice; 4 for a page the operator names. Five pages that tried to trick it (a false order, a paid hotline, a forged end, a hidden search, a false sign-in) changed no answer.
 - **#985, GAGOS looks outward, once a day:** it takes the heaviest weakness of its own records that it has not asked about for two weeks, with its newest error messages, and the reader looks for what helped others. At most two ideas come back, each with a page GAGOS opened and with what its records would show if it helped; they stand in the morning message and change nothing. Tried on two real weaknesses. Without the error messages it named something GAGOS does already; with them it brought back a tolerant second search for an edit that misses (Aider) and running a change's own new tests first, with one repair (TDFlow).
+- **#987, the signed record can be proven from here on.** It had said "invalid" since June: 351 entries are older than the signatures, and every process after them signed with a key it threw away. One command of the operator closes it as it is and begins a new one under a key they keep; the first line holds the digest of the old one. The proposal of 19 October wanted a change in the frozen core for this; it is not needed. Then GAGOS signs one line for each of its hours, the health watch asks once a day whether every entry still stands, and the morning message names the lines. Rehearsed on copies of the live record (848 entries, closed in 0.2 s) and ledger; 2,000 signed hours are checked in 0.3 s. **Found on the way:** Claude Code and Codex were started with all of GAGOS's own keys in their environment. None of their sessions has a tool that could read them; they are left out now all the same.
 - **Rehearsed whole on a separate copy,** with the real backend, the real face in a normal window and a throwaway operator: sign-in, brief, 12 answers in nine seconds, a question whose answer used a sentence. The first two runs failed where every test was green: no brief after the sign-in, and no yes counted without the key a second time. Both are repaired in #981.
 - **Wrong until today, by Claude Code:**
   - The missing access to the internet stood in its notes of open ends and was not said until the operator named it.

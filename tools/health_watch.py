@@ -58,6 +58,8 @@ One run (``--once``; a scheduled task runs it every 30 minutes):
   screen while the server answered and every test was green. With its first run of a
   day it opens the face in a headless browser and rings when the being is not drawn
   (``tools/face_check.py``).
+* **GAGOS's signed record** (2026-12-27). Once a day, from the line the operator
+  drew: does every entry stand as it was written (``aios/operations/audit_seal.py``)?
 * **The morning** (2026-12-27). Once a day, between 6 and 12 by his clock: yesterday
   in three sentences, what broke, what GAGOS did and what it did with him, counted
   from its records (``aios/application/observability/yesterday.py``).
@@ -169,6 +171,7 @@ class RunReport:
     attestation: dict = field(default_factory=dict)
     face: dict = field(default_factory=dict)
     morning: dict = field(default_factory=dict)
+    record: dict = field(default_factory=dict)
     crashed: dict = field(default_factory=dict)
     findings: list[Finding] = field(default_factory=list)
 
@@ -945,6 +948,50 @@ def check_face(
 
 
 # --------------------------------------------------------------------------- #
+# GAGOS's signed record
+# --------------------------------------------------------------------------- #
+def record_standing() -> tuple[str, str]:
+    """(state, what is wrong) of the signed record, asked with the operator's key."""
+    from aios.operations import audit_seal
+
+    audit_seal.have_key()
+    now = audit_seal.standing()
+    return now.state, now.wrong
+
+
+def check_record(
+    seen: dict,
+    *,
+    read: Callable[[], tuple[str, str]] = record_standing,
+    now: Optional[datetime] = None,
+) -> tuple[dict, list[Finding], dict]:
+    """(state, findings, seen now). Asked once a day. Before the operator drew the
+    line there is nothing to say; after it, a record that does not hold rings once a
+    day while it lasts, also when the line itself is gone."""
+    day = (now or datetime.now(timezone.utc)).date().isoformat()
+    if seen.get("day") == day:
+        return {"read": False, "state": seen.get("state")}, [], seen
+    state, wrong = read()
+    drawn = bool(seen.get("drawn")) or state != "open"
+    findings = []
+    if drawn and state != "whole":
+        said = wrong if state == "changed" else "the line you drew is gone"
+        findings.append(
+            Finding(
+                "record",
+                "GAGOS's signed record does not hold",
+                f"{said[:1].upper()}{said[1:]}. Claude Code can look; until then nothing "
+                "new is signed.",
+            )
+        )
+    return (
+        {"read": True, "state": state},
+        findings,
+        {"day": day, "state": state, "drawn": drawn},
+    )
+
+
+# --------------------------------------------------------------------------- #
 # The morning
 # --------------------------------------------------------------------------- #
 #: When the morning is told, by the operator's clock. Later it would be old news; the
@@ -1216,6 +1263,7 @@ def run_once(
     attestation: Callable[[dict], tuple[dict, list[Finding], dict]] = check_attestation,
     face: Optional[Callable[[dict], tuple[dict, list[Finding], dict]]] = None,
     morning: Optional[Callable[[dict], tuple[dict, list[Finding], dict]]] = None,
+    record: Optional[Callable[[dict], tuple[dict, list[Finding], dict]]] = None,
     now: Optional[datetime] = None,
 ) -> RunReport:
     """One watch cycle. Returns what it saw; writes the log and state.
@@ -1303,6 +1351,15 @@ def run_once(
         lambda: ({"looked": False}, [], face_was) if face is None else face(face_was),
         ({"crashed": True}, [], face_was),
     )
+    record_path = data_dir / "record_seen.json"
+    record_was = load_seen(record_path)
+    report.record, record_findings, record_seen = guard(
+        "signed record",
+        lambda: (
+            ({"read": False}, [], record_was) if record is None else record(record_was)
+        ),
+        ({"crashed": True}, [], record_was),
+    )
     morning_path = data_dir / "morning_seen.json"
     morning_was = load_seen(morning_path)
     report.morning, morning_findings, morning_seen = guard(
@@ -1349,6 +1406,7 @@ def run_once(
         + sandbox_findings
         + attestation_findings
         + face_findings
+        + record_findings
         + morning_findings
         + crash_findings
     )
@@ -1389,6 +1447,8 @@ def run_once(
         persist("attestation", lambda: save_seen(attestation_path, attestation_seen))
     if face is not None and shown(face_findings):
         persist("face", lambda: save_seen(face_path, face_seen))
+    if record is not None and shown(record_findings):
+        persist("signed record", lambda: save_seen(record_path, record_seen))
     if morning is not None and shown(morning_findings):
         persist("morning", lambda: save_seen(morning_path, morning_seen))
     if shown(crash_findings):
@@ -1409,6 +1469,7 @@ def run_once(
                         "sandbox": report.sandbox,
                         "attestation": report.attestation,
                         "face": report.face,
+                        "record": report.record,
                         "morning": report.morning,
                         "crashed": report.crashed,
                         "findings": [f.__dict__ for f in report.findings],
@@ -1515,6 +1576,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             quiet=args.quiet,
             face=check_face,
             morning=check_morning,
+            record=check_record,
         )
     except Exception as exc:  # noqa: BLE001 - last resort: say the watch is down
         # Under the scheduled task (pythonw.exe, no console) a crash here is

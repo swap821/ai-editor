@@ -339,6 +339,11 @@ def cmd_daily(args: argparse.Namespace) -> int:
         led.record_day(slot, "ran", None if rc == 0 else f"propose exited {rc}")
     if not rests:
         _judge_and_deliver(args, led, root, held)
+    # What it did since its last line, signed: nobody rewrites it unseen.
+    try:
+        _g.record_hour(led.path, _g._git(root, "rev-parse", "HEAD"))
+    except Exception as exc:  # the next hour's line reaches back to the last one
+        print(f"  record: not signed: {type(exc).__name__}: {exc}"[:400])
     reports = config.DATA_DIR / "gagos_daily" / "reports"
     reports.mkdir(parents=True, exist_ok=True)
     (reports / f"{today}.md").write_text(_g.report(led, day=today), encoding="utf-8")

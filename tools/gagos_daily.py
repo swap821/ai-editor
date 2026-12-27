@@ -96,6 +96,7 @@ from aios.core import cloud_spend  # noqa: E402
 from aios.core.model_availability import needs_sign_in  # noqa: E402
 from aios.domain.reviews import queen_review  # noqa: E402
 from aios.maintenance import goal_intake  # noqa: E402
+from aios.operations import audit_seal  # noqa: E402
 from aios.maintenance.daily_work import (  # noqa: E402
     ARM_ON,
     ARM_OFF,
@@ -437,6 +438,13 @@ from tools.gagos_daily_parts.outward import (  # noqa: E402
     outward_on,
     outward_path,
 )
+from tools.gagos_daily_parts.record import (  # noqa: E402
+    SIGNED_BY,
+    _ROWS,
+    _signed_until,
+    record_hour,
+    work_between,
+)
 from tools.gagos_daily_parts.critic import (  # noqa: E402
     _LITERAL_EDGES,
     _names_in,
@@ -716,4 +724,7 @@ def main(argv: list[str] | None = None) -> int:
     wh.set_defaults(func=cmd_withheld)
 
     args = parser.parse_args(argv)
+    # Whatever it writes into the signed record, it writes under the operator's key: a
+    # line under any other breaks the record.
+    audit_seal.have_key()
     return int(args.func(args))

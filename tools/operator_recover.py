@@ -106,9 +106,11 @@ def reset(
 
 
 def _audit(action: str, payload: str) -> None:
+    from aios.operations.audit_seal import have_key
     from aios.security.audit_logger import log_action
     from aios.security.gateway import Zone
 
+    have_key()  # a line under any other key breaks the signed record
     log_action(action, payload, Zone.YELLOW)
 
 
