@@ -25,6 +25,7 @@ from aios.maintenance.daily_work import (
     first_test_verdict,
     is_python,
     is_edit_answer,
+    mask_aligned,
     parse_edits,
     parse_proposal,
     parse_task_edits,
@@ -35,10 +36,12 @@ from aios.maintenance.daily_work import (
     task_prompt,
     task_system,
     task_verdict,
+    unified_diff,
     unmask,
     where_search_stops,
 )
 from aios.maintenance.frontend_static import StaticCheckUnavailable
+from aios.maintenance.sandbox_tests import BROKE, PASSED
 from aios.maintenance.python_static import (
     FROZEN,
     TESTS,
@@ -812,3 +815,74 @@ def ask_writer(
             contract, job[4] + search_retry_note(*missed), job[5], f"{who}, again"
         )
     work._record(job, raw, started, lint or threading.Lock())
+
+
+def second_note(work: Any, job: tuple, why: str) -> str:
+    """What a mission's writer is told when its goal is written once more: the change
+    that did not hold, under the masks *job* shows its files in, *why* it did not, and
+    what the tests it broke say."""
+    wrote = {r["rel"]: r["new_text"] for r in work._rows()}
+    parts = job[8] or [(job[0].rel, *job[1:4])]
+    change = "\n".join(
+        unified_diff(
+            Path(rel).name, masked, mask_aligned(wrote[rel], text, masked, mapping)
+        )
+        for rel, text, masked, mapping, *_ in parts
+        if wrote.get(rel) is not None
+    )
+    plan = work.model in _g.PLAN_WRITERS
+    altered = _g.plan_would_be_altered if plan else _g.would_be_altered
+    if change and altered(change, ""):
+        change = "(it holds something that may not be shown here)\n"
+    # A test's name and words are GAGOS's own code: shown as its files are.
+    shown = _g.plan_egress_redact if plan else _g.egress_redact
+    said = shown(work._verified[1].said) if work._verified else ""
+    return (
+        "\n\nThis goal was tried once already"
+        + (f", with this change:\n\n{change}\n" if change else ". ")
+        + f"It did not hold: {shown(why)}\n\n"
+        + (f"What the failing tests say:\n\n{said}\n\n" if said else "")
+        + "Answer the whole goal again, in the same form, against the files as they "
+        "are shown above, not against that change. Keep what was right in it and "
+        "repair what was wrong."
+    )
+
+
+def second_try(work: Any, contract, why: str) -> dict[str, str] | None:
+    """A mission's goal written once more after a change that did not hold: its tests
+    fail, a reviewer says no, or a check refuses the answer. One writer is asked for
+    all of it, shown the change and *why*; the first change is set aside. None when
+    asking again would not help: nothing was written, its writer said why it made no
+    edit, or its tests could not run.
+
+    2026-12-27: 8 of December's 34 missions and 15 small goals ended at a failing
+    test or a reviewer's no. On 12 of those 15 files a later goal succeeded, written
+    by Claude after it had read why the first failed. A job of the operator's waits
+    for nobody to do that."""
+    from aios.runtime.gagos_writer import WriterRefused
+
+    if work._verified is not None:
+        repairable = work._verified[1].outcome in (BROKE, PASSED)
+    else:
+        noes = [r["refusal"] for r in work._rows() if r["status"] == "refused"]
+        repairable = bool(noes) and not noes[0].startswith(_g.NO_EDIT)
+    if not repairable:
+        return None
+    try:
+        several = len(work.task["files"]) > 1
+        job = work._job(work.task, work._context(contract), grouped=several)
+    except WriterRefused:
+        return None  # one writer cannot be shown all of it: the first reason stands
+    note = second_note(work, job, why)
+    print(f"    once more, told why: {why[:200]}")
+    # The split did not hold: its trail says so, and the one writer's change is not its.
+    _g.colony_trail(
+        work.led, work.task["task_id"], contract.mission_id, work, completed=False
+    )
+    work.colony = None
+    work.set_aside(why)
+    work.wrote_with = work.model
+    ask_writer(
+        work, contract, (*job[:4], job[4] + note, *job[5:]), "the writer, told why"
+    )
+    return work._edits()

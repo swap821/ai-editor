@@ -48,6 +48,9 @@ _SAYS = {
     DELIVERY: "The change is accepted. I put it on GitHub.",
     WITHDRAWN: "You withdrew it.",
 }
+#: How a goal's reason begins while its writer is asked once more.
+AGAIN = "written once more"
+_REPAIRS = "The first try did not hold. A writer repairs it."
 _OVER = frozenset({READY, FAILED, WITHDRAWN})
 #: The mission states in which nothing more happens to a job by itself.
 _ENDED = frozenset({"blocked", "failed", "run_failed", "run_refused"})
@@ -236,12 +239,17 @@ def _stand(task: Mapping[str, Any], mission: Mapping[str, Any], works: bool) -> 
         return Stand(WITHDRAWN, _SAYS[WITHDRAWN])
     if ended(mission):
         return _failed(f"my council said no: {why}" if state == "blocked" else why)
+    runs = state == "awaiting_approval" and works
     if task["proposal"] and task["status"] == "taken":
-        return _of_its_change(task["proposal"])
+        stand = _of_its_change(task["proposal"])
+        # While its mission runs, a change that did not hold is written once more.
+        return Stand(WRITER, _REPAIRS) if runs and stand.station == FAILED else stand
     if task["status"] == "refused":
         return _failed(task.get("reason"))
     if why or not works:
         return _waits(why)
+    if runs and str(task.get("reason") or "").startswith(AGAIN):
+        return Stand(WRITER, _REPAIRS)
     station = {STARTED: COUNCIL, "awaiting_approval": WRITER}.get(state, WAITING)
     return Stand(station, _SAYS[station])
 

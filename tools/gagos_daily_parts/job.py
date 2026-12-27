@@ -38,6 +38,9 @@ def job_pull(
     out = [f"**What you asked for:** {wanted}.", ""]
     if briefing.get("done_when"):
         out += [f"**Done when:** {_g.egress_redact(briefing['done_when'])}", ""]
+    if noes := led.set_aside_for(tid):
+        why = _g.egress_redact(noes[0])
+        out += [f"**This is the second try.** The first did not hold: {why}", ""]
     changes = [p for p in led.proposals() if p["proposal_id"] in ids]
     out += ["**What changed**", *(f"- `{p['rel']}`" for p in changes), ""]
     out.append("**Who checked it**")

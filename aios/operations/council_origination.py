@@ -472,6 +472,7 @@ def run_gagos_mission(
     write: Callable[..., Any],
     verify: Callable[..., Any],
     review: Callable[..., Any] | None = None,
+    again: Callable[..., Any] | None = None,
     execute_with: Callable[..., Any] = execute,
     bus: Any | None = None,
 ) -> dict[str, Any]:
@@ -533,7 +534,7 @@ def run_gagos_mission(
         base_commit=base_commit,
         files=list(record.contract.allowed_files),
     )
-    backend = GagosWriterBackend(write=write, verify=verify, review=review)
+    backend = GagosWriterBackend(write=write, verify=verify, review=review, again=again)
     run = execute_with(
         mission_id,
         runtime_root=runtime_root,
