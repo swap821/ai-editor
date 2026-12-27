@@ -11,12 +11,17 @@ import { speakAsGagos } from '../voiceSpeak';
  * read once at the start, and whoever signed in after that was told nothing.
  *
  * Moved verbatim out of GagosChrome.jsx on 2026-12-01 (frontend plan F3).
+ *
+ * @param {(role: string, text: string, extra?: object) => void} pushMessage
+ * @param {ReadonlyArray<{ text: string }>} [messages] what is on the page already
  */
-export function useSpokenBrief(pushMessage) {
+export function useSpokenBrief(pushMessage, messages = []) {
 const pushMessageRef = useRef(pushMessage);
+const messagesRef = useRef(messages);
 useEffect(() => {
   pushMessageRef.current = pushMessage;
-}, [pushMessage]);
+  messagesRef.current = messages;
+}, [pushMessage, messages]);
 useEffect(() => {
   let alive = true;
   let spoken = '';
@@ -42,6 +47,8 @@ useEffect(() => {
       }
       const asked = brief.questions ?? [];
       lines.push(...askingLine(asked));
+      // What waits is in every brief. After a reload the last one still stands there.
+      if (messagesRef.current.some(({ text }) => lines.every((line) => text.includes(line)))) return;
       pushMessageRef.current('gagos', lines.join('\n'), { questions: asked, proofs: proofsOf(brief.yesterday) });
       spoken = [...lines.map((line) => line.replace(/^- /, '')), ...asked.map(({ text }) => text)].join(' ');
       window.addEventListener('pointerdown', sayBrief);

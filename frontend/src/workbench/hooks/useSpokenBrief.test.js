@@ -38,6 +38,22 @@ afterEach(() => {
 const QUESTION = { kind: 'goal', id: 'gt-1', text: 'May I work on day.py?', detail: '' };
 
 describe('useSpokenBrief', () => {
+  it('does not tell again what still stands on the page, and tells what is new', async () => {
+    const brief = { did: [], waiting: ['Review it'], broke: [], questions: [QUESTION], now: 'current' };
+    fetchGagosBrief.mockResolvedValue(brief);
+    const before = { text: 'Yesterday:\n- Nothing broke that I know of.\nWaiting on you:\n- Review it\nI have a question for you:' };
+    const pushMessage = vi.fn();
+    await act(async () => { renderHook(() => useSpokenBrief(pushMessage, [before])); });
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(pushMessage).not.toHaveBeenCalled();
+    expect(speakAsGagos).not.toHaveBeenCalled();
+    cleanup();
+
+    fetchGagosBrief.mockResolvedValue({ ...brief, broke: ['The backup'] });
+    await act(async () => { renderHook(() => useSpokenBrief(pushMessage, [before])); });
+    expect(pushMessage).toHaveBeenCalledTimes(1);
+  });
+
   it('posts the brief, records it, and speaks once on the first interaction', async () => {
     vi.spyOn(Storage.prototype, 'getItem').mockReturnValue('previous');
     const store = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
