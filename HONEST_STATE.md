@@ -10,7 +10,6 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - GAGOS writes its diary in its own words, at night; today it counts, and shows its proof.
 - From 8 January: the ideas GAGOS reads about become goals of its own.
 - A job for something other than GAGOS itself still takes the old direct way; it gets a folder of its own.
-- GAGOS cannot change how it looks yet: style files are not among those it may touch.
 - From 8 January: the causes of failed runs, one by one, until 4 of 5 succeed.
 
 ### Waiting for you
@@ -62,6 +61,7 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - **#989, the thirty days are counted by the operator's own word.** Until now nobody would have counted them. From 9 January GAGOS asks in the chat, after each day they used it: "Was I useful to you yesterday?" Yes and no go into the signed record; a day without use counts as not useful. The morning says where it stands ("Day 4 of 30: I was useful to you on 3 so far"), and after ten days with fewer than five it says what was agreed: stop building, and find out why. The doorbell does not ring for it.
 - **"Make it a job" reaches GAGOS itself (`feat/job-at-once`, not merged yet).** Until now a job worked in a copy of GAGOS from October, so what it changed led nowhere. Now a scout finds which files the operator's words touch: it reads a numbered list of the 851 files with their names, says which words it expects, GAGOS searches for them on the laptop, and Opus chooses, with at most three looks. The tests that hold what changes go along: of GAGOS's own missions 19 of 38 with a test among their files were completed, 3 of 13 without one. When the words fit two things it asks. Then the hour starts at once and takes the job alone through council, writer, sandbox, both reviewers and a pull request in the operator's own words. Above the input line stands how far it is; the doorbell rings when it is over. The merge stays theirs.
   - **Measured on real wishes the scout had not seen:** the right file for 15 of 15, in 10 to 55 seconds. Of 21 example wishes GAGOS may carry out 12 itself; 7 touch settings, guards or proofs it may not change, 2 its looks. It says so and names Claude Code.
+  - **Its looks since `feat/looks`:** style files are among those it may change, with a grammar check of their own and the operator's palette held against each change before delivery. The two files of the palette stay the operator's.
   - **Not proven yet:** one whole job with the real council, writer and reviewers. The stations themselves finished 5 of 5 on 22 and 23 December.
 - **#987 is live since 12-27, 05:20,** the third time GAGOS followed a merge by itself. The one command that draws the line under the old signed record can be given now.
 - **GAGOS looked outward for the first time, 12-27, 02:50,** and brought two ideas: that a new file may start from an empty search block (Aider), and to send the few files a change names together (Martin Fowler's site).
