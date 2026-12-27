@@ -1,11 +1,12 @@
-"""One of several equal parts of the backend's tests, for CI to run side by side.
+"""One of several parts of the backend's tests, for CI to run side by side.
 
     python scripts/suite_part.py 2/4 > part.txt
     python -m pytest @part.txt
 
-In one line the suite took 47 minutes on Windows, and every merge waited for it. Every
-fourth file into the same part spreads the slow ones well: 12.3, 9.8, 12.1 and 12.4
-minutes, calculated from the run of 2026-12-27 with nothing to keep up to date.
+In one line the suite took 47 minutes on Windows, and every merge waited for it. One file
+takes ten minutes by itself: it is the first part. Of all others every third goes into the
+same part, which spreads the slow ones well (6 to 9 minutes, measured on 2026-12-27) with
+nothing to keep up to date.
 """
 
 from __future__ import annotations
@@ -14,6 +15,8 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+#: Thousands of generated inputs against the frozen security core.
+ALONE = "tests/test_spine_invariants.py"
 
 
 def files_of(part: int, of: int, root: Path = REPO) -> list[str]:
@@ -25,7 +28,9 @@ def files_of(part: int, of: int, root: Path = REPO) -> list[str]:
         for path in (root / "tests").rglob("*.py")
         if path.name.startswith("test_") or path.name.endswith("_test.py")
     )
-    return every[part - 1 :: of]
+    if part == 1:
+        return [ALONE]
+    return [rel for rel in every if rel != ALONE][part - 2 :: of - 1]
 
 
 if __name__ == "__main__":

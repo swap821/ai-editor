@@ -61,7 +61,7 @@ jobs:
         # minutes on Windows, and every merge waited for it.
         part: [1, 2, 3, 4]
     runs-on: ${{ matrix.os }}
-    # A part takes about 15 minutes. Without a bound, a stalled run held #863
+    # A part takes 10 to 20 minutes. Without a bound, a stalled run held #863
     # for nearly three hours and would have held it for six, GitHub's default.
     timeout-minutes: 45
     steps:
@@ -143,7 +143,7 @@ jobs:
           HF_HUB_OFFLINE: "1"
         run: |
           python scripts/suite_part.py ${{ matrix.part }}/4 > part.txt
-          python -m pytest -q --cov=aios --cov-report= @part.txt
+          python -m pytest -q --durations=10 --cov=aios --cov-report= @part.txt
 
       - name: Hand on what this part covered
         uses: actions/upload-artifact@v4
