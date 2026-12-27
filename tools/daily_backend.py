@@ -606,7 +606,12 @@ def up(args: argparse.Namespace) -> int:
     _stop_ours()
 
     settings = daily_settings(cloud_tasks=args.cloud_tasks)
-    (REPO / settings["AIOS_TASK_SCOPE"]).mkdir(parents=True, exist_ok=True)
+    things = REPO / settings["AIOS_TASK_SCOPE"]
+    try:
+        things.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        # Only work outside GAGOS needs it, and is refused until it is there.
+        print(f"the folder for things could not be made: {type(exc).__name__}: {exc}")
     print("ollama:", _ensure_ollama())
     if not _ensure_docker():
         print("refused: Docker is not reachable, and the sandbox needs it")

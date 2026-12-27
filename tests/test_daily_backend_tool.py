@@ -371,6 +371,14 @@ def test_the_start_makes_the_folder_where_things_are_made(
     assert (things / "his.txt").read_text(encoding="utf-8") == "kept"
 
 
+def test_gagos_starts_without_that_folder_too(backend_up, monkeypatch, capsys) -> None:
+    (backend_up.tmp / "repo" / "work").write_text("a file, no folder", encoding="utf-8")
+    monkeypatch.setattr(daily_backend, "_wait_health", lambda port, s: 200)
+    assert daily_backend.main(["up"]) == 0
+    assert "the folder for things could not be made: " in capsys.readouterr().out
+    assert [kind for kind, _ in backend_up.events].count("spawn") == 2
+
+
 def test_a_hung_backend_is_stopped_before_a_new_one_starts(
     backend_up, monkeypatch, capsys
 ) -> None:
