@@ -374,6 +374,11 @@ def missions_hour(
             )
             _g.job_waits(led, only, "my signing keys are missing")
             return
+        try:
+            about_operator = _g.operator_sentences()
+        except Exception as exc:  # advice: the council weighs the goal without it
+            print(f"  missions: the operator's sentences: {type(exc).__name__}: {exc}")
+            about_operator = ()
         workspace = council_origination.gagos_workspace(config.COUNCIL_WORKSPACE_ROOT)
         config.COUNCIL_RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -385,6 +390,7 @@ def missions_hour(
                 workspace_root=workspace,
                 runtime_root=config.COUNCIL_RUNTIME_DIR,
                 bus=_g.cortex_bus(),
+                about_operator=about_operator,
             )
 
     for task in todo:

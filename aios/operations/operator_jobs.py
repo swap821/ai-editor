@@ -137,9 +137,18 @@ def no_scout(why: Exception) -> str:
     return f"I could not ask Claude what has to change: {_said(why, 200)}."
 
 
-def start_the_hour(run: Callable[..., Any] = subprocess.run) -> bool:
+def _its_folder(data_dir: Path | None = None) -> Path:
+    return Path(data_dir or config.DATA_DIR) / "gagos_daily"
+
+
+def start_the_hour(
+    run: Callable[..., Any] = subprocess.run, data_dir: Path | None = None
+) -> bool:
     """Ask Windows to start GAGOS's hour now. One that works already takes the job
-    before it ends; where Windows does not start it, the next hour takes it."""
+    before it ends; where Windows does not start it, the next hour takes it. A copy of
+    GAGOS with data of its own, where no hour ever wrote a log, starts none."""
+    if not (_its_folder(data_dir) / "logs").is_dir():
+        return False
     try:
         done = run(  # noqa: S603, S607 - fixed argv, no shell
             ["schtasks", "/Run", "/TN", HOUR],
@@ -155,7 +164,7 @@ def start_the_hour(run: Callable[..., Any] = subprocess.run) -> bool:
 
 def hour_works(data_dir: Path | None = None) -> bool:
     """Whether GAGOS's hour works at this moment."""
-    lock = Path(data_dir or config.DATA_DIR) / "gagos_daily" / _LOCK
+    lock = _its_folder(data_dir) / _LOCK
     try:
         return time.time() - lock.stat().st_mtime < _LOCK_S
     except OSError:

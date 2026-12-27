@@ -188,17 +188,18 @@ def test_the_hour_is_started_at_once(tmp_path) -> None:
         asked.append(argv)
         return SimpleNamespace(returncode=0)
 
-    assert operator_jobs.start_the_hour(run)
+    assert not operator_jobs.start_the_hour(run, tmp_path), "a copy has no hour"
+    (tmp_path / "gagos_daily" / "logs").mkdir(parents=True)
+    assert operator_jobs.start_the_hour(run, tmp_path)
     assert asked == [["schtasks", "/Run", "/TN", "\\GAGOS\\daily"]]
 
     def no_windows(argv, **how):
         raise FileNotFoundError("schtasks")
 
-    assert not operator_jobs.start_the_hour(no_windows)
+    assert not operator_jobs.start_the_hour(no_windows, tmp_path)
 
     assert not operator_jobs.hour_works(tmp_path)
     lock = tmp_path / "gagos_daily" / "job.lock"
-    lock.parent.mkdir()
     lock.write_text("42")
     assert operator_jobs.hour_works(tmp_path)
     os.utime(lock, (0, 0))
@@ -220,6 +221,7 @@ def hour(led, monkeypatch, origin_and_worktree):  # noqa: F811 - the fixture
 
     def originate(task, intake, **how):
         seen.council.append(task["task_id"])
+        seen.told = how["about_operator"]
         return dict(seen.outcome)
 
     def run_mission(mission_id, *, write, **how):
@@ -240,6 +242,7 @@ def hour(led, monkeypatch, origin_and_worktree):  # noqa: F811 - the fixture
     monkeypatch.setattr(tool, "_branch_prs", lambda root, branch, app: [])
     monkeypatch.setattr(tool, "_pr_state", lambda url: "OPEN")
     monkeypatch.setattr(tool, "ring", seen.rang.append)
+    monkeypatch.setattr(tool, "operator_sentences", lambda: ("Short answers.",))
     for after in ("colony_trail", "mission_memory", "mission_trajectory"):
         monkeypatch.setattr(tool, after, lambda *a, **k: None)
     monkeypatch.setattr(tool, "skill_outcome", lambda *a, **k: None)
@@ -271,6 +274,7 @@ def test_a_job_goes_alone_from_the_council_to_its_own_pull_request(
     tool.jobs_hour(led, hour.root, region="r")
 
     assert hour.council == hour.ran == [tid], "nothing of GAGOS's own beside it"
+    assert hour.told == ("Short answers.",), "the council knows whom it is for"
     ((branch, title, body),) = hour.pulls
     assert (branch, title) == (f"gagos/job-{tid}", "Show five lines instead of three")
     assert "**What you asked for:** Show five lines instead of three." in body
@@ -371,6 +375,18 @@ def test_a_job_that_failed_rings_once_and_is_not_tried_again(
         "It did not work: tests fail with the change: test_x. "
         "(Show five lines instead of three.)"
     ]
+
+
+def test_the_council_weighs_a_job_without_the_sentences_too(
+    led, hour, tmp_path, monkeypatch
+) -> None:
+    def no_memory():
+        raise RuntimeError("the memory is locked")
+
+    monkeypatch.setattr(tool, "operator_sentences", no_memory)
+    put(led, FOUND, project_root=tmp_path)
+    tool.jobs_hour(led, hour.root, region="r")
+    assert hour.told == () and len(hour.pulls) == 1
 
 
 def test_without_a_network_the_job_waits_and_the_hour_goes_on(

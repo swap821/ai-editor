@@ -6,10 +6,11 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 ## In short, 2026-12-27
 
 ### Open
-- The council reads your sentences when your own jobs go through it; the second store for your preferences joins the one memory.
+- The second store for your preferences joins the one memory.
 - GAGOS writes its diary in its own words, at night; today it counts, and shows its proof.
 - From 8 January: the ideas GAGOS reads about become goals of its own.
-- From 8 January: your job becomes a mission at once, with one yes; the old direct way goes.
+- A job for something other than GAGOS itself still takes the old direct way; it gets a folder of its own.
+- GAGOS cannot change how it looks yet: style files are not among those it may touch.
 - From 8 January: the causes of failed runs, one by one, until 4 of 5 succeed.
 
 ### Waiting for you
@@ -21,7 +22,7 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 
 ### Decided
 - One system in small steps. A step is done when your real request takes the new way and the old one is gone.
-- GAGOS writes no code until 8 January. Its health watch, backups and learning go on.
+- GAGOS writes no code of its own until 8 January. Your jobs run at once. Its health watch, backups and learning go on.
 - Your 30 days start on 8 January: GAGOS is useful to you on 20 of them, or we find out why not. Each morning after a day you used it, GAGOS asks, and only your yes counts.
 - The chat stays on the laptop. "Ask Claude" sends one question, "write it" the last two exchanges, without secrets.
 - GAGOS may read the internet freely to understand and improve itself. To act there it needs your yes each time.
@@ -59,6 +60,12 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - **#988, "What does my operator need?" is asked first.** GAGOS counted that the operator had asked, never whether an answer came. Its journal knew it: of 55 jobs since October, many of them tests, 22 got an answer, 8 failed and 25 have no ending (they waited for a permission or broke off); the last one, on 9 December, failed after 240 seconds and nobody said why. Now the morning says what failed, in plain words, and a first word that took ten seconds or more. Such a request is the first weakness on GAGOS's own list, and the self-critic, which sets its goals, is asked about these alone before it may look at its own trouble. **Tried with the real critic:** told among 40 other lines that the operator comes first, it still chose a lint warning; asked alone, it wrote the right goal (when the last model call times out, give an answer from the steps already done, and raise no time limit). It also reads the sentences the operator approved, and a goal that repeats one is refused, because goals end in public pull requests.
 - **Found on the way, why half of the self-critic's goals were lost:** 7 of 14 named a file name that two files carry (`self_model.py`, `voice.py`) without knowing it, and one was longer than a limit it was never told. Both are told now. And the one file that decides whether a model call stays on the laptop or goes out (`transport_target.py`) was open to GAGOS's own edits; it is fenced now.
 - **#989, the thirty days are counted by the operator's own word.** Until now nobody would have counted them. From 9 January GAGOS asks in the chat, after each day they used it: "Was I useful to you yesterday?" Yes and no go into the signed record; a day without use counts as not useful. The morning says where it stands ("Day 4 of 30: I was useful to you on 3 so far"), and after ten days with fewer than five it says what was agreed: stop building, and find out why. The doorbell does not ring for it.
+- **"Make it a job" reaches GAGOS itself (`feat/job-at-once`, not merged yet).** Until now a job worked in a copy of GAGOS from October, so what it changed led nowhere. Now a scout finds which files the operator's words touch: it reads a numbered list of the 851 files with their names, says which words it expects, GAGOS searches for them on the laptop, and Opus chooses, with at most three looks. When the words fit two things it asks. Then the hour starts at once and takes the job alone through council, writer, sandbox, both reviewers and a pull request in the operator's own words. Above the input line stands how far it is; the doorbell rings when it is over. The merge stays theirs.
+  - **Measured on real wishes the scout had not seen:** the right file for 15 of 15, in 10 to 55 seconds. Of 21 example wishes GAGOS may carry out 12 itself; 7 touch settings, guards or proofs it may not change, 2 its looks. It says so and names Claude Code.
+  - **Not proven yet:** one whole job with the real council, writer and reviewers. The stations themselves finished 5 of 5 on 22 and 23 December.
+- **#987 is live since 12-27, 05:20,** the third time GAGOS followed a merge by itself. The one command that draws the line under the old signed record can be given now.
+- **GAGOS looked outward for the first time, 12-27, 02:50,** and brought two ideas: that a new file may start from an empty search block (Aider), and to send the few files a change names together (Martin Fowler's site).
+- **#990, a pull request is ready sooner:** the backend's 11,000 tests ran one after the other, 47 minutes on Windows, and every merge waited. They run in four parts side by side; one file that feeds thousands of inputs to the frozen core takes ten minutes by itself and is a part of its own.
 - **Rehearsed whole on a separate copy,** with the real backend, the real face in a normal window and a throwaway operator: sign-in, brief, 12 answers in nine seconds, a question whose answer used a sentence. The first two runs failed where every test was green: no brief after the sign-in, and no yes counted without the key a second time. Both are repaired in #981.
 - **Wrong until today, by Claude Code:**
   - The missing access to the internet stood in its notes of open ends and was not said until the operator named it.

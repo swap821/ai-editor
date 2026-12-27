@@ -88,6 +88,26 @@ def _originate(tmp_path, envelope, council, task=None, seen=None, injection=None
     )
 
 
+def test_the_council_reads_what_the_operator_approved_about_themselves(
+    tmp_path,
+) -> None:
+    council = Council()
+    co.originate_goal(
+        _task(),
+        _briefed(),
+        envelope=_envelope(tmp_path),
+        workspace_root=tmp_path / "ws",
+        runtime_root=tmp_path / "rt",
+        deliberate_with=council,
+        detect_injection=lambda text: None,
+        about_operator=("Short answers.", "Plain English."),
+    )
+    (request,) = council.asked
+    assert request.pheromone_context[-1] == (
+        "The operator approved about themselves: Short answers. Plain English."
+    )
+
+
 def test_a_briefed_goal_inside_the_envelope_goes_to_the_council(tmp_path) -> None:
     envelope, council = _envelope(tmp_path), Council()
     out = _originate(tmp_path, envelope, council)
