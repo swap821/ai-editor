@@ -809,7 +809,7 @@ this region tracks current truth. If you moved an organ's status, run the
 script (then `build_release_manifest.py`) rather than editing here.
 
 - **Counts:** 57 green / 2 yellow / 59 total
-- **Source ledger sha256:** `d318c7e4f4aa3f424d5b084d91ffabb6b891e994fa45a7f77809d8deefe00394`
+- **Source ledger sha256:** `9fa76fbab0d094169be454154999db4e32fe51d3df6257222c00bd8767935d76`
 
 Status, owner, evidence SHA and residuals below are copied mechanically
 from the ledger. This section asserts only that it faithfully reflects
@@ -845,14 +845,14 @@ re-audits recorded above.
 | 22 | V1 Release Declaration (gagos v1-check) | `ReleaseDeclarationAuthority` | `2329ce1aa259` | live |
 | 23 | Release Conformance Organ | `ReleaseConformanceAuthority` | `a696aa699e67` | live |
 | 24 | Human Sovereign Identity | `IdentityAuthority` | `2ca3b73f878b` | live |
-| 25 | Constitutional Kernel | `ConstitutionalKernelAuthority` | `bd539e56dfee` | live |
-| 26 | Emergency Stop Organ (full boundary hard-wiring) | `EmergencyStopHardWiringAuthority` | `9d26dbca207c` | live |
-| 27 | Operator Taste Model | `OperatorTasteModelAuthority` | `bd539e56dfee` | live |
-| 28 | Project Understanding Organ | `ProjectUnderstandingAuthority` | `8a9e7ed84f3c` | live |
-| 29 | Correction and Interpretation-Lineage Organ | `CorrectionLineageAuthority` | `8a9e7ed84f3c` | live |
-| 30 | Communication and Human-State Interpreter | `HumanStateInterpreterAuthority` | `8a9e7ed84f3c` | live |
-| 31 | Human Representative Context Compiler | `RepresentativeContextCompilerAuthority` | `8a9e7ed84f3c` | live |
-| 32 | Universal Intelligence Gateway | `UniversalIntelligenceGatewayAuthority` | `8a9e7ed84f3c` | live |
+| 25 | Constitutional Kernel | `ConstitutionalKernelAuthority` | `a9d5be8270cf` | live |
+| 26 | Emergency Stop Organ (full boundary hard-wiring) | `EmergencyStopHardWiringAuthority` | `a9d5be8270cf` | live |
+| 27 | Operator Taste Model | `OperatorTasteModelAuthority` | `a9d5be8270cf` | live |
+| 28 | Project Understanding Organ | `ProjectUnderstandingAuthority` | `a9d5be8270cf` | live |
+| 29 | Correction and Interpretation-Lineage Organ | `CorrectionLineageAuthority` | `a9d5be8270cf` | live |
+| 30 | Communication and Human-State Interpreter | `HumanStateInterpreterAuthority` | `a9d5be8270cf` | live |
+| 31 | Human Representative Context Compiler | `RepresentativeContextCompilerAuthority` | `a9d5be8270cf` | live |
+| 32 | Universal Intelligence Gateway | `UniversalIntelligenceGatewayAuthority` | `a9d5be8270cf` | live |
 | 33 | Model Registry and Capability Passport | `ModelPassportAuthority` | `d8a23ff93885` | live |
 | 34 | Cloud Budget and Provider-Health Organ | `ProviderHealthBudgetAuthority` | `8a9e7ed84f3c` | live |
 | 35 | Local Clerk Runtime | `LocalClerkRuntimeAuthority` | `59ce79b34e4e` | live |
@@ -872,7 +872,7 @@ re-audits recorded above.
 | 50 | Provenance and Explanation Surface | `ProvenanceExplanationSurfaceAuthority` | `8a9e7ed84f3c` | live |
 | 51 | Sovereign Control and Heartbeat Surface | `SovereignHeartbeatSurfaceAuthority` | `8d9bfc05d462` | live |
 | 52 | Observability and Health Organ | `ObservabilityAuthority` | `8a9e7ed84f3c` | live |
-| 53 | Installation, Configuration and Key Authority | `InstallationConfigurationAuthority` | `8a9e7ed84f3c` | live |
+| 53 | Installation, Configuration and Key Authority | `InstallationConfigurationAuthority` | `a9d5be8270cf` | live |
 | 54 | Backup and Disaster-Recovery Organ | `BackupDisasterRecoveryAuthority` | `2ca3b73f878b` | live |
 | 56 | Learning Integrity and Provenance | `ProvenanceWriter` | `2329ce1aa259` | live |
 | 57 | Reflex Authority | `Cerebellum` | `8a9e7ed84f3c` | live |
