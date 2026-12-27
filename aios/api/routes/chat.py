@@ -48,7 +48,6 @@ from aios.api.turn_http import (
 )
 from aios.api.turn_pipeline import (
     _index_turn,
-    _operator_facts_block,
     _recall_memory,
     _record_episode,
     _record_human_state,
@@ -60,6 +59,7 @@ from aios.application.intelligence.authenticated_chat import (
 from aios.application.intelligence.gateway import (
     complete_compatibility_intelligence_request,
 )
+from aios.application.memory.about_operator import about_operator
 from aios.application.turns import (
     RuntimeDeps,
     TurnCoordinator,
@@ -279,6 +279,9 @@ def chat(
             work_done=partial(
                 memory_authority.local_conversation_history, thread="done"
             ),
+            about_operator=partial(
+                about_operator, memory_authority, principal.principal_id
+            ),
         )
         if principal is not None
         else None
@@ -363,7 +366,6 @@ def chat(
                 ),
                 "authenticated_representation": authenticated_representation,
                 "index_turn": _index_turn,
-                "operator_facts_block": _operator_facts_block,
                 # CRAG's judge and cloud source are model calls: this route
                 # passes them gated, as /api/generate does. With none passed,
                 # recall used to call the model itself (docs/ONE_GATEWAY.md).

@@ -38,7 +38,9 @@ def about_gagos(
     program recorded it. Without it the model said that it had made nothing."""
     served = (
         f"This reply is written by the local model {model} on the operator's own "
-        "Windows laptop. Nothing in this conversation leaves the laptop."
+        "Windows laptop. The chat stays on the laptop, with one exception the operator "
+        'allowed: a work request that only points back, like "write it", takes the '
+        "last two exchanges along when Claude does the work, with secrets filtered out."
         if target == "local"
         else "This reply may be written by a cloud model. What is sent to one is "
         "filtered for secrets first."
