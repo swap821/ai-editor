@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { act } from 'react';
 
@@ -38,6 +38,10 @@ describe('GagosChrome intent preview', () => {
     localStorage.removeItem('gagos-work-local-only');
     sessionStorage.removeItem('gagos.composer.draft');
     sessionStorage.removeItem('gagos.composer.draft.v2');
+    // The preview is for a signed-in operator; signed out the backend refuses it.
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input).includes('/session')
+      ? { authenticated: true, cookieBased: true, operatorId: 'operator-1', csrfToken: 'csrf' } : {}),
+    { status: 200, headers: { 'Content-Type': 'application/json' } })));
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
       value: vi.fn().mockImplementation((query: string) => ({
@@ -52,6 +56,8 @@ describe('GagosChrome intent preview', () => {
       })),
     });
   });
+
+  afterEach(() => { vi.unstubAllGlobals(); });
 
   it('shows a backend-driven intent icon when typing a code directive', async () => {
     previewIntent.mockResolvedValue({ intent: 'code', confidence: 0.95, tool: 'edit_file' });

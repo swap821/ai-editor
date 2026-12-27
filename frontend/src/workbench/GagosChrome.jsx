@@ -428,8 +428,11 @@ export default function GagosChrome({
     setDraftWasNeutral(draftIsNeutral);
     if (draftIsNeutral) setIntentHint('neutral');
   }
+  const signedOut = sovereign.measured === 'measured' && !sovereign.operatorId;
+  // Signed out the backend refuses this question every time: it is not asked.
+  const mayAskIntent = !draftIsNeutral && !signedOut;
   useEffect(() => {
-    if (draftIsNeutral) return undefined;
+    if (!mayAskIntent) return undefined;
     let alive = true;
     const t = window.setTimeout(async () => {
       const result = await previewIntent(draft);
@@ -439,7 +442,7 @@ export default function GagosChrome({
       alive = false;
       window.clearTimeout(t);
     };
-  }, [draft, draftIsNeutral]);
+  }, [draft, mayAskIntent]);
 
   const finishOnboarding = useCallback(() => {
     try { window.localStorage.setItem('gagos-onboarded', '1'); } catch { /* storage blocked */ }
@@ -666,7 +669,6 @@ export default function GagosChrome({
 
   // Signed out there is one thing to do: the control is filled, and opens the window
   // with the credential field at once.
-  const signedOut = sovereign.measured === 'measured' && !sovereign.operatorId;
   // The measured account owner and handlers never move. Only its single DOM
   // trigger uses the existing phone disclosure instead of a hidden header.
   const accountControl = <button

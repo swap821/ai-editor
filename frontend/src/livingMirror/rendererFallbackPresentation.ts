@@ -5,7 +5,7 @@ export const RENDERER_FALLBACK_SELECTOR = '.webgl-fallback';
 
 export const rendererFallbackCopy = {
   title: 'Visual organism unavailable.',
-  body: 'GAGOS controls are still working.',
+  body: 'GAGOS controls are still working. The being comes back by itself in a moment.',
   retry: 'Use the scene retry control to try again.',
 } as const;
 
