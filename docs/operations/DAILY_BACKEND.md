@@ -31,11 +31,13 @@ From the repository root, in PowerShell:
 
 *2026-11-03, the operator's ask: "plz honestly do all than we will be ready for D14".* The frontend dev server on :5173 used to be started by hand, so after a reboot it was simply gone.
 
+Since 2026-12-27 the face is a finished program and no longer Vite's workshop. The workshop exchanged pieces of the page while it was open, each time a merge changed the face. `up` builds the face when its files changed (about 5 seconds, up to 1.3 GB of memory for them), beside the one that is served, and puts it in place whole, in `data/services/face`. A page that is open stays as it is, and its parts are served for three more days. When the backend is back after the update, the page sees that a newer face is served and loads itself anew, as soon as nobody has touched it for a minute, GAGOS is not answering, and no result or window is open (`frontend/src/workbench/hooks/useNewerFace.js`). The conversation stays (`useKeptConversation.js`).
+
 | Command | What it does about the face |
 |---|---|
-| `up` | If `http://localhost:5173` does not answer, starts `npm run dev -- --port 5173 --strictPort` through `cmd.exe` from `frontend/`: no window, detached, output to `data/services/frontend.log`. Records its pid under `face` in `data/services/daily.json` and reports it. If something already answers, it leaves it alone and says so; a server he started by hand is not recorded as ours. If `frontend/node_modules` is missing it starts nothing and says to run `npm ci` (never `npm install`). |
+| `up` | Builds the finished face when its files changed. If `http://localhost:5173` does not answer, starts `vite preview` on it from `frontend/`: no window, detached, output to `data/services/frontend.log`. Records its pid under `face` in `data/services/daily.json` and reports it. If something already answers, it leaves it alone and says so; a server he started by hand is not recorded as ours. A workshop this tool started gives way to the finished face when nobody uses GAGOS. What cannot be built leaves the face from before, and where there is none, or the finished one does not answer, the workshop starts (`npm run dev -- --port 5173 --strictPort`). If `frontend/node_modules` is missing it starts nothing and says to run `npm ci` (never `npm install`). |
 | `status` | Prints the face's health, and the pid when this tool started it. |
-| `down` | Stops only a face this tool started, the whole process tree (`cmd.exe`, npm, node). It does so only while that face still answers: a pid recorded before a reboot may belong to another process by now. |
+| `down` | Stops only a face this tool started, the whole process tree. It does so only while that face still answers: a pid recorded before a reboot may belong to another process by now. |
 
 The face's start does not change `up`'s exit code or anything about the backend: a face that is not up is reported, and the backend's own result decides the exit code.
 

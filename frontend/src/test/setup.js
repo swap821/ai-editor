@@ -4,7 +4,7 @@
 // it registers the matchers AND is the declaration file that
 // src/test/jest-dom.d.ts pulls in for the type side.
 import '@testing-library/jest-dom/vitest';
-import { vi } from 'vitest';
+import { beforeEach, vi } from 'vitest';
 
 // "Make it a job" asks GAGOS's scout first whether the words are about GAGOS itself. In
 // every test they are not, and the work route takes them, unless the test says otherwise.
@@ -15,6 +15,11 @@ vi.mock('../workbench/jobs', () => ({
   SIGNED_OUT: 'signed out',
   withTheQuestion: ({ words, question }, answer) => `${words} | ${question} | ${answer}`,
 }));
+
+// The browser keeps the conversation for its tab, over a reload. A test begins in a new tab.
+beforeEach(() => {
+  if (typeof window !== 'undefined') window.sessionStorage.removeItem('gagos.conversation.v1');
+});
 
 // Monaco editor relies on this DOM API which jsdom doesn't provide
 if (typeof document !== 'undefined') {

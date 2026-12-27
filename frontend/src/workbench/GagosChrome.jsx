@@ -72,6 +72,7 @@ import {
 } from './GagosChromeParts';
 import { GagosConversation } from './GagosConversation';
 import { makeApprovalSettledHandler } from './approvalSettlement';
+import { useNewerFace } from './hooks/useNewerFace';
 import { useSpokenBrief } from './hooks/useSpokenBrief';
 
 /**
@@ -397,7 +398,8 @@ export default function GagosChrome({
   }, []);
 
   // GAGOS speaks first: the brief since the operator last looked
-  useSpokenBrief(pushMessage);
+  useSpokenBrief(pushMessage, messages);
+  useNewerFace(busy);
   // Swarm cognition bridge
   useEffect(() => initSwarmCognitionBridge(), []);
 

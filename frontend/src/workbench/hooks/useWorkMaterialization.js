@@ -33,6 +33,7 @@ import {
   selectNextAvailableVertebraSeat,
 } from '../../superbrain/lib/surfacePlacement';
 import { useJobTurn } from './useJobTurn';
+import { readConversation, useKeptConversation } from './useKeptConversation';
 import { useStatusAnswer } from './useStatusAnswer';
 import { isCompleteWorkResult, isEstablishedTurn, localWorkFailureMessage, signInMessage } from './turnOutcome';
 import { cleanText, extractStreamingCode, extractWork, stripAlignmentPreamble, workFilepath } from './workText';
@@ -91,7 +92,8 @@ export function useWorkMaterialization({
   localWork = false,
   emergencyStopped = false,
 }) {
-  const [messages, setMessages] = useState(/** @type {ConversationMessage[]} */ ([]));
+  const [messages, setMessages] = useState(readConversation);
+  useKeptConversation(messages, setMessages);
   const [runningRoute, setRunningRoute] = useState(/** @type {'local' | 'default' | 'job' | 'web' | 'local-replay' | 'default-replay' | null} */ (null));
   const [stopStatus, setStopStatus] = useState(/** @type {'requesting' | 'stopping' | null} */ (null));
   const busy = runningRoute !== null;
@@ -112,7 +114,7 @@ export function useWorkMaterialization({
     writeStoredDraft(draftRecord);
   }, [draftRecord]);
 
-  const msgSeqRef = useRef(0);
+  const msgSeqRef = useRef(messages.at(-1)?.id ?? 0);
   const turnTokenRef = useRef(0);
   const busyRef = useRef(false);
   const abortRef = useRef(null);
