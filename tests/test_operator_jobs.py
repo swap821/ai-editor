@@ -111,6 +111,23 @@ def test_a_job_says_at_every_station_how_far_it_is(led, tmp_path) -> None:
     )
 
 
+def test_a_first_try_that_did_not_hold_is_no_failure_while_the_job_runs(
+    led, tmp_path
+) -> None:
+    """2026-12-27: its writer is asked once more, so "failed" would be untrue."""
+    tid = put(led, FOUND, project_root=tmp_path)
+    led.record_origination(tid, {"state": "awaiting_approval", "mission_id": "m-1"})
+    _change(led, tid, verdict="reject")
+    repairs = ("writer", "The first try did not hold. A writer repairs it.")
+    assert _stand(led) == repairs
+    # The hour that worked on it is gone: nothing repairs it any more.
+    assert _stand(led, works=False)[0] == "failed"
+    led.return_task(tid, f"{operator_jobs.AGAIN}: the reviewer rejects: claude: no")
+    assert _stand(led) == repairs
+    led.record_origination(tid, {"state": "run_failed", "reason": "the sandbox: broke"})
+    assert _stand(led)[0] == "failed"
+
+
 @pytest.mark.parametrize(
     ("state", "reason", "station", "text"),
     [
@@ -294,6 +311,31 @@ def test_a_job_goes_alone_from_the_council_to_its_own_pull_request(
 
     tool.jobs_hour(led, hour.root, region="r")
     assert len(hour.council) == len(hour.pulls) == len(hour.rang) == 1, "and only once"
+
+
+def test_a_jobs_pull_request_says_when_it_is_the_second_try(led, tmp_path) -> None:
+    tid = put(led, FOUND, project_root=tmp_path)
+    ids = [
+        led.record_proposal(
+            dw.Finding(rel, dw.TASK_RULE, ()),
+            base_text=BEFORE,
+            base_commit="c" * 40,
+            model="m",
+            new_text=AFTER,
+            verdict=dw.StaticVerdict(True, "", 1),
+            group_id=tid,
+        )
+        for rel in (REL, "frontend/src/workbench/Panel.test.jsx", REL)
+    ]
+    told = tool.job_pull(led, tid, ids[2:], "the end")[1]
+    assert "second try" not in told
+    for pid in ids[:2]:
+        led.set_aside(pid, "the reviewer rejects: claude: it changes the wrong list")
+    told = tool.job_pull(led, tid, ids[2:], "the end")[1]
+    assert told.count("**This is the second try.** The first did not hold: ") == 1
+    assert "claude: it changes the wrong list\n" in told and "(set aside" not in told
+    # What is delivered is the second try alone.
+    assert [m["proposal_id"] for m in led.current_members(tid)] == ids[2:]
 
 
 def test_the_days_pull_request_leaves_a_job_alone(led, hour, tmp_path, capsys) -> None:

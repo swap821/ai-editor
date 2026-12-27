@@ -27,6 +27,11 @@ checks, each injected by the caller:
 The worker is ``completed`` only when its change is written, its tests pass
 and the reviewer accepts it; anything else is ``failed`` with its reason, and
 the council never promotes a worker that did not complete.
+
+A change that did not hold gets one second try (2026-12-27): ``again(contract,
+why)`` returns the writer's new change, made with the reason in front of it, or
+None when asking once more would not help. The first change is taken out of the
+stage, and the second is written, tested and reviewed exactly as the first was.
 """
 
 from __future__ import annotations
@@ -63,6 +68,27 @@ def _is_link(path: Path) -> bool:
         return True
     attributes = getattr(info, "st_file_attributes", 0)
     return bool(attributes & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+
+
+def _no_link(root: Path, rel: str) -> None:
+    """Refuse *rel* when a part of its way down *root* is a link."""
+    walked = root
+    for part in rel.split("/"):
+        walked = walked / part
+        if _is_link(walked):
+            raise WriterRefused(f"{rel}: {walked.relative_to(root)} is a link")
+
+
+def _put_back(stage: Path, was: Mapping[str, bytes | None]) -> None:
+    """The files in *was* as they were before a change was written into *stage*; one
+    that did not exist is gone again."""
+    root = Path(stage).resolve()
+    for rel, data in was.items():
+        _no_link(root, rel)
+        if data is None:
+            (root / rel).unlink(missing_ok=True)
+        else:
+            (root / rel).write_bytes(data)
 
 
 def _allowed(contract: MissionContract) -> dict[str, str]:
@@ -104,11 +130,7 @@ def write_into_stage(
             raise WriterRefused(f"{rel} is not one of the mission's files")
         rel = allowed[rel.casefold()]
         target = root.joinpath(*rel.split("/"))
-        walked = root
-        for part in rel.split("/"):
-            walked = walked / part
-            if _is_link(walked):
-                raise WriterRefused(f"{rel}: {walked.relative_to(root)} is a link")
+        _no_link(root, rel)
         if target.exists() and not target.is_file():
             raise WriterRefused(f"{rel} exists and is not a file")
         plan.append((rel, target, text))
@@ -117,11 +139,7 @@ def write_into_stage(
         target.parent.mkdir(parents=True, exist_ok=True)
         # Checked again after the folders exist: nothing may have put a link
         # on the way between the check and the write.
-        walked = root
-        for part in rel.split("/"):
-            walked = walked / part
-            if _is_link(walked):
-                raise WriterRefused(f"{rel}: {walked.relative_to(root)} is a link")
+        _no_link(root, rel)
         try:
             target.resolve().relative_to(root)
         except ValueError as exc:
@@ -142,10 +160,12 @@ class GagosWriterBackend(WorkerBackend):
         write: Callable[[MissionContract], Mapping[str, str]],
         verify: Callable[[Mapping[str, str]], Any],
         review: Callable[[Mapping[str, str], Any], tuple[bool, str]] | None = None,
+        again: Callable[[MissionContract, str], Mapping[str, str] | None] | None = None,
     ) -> None:
         self.write = write
         self.verify = verify
         self.review = review
+        self.again = again
         self._contracts: dict[str, MissionContract] = {}
 
     async def spawn(self, contract: MissionContract) -> WorkerHandle:
@@ -165,35 +185,28 @@ class GagosWriterBackend(WorkerBackend):
         files: list[str] = []
         try:
             stage = _stage_of(contract)
-            edits = dict(self.write(contract))
-            if not edits:
-                raise WriterRefused("the writer changed no file")
-            edits = write_into_stage(stage, contract, edits)
-            files = list(edits)
-            from aios.maintenance.sandbox_tests import PASSED, ledger_entry
-
-            verdict = self.verify(edits)
-            evidence["verification"] = [ledger_entry(verdict, rels=files)]
-            evidence["sandbox"] = {
-                "outcome": verdict.outcome,
-                "summary": verdict.summary,
+            was = {
+                rel: (stage / rel).read_bytes() if (stage / rel).is_file() else None
+                for rel in _allowed(contract).values()
             }
-            if verdict.outcome != PASSED:
-                status, summary = (
-                    "failed",
-                    f"the sandbox: {verdict.outcome}: {verdict.summary}",
+            status, summary = self._work(
+                stage, contract, lambda: self.write(contract), evidence, files
+            )
+            again = (
+                self.again(contract, summary)
+                if status == "failed" and self.again is not None
+                else None
+            )
+            if again is not None:
+                first = summary
+                _put_back(stage, was)
+                evidence = {"first_try": {"why": first, **evidence}}
+                files.clear()
+                status, summary = self._work(
+                    stage, contract, lambda: again, evidence, files
                 )
-            elif self.review is None:
-                status, summary = "completed", f"the sandbox: {verdict.summary}"
-            else:
-                accepted, reason = self.review(edits, verdict)
-                evidence["review"] = {"accepted": bool(accepted), "reason": reason}
-                status = "completed" if accepted else "failed"
-                summary = (
-                    f"the sandbox: {verdict.summary}; the reviewer accepts: {reason}"
-                    if accepted
-                    else f"the reviewer rejects: {reason}"
-                )
+                if status == "failed":
+                    summary = f"{summary}; the first try: {first[:300]}"
         except WriterRefused as exc:
             status, summary = "failed", f"the writer: {exc}"
         except Exception as exc:  # noqa: BLE001 - a worker's failure is its result, never the council's crash
@@ -209,6 +222,42 @@ class GagosWriterBackend(WorkerBackend):
             risk_after=contract.risk_level,
             started_at=started_at,
             ended_at=_utc_now(),
+        )
+
+    def _work(
+        self,
+        stage: Path,
+        contract: MissionContract,
+        write: Callable[[], Mapping[str, str]],
+        evidence: dict[str, Any],
+        files: list[str],
+    ) -> tuple[str, str]:
+        """One change written into *stage*, tested and reviewed: the worker's status
+        and summary. What was found goes into *evidence*, what it wrote into *files*."""
+        from aios.maintenance.sandbox_tests import PASSED, ledger_entry
+
+        try:
+            edits = dict(write())
+            if not edits:
+                raise WriterRefused("the writer changed no file")
+            edits = write_into_stage(stage, contract, edits)
+        except WriterRefused as exc:
+            return "failed", f"the writer: {exc}"
+        files.extend(edits)
+        verdict = self.verify(edits)
+        evidence["verification"] = [ledger_entry(verdict, rels=files)]
+        evidence["sandbox"] = {"outcome": verdict.outcome, "summary": verdict.summary}
+        if verdict.outcome != PASSED:
+            return "failed", f"the sandbox: {verdict.outcome}: {verdict.summary}"
+        if self.review is None:
+            return "completed", f"the sandbox: {verdict.summary}"
+        accepted, reason = self.review(edits, verdict)
+        evidence["review"] = {"accepted": bool(accepted), "reason": reason}
+        if not accepted:
+            return "failed", f"the reviewer rejects: {reason}"
+        return (
+            "completed",
+            f"the sandbox: {verdict.summary}; the reviewer accepts: {reason}",
         )
 
     async def kill(self, handle: WorkerHandle, reason: str) -> None:

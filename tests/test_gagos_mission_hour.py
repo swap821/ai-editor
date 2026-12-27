@@ -460,8 +460,9 @@ def test_a_rejected_change_is_withdrawn_and_the_mission_fails(
     tool.runs_hour(led, root, region="r", envelope=envelope)
     row = led.originations()[tid]
     assert row["state"] == "run_failed" and "the reviewer rejects" in row["reason"]
-    (p,) = led.proposals()
-    assert p["status"] == "refused"  # never delivered
+    # It was written once more (2026-12-27), and the second no is the last.
+    assert "; the first try: the reviewer rejects" in row["reason"]
+    assert [p["status"] for p in led.proposals()] == ["refused"] * 2  # never delivered
     record = SqliteMissionRepository(runtime / council_route.MISSIONS_DB_NAME).get(
         mission_id
     )
@@ -504,12 +505,14 @@ def test_a_missions_change_needs_both_top_reviewers(
     tool.runs_hour(led, root, region="r", envelope=envelope)
     assert tool.REQUIRED_REVIEWERS == ("claude", "codex")
     assert asked == {"claude": "claude-opus-5-5", "codex": "gpt-6.2-astra"}
-    (p,) = led.proposals()
-    reviews = led.reviews(p["proposal_id"])
-    assert reviews["claude"]["verdict"] == "accept"
-    assert reviews["codex"]["verdict"] == "reject"
-    assert reviews["codex"]["model"] == "gpt-6.2-astra"
-    assert p["status"] == "refused"  # never delivered
+    tries = led.proposals()
+    assert len(tries) == 2, "written once more after the no, and no third time"
+    for p in tries:
+        reviews = led.reviews(p["proposal_id"])
+        assert reviews["claude"]["verdict"] == "accept"
+        assert reviews["codex"]["verdict"] == "reject"
+        assert reviews["codex"]["model"] == "gpt-6.2-astra"
+        assert p["status"] == "refused"  # never delivered
     row = led.originations()[tid]
     assert row["state"] == "run_failed" and "codex says reject" in row["reason"]
 

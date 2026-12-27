@@ -419,6 +419,8 @@ def smoke_excerpt(steps: list) -> str:
 
 #: How much of a writer's own words a refusal keeps, scrubbed, when it made no edit.
 NO_EDIT_EXCERPT = 240
+#: How that refusal begins.
+NO_EDIT = "the writer made no edit"
 
 
 def no_edit_refusal(raw: str) -> str | None:
@@ -433,9 +435,7 @@ def no_edit_refusal(raw: str) -> str | None:
     if is_edit_answer(raw) or "```" in (raw or ""):
         return None
     words = _g.egress_redact(" ".join((raw or "").split()))[:NO_EDIT_EXCERPT]
-    return "the writer made no edit" + (
-        f": {words!r}" if words else " (an empty answer)"
-    )
+    return NO_EDIT + (f": {words!r}" if words else " (an empty answer)")
 
 
 def would_be_altered(prompt: str, system: str) -> str | None:
