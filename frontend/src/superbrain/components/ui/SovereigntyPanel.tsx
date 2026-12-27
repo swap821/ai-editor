@@ -49,7 +49,18 @@ function CopyValue({ label, value }: { label: string; value: string }) {
   );
 }
 
-export default function SovereigntyPanel({ onClose, startAtSignIn = false }: { onClose: () => void; startAtSignIn?: boolean }) {
+/** What the operator types in their own terminal to choose a new credential. */
+export const NEW_CREDENTIAL = '.venv\\Scripts\\python.exe tools\\operator_recover.py --reset';
+
+type SovereigntyPanelProps = {
+  onClose: () => void;
+  /** Opened to sign in: the credential field at once, and closed again when it holds. */
+  startAtSignIn?: boolean;
+  /** Where somebody goes who never claimed GAGOS. */
+  onNoCredential?: () => void;
+};
+
+export default function SovereigntyPanel({ onClose, startAtSignIn = false, onNoCredential }: SovereigntyPanelProps) {
   const [status, setStatus] = useState<SovereignStatus>({
     sessionActive: false,
     operatorId: null,
@@ -78,12 +89,8 @@ export default function SovereigntyPanel({ onClose, startAtSignIn = false }: { o
     if (startAtSignIn && mode === 'present') return;
     if (status.measured !== 'measured') return;
     if (status.operatorId) setMode('bonded');
-    else if (mode === null || mode === 'bonded') setMode(startAtSignIn ? 'present' : 'claim');
+    else if (mode === null || mode === 'bonded') setMode('claim');
   }, [status, mode, startAtSignIn]);
-
-  useEffect(() => {
-    if (startAtSignIn && mode === 'bonded') credentialField.current?.focus({ preventScroll: true });
-  }, [startAtSignIn, mode]);
 
   const sealed = mode !== 'reveal';
 
@@ -158,9 +165,10 @@ export default function SovereigntyPanel({ onClose, startAtSignIn = false }: { o
         if (outcome.kind === 'authenticated') {
           if (reauth) {
             setNotice('Session rotated. The bond holds.');
-            if (startAtSignIn) closeButton.current?.focus({ preventScroll: true });
           } else if (startAtSignIn) {
-            setNotice('Signed in. You can close this and continue.');
+            // Signed in: what they came for. The account control says so.
+            onClose();
+            return;
           }
           setMode('bonded');
         } else if (outcome.kind === 'invalid_credential') {
@@ -171,7 +179,7 @@ export default function SovereigntyPanel({ onClose, startAtSignIn = false }: { o
         if (startAtSignIn && outcome.kind !== 'authenticated') credentialField.current?.focus({ preventScroll: true });
       });
     },
-    [credential, startAtSignIn],
+    [credential, onClose, startAtSignIn],
   );
 
   const release = useCallback(() => {
@@ -256,7 +264,9 @@ export default function SovereigntyPanel({ onClose, startAtSignIn = false }: { o
 
       {mode === 'present' ? (
         <form className="bond-body" onSubmit={(event) => { event.preventDefault(); if (!busy) present(false); }}>
-          <p className="bond-lede">{startAtSignIn ? 'Enter your credential to sign in again.' : 'Present your credential to open the sovereign session.'}</p>
+          <p className="bond-lede">{startAtSignIn
+            ? 'Enter your credential: the code you stored when you claimed GAGOS, or the one you chose later. It counts for 12 hours.'
+            : 'Present your credential to open the sovereign session.'}</p>
           <label className="bond-field">
             <span>Credential</span>
             <input
@@ -265,7 +275,7 @@ export default function SovereigntyPanel({ onClose, startAtSignIn = false }: { o
               value={credential}
               maxLength={512}
               onChange={(e) => setCredential(e.target.value)}
-              placeholder="Enrollment credential"
+              placeholder={startAtSignIn ? 'Paste or type it here' : 'Enrollment credential'}
             />
           </label>
           <div className="bond-actions">
@@ -274,8 +284,17 @@ export default function SovereigntyPanel({ onClose, startAtSignIn = false }: { o
             </button>
             {!startAtSignIn ? <button type="button" className="bond-secondary" onClick={() => { setNotice(null); setMode('claim'); }}>
               Back
+            </button> : onNoCredential ? <button type="button" className="bond-secondary" onClick={onNoCredential}>
+              I never had one
             </button> : null}
           </div>
+          {startAtSignIn ? (
+            <details className="bond-lost">
+              <summary>I cannot find it</summary>
+              <p>Choose a new one yourself, one you can remember. Open a terminal in the folder of GAGOS and type:</p>
+              <code>{NEW_CREDENTIAL}</code>
+            </details>
+          ) : null}
         </form>
       ) : null}
 

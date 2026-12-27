@@ -88,7 +88,7 @@ describe('mirror connection copy', () => {
       label: 'Not signed in',
       detail: 'GAGOS is running, but this browser is not signed in. Sign in to see the live picture.',
       tone: 'unavailable',
-      canRetry: true,
+      canRetry: false,
     });
     expect(getMirrorConnectionCopy(unavailable, 'expert', signedOut).detail)
       .toBe('The backend answered: this browser has no operator session. The operational picture needs one.');

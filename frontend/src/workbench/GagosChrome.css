@@ -509,6 +509,21 @@
   color: rgba(228, 236, 250, 0.92);
   border-color: rgba(123, 245, 251, 0.42);
 }
+/* Signed out there is one thing to do, and this is it: filled like the chosen way
+   of working (2026-12-27: it was the faintest control on the screen). */
+.gagos-pill--bond.gagos-pill--sign-in {
+  padding-inline: 18px;
+  font-weight: 600;
+  color: #06121a;
+  background: var(--neon-cyan);
+  border-color: var(--neon-cyan);
+  box-shadow: 0 0 22px rgba(123, 245, 251, 0.34);
+}
+.gagos-pill--bond.gagos-pill--sign-in:focus-visible {
+  outline: 2px solid var(--neon-cyan);
+  outline-offset: 3px;
+}
+.gagos-pill--sign-in .gagos-dot { display: none; }
 .gagos-pill--bond-sovereign {
   color: #ffd98a;
   background: rgba(255, 200, 100, 0.09);

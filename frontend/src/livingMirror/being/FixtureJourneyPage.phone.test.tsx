@@ -306,7 +306,7 @@ it.each([false, true])('phone account entry uses the existing disclosure and ret
   expect(document.querySelectorAll('.gagos-pill--bond')).toHaveLength(1);
   expect(trigger).toBeVisible();
   trigger.focus(); fireEvent.click(trigger);
-  const dialog = await screen.findByRole('dialog', { name: 'You are not signed in' });
+  const dialog = await screen.findByRole('dialog', { name: 'Sovereign bond' });
   const close = within(dialog).getByRole('button', { name: 'Close' });
   expect(close).toHaveFocus();
   close.focus(); fireEvent.click(close);
@@ -376,7 +376,7 @@ it.each([false, true])('phone account Expert opening transfers focus into its ex
   const dialog = await screen.findByRole('dialog', { name: 'Sovereign bond' });
   const close = within(dialog).getByRole('button', { name: 'Close' });
   expect(close).toHaveFocus();
-  const last = within(dialog).getByRole('button', { name: 'I already hold the credential' });
+  const last = within(dialog).getByText('I cannot find it');
   last.focus(); fireEvent.keyDown(last, { key: 'Tab' });
   expect(close).toHaveFocus();
   fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });

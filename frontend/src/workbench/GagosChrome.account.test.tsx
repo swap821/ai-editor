@@ -23,7 +23,7 @@ const LINKED: SessionReply = {
   csrfToken: 'csrf-operator-1',
 };
 
-const SIGN_IN_NAME = 'Sign in or claim the account. Open the account panel to sign in.';
+const SIGN_IN_NAME = 'Sign in to GAGOS';
 
 function stubSession(session: SessionReply) {
   vi.stubGlobal(
@@ -76,16 +76,39 @@ describe('GagosChrome account pill', () => {
     expect(pill.textContent).toContain('Sign in');
   });
 
-  it('leads from the sign-in pill to the sign-in window without leaving Guided', async () => {
+  // 2026-12-27: it was the faintest control on the screen, and a panel that only
+  // explained stood between it and the credential.
+  it.each(['beginner', 'expert'])('is filled when signed out and leads to the credential in one press: %s', async (mode) => {
     stubSession(SIGNED_OUT);
     const onExperienceModeChange = vi.fn();
-    render(<GagosChrome experienceMode="beginner" onExperienceModeChange={onExperienceModeChange} />);
-    fireEvent.click(await screen.findByRole('button', { name: SIGN_IN_NAME }));
-    const panel = await screen.findByRole('dialog', { name: 'You are not signed in' });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Sign in' }));
+    render(<GagosChrome experienceMode={mode} onExperienceModeChange={onExperienceModeChange} />);
+    const pill = await screen.findByRole('button', { name: SIGN_IN_NAME });
+    expect(pill).toHaveClass('gagos-pill--sign-in');
+    fireEvent.click(pill);
     const signIn = await screen.findByRole('dialog', { name: 'Sovereign bond' });
     expect(within(signIn).getByLabelText('Credential')).toBeVisible();
     expect(onExperienceModeChange).not.toHaveBeenCalled();
+  });
+
+  it.each([[true, 'Credential'], [false, 'Close']])('with a mouse (%s) the focus stands on: %s', async (mouse, name) => {
+    stubSession(SIGNED_OUT);
+    vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
+      matches: mouse && query === '(pointer: fine)', media: query, onchange: null,
+      addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
+    }));
+    render(<GagosChrome experienceMode="beginner" />);
+    fireEvent.click(await screen.findByRole('button', { name: SIGN_IN_NAME }));
+    const signIn = await screen.findByRole('dialog', { name: 'Sovereign bond' });
+    expect(within(signIn).getByLabelText(name)).toHaveFocus();
+  });
+
+  it('leads somebody who never had a credential to the account panel', async () => {
+    stubSession(SIGNED_OUT);
+    render(<GagosChrome experienceMode="beginner" />);
+    fireEvent.click(await screen.findByRole('button', { name: SIGN_IN_NAME }));
+    fireEvent.click(await screen.findByRole('button', { name: 'I never had one' }));
+    const panel = await screen.findByRole('dialog', { name: 'You are not signed in' });
+    expect(within(panel).getByRole('button', { name: 'Open Expert / Mirror' })).toBeVisible();
   });
 
   it('keeps the linked wording when an operator is linked', async () => {
@@ -95,6 +118,7 @@ describe('GagosChrome account pill', () => {
       name: 'Account identity status. Open the account panel.',
     });
     expect(pill.textContent).toContain('account linked');
+    expect(pill).not.toHaveClass('gagos-pill--sign-in');
     expect(screen.queryByRole('button', { name: SIGN_IN_NAME })).toBeNull();
   });
 });
