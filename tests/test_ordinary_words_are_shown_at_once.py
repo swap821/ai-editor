@@ -67,7 +67,7 @@ def test_a_word_is_shown_when_no_window_can_reach_it_any_more() -> None:
         if page:
             first.setdefault(page.split()[-1], text[:n])
     assert first["Hello"] == "Hello there, how are "
-    assert first["there,"] == "Hello there, how are you "
+    assert first["there,"] == "Hello there, how are you today?"
     assert page + "".join(window.flush()) == text
 
 
