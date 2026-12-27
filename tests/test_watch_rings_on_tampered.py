@@ -362,7 +362,7 @@ def test_main_runs_without_config(monkeypatch) -> None:
     monkeypatch.setattr(
         hw,
         "run_once",
-        lambda *, data_dir, quiet, face: (
+        lambda *, data_dir, quiet, face, morning: (
             seen_dirs.append(data_dir) or hw.RunReport(ts="t")
         ),
     )

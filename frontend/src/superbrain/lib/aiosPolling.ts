@@ -206,6 +206,8 @@ export interface GagosBrief {
   /** The short list at the top of HONEST_STATE.md, and the day it was written. */
   plan: { asOf: string; open: string[]; waiting: string[]; decided: string[] } | null;
   questions: GagosQuestion[];
+  /** Yesterday in three sentences, with the first look of a day; each with its proof. */
+  yesterday: Array<{ text: string; proof: string[] }>;
   quiet: boolean;
 }
 
@@ -250,6 +252,10 @@ export async function fetchGagosBrief(since: string | null): Promise<GagosBrief 
         }
         : null,
       questions: questionsIn(brief.questions),
+      yesterday: (Array.isArray(brief.yesterday) ? brief.yesterday : [])
+        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+        .map((item) => ({ text: String(item.text ?? ''), proof: strings(item.proof) }))
+        .filter(({ text }) => text !== ''),
       quiet: Boolean(brief.quiet),
     };
   } catch {

@@ -32,6 +32,7 @@ from aios.api.deps import (
     require_work_operator,
 )
 from aios.application.observability import brief as gagos_brief
+from aios.application.observability.yesterday import read_day, three
 from aios.application.capabilities.envelope import EnvelopeAuthority, EnvelopeRefused
 from aios.application.capabilities.skill_envelope import (
     SkillEnvelopeAuthority,
@@ -51,6 +52,7 @@ from aios.domain.capabilities.envelope import (
     EnvelopeTerms,
 )
 from aios.domain.identity.models import Principal, PrincipalType
+from aios.logging_config import get_logger
 from aios.maintenance.daily_work import (
     ledger_path,
     MAX_TASK_CHARS,
@@ -59,6 +61,7 @@ from aios.maintenance.daily_work import (
     TaskRefused,
 )
 
+logger = get_logger(__name__)
 router = APIRouter(
     tags=["gagos-tasks"], dependencies=[Depends(enforce_action_boundary)]
 )
@@ -298,6 +301,18 @@ def get_honest_state_path() -> Path:
     return config.PROJECT_ROOT / "HONEST_STATE.md"
 
 
+def yesterday(now: datetime, ledger_db: Path) -> list[dict]:
+    """The three sentences about the day before *now*, by the laptop's clock."""
+    return three(
+        read_day(
+            now.astimezone(),
+            ledger_db=ledger_db,
+            receipts_db=Path(config.REPRESENTATIVE_CONTEXT_DB_PATH),
+            watch_log=Path(config.DATA_DIR) / "health_watch" / "health_watch.jsonl",
+        )
+    )
+
+
 def _sentences_waiting(principal_id: str) -> int:
     """How many sentences about the operator wait for their yes."""
     try:
@@ -350,5 +365,13 @@ def brief(
         backup_dir=config.BACKUP_DIR,
         state_path=get_honest_state_path(),
         sentences_waiting=_sentences_waiting(principal.principal_id),
-    )
-    return {"brief": told.as_dict()}
+    ).as_dict()
+    # With the first look of a day: who last looked before midnight.
+    told["yesterday"] = []
+    if start.astimezone().date() < now.astimezone().date():
+        try:
+            told["yesterday"] = yesterday(now, ledger.path)
+        except Exception as exc:  # noqa: BLE001 - a brief without it is still a brief
+            logger.warning("Yesterday was not read", error=type(exc).__name__)
+    told["quiet"] = told["quiet"] and not told["yesterday"]
+    return {"brief": told}

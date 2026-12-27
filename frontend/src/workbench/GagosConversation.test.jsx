@@ -263,4 +263,11 @@ describe('GagosConversation', () => {
     rerender(<GagosConversation {...makeProps({ emergencyStopped: true, messages: [answer(1)] })} />);
     expect(screen.getByRole('button', { name: 'Ask Claude' })).toBeDisabled();
   });
+
+  it('says on request how it knows', () => {
+    render(<GagosConversation {...makeProps({ messages: [{ id: 1, role: 'gagos', text: 'Yesterday:', proofs: ['Hours that ran: 2', 'gd-1'] }] })} />);
+    const proof = screen.getByText('How I know').closest('details');
+    expect(proof).not.toHaveAttribute('open');
+    expect(proof).toHaveTextContent('Hours that ran: 2 gd-1');
+  });
 });

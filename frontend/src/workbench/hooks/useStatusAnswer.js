@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { fetchGagosBrief } from '../../superbrain/lib/aiosAdapter';
 import { publishCognition } from '../../superbrain/lib/cognitionBus';
-import { isStatusQuestion, statusAnswer } from '../statusQuestion';
+import { isStatusQuestion, proofsOf, statusAnswer } from '../statusQuestion';
 
 /** "Done?" within this long of a turn asks about that turn, not about GAGOS. */
 const TALKING_MS = 30 * 60_000;
@@ -33,7 +33,8 @@ export function useStatusAnswer({ mountedRef, setDraft, pushMessage }) {
       if (!mountedRef.current) return;
       const answer = statusAnswer(brief, text);
       const asked = brief?.questions ?? [];
-      pushMessage('gagos', answer, { questions: asked });
+      const proofs = answer.startsWith('Yesterday:') ? proofsOf(brief.yesterday) : [];
+      pushMessage('gagos', answer, { questions: asked, proofs });
       const aloud = [answer.replace(/^- /gm, ''), ...asked.map(({ text: question }) => question)];
       say(0.82, { phase: 'reply', reply: aloud.join('\n') });
       say(0.6, { phase: 'reply-complete' });

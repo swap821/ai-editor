@@ -205,6 +205,12 @@ export function GagosConversation({
                           ) : null}
                         </span>
                       ) : null}
+                      {m.proofs?.length > 0 ? (
+                        <details className="gagos-questions__detail">
+                          <summary>How I know</summary>
+                          <p>{m.proofs.join('\n')}</p>
+                        </details>
+                      ) : null}
                       {m.questions?.length > 0 ? <GagosQuestions questions={m.questions} /> : null}
                       {m.question && m.modelId === ASK_CLAUDE ? (
                         <span className="gagos-msg__model">Answered by Claude</span>

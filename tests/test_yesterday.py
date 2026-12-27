@@ -1,0 +1,216 @@
+"""Yesterday in three sentences, each with its proof (plan step 13, 2026-12-27)."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+from aios.application.observability.yesterday import Day, read_day, three
+from aios.maintenance.daily_work import DailyLedger
+from tests.test_gagos_brief import brief_env  # noqa: F401 - the route, isolated
+from tools import health_watch as hw
+
+INDIA = timezone(timedelta(hours=5, minutes=30))
+MORNING = datetime(2026, 12, 27, 7, 0, tzinfo=INDIA)
+START = datetime(2026, 12, 26, tzinfo=INDIA)
+
+
+def _at(hour: int, minute: int = 0) -> datetime:
+    return START + timedelta(hours=hour, minutes=minute)
+
+
+def _said(**day) -> list[str]:
+    return [sentence["text"] for sentence in three(Day(start=START, **day))]
+
+
+def test_a_day_without_anything_is_told_as_it_was() -> None:
+    assert _said() == [
+        "Nothing broke that I know of.",
+        "None of my hours ran.",
+        "You did not talk to me.",
+    ]
+
+
+def test_what_broke_comes_first_and_every_sentence_has_its_proof() -> None:
+    day = Day(
+        start=START,
+        trouble=(
+            (_at(9, 5), "GAGOS's hourly job was silent. It is back."),
+            (_at(18), "CI failed on master: CI"),
+        ),
+        hours=((_at(1, 20), "ran"), (_at(2, 20), "blocked")),
+        changes=(("gd-1", "delivered"), ("gd-2", "rejected"), ("gd-3", "refused")),
+        delivered=("#981", "#982"),
+        merged=("#981",),
+        questions=(_at(10), _at(10, 4)),
+        jobs=(_at(11),),
+        answered=(("gt-1", _at(12)),),
+    )
+    broke, mine, together = three(day)
+    assert broke["text"] == (
+        "At 09:05 my watch rang: GAGOS's hourly job was silent. "
+        "It rang 1 more time for trouble."
+    )
+    assert broke["proof"][1] == "18:00 CI failed on master: CI"
+    assert mine["text"] == (
+        "I delivered #981 and #982; of my 3 changes, 1 rejected by a reviewer "
+        "and 1 refused before review."
+    )
+    assert mine["proof"] == [
+        "Hours that ran: 1 (01:20)",
+        "My changes: gd-1, gd-2, gd-3",
+    ]
+    assert together["text"] == (
+        "You asked me 2 questions, gave me 1 job, said yes to 1 question of mine "
+        "and merged #981 of mine."
+    )
+    assert together["proof"][0] == "Your questions: 10:00, 10:04"
+
+
+@pytest.mark.parametrize(
+    ("day", "told"),
+    [
+        (
+            {"changes": (("gd-1", "rejected"), ("gd-2", "refused"))},
+            "I wrote 2 changes and delivered none: 1 rejected by a reviewer and "
+            "1 refused before review.",
+        ),
+        ({"changes": (("gd-1", "proposed"),)}, "I wrote 1 change and delivered none."),
+        (
+            {"hours": ((_at(1), "ran"), (_at(2), "ran"))},
+            "My hour ran 2 times, and I wrote no code.",
+        ),
+        (
+            {"delivered": ("#9",), "changes": (("gd-1", "delivered"),)},
+            "I delivered #9.",
+        ),
+    ],
+)
+def test_its_own_work_is_never_dressed_up(day, told) -> None:
+    assert _said(**day)[1] == told
+
+
+# -- from the stores --------------------------------------------------------------
+
+
+@pytest.fixture()
+def stores(tmp_path):
+    ledger = DailyLedger(tmp_path / "ledger.db")
+    receipts = tmp_path / "receipts.db"
+    with sqlite3.connect(receipts) as db:
+        db.execute(
+            "CREATE TABLE representative_context_receipts "
+            "(recorded_at TEXT, receipt_json TEXT)"
+        )
+    log = tmp_path / "health_watch.jsonl"
+    log.write_text("", encoding="utf-8")
+    return ledger, receipts, log
+
+
+def _asked(receipts: Path, when: datetime, scope: str) -> None:
+    with sqlite3.connect(receipts) as db:
+        db.execute(
+            "INSERT INTO representative_context_receipts VALUES (?, ?)",
+            (
+                when.astimezone(timezone.utc).isoformat(),
+                json.dumps({"consent_scope": [scope, "target:local"]}),
+            ),
+        )
+
+
+def _rang(log: Path, when: datetime, *found: tuple[str, str]) -> None:
+    run = {
+        "ts": when.astimezone(timezone.utc).isoformat(timespec="seconds"),
+        "findings": [{"kind": "x", "title": t, "detail": d} for t, d in found],
+    }
+    with log.open("a", encoding="utf-8") as lines:
+        lines.write(json.dumps(run) + "\n")
+
+
+def _read(stores) -> Day:
+    ledger, receipts, log = stores
+    return read_day(MORNING, ledger_db=ledger.path, receipts_db=receipts, watch_log=log)
+
+
+def test_the_day_is_the_operators_not_the_one_of_the_stores(stores) -> None:
+    """Their midnight is 18:30 in the stores, which write UTC."""
+    _, receipts, _ = stores
+    for when in (_at(-1), _at(0), _at(23, 59), _at(24)):
+        _asked(receipts, when, "authenticated-chat")
+    _asked(receipts, _at(12), "authenticated-forge")
+    day = _read(stores)
+    assert [f"{m:%H:%M}" for m in day.questions] == ["00:00", "23:59"]
+    assert [f"{m:%H:%M}" for m in day.jobs] == ["12:00"]
+
+
+def test_trouble_is_told_and_what_only_waits_is_not(stores) -> None:
+    *_, log = stores
+    _rang(log, _at(-2), ("GAGOS: something broke", "The day before."))
+    _rang(log, _at(8), ("GAGOS: waiting on you", "Pull request #1 is ready."))
+    _rang(
+        log,
+        _at(9),
+        ("GAGOS: something broke", "The hour failed. https://x.example/1"),
+        ("CI failed on master: CI", "failure at 7fec https://x.example/2"),
+    )
+    log.open("a", encoding="utf-8").write('{"findings": [{"cut off\n')
+    assert [what for _, what in _read(stores).trouble] == [
+        "The hour failed.",
+        "CI failed on master: CI",
+    ]
+
+
+def test_missing_stores_are_an_empty_day_and_a_broken_one_is_not(tmp_path) -> None:
+    nowhere = dict.fromkeys(("ledger_db", "receipts_db", "watch_log"), tmp_path / "no")
+    assert _said_of(read_day(MORNING, **nowhere))[2] == "You did not talk to me."
+    broken = tmp_path / "broken.db"
+    broken.write_text("not a database, and long enough to be read as one" * 40)
+    with pytest.raises(sqlite3.DatabaseError):
+        read_day(MORNING, **{**nowhere, "ledger_db": broken})
+
+
+def _said_of(day: Day) -> list[str]:
+    return [sentence["text"] for sentence in three(day)]
+
+
+# -- where it is told ---------------------------------------------------------------
+
+
+def test_the_face_gets_it_with_the_first_look_of_a_day(brief_env, monkeypatch) -> None:  # noqa: F811
+    from aios.api.routes import gagos_tasks
+
+    told = [{"text": "I ran.", "proof": ["09:12"]}]
+    monkeypatch.setattr(gagos_tasks, "yesterday", lambda now, ledger_db: told)
+
+    def brief(since: datetime) -> dict:
+        answer = brief_env.get("/api/gagos/brief", params={"since": since.isoformat()})
+        return answer.json()["brief"]
+
+    now = datetime.now().astimezone()
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    assert brief(midnight - timedelta(minutes=1))["yesterday"] == told
+    assert brief(now)["yesterday"] == []
+
+    def unreadable(*_):
+        raise sqlite3.DatabaseError("malformed")
+
+    monkeypatch.setattr(gagos_tasks, "yesterday", unreadable)
+    assert brief(midnight - timedelta(days=2))["yesterday"] == []
+
+
+def test_the_morning_rings_once_and_only_in_the_morning() -> None:
+    told = [{"text": "One."}, {"text": "Two."}]
+
+    def morning(seen: dict, hour: int, day: int = 27):
+        now = datetime(2026, 12, day, hour, 10, tzinfo=INDIA)
+        return hw.check_morning(seen, read=lambda at: told, now=now)
+
+    assert morning({}, 5)[1] == [] and morning({}, 12)[1] == []
+    _, (rung,), seen = morning({}, 6)
+    assert (rung.title, rung.detail) == ("Good morning", "One.\nTwo.")
+    assert morning(seen, 7)[1] == []
+    assert len(morning(seen, 8, day=28)[1]) == 1
