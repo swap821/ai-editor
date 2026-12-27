@@ -258,6 +258,8 @@ def test_signed_in_asks_the_faces_api_base_not_its_dev_origin() -> None:
     )
     assert asyncio.run(gj.Journey(Page(), record).signed_in()) is True
     assert gj._FACE_API_BASE in seen[0] and "/api/v1/auth/session" in seen[0]
+    # 2026-12-27: the finished face on :5173 has no "@vite/client", and asks :8000 too.
+    assert 'location.port === "5173"' in gj._FACE_API_BASE
     assert (
         "@vite/client" in gj._FACE_API_BASE and "location.origin" in gj._FACE_API_BASE
     )

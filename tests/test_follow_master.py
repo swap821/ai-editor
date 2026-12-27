@@ -184,6 +184,7 @@ def watchdog(monkeypatch, tmp_path):
     monkeypatch.setattr(daily_backend, "_stop_ours", lambda: did.append("stop"))
     monkeypatch.setattr(daily_backend, "_tell", lambda text: did.append(text))
     monkeypatch.setattr(daily_backend.face_check, "look", lambda: "")
+    monkeypatch.setattr(daily_backend, "_face_is_current", lambda: True)
     monkeypatch.setattr(
         follow_master, "take", lambda repo, s: did.append("take") or True
     )

@@ -809,7 +809,7 @@ this region tracks current truth. If you moved an organ's status, run the
 script (then `build_release_manifest.py`) rather than editing here.
 
 - **Counts:** 57 green / 2 yellow / 59 total
-- **Source ledger sha256:** `e4efdc55b117f959689a16aae0d2895bef93ef6102c47fbd871b82489000fa15`
+- **Source ledger sha256:** `d318c7e4f4aa3f424d5b084d91ffabb6b891e994fa45a7f77809d8deefe00394`
 
 Status, owner, evidence SHA and residuals below are copied mechanically
 from the ledger. This section asserts only that it faithfully reflects
@@ -846,7 +846,7 @@ re-audits recorded above.
 | 23 | Release Conformance Organ | `ReleaseConformanceAuthority` | `a696aa699e67` | live |
 | 24 | Human Sovereign Identity | `IdentityAuthority` | `2ca3b73f878b` | live |
 | 25 | Constitutional Kernel | `ConstitutionalKernelAuthority` | `bd539e56dfee` | live |
-| 26 | Emergency Stop Organ (full boundary hard-wiring) | `EmergencyStopHardWiringAuthority` | `8a9e7ed84f3c` | live |
+| 26 | Emergency Stop Organ (full boundary hard-wiring) | `EmergencyStopHardWiringAuthority` | `9d26dbca207c` | live |
 | 27 | Operator Taste Model | `OperatorTasteModelAuthority` | `bd539e56dfee` | live |
 | 28 | Project Understanding Organ | `ProjectUnderstandingAuthority` | `8a9e7ed84f3c` | live |
 | 29 | Correction and Interpretation-Lineage Organ | `CorrectionLineageAuthority` | `8a9e7ed84f3c` | live |
@@ -862,7 +862,7 @@ re-audits recorded above.
 | 39 | Multi-Model Deliberation and Dissent Organ | `DeliberationCouncilAuthority` | `8a9e7ed84f3c` | live |
 | 40 | Isolated Workspace and Executor (live proof) | `IsolatedExecutorLiveAuthority` | `7ef3c738b815` | live |
 | 41 | Promotion, Checkpoint and Rollback (live proof) | `PromotionRollbackLiveAuthority` | `2329ce1aa259` | live |
-| 42 | Recovery and Resumption | `RecoveryResumptionAuthority` | `8a9e7ed84f3c` | live |
+| 42 | Recovery and Resumption | `RecoveryResumptionAuthority` | `9d26dbca207c` | live |
 | 43 | Local Skill Reuse, Confidence and Demotion | `SkillLifecycleAuthority` | `2329ce1aa259` | live |
 | 44 | Golden Mission and Endurance Evaluation | `GoldenMissionEnduranceAuthority` | `090220364548` | live |
 | 45 | Constitutional Amendment Authority | `ConstitutionalAmendmentAuthority` | `bd539e56dfee` | live |

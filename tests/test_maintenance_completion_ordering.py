@@ -357,3 +357,74 @@ def test_a_late_failure_never_overwrites_what_he_decided_meanwhile(
     fingerprint, result = _repair(service, project, tmp_path, smoke_test=he_decides)
     assert result.status == "PROMOTION_FAILED"
     assert service.finding_repository.get(fingerprint).status == "FALSE_POSITIVE"
+
+
+def test_blocking_executor_does_not_stall_event_loop(tmp_path: Path) -> None:
+    """A slow executor call must run off the loop so other requests keep moving."""
+    import time
+
+    service, project, _worker = _build_service(tmp_path)
+    initial = service.run_scan(
+        _contract(root=project),
+        _scanner,
+        scanner_id="ordering-scanner",
+        scanner_version="1",
+        target_id="bug.txt",
+        source_digest="source-before",
+    )
+    mission = service.create_repair_mission(
+        initial.findings[0].fingerprint,
+        operator_id="operator-ordering",
+        workspace_root=str(project),
+    )
+    _approve_mission(service, mission.mission_id, mission)
+
+    window: list[float] = []
+    original_execute = service.executor_service.execute
+
+    def _slow_execute(job):  # noqa: ANN001
+        window.append(time.monotonic())
+        time.sleep(0.4)  # a blocking HTTP request, as the real executor makes
+        window.append(time.monotonic())
+        return original_execute(job)
+
+    service.executor_service.execute = _slow_execute  # type: ignore[method-assign]
+
+    async def _scenario():
+        ticks: list[float] = []
+
+        async def _ticker() -> None:
+            while True:
+                ticks.append(time.monotonic())
+                await asyncio.sleep(0.02)
+
+        task = asyncio.create_task(_ticker())
+        try:
+            result = await service.run_approved_repair(
+                mission.mission_id,
+                scanner=_scanner,
+                rescan_contract=_contract(root=project),
+                capability_consumer=lambda _request: True,
+                consumed_capability_proof=consume_real_capability_proof(
+                    tmp_path / "proof-caps.db",
+                    mission_id=mission.mission_id,
+                    contract_digest=mission.contract_digest,
+                ),
+                create_checkpoint=lambda _request: "checkpoint-ordering",
+                restore_checkpoint=lambda _checkpoint, _request: True,
+                smoke_test=lambda _request: (
+                    (project / "bug.txt").read_text() == "fixed\n"
+                ),
+            )
+        finally:
+            task.cancel()
+        return result, ticks
+
+    result, ticks = asyncio.run(_scenario())
+
+    assert result.status == "VERIFIED_RESOLVED", result.reason
+    start, end = window
+    during = [t for t in ticks if start < t < end]
+    assert len(during) >= 5, (
+        f"event loop was blocked: {len(during)} ticks in {end - start:.2f}s"
+    )

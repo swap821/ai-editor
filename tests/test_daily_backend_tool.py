@@ -379,6 +379,17 @@ def test_a_face_that_cannot_be_built_leaves_the_one_from_before(
     assert _page() == "index-1.js"
 
 
+def test_a_merge_whose_face_is_not_built_yet_is_not_called_live_without_a_word(
+    face, monkeypatch
+) -> None:
+    monkeypatch.setattr(daily_backend.face_check, "look", lambda: "")
+    _buildable(monkeypatch, "tree-1", "index-1.js")
+    daily_backend._finished_face()
+    assert daily_backend._and_the_face() == ""
+    monkeypatch.setattr(daily_backend, "_git", lambda *a, **k: "tree-2")
+    assert "could not be built yet" in daily_backend._and_the_face()
+
+
 def test_parts_no_open_page_can_ask_for_go_after_three_days(face, monkeypatch) -> None:
     parts = daily_backend.FACE_DIR / "assets"
     parts.mkdir(parents=True)

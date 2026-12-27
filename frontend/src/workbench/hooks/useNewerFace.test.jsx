@@ -4,6 +4,9 @@ import { useMirrorStore } from '../../superbrain/lib/mirrorStore';
 import { __resetTabStoreForTests, openWorkspacePanel, showContentSurface, showReplySurface } from '../../superbrain/lib/tabStore';
 import { useNewerFace } from './useNewerFace';
 
+const voice = vi.hoisted(() => ({ speaking: false }));
+vi.mock('../voiceSpeak', () => ({ getVoiceSpeakState: () => voice }));
+
 /** GAGOS updates itself after the operator's merge. Until 2026-12-27 pieces of the open page were
  *  exchanged while they looked at it; now the page finds the newer face by itself. */
 const pageOf = (n) => `<script type="module" src="/assets/index-${n}.js"></script><link rel="stylesheet" href="/assets/index-${n}.css">`;
@@ -11,6 +14,7 @@ let served;
 let reload;
 
 beforeEach(() => {
+  voice.speaking = false;
   vi.useFakeTimers();
   sessionStorage.clear();
   document.head.innerHTML = pageOf(1);
@@ -27,7 +31,8 @@ afterEach(() => {
   __resetTabStoreForTests();
 });
 
-const opened = (busy = false) => renderHook((props) => useNewerFace(props.busy, reload), { initialProps: { busy } });
+const quiet = { busy: false, listening: false, messages: [{ text: 'Well. And you?' }] };
+const opened = (now = quiet) => renderHook((props) => useNewerFace(props, reload), { initialProps: now });
 const theBackendComesBack = () => act(async () => {
   useMirrorStore.getState().setConnection('connecting');
   useMirrorStore.getState().setConnection('connected');
@@ -61,12 +66,27 @@ it('waits until nobody has touched the page for a minute', async () => {
   expect(reload).toHaveBeenCalledTimes(1);
 });
 
-it('waits while GAGOS answers', async () => {
-  const { rerender } = opened(true);
+it.each([
+  ['GAGOS answers', { busy: true }],
+  ['the operator speaks', { listening: true }],
+  ['a question about a job waits for the next words', { messages: [{ text: 'Which file?', asksAboutJob: true }] }],
+])('waits while %s', async (_, now) => {
+  const { rerender } = opened({ ...quiet, ...now });
   await theBackendComesBack();
   await later(5 * 60_000);
   expect(reload).not.toHaveBeenCalled();
-  rerender({ busy: false });
+  rerender(quiet);
+  await later(30_000);
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+it('waits while GAGOS speaks', async () => {
+  voice.speaking = true;
+  opened();
+  await theBackendComesBack();
+  await later(5 * 60_000);
+  expect(reload).not.toHaveBeenCalled();
+  voice.speaking = false;
   await later(30_000);
   expect(reload).toHaveBeenCalledTimes(1);
 });
