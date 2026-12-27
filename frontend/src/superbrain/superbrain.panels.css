@@ -1011,6 +1011,12 @@
 }
 .bond-release:hover:not(:disabled) { background: rgba(255, 141, 126, 0.1); }
 
+/* What to do when the credential cannot be found: on demand, below the field. */
+.bond-lost { font-size: 12px; line-height: 1.55; color: var(--text-1); }
+.bond-lost > summary { padding: 6px 0; color: var(--accent); cursor: pointer; }
+.bond-lost > p { margin: 2px 0 8px; }
+.bond-lost > code { display: block; font-family: var(--mono); font-size: 11px; overflow-wrap: anywhere; user-select: all; }
+
 .bond-notice {
   margin: 0;
   padding: 8px 14px 12px;

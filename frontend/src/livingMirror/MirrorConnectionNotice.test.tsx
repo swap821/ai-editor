@@ -64,7 +64,8 @@ describe('MirrorConnectionNotice', () => {
 
     rerender(<MirrorConnectionNotice identity={{ sessionActive: false, measured: 'measured' }} />);
     expect(screen.getByRole('status')).toHaveTextContent('Not signed in');
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    // Trying again signs nobody in.
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 
   it('shows a newcomer a truthful recovery action', () => {
