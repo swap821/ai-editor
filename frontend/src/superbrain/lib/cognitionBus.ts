@@ -57,8 +57,6 @@ export type CognitionEventType =
   | 'budget'
   /** File tree / repo map update */
   | 'file_tree'
-  /** Raycast voice toggle */
-  | 'raycast-voice-toggle'
   /** Mirror stream backend events */
   | 'aios.cognitive_action'
   | 'aios.intent'

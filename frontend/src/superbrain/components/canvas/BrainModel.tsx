@@ -526,10 +526,7 @@ export function BrainModel({
 
   return (
     <group ref={groupRef} rotation={[0.04, -0.82, 0]} position={[0, -0.35, -1.2]}>
-      <group ref={brainVisualRef} onPointerDown={(e) => {
-        e.stopPropagation();
-        publishCognition({ type: 'raycast-voice-toggle', source: 'raycast' });
-      }} onPointerOver={() => { document.body.style.cursor = 'pointer'; }} onPointerOut={() => { document.body.style.cursor = 'auto'; }}>
+      <group ref={brainVisualRef}>
         {/* The base surface: canon emission shell, or the operator's painted
             flesh — the energy skin below breathes over BOTH. While the flesh
             textures stream in, the canon shell stands in (no blink). */}

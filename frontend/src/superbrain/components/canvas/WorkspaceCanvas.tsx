@@ -21,6 +21,7 @@ import { useFeatureGate } from '../../core/Performance/FeatureGate';
 import { TIER_DPR } from '@/lib/perfBudget';
 import { startAiosPolling } from '@/lib/aiosAdapter';
 import { installRendererShaderFailure } from '../../lib/rendererShaderFailure';
+import '../../lib/cloudsIgnoreTheMouse';
 
 import {
   notifyDirective,

@@ -3,7 +3,9 @@
 From 2026-12-08 to 12-27 the operator's GAGOS showed a black screen. The server
 answered, about 3,000 tests were green, and nothing looked. This looks: it opens the
 face in a headless browser as a visitor, waits for the input field, and measures how
-much is painted where the being stands.
+much is painted where the being stands. Then it moves the mouse over the being: on
+2026-12-27 the being was back, and one move of the mouse stood the page still for a
+minute.
 
 It signs in nowhere, types nothing, and keeps one picture: the last that was wrong
 (``<AIOS_DATA_DIR>/gagos_eye/face-wrong.png``).
@@ -42,6 +44,9 @@ PAINTED = 40
 ENOUGH = 0.03
 #: The being arrives over some seconds, slower where no graphics card draws it.
 PATIENCE_S = 45
+#: The page answers each move of the mouse within this. Measured on 2026-12-27: a few
+#: milliseconds, and 61 seconds when it stood still.
+MOUSE_S = 5.0
 
 
 def _rows(png: bytes) -> Iterator[tuple[int, int, int, int, bytearray]]:
@@ -114,6 +119,23 @@ async def _tab(port: int, url: str) -> str:
     raise AssertionError("unreachable")
 
 
+async def _stands_still(page: journeys.Cdp) -> bool:
+    """Whether the page stops answering when the mouse moves over the being."""
+    width, height = json.loads(
+        await page.evaluate("JSON.stringify([innerWidth, innerHeight])")
+    )
+    x, y = width * sum(PLACE_X) / 2, height * sum(PLACE_Y) / 2
+    for step in range(3):
+        move = {"type": "mouseMoved", "x": round(x) + 12 * step, "y": round(y)}
+        try:
+            await asyncio.wait_for(
+                page.send("Input.dispatchMouseEvent", **move), MOUSE_S
+            )
+        except TimeoutError:
+            return True
+    return False
+
+
 async def _wrong(url: str, browser_profile: Path) -> tuple[str, bytes]:
     """("", b"") when the face is there; else what is wrong, and the last picture."""
     import websockets
@@ -134,6 +156,8 @@ async def _wrong(url: str, browser_profile: Path) -> tuple[str, bytes]:
             picture = base64.b64decode(shot["data"])
             share = await asyncio.to_thread(painted_share, picture)
             if share >= ENOUGH:
+                if await _stands_still(page):
+                    return "the page stands still when the mouse moves over it", picture
                 return "", b""
         if there:
             return (
@@ -175,7 +199,7 @@ def look(url: str = FACE) -> str:
 
 def main() -> int:
     wrong = look(sys.argv[1] if len(sys.argv) > 1 else FACE)
-    print(wrong or "the face is there, and the being in it")
+    print(wrong or "the face is there, the being in it, and it answers the mouse")
     return 1 if wrong else 0
 
 
