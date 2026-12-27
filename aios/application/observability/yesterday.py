@@ -21,6 +21,8 @@ from datetime import datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 from typing import Any
 
+from aios.application.observability.brief import watch_runs
+
 #: How the health watch titles what only waits; everything else it rings is trouble.
 _WAITS = "waiting on you"
 #: A title that says nothing by itself, so what is told is the detail.
@@ -48,6 +50,8 @@ class Day:
     jobs: tuple[datetime, ...] = ()
     #: GAGOS's questions they said yes to: ``(id, when)``.
     answered: tuple[tuple[str, datetime], ...] = ()
+    #: Whether the health watch ran at all: it does every half hour the laptop is on.
+    awake: bool = True
 
 
 def _n(count: int, one: str, many: str | None = None) -> str:
@@ -68,7 +72,11 @@ def _trouble(day: Day) -> dict[str, Any]:
     if not day.trouble:
         return {
             "text": "Nothing broke that I know of.",
-            "proof": ["My health watch rang for no trouble."],
+            "proof": [
+                "My health watch rang for no trouble."
+                if day.awake
+                else "My health watch did not run that day."
+            ],
         }
     when, what = day.trouble[0]
     more = len(day.trouble) - 1
@@ -99,8 +107,10 @@ def _mine(day: Day) -> dict[str, Any]:
         )
     elif ran:
         text = f"My hour ran {_n(len(ran), 'time')}, and I wrote no code."
-    else:
+    elif day.awake:
         text = "None of my hours ran."
+    else:
+        text = "The laptop slept all day, and so did I."
     proof = [f"Hours that ran: {len(ran)}" + (f" ({_times(ran)})" if ran else "")]
     if ids:
         proof.append(f"My changes: {', '.join(ids[:8])}")
@@ -207,8 +217,10 @@ def read_day(
         for kind, moments in ((_QUESTION, questions), (_JOB, jobs)):
             if kind in scope:
                 moments.append(local(row["recorded_at"]))
+    watched = watch_runs(watch_log)
     return Day(
         start=start,
+        awake=watched is None or any(start <= ran < end for ran in watched),
         trouble=tuple(_trouble_rung(watch_log, start, end, zone)),
         hours=tuple(
             (local(r["updated_at"]), r["status"])

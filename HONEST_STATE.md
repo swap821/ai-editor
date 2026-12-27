@@ -6,7 +6,6 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 ## In short, 2026-12-27
 
 ### Open
-- Your 12 sentences are put before you in the chat, each with a yes and a no.
 - GAGOS's hour and its council know you too; the empty stores about you go.
 - GAGOS writes its diary in its own words, at night; today it counts, and shows its proof.
 - A window to the internet, reading only: you ask, GAGOS answers with its sources.
@@ -16,6 +15,7 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - From 8 January: the causes of failed runs, one by one, until 4 of 5 succeed.
 
 ### Waiting for you
+- Your yes or no to each of your 12 sentences: open GAGOS, sign in, press "Show them".
 - One appointment of 15 minutes: about 13 small decisions, each with a recommendation.
 - Your look at the new face: the being, the conversation beside it, the buttons.
 - On 8 January: your signature under the permission for missions.
@@ -32,9 +32,11 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 
 ## 2026-12-24 to 12-27 UTC: the operator's face had been black for 19 days; the plan for one system approved; GAGOS's own coding rests (branch `state/2026-12-27`)
 
-- **Found on 12-27 at 20:40 UTC: the operator's GAGOS had shown a black screen since 12-08.** #851 moved the switch "Guided / Expert" from the top of the face to the input field. The being is given the room below what stands at the top, and the switch still counted: a strip of 80 pixels behind the input field, and black above it. About 3,000 face tests stayed green, because each kept the switch at the top. Claude Code had photographed the face on 12-23, with the 3D part switched off, and did not notice. #977 repairs it; a new test uses the places measured on the operator's laptop.
+- **Found on 12-26 at 20:40 UTC: the operator's GAGOS had shown a black screen since 12-08.** #851 moved the switch "Guided / Expert" from the top of the face to the input field. The being is given the room below what stands at the top, and the switch still counted: a strip of 80 pixels behind the input field, and black above it. About 3,000 face tests stayed green, because each kept the switch at the top. Claude Code had photographed the face on 12-23, with the 3D part switched off, and did not notice. #977 repairs it; a new test uses the places measured on the operator's laptop.
 - **Seen in the same pictures:** the conversation was closed by default, so answers beyond 360 characters and every button under them were there and unseen. It opens with the first words now (in the request for one entrance).
-- **Merged by the operator:** #974 (12-23, 19:29). Master is green at `5df49592`, the Nightly runs of 24, 25 and 26 December too.
+- **Merged by the operator:** #974 (12-23, 19:29). Master is green at `5df49592`, the Nightly runs of 24, 25 and 26 December too. On 12-27 from 01:01 to 01:03 #975 to #983.
+- **Live since 12-27, 01:10, at `64f6eeee`:** backend, executor and face answer. The being stands on the operator's own screen again, for the first time since 12-08: `tools/face_check.py` looked, and at 01:14 the health watch by itself. The 12 sentences are filed and wait for their yes.
+- **The first "Good morning" came at 01:14.** Its first sentence was wrong: "silent for 39 hours" was a laptop that slept, which is the operator's choice and no fault. #986: only the hours awake count as silence, read from the health watch's own half-hourly log; when the watch did not run either, GAGOS says that. The doorbell now names the sentences that wait, once.
 - **Approved on 24 December: the plan "GAGOS becomes one system".** Twenty steps in the order of the list above, the first fifteen before 8 January. The operator's additions while it was made:
   - Access to the internet is the most important missing piece. First use: GAGOS explores it every day to understand and improve itself. It may read freely, without a list of allowed sites.
   - They merge as many small pull requests as come.
