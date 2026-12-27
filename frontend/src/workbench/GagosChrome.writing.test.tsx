@@ -8,13 +8,6 @@ vi.mock('../superbrain/SuperbrainApp', () => ({
 }));
 
 // Force the work path so the materialization runs deterministically.
-vi.mock('../superbrain/lib/intentRouting', async () => {
-  const actual = await vi.importActual<typeof import('../superbrain/lib/intentRouting')>(
-    '../superbrain/lib/intentRouting',
-  );
-  return { ...actual, isWorkIntent: () => true };
-});
-
 let resolveDirective: (r: unknown) => void = () => {};
 let lastOnChunk: ((answer: string) => void) | undefined;
 const sendDirective = vi.fn(
@@ -71,7 +64,7 @@ describe('GagosChrome — live writing slab', () => {
       fireEvent.change(input, { target: { value: 'create hello.py that prints hi' } });
     });
     await act(async () => {
-      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
     });
 
     // In flight: a content slab exists on the spine in the streaming "writing" state.
@@ -105,7 +98,7 @@ describe('GagosChrome — live writing slab', () => {
     const input = screen.getByLabelText('Talk to GAGOS');
     await act(async () => {
       fireEvent.change(input, { target: { value: 'create hello.py that prints hi' } });
-      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
     });
 
     await waitFor(() => expect(sendDirective).toHaveBeenCalled());
@@ -121,7 +114,7 @@ describe('GagosChrome — live writing slab', () => {
       fireEvent.change(input, { target: { value: 'create count.py that counts to three' } });
     });
     await act(async () => {
-      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
     });
     await waitFor(() => expect(lastOnChunk).toBeTypeOf('function'));
 
@@ -171,7 +164,7 @@ describe('GagosChrome — live writing slab', () => {
       fireEvent.change(input, { target: { value: 'update the greeting message' } });
     });
     await act(async () => {
-      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
     });
     await waitFor(() => expect(lastOnChunk).toBeTypeOf('function'));
 
@@ -230,7 +223,7 @@ describe('GagosChrome — live writing slab', () => {
       fireEvent.change(input, { target: { value: 'what files are here?' } });
     });
     await act(async () => {
-      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
     });
     await waitFor(() => {
       expect(getTabStoreSnapshot().tabs.find((t) => t.kind === 'content')?.content?.streaming).toBe(true);

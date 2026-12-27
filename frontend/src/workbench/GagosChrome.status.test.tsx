@@ -22,13 +22,6 @@ vi.mock('../livingMirror/being/useBeingPresentation', () => ({
   }),
 }));
 
-vi.mock('../superbrain/lib/intentRouting', async () => {
-  const actual = await vi.importActual<typeof import('../superbrain/lib/intentRouting')>(
-    '../superbrain/lib/intentRouting',
-  );
-  return { ...actual, isWorkIntent: () => true };
-});
-
 let resolveDirective: (r: unknown) => void = () => {};
 const sendDirective = vi.fn(
   (_text: string, _signal?: AbortSignal) =>
@@ -85,7 +78,10 @@ describe('GagosChrome W3 status chrome', () => {
     speakAsGagos.mockReset();
     fetchGagosBrief.mockReset().mockResolvedValue(null);
     getLastEmittedCode.mockReset().mockReturnValue(null);
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
+    // Signed in: GAGOS tells its brief to the operator, not to whoever opens the page.
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true, json: async () => ({ authenticated: true, operatorId: 'operator:1' }),
+    }));
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
       value: vi.fn().mockImplementation((query: string) => ({
@@ -102,7 +98,10 @@ describe('GagosChrome W3 status chrome', () => {
   });
 
   it('does not present the health link as connected before /health is measured', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    // Only this answer is missing: a sign-in that never answers would hang every later test.
+    vi.stubGlobal('fetch', vi.fn((url: string) => (String(url).endsWith('/health')
+      ? new Promise(() => {})
+      : Promise.resolve({ ok: true, json: async () => ({ authenticated: true, operatorId: 'operator:1' }) }))));
     const { default: GagosChrome } = await import('./GagosChrome');
     render(<GagosChrome />);
 
@@ -285,7 +284,7 @@ describe('GagosChrome W3 status chrome', () => {
     const input = screen.getByLabelText('Talk to GAGOS');
     await act(async () => {
       fireEvent.change(input, { target: { value: 'think before answering' } });
-      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
     });
 
     const echo = await screen.findByText('thinking…');
@@ -304,7 +303,7 @@ describe('GagosChrome W3 status chrome', () => {
     const input = screen.getByLabelText('Talk to GAGOS');
     await act(async () => {
       fireEvent.change(input, { target: { value: 'write a small file' } });
-      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
       setConversationPhase('streaming');
     });
 
@@ -323,7 +322,7 @@ describe('GagosChrome W3 status chrome', () => {
     const input = screen.getByLabelText('Talk to GAGOS');
     await act(async () => {
       fireEvent.change(input, { target: { value: 'reuse the verified routine' } });
-      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
       publishCognition({ type: 'reflex-recall', source: 'cerebellum', detail: 'verified routine replay' });
     });
 
@@ -360,6 +359,8 @@ describe('GagosChrome W3 status chrome', () => {
   });
 
   it('keeps Guided account status human-readable while preserving the Expert ceremony', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }));
+    await (await import('../superbrain/lib/sovereignIdentity')).refreshSovereignStatus();
     const { default: GagosChrome } = await import('./GagosChrome');
     const { rerender } = render(<GagosChrome />);
 

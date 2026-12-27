@@ -114,7 +114,7 @@ async function advance() {
 }
 async function start(previewSelected = true) {
   fireEvent.change(screen.getByRole('textbox', { name: 'Talk to GAGOS' }), { target: { value: 'Create a greeting example' } });
-  fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
   await waitFor(() => expect(fixture.getSnapshot().label).toBe('Advance to partial work'));
   expect(document.querySelector('.lm-app')).toHaveAttribute('data-being-task-state', 'working');
   expect(document.querySelector('.lm-app')).toHaveAttribute('data-being-phase', 'acting');
@@ -187,7 +187,7 @@ it.each([false, true])('admits an observed Stop fixture and keeps new input/work
   await mount(reduced);
   const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Talk to GAGOS' });
   fireEvent.change(input, { target: { value: 'Create a greeting example' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
   await advance();
   const reader = await screen.findByText('# Fixture preview — no file has been written');
   const first = getTabStoreSnapshot().tabs.find(tab => tab.kind === 'content')!;
@@ -282,7 +282,7 @@ it('keeps an unfinished empty workspace reachable when closed before the first c
   await mount(false, false, true);
   const input = screen.getByRole('textbox', { name: 'Talk to GAGOS' });
   fireEvent.change(input, { target: { value: 'Create a greeting example' } });
-  fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
   await waitFor(() => expect(fixture.getSnapshot().label).toBe('Advance to partial work'));
   const initial = getTabStoreSnapshot().tabs.find(tab => tab.kind === 'content')!;
   expect(initial.content?.code).toBe('');

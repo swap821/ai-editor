@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import GagosChrome from './GagosChrome';
-import { latestFinishedReply, transcriptIsShown } from './transcriptOnDemand';
+import { latestFinishedReply, latestQuestions, transcriptIsShown } from './transcriptOnDemand';
 import { readGagosChromeStylesheet } from '../test/gagosChromeStylesheet';
 import { readLivingMirrorStylesheet } from '../test/livingMirrorStylesheet';
 
@@ -11,15 +11,26 @@ import { readLivingMirrorStylesheet } from '../test/livingMirrorStylesheet';
 describe('transcriptIsShown', () => {
   const receipt = { id: 'r1' };
 
-  it('waits closed until the person opens it', () => {
-    expect(transcriptIsShown({ open: false, receipt: null, closedReceipt: null })).toBe(false);
-    expect(transcriptIsShown({ open: true, receipt: null, closedReceipt: null })).toBe(true);
+  it('opens with the first words, and stays as the person leaves it', () => {
+    expect(transcriptIsShown({ choice: null, said: false })).toBe(false);
+    expect(transcriptIsShown({ choice: null, said: true })).toBe(true);
+    expect(transcriptIsShown({ choice: 'closed', said: true })).toBe(false);
+    expect(transcriptIsShown({ choice: 'open', said: false })).toBe(true);
   });
 
-  it('opens for a new receipt, and stays closed once closed over that receipt', () => {
-    expect(transcriptIsShown({ open: false, receipt, closedReceipt: null })).toBe(true);
-    expect(transcriptIsShown({ open: false, receipt, closedReceipt: receipt })).toBe(false);
-    expect(transcriptIsShown({ open: false, receipt: { id: 'r2' }, closedReceipt: receipt })).toBe(true);
+  it('opens again for what is new and wants something, not for what it was closed over', () => {
+    const closed = { choice: 'closed', said: true } as const;
+    const questions = [{ id: 'gt-1' }];
+    expect(transcriptIsShown({ ...closed, wants: [receipt, null] })).toBe(true);
+    expect(transcriptIsShown({ ...closed, wants: [receipt, null], closedOver: [receipt, null] })).toBe(false);
+    expect(transcriptIsShown({ ...closed, wants: [receipt, questions], closedOver: [receipt, null] })).toBe(true);
+    expect(transcriptIsShown({ ...closed, wants: [{ id: 'r2' }, questions], closedOver: [receipt, questions] })).toBe(true);
+  });
+
+  it('knows the newest questions as the same list', () => {
+    const questions = [{ id: 'gt-1' }];
+    expect(latestQuestions([{}, { questions }, { questions: [] }, {}])).toBe(questions);
+    expect(latestQuestions([{}, { questions: [] }])).toBeNull();
   });
 });
 
@@ -59,6 +70,32 @@ describe('the transcript is summoned from the intake', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    localStorage.removeItem('gagos-transcript');
+  });
+
+  it('opens with the first message, and closed by its toggle it stays closed after a reload', async () => {
+    const answer = 'event: text_chunk\ndata: {"text":"Hi there."}\n\nevent: done\ndata: {}\n\n';
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).endsWith('/api/v1/chat')
+      ? new Response(answer, { headers: { 'Content-Type': 'text/event-stream' } })
+      : new Response('{}', { headers: { 'Content-Type': 'application/json' } }))));
+    const first = render(<GagosChrome experienceMode="beginner" integrated />);
+    const shown = () => document.querySelector('section.gagos-chat')!.getAttribute('data-transcript');
+    expect(shown()).toBe('closed');
+    const input = screen.getByRole('textbox', { name: 'Talk to GAGOS' });
+    fireEvent.change(input, { target: { value: 'hello' } });
+    expect(shown()).toBe('closed');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(shown()).toBe('open'));
+    await screen.findByText('Hi there.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Transcript' }));
+    expect(shown()).toBe('closed');
+    first.unmount();
+    render(<GagosChrome experienceMode="beginner" integrated />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Talk to GAGOS' }), { target: { value: 'again' } });
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Talk to GAGOS' }), { key: 'Enter' });
+    await screen.findByText('Hi there.', { selector: '.gagos-msg__text' });
+    expect(shown()).toBe('closed');
   });
 
   it('waits closed, and its toggle at the intake opens and closes it', () => {

@@ -87,7 +87,7 @@ it('does not admit buffered code or approval frames after local abort', async ()
 it.each([false, true])('a foreign stream cannot supply current work (own fenced answer: %s)', async (hasOwnAnswer) => {
   const { result: work } = mountWork();
   let current!: Promise<void>;
-  act(() => { current = work.current.submit('create current.py'); });
+  act(() => { current = work.current.submit('create current.py', { work: true }); });
   const own = await stream('create current.py');
   const foreignTurn = sendDirective('foreign request');
   const foreign = await stream('foreign request');
@@ -113,7 +113,7 @@ it.each([false, true])('a foreign stream cannot supply current work (own fenced 
 it('keeps the same streaming reader and full originating path at final-code settlement', async () => {
   const { result: work } = mountWork();
   let turn!: Promise<void>;
-  act(() => { turn = work.current.submit('create item.py'); });
+  act(() => { turn = work.current.submit('create item.py', { work: true }); });
   const own = await stream('create item.py');
   const id = getTabStoreSnapshot().tabs[0].id;
   await act(async () => own.frame('code_chunk', { code: 'print("draft")', language: 'python', filepath: 'src/item.py' }));
@@ -140,13 +140,13 @@ it('retains request-owned code after EOF without inventing a terminal success', 
 it('late buffered code after Cancel cannot overwrite the retained partial or the next reader', async () => {
   const { result: work } = mountWork();
   let previous!: Promise<void>;
-  act(() => { previous = work.current.submit('create previous.py'); });
+  act(() => { previous = work.current.submit('create previous.py', { work: true }); });
   const old = await stream('create previous.py');
   await act(async () => old.frame('code_chunk', { code: 'print("partial old")', language: 'python', filepath: 'previous.py' }));
   const retainedReader = await screen.findByText('print("partial old")');
   act(() => work.current.stopTurn());
   let current!: Promise<void>;
-  act(() => { current = work.current.submit('create next.py'); });
+  act(() => { current = work.current.submit('create next.py', { work: true }); });
   const own = await stream('create next.py');
   await act(async () => {
     old.frame('code', { code: 'print("late old")', language: 'python', filepath: 'next.py' });
@@ -168,7 +168,7 @@ it('does not overwrite another full path merely because its basename matches', a
   let otherId!: string;
   act(() => { otherId = showContentSurface({ code: 'print("other path")', language: 'python', filepath: 'other/item.py' }).id; });
   let turn!: Promise<void>;
-  act(() => { turn = work.current.submit('create item.py'); });
+  act(() => { turn = work.current.submit('create item.py', { work: true }); });
   const own = await stream('create item.py');
   const writingId = getTabStoreSnapshot().tabs.find((tab) => tab.id !== otherId)!.id;
   await act(async () => {
@@ -184,7 +184,7 @@ it('does not overwrite another full path merely because its basename matches', a
 it.each(['cancel', 'EOF'])('preserves an admitted path through mixed text/code frames and %s', async (ending) => {
   const { result: work } = mountWork();
   let turn!: Promise<void>;
-  act(() => { turn = work.current.submit('create item.py'); });
+  act(() => { turn = work.current.submit('create item.py', { work: true }); });
   const own = await stream('create item.py');
   await act(async () => own.frame('code_chunk', { code: 'print("first")', language: 'python', filepath: 'src/item.py' }));
   await screen.findByText('print("first")');
@@ -200,7 +200,7 @@ it.each(['cancel', 'EOF'])('preserves an admitted path through mixed text/code f
 it('keeps the request’s admitted path when subsequent code frames omit it', async () => {
   const { result: work } = mountWork();
   let turn!: Promise<void>;
-  act(() => { turn = work.current.submit('create item.py'); });
+  act(() => { turn = work.current.submit('create item.py', { work: true }); });
   const own = await stream('create item.py');
   await act(async () => own.frame('code_chunk', { code: 'print("first")', language: 'python', filepath: 'src/item.py' }));
   await screen.findByText('print("first")');

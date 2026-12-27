@@ -245,14 +245,39 @@ def test_the_powerful_acts_still_want_the_key(face, route, body) -> None:
     assert answer.headers["x-aios-rejection-code"] == "reauthentication_required"
 
 
-def test_only_the_stop_was_exempted_in_the_policy() -> None:
+def test_what_the_policy_exempts_from_the_key() -> None:
+    """The stop, and the answers to GAGOS's questions (2026-12-27): to a goal of its
+    own and to a sentence about the operator. Their routes ask for the key themselves
+    where others can reach the API."""
     routes = {**_ROUTE_AUTHORITY, **_METHOD_ROUTE_AUTHORITY}
     exempt = [
         route
         for route, authority in routes.items()
         if authority.authority_class != "GREEN" and not authority.needs_fresh_key
     ]
-    assert exempt == [f"{STOP}/engage"]
+    assert exempt == [
+        f"{STOP}/engage",
+        "/api/gagos/tasks/{task_id}/cancel",
+        "/api/gagos/tasks/{task_id}/let",
+        "/api/v1/memory/facts/pending/{proposal_id}/approve",
+        "/api/v1/memory/facts/pending/{proposal_id}/reject",
+    ]
+
+
+@pytest.mark.parametrize("answer", ["approve", "reject"])
+def test_a_yes_to_a_sentence_counts_right_after_the_sign_in(
+    face, monkeypatch, answer
+) -> None:
+    """Rehearsed on 2026-12-27 through the face: the operator had just given the key
+    to sign in, and each of the 12 answers was refused with "this needs your key"."""
+    client, _ = face
+    route = f"/api/v1/memory/facts/pending/999999/{answer}"
+    said = client.post(route, json={"resolvedBy": "operator"})
+    assert said.status_code == 404, said.text  # let in: there is no such sentence
+    monkeypatch.setattr(config, "API_ON_THIS_MACHINE", False)
+    refused = client.post(route, json={"resolvedBy": "operator"})
+    assert refused.status_code == 403
+    assert refused.headers["x-aios-rejection-code"] == "reauthentication_required"
 
 
 def test_a_reachable_gagos_keeps_the_strict_rule(face, monkeypatch) -> None:

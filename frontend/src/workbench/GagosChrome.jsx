@@ -40,7 +40,6 @@ import { subscribeSwarmHUD } from '../superbrain/lib/swarmHUDStore';
 import { triggerSpineFlash } from './spineFlashBridge';
 import { useVoiceSpeak } from './voiceSpeak';
 import { deriveCommandDockState } from '../superbrain/lib/commandDockState';
-import { isWorkIntent } from '../superbrain/lib/intentRouting';
 import { useReducedMotion } from '../superbrain/lib/reducedMotion';
 import {
   useTabStore,
@@ -420,7 +419,7 @@ export default function GagosChrome({
   // A cleared draft resets the hint during render, not in an effect. Local-only
   // drafts use the composer’s local routing rules and stay out of the advisory
   // request, so they reset it too.
-  const draftIsNeutral = !draft.trim() || draftRequiresLocalWork;
+  const draftIsNeutral = !draft.trim() || draftRequiresLocalWork || localWork;
   const [draftWasNeutral, setDraftWasNeutral] = useState(draftIsNeutral);
   if (draftIsNeutral !== draftWasNeutral) {
     setDraftWasNeutral(draftIsNeutral);
@@ -450,16 +449,12 @@ export default function GagosChrome({
   }, []);
 
   const canSend = draft.trim().length > 0 && !busy && !emergencyStopped;
-  const workIntent = isWorkIntent(draft);
-  const workDraft = canSend && (draftRequiresLocalWork || workIntent);
   const draftRouteId = useId();
-  const localWorkDraft = workDraft && (draftRequiresLocalWork || localWork);
-  const draftRoute = canSend && !localWorkDraft
-    ? workDraft
-      ? 'Work uses Auto. Cloud use follows your routing rules.'
-      : `Chat uses ${chatModel.name}.`
-    : '';
-  const showDraftRoute = localWorkDraft || !!draftRoute;
+  // Enter asks the chat. Only a job brought back with "Edit request" is one at once.
+  const jobDraft = canSend && draftRequiresLocalWork;
+  const localDraft = jobDraft || (canSend && localWork);
+  const draftRoute = canSend && !localDraft ? `Chat uses ${chatModel.name}.` : '';
+  const showDraftRoute = canSend;
   const waitingForWork = stopStatus
     ? (stopStatus === 'stopping' ? 'Stopping Local-only Work…' : 'Requesting stop…')
     : approvalReplayPending
@@ -822,7 +817,8 @@ export default function GagosChrome({
         integrated={integrated}
         intentHint={intentHint}
         listening={listening}
-        localWorkDraft={localWorkDraft}
+        jobDraft={jobDraft}
+        localDraft={localDraft}
         messages={messages}
         micLevel={micLevel}
         milestones={milestones}
@@ -864,8 +860,6 @@ export default function GagosChrome({
         voiceStatusNode={voiceStatusNode}
         voiceSupported={voiceSupported}
         waitingForWork={waitingForWork}
-        workDraft={workDraft}
-        workIntent={workIntent}
         workTabIdsRef={workTabIdsRef}
       />
     </div>

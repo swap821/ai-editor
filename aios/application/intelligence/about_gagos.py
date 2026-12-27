@@ -13,20 +13,8 @@ from collections.abc import Sequence
 
 from aios import config
 
-#: A message that starts with one of these is a work request, not chat. The face
-#: decides (``frontend/src/superbrain/lib/intentRouting.ts``); a test keeps the
-#: two lists equal.
-WORK_WORDS = (
-    "write",
-    "build",
-    "create",
-    "make",
-    "code",
-    "implement",
-    "fix",
-    "add",
-    "generate",
-)
+#: What the face calls the button that starts work. A test holds the two together.
+MAKE_IT_A_JOB = "Make it a job"
 
 
 def about_gagos(
@@ -39,8 +27,8 @@ def about_gagos(
     served = (
         f"This reply is written by the local model {model} on the operator's own "
         "Windows laptop. The chat stays on the laptop, with one exception the operator "
-        'allowed: a work request that only points back, like "write it", takes the '
-        "last two exchanges along when Claude does the work, with secrets filtered out."
+        'allowed: a job that only points back, like "write it", takes the last two '
+        "exchanges along when Claude does the work, with secrets filtered out."
         if target == "local"
         else "This reply may be written by a cloud model. What is sent to one is "
         "filtered for secrets first."
@@ -60,11 +48,11 @@ def about_gagos(
     facts = (
         served,
         kept,
-        "While you chat you change no file and run no command. The work requests in "
-        "this conversation do, and you are the one who carries them out.",
-        "To have something made or changed, the operator starts a message with "
-        f"{', '.join(WORK_WORDS[:-1])} or {WORK_WORDS[-1]}. Then you work on it, "
-        f"and {asks}.",
+        "While you chat you change no file and run no command. The jobs in this "
+        "conversation do, and you are the one who carries them out.",
+        "To have something made or changed, the operator presses "
+        f'"{MAKE_IT_A_JOB}", beside their message or under your answer. Then you work '
+        f"on it, and {asks}.",
         'Asked "update?", you answer from your own records: what you did, what '
         "waits for the operator, what is broken.",
         "Every hour you also work on your own code, in a separate copy. A finished "

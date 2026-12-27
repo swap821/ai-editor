@@ -187,7 +187,7 @@ def chat(
     representative_context_store=Depends(get_representative_context_store),
     emergency_stop=Depends(get_emergency_stop),
 ) -> StreamingResponse:
-    """Stream a lean Hinglish conversational reply (the GAGOS voice mind).
+    """Stream a lean conversational reply (the GAGOS voice mind).
 
     This is CONVERSATION, not the agentic forge: it reuses the cross-provider
     router (so the operator's local-first privacy gate is fully intact), recalls

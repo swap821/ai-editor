@@ -6,12 +6,17 @@ import { ReceiptCard } from '../livingMirror/experience/ReceiptCard';
 import { flushSync } from 'react-dom';
 import { useRef, useState } from 'react';
 import { useBrainstemIntake } from './brainstemIntake';
-import { latestFinishedReply, transcriptIsShown } from './transcriptOnDemand';
+import {
+  keepTranscriptChoice, latestFinishedReply, latestQuestions, readTranscriptChoice, transcriptIsShown,
+} from './transcriptOnDemand';
 import { useBeingRestViewport } from '../livingMirror/beingRest';
 import { beginRetractingMaterializedTab, getTabStoreSnapshot, openWorkspacePanel } from '../superbrain/lib/tabStore';
+import { GagosQuestions } from './GagosQuestions';
 import { interruptSpeech, setVoiceSpeakMuted } from './voiceSpeak';
 import { useWarmModel } from './hooks/useWarmModel';
 import { setSwarmMode } from '../superbrain/lib/aiosAdapter';
+
+const A_JOB = 'GAGOS does it instead of answering, and asks before it changes a file.';
 
 export function GagosConversation({
   backendVoice,
@@ -38,7 +43,8 @@ export function GagosConversation({
   integrated,
   intentHint,
   listening,
-  localWorkDraft,
+  jobDraft,
+  localDraft,
   messages,
   micLevel,
   milestones,
@@ -80,20 +86,19 @@ export function GagosConversation({
   voiceStatusNode,
   voiceSupported,
   waitingForWork,
-  workDraft,
-  workIntent,
   workTabIdsRef,
 }) {
   const warmModel = useWarmModel({ enabled: !emergencyStopped });
   const intakeRef = useRef(null);
   useBrainstemIntake(intakeRef);
   // Phase B, poster phase 3: the conversation is the being speaking (BodySpeech
-  // near the cortex). At rest on a wide screen the transcript waits closed and
-  // is summoned from the intake; a new receipt (a result and its actions)
-  // opens it. Elsewhere it is always shown (livingMirror.being.css).
-  const [transcriptOpen, setTranscriptOpen] = useState(false);
-  const [closedReceipt, setClosedReceipt] = useState(null);
-  const transcriptShown = transcriptIsShown({ open: transcriptOpen, receipt, closedReceipt });
+  // near the cortex). At rest on a wide screen the transcript opens beside it with
+  // the first words, and its toggle at the intake is remembered. Elsewhere it is
+  // always shown (livingMirror.being.css).
+  const [transcriptChoice, setTranscriptChoice] = useState(readTranscriptChoice);
+  const [closedOver, setClosedOver] = useState([]);
+  const wants = [receipt, latestQuestions(messages)];
+  const transcriptShown = transcriptIsShown({ choice: transcriptChoice, said: messages.length > 0, wants, closedOver });
   // The reply voice holds words only where the transcript can close (at rest
   // on a wide screen) and is closed; elsewhere the log alone speaks.
   const beingRest = useBeingRestViewport();
@@ -188,7 +193,7 @@ export function GagosConversation({
                             }}>{m.operatorSessionRequired ? 'Sign in again' : 'Open Sovereign Bond'}</button>
                           ) : null}
                           {m.retry ? (
-                            <button type="button" className="gagos-retry" onClick={() => submit(m.retry, { localOnly: m.retryLocalOnly, modelId: m.retryModelId })} disabled={emergencyStopped || busy} aria-label={`Retry: ${m.retry.slice(0, 40)}`}>
+                            <button type="button" className="gagos-retry" onClick={() => submit(m.retry, { localOnly: m.retryLocalOnly, modelId: m.retryModelId, work: m.retryWork })} disabled={emergencyStopped || busy} aria-label={`Retry: ${m.retry.slice(0, 40)}`}>
                               Retry
                             </button>
                           ) : null}
@@ -200,14 +205,20 @@ export function GagosConversation({
                           ) : null}
                         </span>
                       ) : null}
+                      {m.questions?.length > 0 ? <GagosQuestions questions={m.questions} /> : null}
                       {m.question && m.modelId === ASK_CLAUDE ? (
                         <span className="gagos-msg__model">Answered by Claude</span>
                       ) : null}
-                      {m.question && m.modelId !== ASK_CLAUDE && depth === 0 ? (
+                      {m.question && depth === 0 ? (
                         <span className="gagos-next">
-                          <button type="button" className="gagos-retry" disabled={emergencyStopped || busy}
-                            title="Sends this one question to Claude on your own plan, with secrets filtered out. The rest of this chat stays here."
-                            onClick={() => submit(m.question, { modelId: ASK_CLAUDE })}>Ask Claude</button>
+                          {m.modelId === ASK_CLAUDE ? null : (
+                            <button type="button" className="gagos-retry" disabled={emergencyStopped || busy}
+                              title="Sends this one question to Claude on your own plan, with secrets filtered out. The rest of this chat stays here."
+                              onClick={() => submit(m.question, { modelId: ASK_CLAUDE })}>Ask Claude</button>
+                          )}
+                          <button type="button" className="gagos-retry" disabled={emergencyStopped || busy} title={A_JOB}
+                            aria-label={`Make it a job: ${m.question.slice(0, 40)}`}
+                            onClick={() => submit(`Do this: ${m.question}`, { work: true })}>Make it a job</button>
                         </span>
                       ) : null}
                     </span>}
@@ -288,17 +299,21 @@ export function GagosConversation({
       <div className="gagos-draft-route" hidden={!showDraftRoute && !waitingForWork}>
         {waitingForWork
           ? <p id={draftRouteId}>{waitingForWork}</p>
-          : localWorkDraft
-          ? <LocalWorkRouteStatus id={draftRouteId} />
+          : localDraft
+          ? <LocalWorkRouteStatus id={draftRouteId} job={jobDraft} />
           : <p id={draftRouteId} role="status">{draftRoute}</p>}
-        {workDraft ? (
-          <button type="button" className="gagos-local-work" aria-label="Local-only Work" aria-pressed={localWorkDraft}
+        {canSend && !jobDraft ? (
+          <button type="button" className="gagos-local-work" title={A_JOB}
+            onClick={() => { setDraft(''); setTranscriptPending(false); void submit(draft, { work: true }); }}>Make it a job</button>
+        ) : null}
+        {canSend ? (
+          <button type="button" className="gagos-local-work" aria-label="Local-only Work" aria-pressed={localDraft}
+            title="While this is on, what you write stays on this laptop: questions and jobs."
             onClick={() => {
-              const next = !localWorkDraft;
-              setDraftLocalOnly(next);
+              const next = !localDraft;
+              if (!next) setDraftLocalOnly(false);
               setLocalWork(next);
               try { localStorage.setItem('gagos-work-local-only', String(next)); } catch { /* storage blocked */ }
-              if (!next && !workIntent) inputRef.current?.focus();
             }}>Local only</button>
         ) : null}
       </div>
@@ -348,10 +363,10 @@ export function GagosConversation({
           aria-controls="gagos-chat-context"
           title={transcriptShown ? 'Hide the conversation transcript' : 'Show the conversation transcript'}
           onClick={() => {
-            if (transcriptShown) {
-              setTranscriptOpen(false);
-              setClosedReceipt(receipt ?? null);
-            } else setTranscriptOpen(true);
+            const choice = transcriptShown ? 'closed' : 'open';
+            setClosedOver(wants);
+            setTranscriptChoice(choice);
+            keepTranscriptChoice(choice);
           }}
         >Transcript</button>
         {integrated && guided && recentWorkAvailable && <button

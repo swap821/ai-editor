@@ -29,7 +29,6 @@ vi.mock('../superbrain/lib/swarmHUDStore', () => ({ subscribeSwarmHUD: () => () 
 vi.mock('./spineFlashBridge', () => ({ triggerSpineFlash: vi.fn() }));
 vi.mock('./voiceSpeak', () => ({ useVoiceSpeak: () => ({}) }));
 vi.mock('../superbrain/lib/commandDockState', () => ({ deriveCommandDockState: () => ({}) }));
-vi.mock('../superbrain/lib/intentRouting', () => ({ isWorkIntent: () => false }));
 vi.mock('../superbrain/lib/reducedMotion', () => ({ useReducedMotion: () => false }));
 vi.mock('../superbrain/lib/tabStore', () => ({
   useTabStore: () => ({ tabs: [] }),

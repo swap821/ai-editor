@@ -11,7 +11,7 @@ describe('deriveCoachCards', () => {
     expect(deriveCoachCards(null)).toEqual([]);
     expect(deriveCoachCards({}, true)).toEqual([
       'GAGOS explains first and asks before it acts.',
-      'Type a goal and press Enter.',
+      'Ask me anything and press Enter. To have it done, press "Make it a job".',
     ]);
     expect(deriveCoachCards({ firstDirective: true })).toEqual([
       'I pause for your approval on writes, commands, and fetches.',

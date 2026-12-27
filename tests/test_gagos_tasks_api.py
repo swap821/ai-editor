@@ -38,6 +38,7 @@ def test_no_operator_is_refused(env) -> None:
         ("GET", "/api/gagos/tasks"),
         ("POST", "/api/gagos/tasks"),
         ("POST", "/api/gagos/tasks/gt-0123456789/cancel"),
+        ("POST", "/api/gagos/tasks/gt-0123456789/let"),
     ):
         response = client.request(method, path, json={"file": _FILE, "text": "x"})
         assert response.status_code in (401, 403), (path, response.status_code)
@@ -61,6 +62,65 @@ def test_add_list_and_cancel(env) -> None:
     assert cancelled.status_code == 200, cancelled.text
     assert cancelled.json()["task"]["status"] == "cancelled"
     assert ledger.task(task["task_id"])["status"] == "cancelled"
+
+
+def _asked(ledger, state="escalated") -> str:
+    """A goal of GAGOS's own that runs only on the operator's yes."""
+    task_id = ledger.add_task(_FILE, "split it", said_by="the critic", council=True)
+    ledger.record_intake(
+        task_id,
+        {"state": state, "clerk": {}, "reason": "high", "mission_request": None},
+    )
+    return task_id
+
+
+def test_his_yes_lets_a_goal_run_and_his_no_drops_it(env) -> None:
+    client, ledger = env
+    yes, no = _asked(ledger), _asked(ledger)
+    said = client.post(f"/api/gagos/tasks/{yes}/let")
+    assert said.status_code == 200, said.text
+    assert said.json()["task"]["status"] == "open"
+    assert ledger.operator_lets()[yes]["said_by"] == "the operator (the counter)"
+    assert client.post(f"/api/gagos/tasks/{no}/cancel").status_code == 200
+    assert ledger.escalated_waiting() == []
+
+
+def test_a_yes_to_what_was_not_asked_says_why(env) -> None:
+    client, ledger = env
+    for task_id, why in (
+        (_asked(ledger, "briefed"), "has not escalated it"),
+        (_add(client).json()["task"]["task_id"], "the writers take it"),
+    ):
+        refused = client.post(f"/api/gagos/tasks/{task_id}/let")
+        assert refused.status_code == 409 and why in refused.json()["detail"]
+    dropped = _asked(ledger)
+    ledger.cancel_task(dropped)
+    assert "cancelled" in client.post(f"/api/gagos/tasks/{dropped}/let").text
+    assert client.post("/api/gagos/tasks/gt-0123456789/let").status_code == 404
+    assert ledger.operator_lets() == {}
+
+
+def test_on_his_own_laptop_the_sign_in_is_enough_to_answer(env, monkeypatch) -> None:
+    """What comes of a yes is a pull request that only he merges."""
+    from aios import config
+    from tests import conftest
+
+    client, ledger = env
+    client.cookies.clear()
+    signed_in = client.post(
+        "/api/v1/auth/login",
+        json={"credential": conftest._TEST_OPERATOR_CREDENTIAL},
+    )
+    assert signed_in.status_code == 200, signed_in.text
+    for answer in ("let", "cancel"):
+        said = client.post(f"/api/gagos/tasks/{_asked(ledger)}/{answer}")
+        assert said.status_code == 200, said.text
+    monkeypatch.setattr(config, "API_ON_THIS_MACHINE", False)
+    asked = _asked(ledger)
+    for answer in ("let", "cancel"):
+        refused = client.post(f"/api/gagos/tasks/{asked}/{answer}")
+        assert refused.status_code == 403, "where others reach it, his key is asked"
+        assert refused.headers["x-aios-rejection-code"] == "reauthentication_required"
 
 
 def test_the_operator_id_is_never_echoed(env) -> None:

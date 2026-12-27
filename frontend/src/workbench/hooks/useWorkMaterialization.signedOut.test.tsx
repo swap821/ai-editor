@@ -28,7 +28,7 @@ const answerTo = async (status: number, code: string | null, detail: string) => 
   const { result } = renderHook(() => useWorkMaterialization({
     setOnline: vi.fn(), setMilestones: vi.fn(), chatModelId: undefined,
   }));
-  await act(async () => { await result.current.submit(ask); });
+  await act(async () => { await result.current.submit(ask, { work: true }); });
   return result.current.messages[result.current.messages.length - 1];
 };
 

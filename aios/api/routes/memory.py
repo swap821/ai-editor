@@ -31,6 +31,7 @@ from aios.api.deps import (
     get_optional_principal,
     get_semantic_facts,
     require_privileged_operator,
+    require_work_operator,
 )
 from aios.application.memory.authorities import CorrectionLineageAuthority
 from aios.application.memory.human_representation import (
@@ -547,7 +548,7 @@ def memory_facts_pending(
 def approve_fact_proposal(
     proposal_id: int,
     req: FactProposalResolveRequest,
-    _principal: Principal = Depends(require_privileged_operator),
+    _principal: Principal = Depends(require_work_operator),
     facts: SemanticFacts = Depends(get_semantic_facts),
     authority=Depends(get_memory_authority),
 ) -> dict[str, Any]:
@@ -585,7 +586,7 @@ def approve_fact_proposal(
 def reject_fact_proposal(
     proposal_id: int,
     req: FactProposalResolveRequest,
-    _principal: Principal = Depends(require_privileged_operator),
+    _principal: Principal = Depends(require_work_operator),
     facts: SemanticFacts = Depends(get_semantic_facts),
     authority=Depends(get_memory_authority),
 ) -> dict[str, Any]:

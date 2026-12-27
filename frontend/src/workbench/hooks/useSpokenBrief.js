@@ -1,10 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { fetchGagosBrief } from '../../superbrain/lib/aiosAdapter';
+import { subscribeSovereignStatus } from '../../superbrain/lib/sovereignIdentity';
+import { askingLine } from '../statusQuestion';
 import { speakAsGagos } from '../voiceSpeak';
 
 /**
  * GAGOS speaks first: the brief since the operator last looked, shown in the
- * thread and spoken at the operator's first click or key.
+ * thread and spoken at the operator's first click or key. It comes with the sign-in,
+ * whether that was there when the face opened or is given now: until 2026-12-27 it was
+ * read once at the start, and whoever signed in after that was told nothing.
  *
  * Moved verbatim out of GagosChrome.jsx on 2026-12-01 (frontend plan F3).
  */
@@ -36,8 +40,10 @@ useEffect(() => {
       if (brief.broke.length > 0) {
         lines.push('Broken:', ...brief.broke.map((item) => `- ${item}`));
       }
-      pushMessageRef.current('gagos', lines.join('\n'));
-      spoken = lines.map((line) => line.replace(/^- /, '')).join(' ');
+      const asked = brief.questions ?? [];
+      lines.push(...askingLine(asked));
+      pushMessageRef.current('gagos', lines.join('\n'), { questions: asked });
+      spoken = [...lines.map((line) => line.replace(/^- /, '')), ...asked.map(({ text }) => text)].join(' ');
       window.addEventListener('pointerdown', sayBrief);
       window.addEventListener('keydown', sayBrief);
       dropListeners = () => {
@@ -49,8 +55,14 @@ useEffect(() => {
       /* the brief is best-effort; never throw from the effect */
     }
   };
-  void loadBrief();
-  return () => { alive = false; dropListeners(); };
+  let toldTo = null;
+  const stopListening = subscribeSovereignStatus(({ measured, operatorId }) => {
+    // A status that could not be measured is no news, neither of a sign-in nor of its end.
+    if (measured !== 'measured' || operatorId === toldTo) return;
+    toldTo = operatorId;
+    if (operatorId) void loadBrief();
+  });
+  return () => { alive = false; stopListening(); dropListeners(); };
 }, []);
 
 }

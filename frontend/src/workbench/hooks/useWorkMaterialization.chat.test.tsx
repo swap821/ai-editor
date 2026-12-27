@@ -84,7 +84,7 @@ function mountChat(options: {
   }));
 }
 function submitChat(owner: ReturnType<typeof useWorkMaterialization>, prompt: string) {
-  const turn = owner.submit(prompt);
+  const turn = owner.submit(prompt, /^Create /.test(prompt) ? { work: true } : undefined);
   turns.push(turn);
   return turn;
 }

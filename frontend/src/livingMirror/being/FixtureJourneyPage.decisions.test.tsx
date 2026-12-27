@@ -106,7 +106,7 @@ async function advance() {
 }
 async function start(previewSelected = true) {
   fireEvent.change(screen.getByRole('textbox', { name: 'Talk to GAGOS' }), { target: { value: 'Create a greeting example' } });
-  fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
   await waitFor(() => expect(fixture.getSnapshot().label).toBe('Advance to partial work'));
   expect(document.querySelector('.lm-app')).toHaveAttribute('data-being-task-state', 'working');
   expect(document.querySelector('.lm-app')).toHaveAttribute('data-being-phase', 'acting');
@@ -184,7 +184,7 @@ it('releases a held decision when the actual composer supersedes its turn', asyn
   await mount(); await start();
   const oldToken = getPendingApproval()!.token;
   fireEvent.change(screen.getByRole('textbox', { name: 'Talk to GAGOS' }), { target: { value: 'Create a newer greeting example' } });
-  fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
   await advance(); await advance();
   await waitFor(() => expect(getPendingApproval()?.token).toBeTruthy());
   expect(getPendingApproval()!.token).not.toBe(oldToken);

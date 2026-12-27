@@ -12,13 +12,6 @@ vi.mock('../superbrain/SuperbrainApp', () => ({
   default: () => <div data-testid="mock-being">being</div>,
 }));
 
-vi.mock('../superbrain/lib/intentRouting', async () => {
-  const actual = await vi.importActual<typeof import('../superbrain/lib/intentRouting')>(
-    '../superbrain/lib/intentRouting',
-  );
-  return { ...actual, isWorkIntent: () => true };
-});
-
 let resolveDirective: (r: unknown) => void = () => {};
 const sendDirective = vi.fn(() => new Promise((res) => {
   resolveDirective = res as (r: unknown) => void;
@@ -44,7 +37,7 @@ async function send(text: string) {
     fireEvent.change(input, { target: { value: text } });
   });
   await act(async () => {
-    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
   });
   await waitFor(() => expect(sendDirective).toHaveBeenCalled());
 }

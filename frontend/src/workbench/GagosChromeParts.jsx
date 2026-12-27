@@ -39,13 +39,13 @@ function useLocalWorkReadiness(enabled = true) {
   return { checking, result, advice, refresh: readiness.refresh };
 }
 
-export function LocalWorkRouteStatus({ id }) {
+export function LocalWorkRouteStatus({ id, job }) {
   const [requestedCheck, setRequestedCheck] = useState(false);
   const { checking, result, advice, refresh } = useLocalWorkReadiness();
   const canRecheck = requestedCheck || (!checking && result?.status !== 'ready');
   return (
     <div className="gagos-local-status">
-      <p id={id} role="status">Work requests Local-only inference.{advice}</p>
+      <p id={id} role="status">{job ? 'Work requests Local-only inference.' : 'Chat and jobs stay on this laptop.'}{advice}</p>
       {canRecheck ? (
         <button type="button" className="gagos-local-work" aria-disabled={checking}
           onClick={() => {

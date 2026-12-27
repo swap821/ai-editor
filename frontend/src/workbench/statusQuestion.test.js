@@ -32,12 +32,13 @@ describe('isStatusQuestion', () => {
   it.each([
     'update?', 'any good news?', "what's waiting for me?", 'what can I merge?',
     'what did you do last night?', 'is GAGOS working?', 'gagos what is running',
+    'is everything done?', 'So everything done honestly?',
   ])('still answers "%s" in the middle of a conversation', (text) => {
     expect(isStatusQuestion(text, true)).toBe(true);
   });
 
   it.each([
-    'is it working?', 'done?', 'is everything done?', 'what happened?', "what's next?",
+    'is it working?', 'done?', 'is it done?', 'everything is done', 'what happened?', "what's next?",
     'update', 'ok now update', 'please update', 'status', 'what do you need from me?',
   ])('takes "%s" as about what was just talked about', (text) => {
     expect(isStatusQuestion(text, true)).toBe(false);
@@ -123,5 +124,11 @@ describe('statusAnswer', () => {
     expect(statusAnswer(brief({ plan: done, quiet: true }), 'update?')).toMatch(
       /^Nothing waits on you, .*\nIn the plan, nothing is open and nothing waits for you\./,
     );
+  });
+
+  it.each(['update?', 'what is left?'])('leads over to its questions, which stand below ("%s")', (text) => {
+    const questions = [{ kind: 'goal', id: 'gt-1', text: 'May I?', detail: '' }];
+    expect(statusAnswer(brief({ plan, questions }), text)).toMatch(/\nI have a question for you:$/);
+    expect(statusAnswer(brief({ questions: [...questions, ...questions] }), text)).toBe('I have 2 questions for you:');
   });
 });

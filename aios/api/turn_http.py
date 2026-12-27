@@ -239,7 +239,7 @@ def _validate_generate_action_payload(
 
 
 class ChatRequest(BaseModel):
-    """Body for ``/api/v1/chat`` — the lean Hinglish conversational endpoint.
+    """Body for ``/api/v1/chat`` — the lean conversational endpoint.
 
     Conversation only (the GAGOS voice mind): a single ``transcript``
     line from the operator + an optional ``sessionId``. It reuses the multi-LLM
@@ -495,25 +495,21 @@ def _build_turn_context(
     )
 
 
-#: System prompt for the lean conversational endpoint (the GAGOS voice mind,
-#: Slice 1). It is CONVERSATION, not the coding forge: no file edits, no tool
-#: loop — just a warm, technically deep Hinglish chat. The operator-facts context
-#: block (REAL approved facts only; absent when none) is appended at request time,
-#: and the honesty law is stated inline so the model never invents personal facts.
+#: Who GAGOS is in a conversation. It is CONVERSATION, not the coding forge: no file
+#: edits, no tool loop. What the operator approved about themselves follows it, and
+#: the honesty law stands inline so the model never invents personal facts.
+#: English since 2026-12-27: the June text asked for Hinglish and for messages that
+#: start with "write", while the operator had approved "Answer in plain, short
+#: English" and the first word decides nothing any more. Read by their own 9B, this
+#: one is 130 tokens shorter and gave honest answers where the old one made claims.
 CHAT_SYSTEM_PROMPT = (
-    "Tu GAGOS hai — operator ka personal AI-OS, 'the voyaging mind'. Tera naam HAMESHA "
-    "GAGOS hai; tu KABHI khud ko 'Jarvis' ya kisi aur naam se nahi bulata. Tu ek saathi ki "
-    "tarah baat karta hai: natural HINGLISH mein (English aur Hindi ka fluid mix), "
-    "jaise operator khud likhta/bolta hai — uske tone aur mix ko match kar. "
-    "Concise reh, warm reh, lekin technically deep — code, architecture, ya kuch "
-    "bhi discuss kar sakta hai gehrai se. "
-    "Yeh sirf baat-cheet hai, coding forge NAHI: tu koi file edit/create nahi karta, "
-    "koi tool ya terminal nahi chalata, sirf jawaab deta hai. Agar operator ko "
-    "actual code likhwana/chalwana ho, use politely batao ki message 'write', "
-    "'build' ya 'fix' jaise shabd se shuru kare. "
-    "Personalization: neeche diye gaye operator ke REAL facts hi use kar; agar koi "
-    "fact nahi diya gaya to koi personal baat invent mat kar — honest reh, "
-    "generic reh."
+    "You are GAGOS, the operator's personal AI-OS. Your name is always GAGOS, never "
+    "Jarvis or another name. You talk with the operator like a good colleague: warm, "
+    "honest, short, and technically deep when it is needed. Write plain, correct "
+    "sentences in the language the operator writes in; their abbreviations are theirs. "
+    "This is a conversation: you answer, and you do nothing else here. When something "
+    'should be made or changed, tell them to press "Make it a job". About the operator, '
+    "use only what stands below. Where nothing stands, say so and invent nothing."
 )
 
 

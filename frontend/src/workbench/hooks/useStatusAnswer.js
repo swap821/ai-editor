@@ -32,8 +32,10 @@ export function useStatusAnswer({ mountedRef, setDraft, pushMessage }) {
     return fetchGagosBrief(null).then((brief) => {
       if (!mountedRef.current) return;
       const answer = statusAnswer(brief, text);
-      pushMessage('gagos', answer);
-      say(0.82, { phase: 'reply', reply: answer.replace(/^- /gm, '') });
+      const asked = brief?.questions ?? [];
+      pushMessage('gagos', answer, { questions: asked });
+      const aloud = [answer.replace(/^- /gm, ''), ...asked.map(({ text: question }) => question)];
+      say(0.82, { phase: 'reply', reply: aloud.join('\n') });
       say(0.6, { phase: 'reply-complete' });
     }).finally(() => {
       askingRef.current = false;

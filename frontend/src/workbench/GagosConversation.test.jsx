@@ -170,14 +170,29 @@ describe('GagosConversation', () => {
   it('persists the local-only choice when it is switched on', () => {
     const setItem = vi.fn();
     vi.stubGlobal('localStorage', { setItem });
-    const props = makeProps({ workDraft: true, showDraftRoute: true, localWorkDraft: false });
+    const props = makeProps({ showDraftRoute: true, localDraft: false });
     render(<GagosConversation {...props} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Local-only Work' }));
 
-    expect(props.setDraftLocalOnly).toHaveBeenCalledWith(true);
     expect(props.setLocalWork).toHaveBeenCalledWith(true);
+    expect(props.setDraftLocalOnly).not.toHaveBeenCalled();
     expect(setItem).toHaveBeenCalledWith('gagos-work-local-only', 'true');
+  });
+
+  it('starts the draft as a job, and an edited job goes with Enter as before', () => {
+    const props = makeProps({ showDraftRoute: true, draft: 'scaffold a page' });
+    const { rerender } = render(<GagosConversation {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Make it a job' }));
+    expect(props.setDraft).toHaveBeenCalledWith('');
+    expect(props.submit).toHaveBeenCalledExactlyOnceWith('scaffold a page', { work: true });
+
+    rerender(<GagosConversation {...props} jobDraft localDraft />);
+    expect(screen.queryByRole('button', { name: 'Make it a job' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Local-only Work' }));
+    expect(props.setDraftLocalOnly).toHaveBeenCalledExactlyOnceWith(false);
+    rerender(<GagosConversation {...props} canSend={false} />);
+    expect(screen.queryByRole('button', { name: 'Make it a job' })).toBeNull();
   });
 
   it('keeps the result tracked when it cannot be retracted', () => {
@@ -225,6 +240,13 @@ describe('GagosConversation', () => {
     render(<GagosConversation {...makeProps({ submit, messages: [answer(1), answer(2)] })} />);
     fireEvent.click(screen.getByRole('button', { name: 'Ask Claude' }));
     expect(submit).toHaveBeenCalledExactlyOnceWith('What now?', { modelId: 'claude' });
+  });
+
+  it('makes a job of what was just asked and answered', () => {
+    const submit = vi.fn();
+    render(<GagosConversation {...makeProps({ submit, canSend: false, messages: [answer(1)] })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Make it a job: What now?' }));
+    expect(submit).toHaveBeenCalledExactlyOnceWith('Do this: What now?', { work: true });
   });
 
   it('says which answer came from Claude, and does not offer to ask again', () => {

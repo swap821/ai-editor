@@ -193,7 +193,6 @@ frontend/src/
         ├── spineAnatomy.ts / spinePointField.ts / anatomicalConductor.ts / anatomicalRootSystem.ts / spinalRootActuator.ts / vertebraConductorRoots.ts / attentionConduction.ts   anatomy/geometry
         ├── livingWorkspaceLayout.ts / materializedSurface{Anchors,Pose,Skin,TextPreview}.ts / organMaterialState.ts / surfaceShapeGrammar.ts   materialized-tab layout/skin
         ├── brainMaterial.ts / brainScene.ts / pointFieldSampler.ts / pointFieldMaterial.ts / pointFieldLifecycle.ts / seededRandom.ts   rendering plumbing
-        ├── intentRouting.ts            regex work-intent classifier (frontend-side pre-routing)
         ├── tabStore.ts                 materialized-tab CRUD store
         ├── gagosDial.ts                DEAD — see §3
         └── soundEngine.ts              LIKELY DEAD — see §3 (only consumer is the dead SuperbrainHUD)
@@ -211,7 +210,8 @@ frontend chooses between them:
   conversational path ("the GAGOS voice mind"). This is what `GagosChrome.jsx:719` hits via
   `sendVoiceTurn()` (`aiosAdapter.ts:666-724`) for ordinary conversation.
 - **`POST /api/generate`** (`main.py:2994`, handler `generate()`) — the full memory-augmented,
-  tool-calling agent loop. The frontend's own intent classifier (`lib/intentRouting.ts`) and the
+  tool-calling agent loop. The operator starts it with "Make it a job" (since 2026-12-27; a regex of nine
+  verbs decided it before), and the
   backend's `POST /api/v1/intent/preview` → `_classify_intent()` (`main.py:1241`) resolve a
   message to a command/code/swarm/browse intent; when the resolved intent needs tool use,
   file edits, command execution, or a multi-agent swarm, the request goes here instead.

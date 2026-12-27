@@ -1,0 +1,55 @@
+/* The sentences about the operator that wait for their yes. */
+.waiting-sentences h3 {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.waiting-sentences ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.waiting-sentences__item {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(180, 210, 240, 0.12);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.waiting-sentences__item small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.waiting-sentences__answers {
+  display: flex;
+  gap: 8px;
+}
+
+.waiting-sentences__answers button {
+  min-width: 64px;
+  min-height: 44px;
+  border: 1px solid rgba(123, 245, 251, 0.34);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.waiting-sentences__answers button:disabled {
+  cursor: wait;
+  opacity: 0.5;
+}
+
+.waiting-sentences__notice {
+  margin: 6px 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
