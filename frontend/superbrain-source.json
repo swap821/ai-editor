@@ -324,7 +324,7 @@
     "lib/websocketAdapter.js": "5821f95e3d845d891e9db0f9348e7ee75b539b88ba1c3420f5cb8f25f5c04e5e",
     "lib/websocketAdapter.test.js": "6864ae45e4bcdf7eb0299caae975c1aa1886d30c0ceeef51f3d9ec5a7db0fd73",
     "superbrain.css": "8796c74585d416b45bbaf692b3dfbf3afa9d64609f03619c383b3f6fd1d0b63b",
-    "superbrain.panels.css": "d775cc705e44f1001cb22c4df08049372b0277ca298e513d32b06663157a05b8",
+    "superbrain.panels.css": "e10ed553d78ba16fee8a9b5d78153039c6acbdcc2f7bfa7ab015d870fa869988",
     "components/canvas/cognitiveGraspTrail.ts": "5ab14ebdaeb00f05c4c376b10ed5ac767c4a1f1f068dc3aba5cfa1e92af12fa7",
     "components/canvas/cognitiveGraspTrail.test.ts": "671f7a0ccba03b0e5536a448bb07078ae1fae15869810d26ce3f4536f9aa5229"
   }
