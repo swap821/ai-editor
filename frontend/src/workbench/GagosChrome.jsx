@@ -399,7 +399,7 @@ export default function GagosChrome({
 
   // GAGOS speaks first: the brief since the operator last looked
   useSpokenBrief(pushMessage, messages);
-  useNewerFace(busy);
+  useNewerFace({ busy, listening, messages });
   // Swarm cognition bridge
   useEffect(() => initSwarmCognitionBridge(), []);
 

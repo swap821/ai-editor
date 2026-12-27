@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useMirrorStore } from '../../superbrain/lib/mirrorStore';
 import { REPLY_FILEPATH, getTabStoreSnapshot } from '../../superbrain/lib/tabStore';
+import { getVoiceSpeakState } from '../voiceSpeak';
 
 /** Untouched this long, nobody is in the middle of something on this page. */
 const QUIET_MS = 60_000;
@@ -40,10 +41,16 @@ function somethingIsOpen() {
  * connection is back, the page asks which face is served now, and loads itself anew if it is a
  * newer one: once nobody uses the page and nothing on it would be lost. Until then it stays the
  * whole face it was (`tools/daily_backend.py` keeps its parts).
+ *
+ * Nobody touches the page while they dictate, listen, or think about GAGOS's question on a
+ * job, and a reload would cut each of them off.
+ *
+ * @param {{ busy: boolean, listening: boolean, messages: ReadonlyArray<{ asksAboutJob?: boolean }> }} now
  */
-export function useNewerFace(busy, reload = loadAgain) {
-  const busyRef = useRef(busy);
-  useEffect(() => { busyRef.current = busy; }, [busy]);
+export function useNewerFace({ busy, listening, messages }, reload = loadAgain) {
+  const underWay = busy || listening || messages.some(({ asksAboutJob }) => asksAboutJob);
+  const underWayRef = useRef(underWay);
+  useEffect(() => { underWayRef.current = underWay; }, [underWay]);
   const reloadRef = useRef(reload);
   useEffect(() => {
     let touchedAt = -Infinity;
@@ -51,7 +58,8 @@ export function useNewerFace(busy, reload = loadAgain) {
     let open = true;
     const touched = () => { touchedAt = Date.now(); };
     const loadWhenQuiet = (face) => {
-      if (busyRef.current || Date.now() - touchedAt < QUIET_MS || somethingIsOpen()) {
+      if (underWayRef.current || getVoiceSpeakState().speaking
+        || Date.now() - touchedAt < QUIET_MS || somethingIsOpen()) {
         timer = setTimeout(loadWhenQuiet, LOOK_AGAIN_MS, face);
         return;
       }

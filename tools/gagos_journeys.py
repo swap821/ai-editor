@@ -49,14 +49,16 @@ if str(REPO) not in sys.path:
 from tools import gagos_eye as eye  # noqa: E402
 
 FACE_URL = "http://localhost:5173/"
-#: The face's API base as frontend/src/config.js derives it: on the dev server
-#: the backend on localhost:8000 (the host its session cookie belongs to; not
-#: AIOS_PROBE_BASE's 127.0.0.1, whose cookies are another host's), and the built
-#: bundle its own origin. The face's dev origin answers the backend's routes
-#: with the page itself. VITE_API_BASE overrides are not followed.
+#: The face's API base as frontend/src/config.js derives it: on :5173, the
+#: finished program or Vite's workshop, the backend on localhost:8000 (the host
+#: its session cookie belongs to; not AIOS_PROBE_BASE's 127.0.0.1, whose cookies
+#: are another host's), and behind the gateway its own origin. :5173 answers the
+#: backend's routes with the page itself. Other VITE_API_BASE overrides are not
+#: followed.
 FACE_DEV_API_BASE = "http://localhost:8000"
 _FACE_API_BASE = (
-    "(document.querySelector('script[src*=\"/@vite/client\"]') ? "
+    '(location.port === "5173" || '
+    "document.querySelector('script[src*=\"/@vite/client\"]') ? "
     + json.dumps(FACE_DEV_API_BASE)
     + " : location.origin)"
 )

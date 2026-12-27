@@ -270,6 +270,15 @@ def _build_face(into: Path) -> bool:
     return (into / "index.html").is_file()
 
 
+def _face_is_current() -> bool:
+    """Whether the finished face is the one of the code that is here."""
+    tree = _git("rev-parse", "HEAD:frontend")
+    with contextlib.suppress(OSError):
+        built_from = (FACE_DIR / "built-from").read_text(encoding="utf-8")
+        return (FACE_DIR / "index.html").is_file() and built_from == tree != ""
+    return False
+
+
 def _finished_face() -> bool:
     """Whether there is a finished face to serve, after building the one of the code
     that is here if its files changed.
@@ -277,11 +286,9 @@ def _finished_face() -> bool:
     It is built beside the one that is served and copied over it part by part, the
     page that names the parts last: whoever loads the face meanwhile gets the old one
     or the new one, whole."""
-    page, built_from = FACE_DIR / "index.html", FACE_DIR / "built-from"
-    tree = _git("rev-parse", "HEAD:frontend")
-    with contextlib.suppress(OSError):
-        if page.is_file() and built_from.read_text(encoding="utf-8") == tree != "":
-            return True
+    if _face_is_current():
+        return True
+    page, tree = FACE_DIR / "index.html", _git("rev-parse", "HEAD:frontend")
     fresh = SERVICES / "face-new"
     shutil.rmtree(fresh, ignore_errors=True)
     if not _build_face(fresh):
@@ -291,7 +298,7 @@ def _finished_face() -> bool:
         but_the_page = shutil.ignore_patterns("index.html")
         shutil.copytree(fresh, FACE_DIR, dirs_exist_ok=True, ignore=but_the_page)
         os.replace(fresh / "index.html", page)
-        built_from.write_text(tree, encoding="utf-8")
+        (FACE_DIR / "built-from").write_text(tree, encoding="utf-8")
         for part in parts.iterdir():
             old = time.time() - part.stat().st_mtime > KEEP_PARTS_S
             if old and not (fresh / "assets" / part.name).exists():
@@ -648,6 +655,8 @@ def _follow_master(args: argparse.Namespace, began: float) -> Optional[int]:
 def _and_the_face() -> str:
     """What to add when the being is not there after an update, or "". A merge once
     left the operator a black screen for 19 days, and every check was green."""
+    if not _face_is_current():
+        return ". But its new face could not be built yet; I try again in 15 minutes"
     try:
         wrong = face_check.look()
     except Exception as exc:  # noqa: BLE001 - said in the log; the watch looks daily
