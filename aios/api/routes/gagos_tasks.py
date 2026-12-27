@@ -297,6 +297,11 @@ def get_open_pulls_path() -> Path:
     return Path(config.DATA_DIR) / "health_watch" / "pulls.json"
 
 
+def get_watch_log_path() -> Path:
+    """Where the health watch writes down each of its runs."""
+    return Path(config.DATA_DIR) / "health_watch" / "health_watch.jsonl"
+
+
 def get_honest_state_path() -> Path:
     """The document whose top says what is open, waiting and decided."""
     return config.PROJECT_ROOT / "HONEST_STATE.md"
@@ -310,7 +315,7 @@ def yesterday(now: datetime, ledger_db: Path) -> list[dict]:
             now.astimezone(),
             ledger_db=ledger_db,
             receipts_db=Path(config.REPRESENTATIVE_CONTEXT_DB_PATH),
-            watch_log=Path(config.DATA_DIR) / "health_watch" / "health_watch.jsonl",
+            watch_log=get_watch_log_path(),
             record_db=Path(config.AUDIT_DB_PATH),
         )
     )
@@ -370,6 +375,7 @@ def brief(
         backup_dir=config.BACKUP_DIR,
         state_path=get_honest_state_path(),
         sentences_waiting=_sentences_waiting(principal.principal_id),
+        watched=gagos_brief.watch_runs(get_watch_log_path()),
     ).as_dict()
     # With the first look of a day: who last looked before midnight.
     told["yesterday"] = []
