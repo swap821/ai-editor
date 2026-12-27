@@ -261,7 +261,7 @@ def test_authenticated_chat_uses_only_representative_context_and_persists_receip
     assert result.receipt.active_project_revision == 7
     assert result.receipt.human_state_hypothesis_id == 73
     assert result.receipt.human_state_disposition == "included"
-    assert list(result.chunks) == ["governed reply"]
+    assert "".join(result.chunks) == "governed reply"
     assert order == ["receipt", "provider"]
 
     rendered = str(provider_messages)

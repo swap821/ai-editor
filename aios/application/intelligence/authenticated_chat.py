@@ -9,7 +9,7 @@ those remain available only to the compatibility path for anonymous chat.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -73,6 +73,44 @@ _NOT_FOR_THE_MODEL = frozenset(
         "forbidden_fields",
     }
 )
+
+
+def begins_with(
+    *,
+    chat_system_prompt: str,
+    known: Sequence[str],
+    model: str,
+    target: str,
+    done: Sequence[tuple[str, str]] = (),
+) -> str:
+    """What the prompt of every message of a signed-in chat begins with: all that does
+    not change from message to message, so that the local model reads it once and goes
+    on from there. ``/api/v1/chat/warm`` has it read before the first message."""
+    persona = "\n\n".join(filter(None, (chat_system_prompt, as_prompt(known))))
+    return (
+        f"{persona}\n\n{about_gagos(model=model, target=target, done=done)}\n\n"
+        "Authenticated representative context:\n"
+    )
+
+
+def work_requests_done(
+    work_done: Callable[[str], list[dict[str, str]]] | None, session_id: str
+) -> list[tuple[str, str]]:
+    """The newest work requests of a conversation and what came of them."""
+    if work_done is None:
+        return []
+    try:
+        messages = work_done(session_id)
+    except Exception as exc:  # noqa: BLE001 - a reply without it is still a reply
+        logger.warning(
+            "The work done so far could not be read", error=type(exc).__name__
+        )
+        return []
+    said = [m["content"] for m in messages[-2 * _WORK_DONE :]]
+    return [
+        (" ".join(asked.replace('"', "'").split())[:160], result)
+        for asked, result in zip(said[::2], said[1::2])
+    ]
 
 
 class AuthenticatedChatRepresentationError(IntelligenceGatewayError):
@@ -155,7 +193,11 @@ class AuthenticatedChatRepresentation:
                 consent_scope.append(f"project:{passport.project_id}")
             earlier: list[dict[str, str]] = []
 
-            done = self._work_requests_done(target)
+            done = (
+                work_requests_done(self.work_done, self.principal.session_id)
+                if target == "local"
+                else []
+            )
             known = (
                 self.about_operator(chat_client=chat_client, provider=provider)
                 if self.about_operator is not None
@@ -163,9 +205,13 @@ class AuthenticatedChatRepresentation:
             )
             if known:
                 consent_scope.append(f"operator-sentences:{len(known)}")
-            # In front of what changes from message to message, so that the local
-            # model has read it once and keeps it.
-            persona = "\n\n".join(filter(None, (chat_system_prompt, as_prompt(known))))
+            beginning = begins_with(
+                chat_system_prompt=chat_system_prompt,
+                known=known,
+                model=model,
+                target=target,
+                done=done,
+            )
 
             def _system_text(compiled_context) -> str:
                 rendered_context = json.dumps(
@@ -177,11 +223,7 @@ class AuthenticatedChatRepresentation:
                     sort_keys=True,
                     ensure_ascii=True,
                 )
-                return (
-                    f"{persona}\n\n"
-                    f"{about_gagos(model=model, target=target, done=done)}\n\n"
-                    f"Authenticated representative context:\n{rendered_context}"
-                )
+                return beginning + rendered_context
 
             def _receipt_for(compiled_context):
                 # Chosen here, before the model is asked: the receipt says how
@@ -260,23 +302,6 @@ class AuthenticatedChatRepresentation:
             raise AuthenticatedChatRepresentationError(
                 "authenticated representative context could not be resolved"
             ) from exc
-
-    def _work_requests_done(self, target: str) -> list[tuple[str, str]]:
-        """The newest work requests of this conversation and what came of them."""
-        if target != "local" or self.work_done is None:
-            return []
-        try:
-            messages = self.work_done(self.principal.session_id)
-        except Exception as exc:  # noqa: BLE001 - a reply without it is still a reply
-            logger.warning(
-                "The work done so far could not be read", error=type(exc).__name__
-            )
-            return []
-        said = [m["content"] for m in messages[-2 * _WORK_DONE :]]
-        return [
-            (" ".join(asked.replace('"', "'").split())[:160], result)
-            for asked, result in zip(said[::2], said[1::2])
-        ]
 
     def _earlier_messages(self, target: str, *, room: int) -> list[dict[str, str]]:
         """The conversation so far: the newest whole exchanges that fit in *room*

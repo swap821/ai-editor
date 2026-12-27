@@ -508,7 +508,7 @@ def test_strict_streaming_receipt_is_persisted_before_the_provider_runs(
     assert persisted is not None
     assert persisted == (result.context, result.receipt)
     assert provider_calls == []
-    assert list(result.chunks) == ["governed reply"]
+    assert "".join(result.chunks) == "governed reply"
     assert provider_calls == [result.context.context_digest]
 
 

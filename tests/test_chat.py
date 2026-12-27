@@ -8,6 +8,7 @@ so the suite never calls Ollama, loads an embedder, or touches the real store.
 
 from __future__ import annotations
 
+import json
 from typing import Iterator, Optional
 
 import pytest
@@ -173,7 +174,12 @@ def test_chat_consumes_real_stream_chunks_when_available() -> None:
     body = response.text
     assert body.index("event: route") < body.index("event: text_chunk")
     assert "Arre " in body
-    assert "stream ho raha hai" in body
+    said = [
+        json.loads(line[6:]).get("text", "")
+        for line in body.splitlines()
+        if line.startswith("data: ")
+    ]
+    assert "".join(said) == "Arre stream ho raha hai"
     assert ollama.tools_seen == [None]
     assert indexer.added and "Arre stream ho raha hai" in indexer.added[0]
 

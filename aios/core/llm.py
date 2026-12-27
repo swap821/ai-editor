@@ -608,6 +608,42 @@ class OllamaClient:
             lambda limit: self._load_once(request, limit), self.timeout_s
         )
 
+    def read_ahead(self, system: str) -> None:
+        """Have the model read *system* now, the beginning of a system prompt. Ollama
+        keeps what was read last, and a chat that begins with it goes on from there.
+
+        Raw, so that it ends inside the system prompt: Ollama can only go on from a
+        place just before the end of what it read, and a whole chat request ends with
+        the marks of an answer. Only for models with these marks (Qwen's); another
+        would read it for nothing. It takes 5 to 13 s on the operator's laptop, and
+        what waits behind it waits no longer than 20.
+
+        Raises:
+            LLMError: When it could not be read.
+        """
+        if not self.model.startswith("qwen"):
+            return
+        self.require_local_model(self.model)
+        model_calls.observe("ollama", self.model, "read_ahead")
+        request = urllib.request.Request(
+            f"{self.host}/api/generate",
+            data=json.dumps(
+                {
+                    "model": self.model,
+                    "prompt": f"<|im_start|>system\n{system}",
+                    "raw": True,
+                    "options": {**self._options(self.model), "num_predict": 1},
+                    "stream": False,
+                }
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            self._read_response(request, 20.0)
+        except (urllib.error.HTTPError, http.client.HTTPException, OSError) as exc:
+            raise LLMError(f"'{self.model}' could not read ahead: {exc}") from exc
+
     def _load_once(self, request: urllib.request.Request, limit: float) -> None:
         self.require_local_model(self.model)
         model_calls.observe("ollama", self.model, "load_model")

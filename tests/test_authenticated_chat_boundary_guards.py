@@ -392,7 +392,7 @@ def test_authenticated_chat_accepts_literal_loopback_ollama_endpoint(host: str) 
         stream_chat_chunks=_provider,
     )
 
-    assert list(result.chunks) == ["governed reply"]
+    assert "".join(result.chunks) == "governed reply"
     assert calls == [host]
     assert receipts.bundle is not None
 
@@ -446,7 +446,7 @@ def test_authenticated_chat_formally_excludes_unbound_project_pointer() -> None:
         stream_chat_chunks=_provider,
     )
 
-    assert list(result.chunks) == ["governed reply"]
+    assert "".join(result.chunks) == "governed reply"
     assert result.receipt.active_project_revision is None
     assert any(
         exclusion.source == "project_passport"
