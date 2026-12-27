@@ -137,6 +137,10 @@ _WITHHELD = ("privacy filter would redact", "secret policy would scrub")
 NAMED = 3
 
 
+#: How many messages a gap carries.
+EXAMPLES = 4
+
+
 @dataclass(frozen=True)
 class Gap:
     """One thing GAGOS is missing, in its own words, and whose it is to fix."""
@@ -146,6 +150,8 @@ class Gap:
     evidence: str
     owner: str
     weight: int = 1
+    #: The newest messages behind it, as they were said. Not told with the gap itself.
+    examples: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -155,6 +161,12 @@ class Gap:
             "owner": self.owner,
             "weight": self.weight,
         }
+
+
+def _examples(rows: Iterable[Mapping[str, Any]]) -> tuple[str, ...]:
+    """The newest different messages of *rows*, which come oldest first."""
+    texts = [" ".join(str(row.get("text") or "").split())[:240] for row in rows]
+    return tuple(dict.fromkeys(reversed(texts)))[:EXAMPLES]
 
 
 def _names(subjects: Iterable[str]) -> str:
@@ -201,6 +213,7 @@ def friction_gaps(rows: Iterable[Mapping[str, Any]], *, days: int) -> list[Gap]:
                 evidence="daily ledger: friction",
                 owner=_FRICTION_OWNERS.get(key, GAGOS),
                 weight=len(found),
+                examples=_examples(found),
             )
         )
     return out

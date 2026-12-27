@@ -13,8 +13,9 @@ from collections.abc import Sequence
 
 from aios import config
 
-#: What the face calls the button that starts work. A test holds the two together.
+#: What the face calls its buttons. A test holds the two together.
 MAKE_IT_A_JOB = "Make it a job"
+LOOK_IT_UP = "Look it up"
 
 
 def about_gagos(
@@ -53,6 +54,10 @@ def about_gagos(
         "To have something made or changed, the operator presses "
         f'"{MAKE_IT_A_JOB}", beside their message or under your answer. Then you work '
         f"on it, and {asks}.",
+        "You yourself cannot see the internet, and what you learned is old. For news, "
+        "prices, versions, anything that may have changed, say what you know in one "
+        f'sentence and that "{LOOK_IT_UP}" under your answer finds it on the web, with '
+        "its sources, in about half a minute. Never invent something current.",
         'Asked "update?", you answer from your own records: what you did, what '
         "waits for the operator, what is broken.",
         "Every hour you also work on your own code, in a separate copy. A finished "

@@ -6,6 +6,8 @@ from then on it stands in front of every prompt whose reader may see it.
 
 from __future__ import annotations
 
+import json
+import sqlite3
 from collections.abc import Iterator
 from typing import Any
 
@@ -16,7 +18,9 @@ from aios import config
 from aios.api.deps import get_identity_service, get_memory_authority
 from aios.application.memory import about_operator as door
 from aios.application.memory.about_operator import about_operator, as_prompt
+from aios.core import router_wiring, web_reader
 from aios.core.failover import FailoverChatClient
+from aios.core.plan_cli import PlanCliClient
 from aios.memory.db import get_connection, init_memory_db
 from aios.memory.facts import SemanticFacts
 
@@ -193,3 +197,30 @@ def test_only_what_he_approved_and_signed_is_told(client, model) -> None:  # noq
     read = _system(model.chat_prompts[-1])
     assert PLAIN in read and slipped not in read
     assert door.ABOUT_OPERATOR == {"operator", "operator-private"}
+
+
+def test_the_reader_of_the_web_learns_nothing_about_him(
+    client,  # noqa: F811
+    monkeypatch,
+) -> None:
+    """Pages from strangers pass through it, so it has nothing it could give away; and
+    the receipt does not say that something went along."""
+    asked = []
+    monkeypatch.setattr(
+        web_reader, "look_up", lambda question, **_: asked.append(question) or "Found."
+    )
+    plan = PlanCliClient(claude_models=("claude-sonnet-5-5",), claude="here", codex="")
+    monkeypatch.setattr(router_wiring, "_plan_client", lambda: plan)
+    _approve(client, "operator", "01-language", PLAIN)
+    done = client.post(
+        "/api/v1/chat",
+        json={"transcript": "What is new?", "modelId": "plan.claude-sonnet-5-5+web"},
+    )
+    assert "Found." in done.text and asked == ["What is new?"]
+    with sqlite3.connect(config.REPRESENTATIVE_CONTEXT_DB_PATH) as db:
+        ((receipt,),) = db.execute(
+            "SELECT receipt_json FROM representative_context_receipts "
+            "ORDER BY id DESC LIMIT 1"
+        )
+    scope = json.loads(receipt)["consent_scope"]
+    assert "target:cloud" in scope and not [s for s in scope if "sentences" in s]

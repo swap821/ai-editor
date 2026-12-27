@@ -74,6 +74,7 @@ from aios.core.bedrock import BedrockClient
 from aios.core.gemini import GeminiClient
 from aios.core.llm import LLMError, OllamaClient
 from aios.core.model_selector import infer_task
+from aios.core.plan_cli import WEB
 from aios.core.router_wiring import (
     _AUTO_IDS,
     _active_route,
@@ -279,9 +280,11 @@ def chat(
             work_done=partial(
                 memory_authority.local_conversation_history, thread="done"
             ),
-            about_operator=partial(
-                about_operator, memory_authority, principal.principal_id
-            ),
+            # The reader of the web gets the question alone (web_reader.py), so the
+            # receipt must not say that sentences about the operator went along.
+            about_operator=None
+            if (req.model_id or "").endswith(WEB)
+            else partial(about_operator, memory_authority, principal.principal_id),
         )
         if principal is not None
         else None

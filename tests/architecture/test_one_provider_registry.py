@@ -90,6 +90,9 @@ class _Cloud:
     def models(self) -> tuple[str, ...]:
         return ("claude-sonnet-5-5",)
 
+    def serves(self, model: str) -> bool:
+        return model in self.models()
+
 
 def _clients() -> dict[str, object]:
     return {name: _Cloud(name) for name in router.PROVIDER_NAMES}

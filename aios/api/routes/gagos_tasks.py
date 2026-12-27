@@ -60,6 +60,7 @@ from aios.maintenance.daily_work import (
     DailyLedger,
     TaskRefused,
 )
+from aios.operations.looks_outward import LOOKS, Looks, sentences
 
 logger = get_logger(__name__)
 router = APIRouter(
@@ -307,8 +308,9 @@ def get_honest_state_path() -> Path:
 
 
 def yesterday(now: datetime, ledger_db: Path) -> list[dict]:
-    """The three sentences about the day before *now*, by the laptop's clock."""
-    return three(
+    """The three sentences about the day before *now*, by the laptop's clock, and what
+    GAGOS read on the internet about its own weakness since then."""
+    told = three(
         read_day(
             now.astimezone(),
             ledger_db=ledger_db,
@@ -316,6 +318,8 @@ def yesterday(now: datetime, ledger_db: Path) -> list[dict]:
             watch_log=get_watch_log_path(),
         )
     )
+    looks = Looks.read(ledger_db.parent / LOOKS).since(now - timedelta(days=1))
+    return told + sentences(looks)
 
 
 def _sentences_waiting(principal_id: str) -> int:
