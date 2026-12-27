@@ -739,7 +739,7 @@ def runs_hour(
     allowed, why = _g.cloud_coding_allowed()
     if not allowed:
         print(f"  missions wait: the '{_g.TASK}' task may not go to the cloud ({why})")
-        _g.job_waits(led, only, why)
+        _g.job_waits(led, only, f"my rules let no coding go to the cloud now ({why})")
         return
     # A mission's change needs every required reviewer (2026-12-08). One that
     # cannot answer now would leave the writer's work, the sandbox's run and
