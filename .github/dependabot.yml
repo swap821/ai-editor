@@ -116,6 +116,15 @@ updates:
       # version, until drei accepts 0.53; lift then.
       - dependency-name: "troika-three-text"
         versions: [">=0.53.0"]
+      # postprocessing 6.39.6 (the latest release on 2026-12-28; it draws the
+      # being's glow and colours) requires `three >=0.168.0 <0.188.0`. #1004 moved
+      # three to 0.188.0, so npm put postprocessing below
+      # @react-three/postprocessing, out of our own reach, and the type check
+      # failed: "Cannot find module 'postprocessing'". That also held back the
+      # seven other updates of its group. Lift when a postprocessing release
+      # accepts three 0.188.
+      - dependency-name: "three"
+        versions: [">=0.188.0"]
       # TypeScript 7 has no linting story yet. @typescript-eslint/eslint-plugin
       # 8.67.0 -- the LATEST release -- declares `typescript >=4.8.4 <6.1.0`, so
       # npm refuses the install outright:
