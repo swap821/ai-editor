@@ -107,7 +107,7 @@ def test_a_local_change_the_sandbox_fails_escalates_to_the_frontier(
     assert local["model"] == "qwen3.5:9b" and local["status"] == "refused"
     # The sandbox's own refusal is kept, and the escalation added.
     assert local["refusal"].startswith(sb.BROKE_PREFIX)
-    assert local["refusal"].endswith(f"the goal escalated to {work.model}")
+    assert f"; the goal escalated to {work.model} (set aside" in local["refusal"]
     assert frontier["status"] == "proposed"
     assert work.wrote_with == work.model
     # Only the frontier's change is the mission's now.

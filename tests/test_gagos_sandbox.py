@@ -63,6 +63,23 @@ def project(tmp_path) -> tuple[Path, str]:
     return root, _git(root, "rev-parse", "HEAD")
 
 
+#: What pytest prints for a test asked to say why it fails (``--tb=short``).
+WORDS = """\
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________________________________ test_f ____________________________________
+/workspace/tests/deep/test_mod.py:4: in test_f
+    assert f() == 1
+E   assert 2 == 1
+E    +  where 2 = f()
+=============================== warnings summary ===============================
+a warning nobody needs
+=========================== short test summary info ============================
+FAILED tests/test_mod.py::test_f - assert 2 == 1
+1 failed in 0.10s
+"""
+
+
 class FakeContainer:
     """Runs nothing: reads the tree it is given and answers as pytest would.
     ``test_f`` fails when the module says BROKEN; ``test_flaky`` always fails;
@@ -72,10 +89,15 @@ class FakeContainer:
         self.killed = killed
         self.calls: list[list[str]] = []
         self.seen: list[str] = []
+        #: The tests asked what they say, in runs of their own, and the module then.
+        self.asked: list[tuple[list[str], str]] = []
 
     def __call__(self, command, *, cwd, env, timeout_s):
         tree = Path(cwd)
         tests = command.split("--continue-on-collection-errors", 1)[1].split()
+        if "--tb=short" in command:
+            self.asked.append((tests, (tree / MODULE).read_text(encoding="utf-8")))
+            return WORDS, "", 1
         self.calls.append(tests)
         self.seen.append((tree / MODULE).read_text(encoding="utf-8"))
         if self.killed:
@@ -650,8 +672,19 @@ def test_several_python_files_run_in_one_pytest_and_every_file_is_restored(
         assert (tree / MODULE).read_text(encoding="utf-8") == "def f():\n    return 1\n"
         assert (tree / other).read_text(encoding="utf-8") == "X = 1\n"
     assert verdict.outcome == st.BROKE and verdict.broken == (f"{TESTS}::test_f",)
-    # One run with every change in place, one without.
+    # One run with every change in place, one without; and the test it broke is asked
+    # what it says, the change in place again.
     assert len(container.calls) == 2
+    ((asked, module),) = container.asked
+    assert asked == [f"{TESTS}::test_f"] and "BROKEN" in module
+    assert verdict.said.splitlines() == [
+        "____________________________________ test_f ____________________________________",
+        "test_mod.py:4: in test_f",
+        "    assert f() == 1",
+        "E   assert 2 == 1",
+        "E    +  where 2 = f()",
+    ]
+    assert st.SandboxVerdict.from_json(verdict.to_json()) == verdict
 
 
 def test_a_file_the_change_creates_is_removed_again_even_after_a_failure(
@@ -1047,6 +1080,58 @@ def test_a_deleted_file_is_back_in_the_base_copy_afterwards(tmp_path) -> None:
     applied.revert()
     assert (tree / "src/a.js").read_bytes() == a
     assert not (tree / "src/b.js").exists()
+
+
+# -- what a broken test says (2026-12-27) ----------------------------------------------
+
+
+def test_only_a_test_the_change_broke_is_asked_and_never_with_its_parameters(
+    project,
+) -> None:
+    asked: list[str] = []
+
+    def runner(command, *, cwd, env, timeout_s):
+        asked.append(command.rpartition("errors ")[2])
+        return WORDS, "", 1
+
+    said = st._pytest_words(
+        runner,
+        Path("."),
+        ["tests/a.py::test_x[one; two]", "tests/a.py::test_x[b]", "(pytest exit 1)"],
+    )
+    assert asked == ["tests/a.py::test_x"] and "assert 2 == 1" in said
+    # Nothing that can be asked, or a container that is gone: the verdict stands.
+    assert st._pytest_words(runner, Path("."), ["(timeout)"]) == ""
+    assert len(asked) == 1
+
+    def gone(command, **kw):
+        raise OSError("docker went away")
+
+    assert st._pytest_words(gone, Path("."), ["tests/a.py::test_x"]) == ""
+    verdict, container = _run(project, "def f():\n    return 1\n")
+    assert verdict.outcome == st.PASSED and verdict.said == "" and not container.asked
+
+
+def test_what_a_failing_frontend_test_says_is_in_the_report_already() -> None:
+    out = _report({"src/a.test.js": [("ok", "passed"), ("bad", "failed")]})
+    report = json.loads(out.partition(st.WEB_MARKER)[2])
+    (result,) = report["testResults"]
+    result["assertionResults"][1]["failureMessages"] = [
+        "AssertionError: expected 3 to be 5 // Object.is equality\n"
+        "    at /tmp/web/src/a.test.js:10:20\n    at file:///opt/web/node_modules/x.js"
+    ]
+    out = f"{st.WEB_MARKER}\n{json.dumps(report)}"
+    assert st.vitest_words(out, ["src/a.test.js::bad"]) == (
+        "src/a.test.js::bad: AssertionError: expected 3 to be 5 // Object.is equality\n"
+        "    at a.test.js:10:20"
+    )
+    assert st.vitest_words(out, ["src/a.test.js::ok not asked"]) == ""
+    result.update(message="Error: Failed to resolve import ./gone")
+    out = f"{st.WEB_MARKER}\n{json.dumps(report)}"
+    assert st.vitest_words(out, ["src/a.test.js"]) == (
+        "src/a.test.js: Error: Failed to resolve import ./gone"
+    )
+    assert st.vitest_words("no report", ["src/a.test.js"]) == ""
 
 
 # -- a test it adds that fails is not a test it broke (2026-11-15) ---------------------

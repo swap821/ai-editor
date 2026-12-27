@@ -18,6 +18,9 @@ if TYPE_CHECKING:
 class _LedgerWrites:
     """What DailyLedger records: proposals, reviews, deliveries, the day's claims."""
 
+    #: How the refusal of a proposal that was set aside ends.
+    _SET_ASIDE = " (set aside: the task was written once more)"
+
     def __init__(self, path: Path) -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -167,9 +170,13 @@ class _LedgerWrites:
         delivered together; an earlier attempt at a file is history
         (:meth:`group_members`). 2026-12-14: gt-f493b8d54f's second run had
         both its files accepted, and delivery waited, for ever, on the first
-        run's refusal of one of them (a usage limit, not the change)."""
+        run's refusal of one of them (a usage limit, not the change). A change
+        :meth:`set_aside` is history too, also where the next one leaves its
+        file alone (2026-12-27)."""
         newest: dict[str, dict] = {}
         for m in self.group_members(group_id):
+            if (m["refusal"] or "").endswith(self._SET_ASIDE):
+                continue
             newest.pop(m["rel"], None)
             newest[m["rel"]] = m
         return list(newest.values())
@@ -321,6 +328,11 @@ class _LedgerWrites:
                 "UPDATE proposals SET status = 'refused', refusal = ? WHERE proposal_id = ?",
                 (reason, proposal_id),
             )
+
+    def set_aside(self, proposal_id: str, why: str) -> None:
+        """Refuse a proposal whose task is written once more: *why*, and that it
+        is no part of the task as it now stands (:meth:`current_members`)."""
+        self.refuse(proposal_id, why + self._SET_ASIDE)
 
     def record_sandbox(
         self, proposal_id: str, verdict: str, *, refusal: str | None = None

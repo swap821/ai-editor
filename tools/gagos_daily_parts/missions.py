@@ -21,6 +21,7 @@ from aios.maintenance.daily_work import (
     is_python,
 )
 from aios.maintenance.sandbox_tests import PASSED, UNAVAILABLE, SandboxVerdict
+from aios.operations.operator_jobs import AGAIN
 from tools.gagos_daily_parts.goals import MISSION_WRITER
 from tools import gagos_daily as _g
 
@@ -324,16 +325,22 @@ class MissionWork:
         own refusal (the static checks', the sandbox's) kept and the escalation
         added, and the goal goes to the frontier."""
         reason = f"the local writer {model} {why}"[:600]
-        for r in self._rows():
-            self.led.refuse(
-                r["proposal_id"],
-                f"{r.get('refusal') or reason}; the goal escalated to {self.model}",
-            )
-            self._earlier.add(r["proposal_id"])
-        self.proposal_ids.clear()
-        self._verified = None
+        self.set_aside(reason, f"; the goal escalated to {self.model}")
         print(f"    local first: {reason[:300]}; escalated to {self.model}")
         return None
+
+    def set_aside(self, why: str, then: str = "") -> None:
+        """What was written so far is history: each proposal refused, its own refusal
+        or *why* kept and *then* added, and the task open for the next answer."""
+        for r in self._rows():
+            self.led.set_aside(r["proposal_id"], (r.get("refusal") or why) + then)
+            self._earlier.add(r["proposal_id"])
+        self.led.return_task(self.task["task_id"], f"{AGAIN}: {why}"[:600])
+        self.proposal_ids.clear()
+        self._verified = None
+
+    def again(self, contract, why: str) -> dict[str, str] | None:
+        return _g.second_try(self, contract, why)
 
     def _colony_write(self, contract, context: dict) -> dict[str, str]:
         from aios.agents.swarm import COLONY_DECOMPOSER_SYSTEM, run_writer_colony
@@ -786,6 +793,7 @@ def runs_hour(
                 write=work.write,
                 verify=work.verify,
                 review=work.review,
+                again=work.again,
                 bus=_g.cortex_bus(),
             )
 

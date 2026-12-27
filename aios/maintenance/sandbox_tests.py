@@ -273,6 +273,9 @@ class SandboxVerdict:
     #: Of :attr:`broken`, the tests in files the change adds (2026-11-15):
     #: they never ran without it, so they did not "pass without it".
     added: tuple[str, ...] = ()
+    #: What the tests in :attr:`broken` say (2026-12-27), for the writer that is
+    #: asked once more; the container's folders left out. "" when nothing broke.
+    said: str = ""
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), ensure_ascii=True)
@@ -392,6 +395,50 @@ def _pytest(
     return PytestRun(False, code, passed, failing, seconds)
 
 
+#: How many of the tests a change broke are asked what they say, within how many
+#: seconds, and how much of it is kept.
+_WORDS_OF, _WORDS_S, _WORDS_CHARS = 5, 120, 4000
+#: A test id the executor's command line can carry (its parameters are left out).
+_SAFE_NODE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./:-]*")
+_HEADING = re.compile(r"^=+ (.+?) =+$", re.MULTILINE)
+_ITS_FOLDERS = re.compile(r"(?:/workspace|/tmp/web)/(?:[^\s/:'\"]+/)*")
+
+
+def _kept_words(text: str) -> str:
+    """*text* without the container's folders, cut to what a writer is shown."""
+    text = _ITS_FOLDERS.sub("", text).strip()
+    return text[:_WORDS_CHARS] + (" [...]" if len(text) > _WORDS_CHARS else "")
+
+
+def _pytest_words(runner: Runner, tree: Path, broken: Sequence[str]) -> str:
+    """What the tests in *broken* say, asked in a run of their own while the change
+    is in the tree: the run that is judged stays as short as it was. "" when they
+    cannot be asked; the verdict stands without it."""
+    asked = [t.split("[", 1)[0] for t in broken]
+    asked = [t for t in dict.fromkeys(asked) if _SAFE_NODE.fullmatch(t)][:_WORDS_OF]
+    if not asked:
+        return ""
+    command = (
+        f"timeout -s KILL {_WORDS_S} env PYTEST_DEBUG_TEMPROOT=/tmp/gagos-pytest "
+        "python -m pytest -q --tb=short --show-capture=no "
+        "--continue-on-collection-errors " + " ".join(asked)
+    )
+    try:
+        out, _err, _code = runner(
+            command, cwd=str(tree), env=client_env(), timeout_s=_WORDS_S + 60
+        )
+    except (subprocess.SubprocessError, RuntimeError, ValueError, OSError):
+        return ""
+    parts = _HEADING.split(out)
+    return _kept_words(
+        "\n".join(
+            said.strip("\n")
+            for heading, said in zip(parts[1::2], parts[2::2], strict=True)
+            if heading in ("ERRORS", "FAILURES")
+        )
+    )
+
+
 #: The frontend sandbox (2026-11-03). The operator, on the face's changes being
 #: "only tested at delivery, not before review": "plz honestly do all". A
 #: change under ``frontend/`` runs its related tests in ``aios-verify-web``
@@ -457,6 +504,30 @@ class VitestRun:
     failing: tuple[str, ...]
     files: tuple[str, ...]
     seconds: float
+    #: The runner's output, for what a failing test says (:func:`vitest_words`).
+    output: str = ""
+
+
+def vitest_words(output: str, broken: Collection[str]) -> str:
+    """What the tests in *broken* say in vitest's report: each one's error and the
+    first line of its stack, or why its file did not load."""
+    try:
+        results = json.loads(output.partition(WEB_MARKER)[2].strip())["testResults"]
+    except (ValueError, KeyError, TypeError):
+        return ""
+    said = []
+    for result in results:
+        file = str(result.get("name", "")).replace("\\", "/").split("/web/", 1)[-1]
+        if file in broken:
+            said.append(f"{file}: {result.get('message') or 'it did not load'}")
+        for test in result.get("assertionResults", []):
+            name = f"{file}::{test.get('fullName') or test.get('title')}"
+            if name in broken:
+                told = "\n".join(test.get("failureMessages") or [])
+                error, _, stack = told.partition("\n    at ")
+                where = stack.splitlines()[0] if stack else ""
+                said.append(f"{name}: {error}" + (f"\n    at {where}" if where else ""))
+    return _kept_words(_ANSI.sub("", "\n".join(said[:_WORDS_OF])))
 
 
 def parse_vitest(output: str) -> tuple[int, tuple[str, ...], tuple[str, ...]]:
@@ -538,7 +609,7 @@ def _vitest(
         raise SandboxUnavailable(f"vitest could not run (exit {code})")
     if code == 1 and not failing:
         failing = (f"(vitest exit {code})",)
-    return VitestRun(False, code, passed, failing, ran, seconds)
+    return VitestRun(False, code, passed, failing, ran, seconds, out)
 
 
 @dataclass(frozen=True)
@@ -633,6 +704,7 @@ def _type_gate(
         verdict.broken + tuple(f"tsc {f} {c}" for (f, c, _) in new),
         verdict.failing_anyway,
         verdict.seconds,
+        said=verdict.said,
     )
 
 
@@ -925,6 +997,10 @@ class _PythonPart:
             new_files=set(self.tests) - set(base_tests),
         )
 
+    def words(self, broken: Sequence[str]) -> str:
+        """What the tests in *broken* say, with the change in the tree again."""
+        return _pytest_words(self.runner, self.tree, broken)
+
 
 class _WebPart:
     """The frontend files of a change: one vitest run over the tests that
@@ -1035,6 +1111,10 @@ class _WebPart:
             new_files=set(subjects) - set(present),
         )
 
+    def words(self, broken: Sequence[str]) -> str:
+        """What the tests in *broken* said in the run that was judged."""
+        return vitest_words(self.with_it.output, broken)
+
 
 _RANK = {BROKE: 0, UNAVAILABLE: 1, PASSED: 2, UNTESTED: 3}
 
@@ -1061,6 +1141,7 @@ def _combine(
         seconds,
         passed_count=sum(v.passed_count for _, v in results),
         failed_count=sum(v.failed_count for _, v in results),
+        said="\n".join(v.said for _, v in results if v.said),
     )
 
 
@@ -1205,6 +1286,17 @@ def _run_set(
                 done[part.label] = part.run_base()
             if recheck:
                 types_without = _typecheck(web_part.runner, tree, timeout_s)
+            broke = [
+                p
+                for p in pending
+                if done[p.label].outcome == BROKE and not p.with_it.timed_out
+            ]
+            if broke:
+                applied.apply()
+                for part in broke:
+                    verdict = done[part.label]
+                    said = part.words(verdict.broken)
+                    done[part.label] = replace(verdict, said=said)
     finally:
         applied.revert()
     combined = _combine([(p.label, done[p.label]) for p in parts], others, took())

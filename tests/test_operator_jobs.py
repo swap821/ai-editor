@@ -111,6 +111,23 @@ def test_a_job_says_at_every_station_how_far_it_is(led, tmp_path) -> None:
     )
 
 
+def test_a_first_try_that_did_not_hold_is_no_failure_while_the_job_runs(
+    led, tmp_path
+) -> None:
+    """2026-12-27: its writer is asked once more, so "failed" would be untrue."""
+    tid = put(led, FOUND, project_root=tmp_path)
+    led.record_origination(tid, {"state": "awaiting_approval", "mission_id": "m-1"})
+    _change(led, tid, verdict="reject")
+    repairs = ("writer", "The first try did not hold. A writer repairs it.")
+    assert _stand(led) == repairs
+    # The hour that worked on it is gone: nothing repairs it any more.
+    assert _stand(led, works=False)[0] == "failed"
+    led.return_task(tid, f"{operator_jobs.AGAIN}: the reviewer rejects: claude: no")
+    assert _stand(led) == repairs
+    led.record_origination(tid, {"state": "run_failed", "reason": "the sandbox: broke"})
+    assert _stand(led)[0] == "failed"
+
+
 @pytest.mark.parametrize(
     ("state", "reason", "station", "text"),
     [
