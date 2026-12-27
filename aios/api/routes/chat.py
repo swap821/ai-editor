@@ -5,6 +5,7 @@ Behaviour unchanged; ``main`` includes this router and re-exports ``chat``.
 
 from __future__ import annotations
 
+import time
 import uuid
 
 from fastapi import APIRouter
@@ -55,6 +56,8 @@ from aios.api.turn_pipeline import (
 from aios.application.capabilities.authority import EmergencyStopHardWiringAuthority
 from aios.application.intelligence.authenticated_chat import (
     AuthenticatedChatRepresentation,
+    begins_with,
+    work_requests_done,
 )
 from aios.application.intelligence.gateway import (
     complete_compatibility_intelligence_request,
@@ -129,11 +132,53 @@ def _load_memory_encoder() -> None:
         _main().logger.info("The memory encoder is not loaded yet", exc_info=True)
 
 
+#: Asked to load a model that is there, Ollama answers in a few hundredths of a second.
+#: A model that took longer was loaded now and has read nothing yet.
+_ALREADY_LOADED_S = 1.0
+
+
+def _read_ahead(
+    client: OllamaClient, principal: Principal, memory_authority: Any, stop: Any
+) -> None:
+    """Have the local model read what the prompt of every message begins with.
+
+    The first message after a pause waited 5 s for it (883 tokens, measured on the
+    operator's laptop on 2026-12-27); each later one goes on from there. Nobody waits
+    for it here: when it fails, the first message reads it, as before.
+    """
+    try:
+        beginning = begins_with(
+            chat_system_prompt=CHAT_SYSTEM_PROMPT,
+            known=about_operator(
+                memory_authority,
+                principal.principal_id,
+                chat_client=client,
+                provider=router.PROVIDER_OLLAMA,
+            ),
+            model=config.LLM_MODEL,  # what a chat without a chosen model is served by
+            target="local",
+            done=work_requests_done(
+                partial(memory_authority.local_conversation_history, thread="done"),
+                principal.session_id,
+            ),
+        )
+        complete_compatibility_intelligence_request(
+            request_id=f"chat-read-ahead:{uuid.uuid4().hex}",
+            target="local",
+            model_call=lambda: client.read_ahead(beginning) or "",
+            emergency_stop=stop,
+        )
+    except Exception:  # noqa: BLE001 - nobody waits for it
+        _main().logger.info("The chat's beginning is not read yet", exc_info=True)
+
+
 @api_router.post("/api/v1/chat/warm", dependencies=[Depends(enforce_action_boundary)])
 def warm_chat_model(
     background: BackgroundTasks,
     client: OllamaClient = Depends(get_ollama_client),
     indexer: Optional[SemanticMemory] = Depends(get_semantic_indexer),
+    memory_authority=Depends(get_memory_authority),
+    principal: Principal | None = Depends(get_optional_principal),
     emergency_stop=Depends(get_emergency_stop),
 ) -> dict[str, Any]:
     """Load the local chat model before the first message needs it.
@@ -141,11 +186,13 @@ def warm_chat_model(
     Ollama drops a model after five idle minutes, and loading it again takes the
     operator's laptop about 18 s (measured 2026-12-23), nearly all of the wait
     for a first answer. The face asks for it at his first click or key in the
-    chat box. The memory encoder follows once the chat model is there.
+    chat box. Once the model is there it reads what every message begins with, and
+    then the memory encoder is loaded.
     """
     EmergencyStopHardWiringAuthority.assert_operational(
         emergency_stop, boundary="api-main"
     )
+    asked = time.perf_counter()
     try:
         complete_compatibility_intelligence_request(
             request_id=f"chat-warm:{uuid.uuid4().hex}",
@@ -155,6 +202,10 @@ def warm_chat_model(
         )
     except LLMError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if principal is not None and time.perf_counter() - asked > _ALREADY_LOADED_S:
+        background.add_task(
+            _read_ahead, client, principal, memory_authority, emergency_stop
+        )
     if indexer is not None:  # None: finished turns are not filed
         background.add_task(_load_memory_encoder)
     return {"model": client.model}

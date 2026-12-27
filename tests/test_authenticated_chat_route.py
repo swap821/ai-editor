@@ -238,7 +238,12 @@ def test_authenticated_chat_uses_real_durable_sources_and_receipt_before_provide
             < response.text.index("event: representative_context")
             < response.text.index("event: route")
         )
-        assert "governed reply" in response.text
+        frames = [
+            json.loads(line[len("data: ") :])
+            for line in response.text.splitlines()
+            if line.startswith("data: ")
+        ]
+        assert "".join(f.get("text", "") for f in frames) == "governed reply"
 
         provider_payload = json.dumps(provider.messages, sort_keys=True)
         assert sentinel not in provider_payload

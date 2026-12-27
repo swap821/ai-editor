@@ -810,6 +810,30 @@ def test_loading_the_model_sends_its_options_and_no_prompt(monkeypatch) -> None:
     assert "prompt" not in payload and "messages" not in payload
 
 
+def test_reading_ahead_ends_inside_the_system_prompt(monkeypatch) -> None:
+    """Ollama goes on from a place just before the end of what it read. After a whole
+    chat request that lies behind the marks of an answer, where no message goes on."""
+    asked = []
+
+    def urlopen(request, timeout):
+        asked.append(request)
+        return FakeResponse(b'{"done":true}')
+
+    monkeypatch.setattr("aios.core.llm.urllib.request.urlopen", urlopen)
+    client = OllamaClient("qwen3.5:9b", host="http://ollama")
+    client.read_ahead("You are GAGOS.")
+    (request,) = asked
+    payload = _payload(request)
+    assert request.full_url == "http://ollama/api/generate"
+    assert payload["raw"] is True
+    assert payload["prompt"] == "<|im_start|>system\nYou are GAGOS."
+    # Other options than the next call's would make Ollama load the model again.
+    assert payload["options"] == {**client._options("qwen3.5:9b"), "num_predict": 1}
+
+    OllamaClient("llama3", host="http://ollama").read_ahead("You are GAGOS.")
+    assert len(asked) == 1, "a model with other marks would read it for nothing"
+
+
 def test_a_model_that_does_not_load_is_an_llm_error(monkeypatch) -> None:
     monkeypatch.setattr(
         "aios.core.llm.urllib.request.urlopen",
