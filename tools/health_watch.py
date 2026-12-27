@@ -60,6 +60,8 @@ One run (``--once``; a scheduled task runs it every 30 minutes):
   (``tools/face_check.py``).
 * **GAGOS's signed record** (2026-12-27). Once a day, from the line the operator
   drew: does every entry stand as it was written (``aios/operations/audit_seal.py``)?
+* **The disk** (2026-12-27). Under 10 GB free it rings, once a day while it lasts. On
+  12-01 the disk was full and GAGOS's hour failed; on 12-27 it was at 2 GB, unsaid.
 * **The morning** (2026-12-27). Once a day, between 6 and 12 by his clock: yesterday
   in three sentences, what broke, what GAGOS did and what it did with him, counted
   from its records (``aios/application/observability/yesterday.py``).
@@ -152,7 +154,7 @@ class Finding:
 
     kind: (
         # "ollama" | "ci" | "stuck" | "brief" | "sandbox" | "attestation" | "face"
-        # | "morning" | "watch"
+        # | "disk" | "morning" | "watch"
         str
     )
     title: str
@@ -172,6 +174,7 @@ class RunReport:
     face: dict = field(default_factory=dict)
     morning: dict = field(default_factory=dict)
     record: dict = field(default_factory=dict)
+    disk: dict = field(default_factory=dict)
     crashed: dict = field(default_factory=dict)
     findings: list[Finding] = field(default_factory=list)
 
@@ -997,6 +1000,39 @@ def check_record(
 
 
 # --------------------------------------------------------------------------- #
+# The disk
+# --------------------------------------------------------------------------- #
+#: Under this many GB it rings: days before a database cannot be written, or Windows
+#: cannot make its paging file larger and programs run out of memory.
+DISK_LOW_GB = 10
+
+
+def _disk_free() -> int:
+    return shutil.disk_usage(REPO_ROOT).free
+
+
+def check_disk(
+    seen: dict,
+    *,
+    free: Callable[[], int] = _disk_free,
+    now: Optional[datetime] = None,
+) -> tuple[dict, list[Finding], dict]:
+    """(state, findings, seen now). A nearly full disk rings once a day while it lasts."""
+    day = (now or datetime.now(timezone.utc)).date().isoformat()
+    free_gb = free() / 1024**3
+    state = {"free_gb": round(free_gb, 1), "low": free_gb < DISK_LOW_GB}
+    if not state["low"] or seen.get("rang") == day:
+        return state, [], seen
+    finding = Finding(
+        "disk",
+        "Your laptop's disk is nearly full",
+        f"{state['free_gb']} GB are free. When it is full, GAGOS can lose work. Restart "
+        "the laptop first: that often frees several GB. Claude Code can look for the rest.",
+    )
+    return state, [finding], {"rang": day}
+
+
+# --------------------------------------------------------------------------- #
 # The morning
 # --------------------------------------------------------------------------- #
 #: When the morning is told, by the operator's clock. Later it would be old news; the
@@ -1269,6 +1305,7 @@ def run_once(
     face: Optional[Callable[[dict], tuple[dict, list[Finding], dict]]] = None,
     morning: Optional[Callable[[dict], tuple[dict, list[Finding], dict]]] = None,
     record: Optional[Callable[[dict], tuple[dict, list[Finding], dict]]] = None,
+    disk: Optional[Callable[[dict], tuple[dict, list[Finding], dict]]] = None,
     now: Optional[datetime] = None,
 ) -> RunReport:
     """One watch cycle. Returns what it saw; writes the log and state.
@@ -1365,6 +1402,13 @@ def run_once(
         ),
         ({"crashed": True}, [], record_was),
     )
+    disk_path = data_dir / "disk_seen.json"
+    disk_was = load_seen(disk_path)
+    report.disk, disk_findings, disk_seen = guard(
+        "disk",
+        lambda: ({"read": False}, [], disk_was) if disk is None else disk(disk_was),
+        ({"crashed": True}, [], disk_was),
+    )
     morning_path = data_dir / "morning_seen.json"
     morning_was = load_seen(morning_path)
     report.morning, morning_findings, morning_seen = guard(
@@ -1412,6 +1456,7 @@ def run_once(
         + attestation_findings
         + face_findings
         + record_findings
+        + disk_findings
         + morning_findings
         + crash_findings
     )
@@ -1454,6 +1499,8 @@ def run_once(
         persist("face", lambda: save_seen(face_path, face_seen))
     if record is not None and shown(record_findings):
         persist("signed record", lambda: save_seen(record_path, record_seen))
+    if disk is not None and shown(disk_findings):
+        persist("disk", lambda: save_seen(disk_path, disk_seen))
     if morning is not None and shown(morning_findings):
         persist("morning", lambda: save_seen(morning_path, morning_seen))
     if shown(crash_findings):
@@ -1475,6 +1522,7 @@ def run_once(
                         "attestation": report.attestation,
                         "face": report.face,
                         "record": report.record,
+                        "disk": report.disk,
                         "morning": report.morning,
                         "crashed": report.crashed,
                         "findings": [f.__dict__ for f in report.findings],
@@ -1582,6 +1630,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             face=check_face,
             morning=check_morning,
             record=check_record,
+            disk=check_disk,
         )
     except Exception as exc:  # noqa: BLE001 - last resort: say the watch is down
         # Under the scheduled task (pythonw.exe, no console) a crash here is
