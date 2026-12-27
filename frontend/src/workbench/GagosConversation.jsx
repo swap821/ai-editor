@@ -13,12 +13,13 @@ import {
 } from './transcriptOnDemand';
 import { useBeingRestViewport } from '../livingMirror/beingRest';
 import { beginRetractingMaterializedTab, getTabStoreSnapshot, openWorkspacePanel } from '../superbrain/lib/tabStore';
+import { GagosJobs } from './GagosJobs';
 import { GagosQuestions } from './GagosQuestions';
 import { interruptSpeech, setVoiceSpeakMuted } from './voiceSpeak';
 import { useWarmModel } from './hooks/useWarmModel';
 import { setSwarmMode } from '../superbrain/lib/aiosAdapter';
 
-const A_JOB = 'GAGOS does it instead of answering, and asks before it changes a file.';
+const A_JOB = 'GAGOS does it instead of answering. A change to itself ends in a pull request that waits for your merge. For anything else it asks before it changes a file.';
 const THE_WEB = 'GAGOS searches the internet for this one question, reads the pages and names them. It takes about half a minute. The rest of this chat stays here.';
 
 export function GagosConversation({
@@ -311,6 +312,7 @@ export function GagosConversation({
       </div>
     
       <div className="gagos-intake" ref={intakeRef}>
+      {integrated ? <GagosJobs asked={messages.length} /> : null}
       <div className="gagos-draft-route" hidden={!showDraftRoute && !waitingForWork}>
         {waitingForWork
           ? <p id={draftRouteId}>{waitingForWork}</p>

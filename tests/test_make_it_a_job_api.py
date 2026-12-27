@@ -65,12 +65,14 @@ def _press(door, words="doorbell 5 lines not 3"):
 
 
 def test_their_words_become_a_job_that_starts_at_once(door) -> None:
-    assert _press(door) == {"kind": "job", "text": "Show five lines."}
+    begun = _press(door)
+    assert (begun["kind"], begun["text"]) == ("job", "Show five lines.")
     assert door.asked == [("doorbell 5 lines not 3", "")]
     (task,) = door.ledger.tasks()
+    assert begun["id"] == task["task_id"], "so that it can be taken back"
     assert (task["said_by"], task["files"]) == (JOB_BY, [BELL])
     assert door.started == [1]
-    assert door.kept == [("doorbell 5 lines not 3", "Show five lines.")], (
+    assert door.kept == [("doorbell 5 lines not 3", "I do it: Show five lines.")], (
         "the chat knows of it afterwards"
     )
     listed = door.client.get(DOOR)

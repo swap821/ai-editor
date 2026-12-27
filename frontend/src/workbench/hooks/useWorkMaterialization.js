@@ -12,6 +12,7 @@ import {
 } from '../../superbrain/lib/aiosAdapter';
 import { publishCognition } from '../../superbrain/lib/cognitionBus';
 import { LOOK_IT_UP } from '../gagosChromeHelpers';
+import { askForJob, takeBack, withTheQuestion } from '../jobs';
 import { asksTheWeb, withoutSources } from '../webAnswer';
 import {
   setConversationPhase,
@@ -90,7 +91,7 @@ export function useWorkMaterialization({
   emergencyStopped = false,
 }) {
   const [messages, setMessages] = useState(/** @type {ConversationMessage[]} */ ([]));
-  const [runningRoute, setRunningRoute] = useState(/** @type {'local' | 'default' | 'web' | 'local-replay' | 'default-replay' | null} */ (null));
+  const [runningRoute, setRunningRoute] = useState(/** @type {'local' | 'default' | 'job' | 'web' | 'local-replay' | 'default-replay' | null} */ (null));
   const [stopStatus, setStopStatus] = useState(/** @type {'requesting' | 'stopping' | null} */ (null));
   const busy = runningRoute !== null;
   const [draftRecord, setDraftRecord] = useState(readStoredDraft);
@@ -119,6 +120,8 @@ export function useWorkMaterialization({
   const writingTabIdRef = useRef(null);
   const activeWorkRef = useRef(null);
   const activeReplyRef = useRef(null);
+  /** What GAGOS asked about a job: the next words answer it. */
+  const jobQuestionRef = useRef(null);
   const mountedRef = useRef(false);
   const ownedSurfaceRef = useRef(null);
 
@@ -361,7 +364,9 @@ export function useWorkMaterialization({
     // The internet is asked when the operator names it, or by its button.
     const askedOf = retry ? retry.modelId : (!localWork && asksTheWeb(text) ? LOOK_IT_UP : undefined);
     const forceLocalWork = !askedOf && (retry ? retry.localOnly === true : draftRequiresLocalWork);
-    const workIntent = !askedOf && (forceLocalWork || retry?.work === true);
+    const jobQuestion = askedOf || forceLocalWork ? null : jobQuestionRef.current;
+    jobQuestionRef.current = null;
+    const workIntent = !askedOf && (forceLocalWork || Boolean(jobQuestion) || retry?.work === true);
     const localOnly = workIntent && (forceLocalWork || (retry?.localOnly ?? localWork));
     // "Local only" keeps the chat on this laptop too, whatever brain is chosen for it.
     const brain = askedOf || (localWork ? undefined : chatModelId);
@@ -380,7 +385,7 @@ export function useWorkMaterialization({
     }
     releaseOwnedSurface();
     busyRef.current = true;
-    setRunningRoute(localOnly ? 'local' : askedOf === LOOK_IT_UP ? 'web' : 'default');
+    setRunningRoute(localOnly ? 'local' : askedOf === LOOK_IT_UP ? 'web' : workIntent ? 'job' : 'default');
     if (!retry) setDraft('');
     onTurnAdmitted?.();
     if (abortRef.current) abortRef.current.abort();
@@ -400,6 +405,27 @@ export function useWorkMaterialization({
     }
 
     try {
+      if (workIntent && !localOnly) {
+        const words = jobQuestion ? withTheQuestion(jobQuestion, text) : text;
+        const job = await askForJob(words);
+        if (turnTokenRef.current !== token) {
+          // Stopped while the scout looked: what began meanwhile is taken back.
+          if (job?.id && await takeBack(job.id) && mountedRef.current) {
+            pushMessage('gagos', 'Your job had just begun. I took it back.');
+          }
+          return;
+        }
+        if (job) {
+          if (job.kind === 'question') jobQuestionRef.current = { words, question: job.text };
+          pushMessage('gagos', job.kind === 'job' ? `I do it: ${job.text}` : job.text, job.extra);
+          setConversationPhase(job.kind === 'failed' ? 'error' : 'complete');
+          publishCognition({ type: 'voice-speaking', source: 'gagos', intensity: 0.82, data: { phase: 'reply', reply: job.text } });
+          publishCognition({ type: 'voice-speaking', source: 'gagos', intensity: 0.6, data: { phase: 'reply-complete' } });
+          return;
+        }
+        // Not about GAGOS itself: a model does it, as before.
+        setRunningRoute('default');
+      }
       if (workIntent) {
         claimWorkMaterialization();
         const destinationSnapshot = getTabStoreSnapshot();
@@ -710,6 +736,7 @@ export function useWorkMaterialization({
     stopStatus,
     localWorkPending: runningRoute === 'local' || runningRoute === 'local-replay',
     lookingItUp: runningRoute === 'web',
+    lookingIntoItself: runningRoute === 'job',
     approvalReplayPending: runningRoute === 'local-replay' || runningRoute === 'default-replay',
     draft,
     setDraft,

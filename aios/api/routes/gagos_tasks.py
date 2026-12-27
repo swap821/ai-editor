@@ -463,9 +463,10 @@ def make_it_a_job(
     ):
         kind, text = "refused", why
     else:
-        operator_jobs.put(ledger, found, project_root=config.PROJECT_ROOT)
+        task_id = operator_jobs.put(ledger, found, project_root=config.PROJECT_ROOT)
         operator_jobs.start_the_hour()
-        kind, text = "job", found.job
+        remember_work(memory, session, body.words, f"I do it: {found.job}")
+        return {"kind": "job", "text": found.job, "id": task_id}
     remember_work(memory, session, body.words, text)
     return {"kind": kind, "text": text}
 

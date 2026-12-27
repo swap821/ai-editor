@@ -54,7 +54,7 @@ it.each([false, true])('merges a terminal actual-path result without stealing Co
   let finish!: (value: Awaited<ReturnType<typeof sendDirective>>) => void;
   vi.mocked(sendDirective).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
   let turn!: Promise<void>;
-  act(() => { turn = work.current.submit('create guessed.py', { work: true }); });
+  await act(async () => { turn = work.current.submit('create guessed.py', { work: true }); });
   const writing = getTabStoreSnapshot().tabs.find((tab) => tab.id !== existing.id)!;
   act(() => focusWorkspace(writing.id));
   if (returnToConversation) fireEvent.click(screen.getByRole('button', { name: 'Conversation' }));
@@ -97,7 +97,7 @@ it.each([
     return new Promise((resolve) => { finish = resolve; });
   });
   let turn!: Promise<void>;
-  act(() => { turn = work.current.submit('create guessed.py', { work: true }); });
+  await act(async () => { turn = work.current.submit('create guessed.py', { work: true }); });
   const writing = getTabStoreSnapshot().tabs.find((tab) => tab.content?.filepath === 'guessed.py')!;
   act(() => focusWorkspace(focus === 'source' ? writing.id : focus === 'other' ? other.id : null));
   const complete = 'print("partial")\nprint("finished")';
@@ -152,7 +152,7 @@ it.each([false, true])('settles a closed in-flight duplicate without reopening i
     return new Promise((resolve) => { finish = resolve; });
   });
   let turn!: Promise<void>;
-  act(() => { turn = work.current.submit('create guessed.py', { work: true }); });
+  await act(async () => { turn = work.current.submit('create guessed.py', { work: true }); });
   const writing = getTabStoreSnapshot().tabs.find((tab) => tab.id !== existing.id)!;
   act(() => {
     focusWorkspace(writing.id);
@@ -176,7 +176,7 @@ it.each([false, true])('Close retains an empty in-flight workspace and its later
   let finish!: (value: Awaited<ReturnType<typeof sendDirective>>) => void;
   vi.mocked(sendDirective).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   let turn!: Promise<void>;
-  act(() => { turn = work.current.submit('create delayed.py', { work: true }); });
+  await act(async () => { turn = work.current.submit('create delayed.py', { work: true }); });
   const writing = getTabStoreSnapshot().tabs.find(tab => tab.content?.filepath === 'delayed.py')!;
   expect(writing.content?.code).toBe('');
   act(() => focusWorkspace(writing.id));
@@ -250,14 +250,14 @@ it('marks only local cancellation and ignores old chunks or completion during a 
     return new Promise((resolve) => { finishOld = resolve; });
   }).mockImplementationOnce(() => new Promise((resolve) => { finishNew = resolve; }));
   let oldTurn!: Promise<void>;
-  act(() => { oldTurn = work.current.submit('create partial.py', { work: true }); });
+  await act(async () => { oldTurn = work.current.submit('create partial.py', { work: true }); });
   const reader = screen.getByText('print("partial")');
   act(() => work.current.stopTurn());
   expect(oldSignal.aborted).toBe(true);
   expect(getTabStoreSnapshot().tabs[0]).toMatchObject({ content: { streaming: false, completion: 'cancelled' } });
   expect(screen.getByText('Generation cancelled locally. Partial result retained; backend termination is unconfirmed.')).toBeVisible();
   let newTurn!: Promise<void>;
-  act(() => { newTurn = work.current.submit('create next.py', { work: true }); });
+  await act(async () => { newTurn = work.current.submit('create next.py', { work: true }); });
   await act(async () => {
     oldChunk('```python\nprint("late overwrite")');
     finishOld({ ok: true, paused: false, answer: '```python\nprint("late complete")\n```' });
@@ -295,7 +295,7 @@ it('a same-file retry clears the previous partial outcome and verifier before ne
   let finish!: (value: Awaited<ReturnType<typeof sendDirective>>) => void;
   vi.mocked(sendDirective).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
   let turn!: Promise<void>;
-  act(() => { turn = work.current.submit('create partial.py', { work: true }); });
+  await act(async () => { turn = work.current.submit('create partial.py', { work: true }); });
   const writing = getTabStoreSnapshot().tabs[0];
   expect(writing.id).toBe(partial.id);
   expect(writing.content?.completion).toBeUndefined();
@@ -339,7 +339,7 @@ it('the real composer Stop cancels locally and the same cancelled reader reopens
   });
   const chrome = within(screen.getByLabelText('GAGOS conversation'));
   fireEvent.change(chrome.getByRole('textbox'), { target: { value: 'create partial.py' } });
-  fireEvent.click(chrome.getByRole('button', { name: 'Make it a job' }));
+  await act(async () => { fireEvent.click(chrome.getByRole('button', { name: 'Make it a job' })); });
   const reader = screen.getByText('print("partial")');
   fireEvent.click(chrome.getByRole('button', { name: 'Stop' }));
   expect(signal.aborted).toBe(true);
@@ -378,7 +378,7 @@ it.each(['incomplete', 'cancelled'] as const)('Close/History cannot turn the lat
     return new Promise((resolve) => { finish = resolve; });
   });
   fireEvent.change(chrome.getByRole('textbox'), { target: { value: 'create partial.py' } });
-  fireEvent.click(chrome.getByRole('button', { name: 'Make it a job' }));
+  await act(async () => { fireEvent.click(chrome.getByRole('button', { name: 'Make it a job' })); });
   const partial = getTabStoreSnapshot().tabs.find((tab) => tab.content?.filepath === 'partial.py')!;
   act(() => focusWorkspace(partial.id));
   if (completion === 'cancelled') fireEvent.click(chrome.getByRole('button', { name: 'Stop' }));
@@ -572,7 +572,7 @@ it.each([false, true])('settles an empty retained writer when its terminal path 
     return new Promise(resolve => { finish = resolve; });
   });
   let turn!: Promise<void>;
-  act(() => { turn = work.current.submit('create guessed.py', { work: true }); });
+  await act(async () => { turn = work.current.submit('create guessed.py', { work: true }); });
   const writing = getTabStoreSnapshot().tabs.find(tab => tab.id !== existing.id)!;
   act(() => {
     focusWorkspace(writing.id);
