@@ -12,7 +12,7 @@ This is the one way to start it, with every setting he chose:
 setting                        value                                 decided
 =============================  ====================================  ==========
 AIOS_SCOPE_ROOTS               training_ground;lab;work (that order)  2026-10-28
-AIOS_TASK_SCOPE                work/ai-editor                        2026-10-29
+AIOS_TASK_SCOPE                work/things                           2026-12-27
 AIOS_CONTAINER_IMAGE           aios-verify:<sha12 of requirements + Dockerfile.verify>  2026-12-08
 AIOS_EXECUTOR_TIMEOUT_S        120                                   2026-10-28
 AIOS_REPLAY_APPROVED_COMMANDS  1                                     2026-10-19
@@ -31,6 +31,11 @@ Opus is left out: it would spend the plan he shares with his own sessions
 fastest. Since 2026-12-27 it chooses which files a job of his touches, one to
 three short questions a job, and nothing else (his yes: a wrong file wastes the
 whole job). ``--cloud-tasks ""`` keeps every turn local.
+
+What the operator asks for that is not GAGOS itself is made in ``work/things``
+(2026-12-27, his plan of 12-24); ``up`` makes the folder. Until then it was
+written into ``work/ai-editor``, a copy of GAGOS from October. A change of GAGOS
+itself goes through "Make it a job" to a pull request.
 
 The face (2026-11-03, D14: "plz honestly do all"). The frontend dev server on
 :5173 did not start by itself after a reboot. ``up`` now also makes sure it
@@ -163,7 +168,7 @@ def daily_settings(
         "AIOS_SCOPE_ROOTS": os.pathsep.join(
             str(repo / name) for name in ("training_ground", "lab", "work")
         ),
-        "AIOS_TASK_SCOPE": os.path.join("work", "ai-editor"),
+        "AIOS_TASK_SCOPE": os.path.join("work", "things"),
         "AIOS_CONTAINER_IMAGE": verify_image(repo),
         "AIOS_EXECUTOR_TIMEOUT_S": "120",
         "AIOS_REPLAY_APPROVED_COMMANDS": "1",
@@ -601,12 +606,7 @@ def up(args: argparse.Namespace) -> int:
     _stop_ours()
 
     settings = daily_settings(cloud_tasks=args.cloud_tasks)
-    work = REPO / "work" / "ai-editor"
-    if not work.is_dir():
-        print(
-            f"refused: the work checkout {work} does not exist (docs/operations/WORK_SCOPE.md)"
-        )
-        return 2
+    (REPO / settings["AIOS_TASK_SCOPE"]).mkdir(parents=True, exist_ok=True)
     print("ollama:", _ensure_ollama())
     if not _ensure_docker():
         print("refused: Docker is not reachable, and the sandbox needs it")
@@ -667,8 +667,6 @@ def up(args: argparse.Namespace) -> int:
         # Which processes these pids are: the next `up` stops only these.
         "created": {name: _process_created(pid) for name, pid in pids.items()},
         "code": _git("rev-parse", "HEAD"),
-        "work_head": _git("rev-parse", "HEAD", cwd=work),
-        "work_clean": _git("status", "--porcelain", cwd=work) == "",
         "settings": settings,
         "maintenance_root": args.maintenance_root,
         "keys_loaded": sorted(keys),

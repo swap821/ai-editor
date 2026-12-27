@@ -177,7 +177,9 @@ def task_scope_guidance() -> Optional[str]:
     The tool descriptions name only ``training_ground/``, and a bound turn runs
     its commands from the parent of its root (``scope_lock.command_cwd``), so
     without this a model would name files from the wrong place and every
-    command would fail its scope check.
+    command would fail its scope check. The file tools take a name from the
+    project root, not from there. Until 2026-12-27 the model was told one name for
+    both, and the file tools refused it: only tests had been run in a bound turn.
     """
     bound = scope_lock.current_scope()
     if bound is None:
@@ -186,19 +188,22 @@ def task_scope_guidance() -> Optional[str]:
     if not roots:
         return None
     cwd = scope_lock.command_cwd()
-    shown = []
-    for root in roots:
-        try:
-            shown.append(Path(root).relative_to(cwd).as_posix())
-        except ValueError:
-            shown.append(Path(root).as_posix())
-    first = shown[0]
+    files = [_from(config.PROJECT_ROOT, root) for root in roots]
     return (
         "TASK SCOPE: this turn may create files, edit files and run commands "
-        f"only inside {', '.join(shown)}. Commands run from {cwd.as_posix()}, "
-        f"so name files from there, for example `pytest {first}/tests/` or "
-        f"`{first}/path/to/file.py`. Anything outside is refused."
+        f"only inside {', '.join(files)}. Name a file for the file tools from the "
+        f"project root, for example `{files[0]}/path/to/file.py`. Commands run from "
+        f"{cwd.as_posix()}: in a command name it from there, for example "
+        f"`pytest {_from(cwd, roots[0])}/tests/`. Anything outside is refused."
     )
+
+
+def _from(start: Path, path: Path | str) -> str:
+    """*path* as it is named from *start*; whole when it is not inside it."""
+    try:
+        return Path(path).relative_to(start).as_posix()
+    except ValueError:
+        return Path(path).as_posix()
 
 
 __all__ = [
