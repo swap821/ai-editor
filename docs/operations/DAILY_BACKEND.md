@@ -97,6 +97,7 @@ What it does not protect against: somebody who holds the operator's own Windows 
 | `AIOS_ROUTER_CLOUD_TASKS` | `reasoning,coding`, his own user-wide choice; `--cloud-tasks ""` keeps every turn local | 2026-11-03 |
 | `AIOS_PLAN_CLAUDE_MODELS` | `claude-sonnet-5-5,claude-haiku-5-5`, through Claude Code on his plan | 2026-11-03 |
 | `AIOS_PLAN_CODEX_MODELS` | `gpt-6.1-sol,gpt-6.1-terra,gpt-6-luna`, through Codex on his plan | 2026-11-03 |
+| `AIOS_PLAN_JOB_MODEL` | `claude-opus-5-5`: it chooses which files a job of his touches (`aios/operations/job_scout.py`), and nothing else | 2026-12-27 |
 
 `AIOS_ROUTER_CLOUD_TASKS` is always set by the tool, so a value inherited from the user environment never decides where a turn goes.
 
