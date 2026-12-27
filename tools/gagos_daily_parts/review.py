@@ -31,7 +31,7 @@ from aios.maintenance.daily_work import (
     task_review_prompt,
     unified_diff,
 )
-from aios.core.plan_cli import CLAUDE_SEALED, CODEX_SEALED
+from aios.core.plan_cli import CLAUDE_SEALED, CODEX_SEALED, without_our_keys
 from aios.maintenance.sandbox_tests import PASSED, UNAVAILABLE, SandboxVerdict
 from tools import gagos_daily as _g
 
@@ -106,6 +106,7 @@ def run_codex(
                 errors="replace",
                 cwd=tmp,
                 timeout=timeout_s,
+                env=without_our_keys(),
             )
         except subprocess.TimeoutExpired as exc:
             raise ReviewUnavailable(f"Codex timed out after {timeout_s}s") from exc
@@ -177,6 +178,7 @@ def run_claude(
                 errors="replace",
                 cwd=tmp,
                 timeout=timeout_s,
+                env=without_our_keys(),
             )
         except subprocess.TimeoutExpired as exc:
             raise ReviewUnavailable(

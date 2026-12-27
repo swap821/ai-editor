@@ -316,6 +316,7 @@ def yesterday(now: datetime, ledger_db: Path) -> list[dict]:
             ledger_db=ledger_db,
             receipts_db=Path(config.REPRESENTATIVE_CONTEXT_DB_PATH),
             watch_log=get_watch_log_path(),
+            record_db=Path(config.AUDIT_DB_PATH),
         )
     )
     looks = Looks.read(ledger_db.parent / LOOKS).since(now - timedelta(days=1))

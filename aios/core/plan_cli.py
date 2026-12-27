@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import shutil
 import subprocess
 import tempfile
@@ -213,6 +214,15 @@ TURN_SCHEMA = {
     "required": ["content", "tool_calls"],
     "additionalProperties": False,
 }
+
+
+def without_our_keys() -> dict[str, str]:
+    """What a plan tool is started with. It signs in with the operator's own login and
+    needs none of GAGOS's keys; until 2026-12-27 it inherited every one."""
+    from aios.operations.keystore import LOCAL_ONLY, NAMES
+
+    ours = {*NAMES, *LOCAL_ONLY}
+    return {name: value for name, value in os.environ.items() if name not in ours}
 
 
 def claude_executable() -> Optional[str]:
@@ -505,6 +515,7 @@ class PlanCliClient:
                 errors="replace",
                 cwd=cwd,
                 timeout=seconds,
+                env=without_our_keys(),
             )
         except subprocess.TimeoutExpired as exc:
             raise LLMError(f"the plan model timed out after {seconds:.0f}s") from exc
@@ -645,6 +656,7 @@ class PlanAgentClient:
                 errors="replace",
                 cwd=str(self.workdir),
                 timeout=self.timeout_s,
+                env=without_our_keys(),
             )
         except subprocess.TimeoutExpired as exc:
             raise LLMError(f"the agent ran past {self.timeout_s:.0f}s") from exc
@@ -662,8 +674,6 @@ class PlanAgentClient:
 
 def codex_home() -> Path:
     """Codex's own folder: ``CODEX_HOME``, or ``~/.codex``."""
-    import os
-
     return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
 
 
@@ -794,6 +804,7 @@ class CodexAgentClient:
                     errors="replace",
                     cwd=str(self.workdir),
                     timeout=self.timeout_s,
+                    env=without_our_keys(),
                 )
             except subprocess.TimeoutExpired as exc:
                 raise LLMError(f"the agent ran past {self.timeout_s:.0f}s") from exc

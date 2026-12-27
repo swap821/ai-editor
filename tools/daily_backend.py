@@ -52,6 +52,7 @@ Commands, from the repository root::
     .venv\\Scripts\\python.exe tools\\daily_backend.py check    # would each reflex serve?
     .venv\\Scripts\\python.exe tools\\daily_backend.py status
     .venv\\Scripts\\python.exe tools\\daily_backend.py down
+    .venv\\Scripts\\python.exe tools\\daily_backend.py seal     # the operator's act
 
 ``check`` is read-only and calls no model: it asks ``Cerebellum.readiness``,
 under the scope binding the backend uses, whether each learned reflex would
@@ -75,6 +76,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import asdict
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
@@ -830,9 +832,67 @@ def down(args: argparse.Namespace) -> int:
     return 0
 
 
+#: What the operator reads before they say yes.
+SEAL_SAYS = """\
+GAGOS's signed record cannot be proven: {wrong}.
+This closes it as it is and begins one that can be proven:
+
+  1. A key is made inside Windows' own key store. Nobody sees it.
+  2. The old record is kept, every entry, in a file of its own.
+  3. The new one's first line says what was closed and what was wrong with it.
+  4. The backend starts again, with the key.
+"""
+
+
+def seal(args: argparse.Namespace) -> int:
+    """The operator draws the line under the old signed record, in their own terminal
+    (:mod:`aios.operations.audit_seal`)."""
+    from aios.operations import audit_seal, keystore
+    from tools import operator_recover
+
+    if not operator_recover._interactive():
+        print("refused: this is the operator's act; run it in a terminal of your own")
+        return 2
+    store = keystore.default_keystore()
+    audit_seal.have_key(store)
+    stands = audit_seal.standing()
+    if stands.state == audit_seal.WHOLE:
+        print(
+            f"The record holds, all {stands.entries} entries. There is nothing to do."
+        )
+        return 0
+    if why := follow_master.why_not_now(time.time()):
+        print(f"not now: {why}. Nothing was changed; try again in a few minutes.")
+        return 1
+    print(SEAL_SAYS.format(wrong=stands.wrong))
+    if input("Type seal to do it: ").strip().lower() != "seal":
+        print("Nothing was changed.")
+        return 1
+    if not store.get(audit_seal.RECORD_KEY):
+        keystore.generate(store, audit_seal.RECORD_KEY)
+    audit_seal.have_key(store)
+    # What runs now would go on signing with a key of its own.
+    _stop_ours()
+    if _health(BACKEND_PORT) is not None:
+        print("refused: a backend answers that this tool did not start; stop it first")
+        return 1
+    try:
+        closed = audit_seal.seal(datetime.now())
+        said = f"Done. From here on the record can be proven. The old one: {closed}"
+        code = 0
+    except audit_seal.SealRefused as exc:
+        said, code = f"Not done: {exc}. Everything is as before.", 1
+    finally:
+        _up_again(args)
+    print(said)
+    return code
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
-    parser.add_argument("command", choices=("up", "check", "status", "down", "_report"))
+    parser.add_argument(
+        "command", choices=("up", "check", "status", "down", "seal", "_report")
+    )
     parser.add_argument(
         "--cloud-tasks",
         default=CLOUD_TASKS,
@@ -846,9 +906,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "_report":
         return _report()
-    return {"up": up, "check": check, "status": status, "down": down}[args.command](
-        args
-    )
+    commands = {
+        "up": up,
+        "check": check,
+        "status": status,
+        "down": down,
+        "seal": seal,
+    }
+    return commands[args.command](args)
 
 
 if __name__ == "__main__":

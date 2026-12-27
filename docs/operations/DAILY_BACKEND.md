@@ -17,6 +17,7 @@ From the repository root, in PowerShell:
 .venv\Scripts\python.exe tools\daily_backend.py check    # would each reflex serve?
 .venv\Scripts\python.exe tools\daily_backend.py status
 .venv\Scripts\python.exe tools\daily_backend.py down
+.venv\Scripts\python.exe tools\daily_backend.py seal     # once, the operator's act: see "The signed record"
 ```
 
 `up` does the following, in order:
@@ -58,6 +59,31 @@ It leaves the step to a person when files were changed here by hand, when master
 A merge that does not start is undone with `git reset --keep` (which refuses rather than lose a change), what ran before starts again, and the operator is told. The same merge is not tried twice (`refused_master` in `daily.json`); the next one is.
 
 What an update is about to do is written down first (`updating` in `daily.json`). When a power cut ends it halfway, the next `up` finishes it: the new code is started if it is here already, and undone if it does not answer.
+
+## The signed record
+
+GAGOS writes what matters into one signed record (`data/aios_audit.db`), entry upon entry, each with the hash of the one before. Until 2026-12-27 it could not be proven: its first 351 entries are older than the signatures, and every process after them signed with a key it threw away. A record that is always red tells nobody when somebody really changes it.
+
+`seal` draws a line. It runs only in the operator's own terminal, asks for the word `seal`, and then
+
+1. makes the key `AIOS_AUDIT_PRIVATE_KEY` inside Windows' key store, when there is none; nobody sees it;
+2. stops the backend, which would go on signing with a key of its own;
+3. keeps the old record, every entry, as `aios_audit.sealed-<when>.db`, read-only;
+4. begins the new one. Its first line says which file was closed, how many entries it holds, the digest of all of them, and what was wrong with it;
+5. starts the backend again, with the key.
+
+If anything fails on the way, the old record is back in its place. The frozen logger is unchanged; the line is `aios/operations/audit_seal.py`.
+
+From there on:
+
+- GAGOS signs one line for each of its hours: every goal, mission, change, review, delivery and merge its ledger gained since the line before (`tools/gagos_daily_parts/record.py`). An hour that fails before its line is in the next one.
+- The health watch asks once a day whether every entry stands as it was written, the closed files included, and rings when one does not.
+- The morning message names the lines of the day before as proof.
+- Claude Code and Codex are started without any of GAGOS's keys.
+
+Every process that writes into the record needs the key: the backend and the hour take it from the key store. A line under any other key breaks the record. It can then be closed the same way, and what was wrong stands in the next one's first line for good: nothing is hidden by it.
+
+What it does not protect against: somebody who holds the operator's own Windows login can use the key too. Only a digest kept outside this laptop helps there.
 
 ## What it sets
 

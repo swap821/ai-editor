@@ -169,6 +169,8 @@ GATE_SUPPORT = frozenset(
         # Signed records and the keys that sign them, and the authority a
         # mission's evidence is recorded through.
         "aios/application/evidence/authority.py",
+        "aios/operations/audit_seal.py",
+        "tools/gagos_daily_parts/record.py",
         "aios/operations/keystore.py",
         "aios/infrastructure/capabilities/envelope_store.py",
         "aios/infrastructure/capabilities/skill_envelope_store.py",

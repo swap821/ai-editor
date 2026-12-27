@@ -50,6 +50,8 @@ class Day:
     jobs: tuple[datetime, ...] = ()
     #: GAGOS's questions they said yes to: ``(id, when)``.
     answered: tuple[tuple[str, datetime], ...] = ()
+    #: The first and the last line it signed in the operator's record that day.
+    signed: tuple[int, int] | None = None
     #: Whether the health watch ran at all: it does every half hour the laptop is on.
     awake: bool = True
 
@@ -114,6 +116,10 @@ def _mine(day: Day) -> dict[str, Any]:
     proof = [f"Hours that ran: {len(ran)}" + (f" ({_times(ran)})" if ran else "")]
     if ids:
         proof.append(f"My changes: {', '.join(ids[:8])}")
+    if day.signed:
+        first, last = day.signed
+        lines = f"line {first}" if first == last else f"lines {first} to {last}"
+        proof.append(f"Signed in the record: {lines}")
     return {"text": text, "proof": proof}
 
 
@@ -195,6 +201,7 @@ def read_day(
     ledger_db: Path,
     receipts_db: Path,
     watch_log: Path,
+    record_db: Path,
 ) -> Day:
     """The day before *now*, by the clock *now* carries (the operator's)."""
     zone = now.tzinfo
@@ -218,8 +225,17 @@ def read_day(
             if kind in scope:
                 moments.append(local(row["recorded_at"]))
     watched = watch_runs(watch_log)
+    signed = _rows(
+        record_db,
+        "SELECT MIN(entry_id) AS first, MAX(entry_id) AS last FROM tamper_audit_trail "
+        "WHERE actor = 'gagos' AND timestamp >= ? AND timestamp < ?",
+        *span,
+    )
     return Day(
         start=start,
+        signed=(signed[0]["first"], signed[0]["last"])
+        if signed and signed[0]["first"]
+        else None,
         awake=watched is None or any(start <= ran < end for ran in watched),
         trouble=tuple(_trouble_rung(watch_log, start, end, zone)),
         hours=tuple(
