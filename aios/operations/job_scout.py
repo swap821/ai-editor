@@ -11,6 +11,11 @@ one is meant instead of guessing.
 To the operator's own Claude plan go, through its filters, what they wrote, the list and
 the lines found, which are GAGOS's public code. The list numbers the files, because the
 filter takes a path for something private.
+
+The tests that would notice the change are named by GAGOS itself (:meth:`Code.tests_of`):
+almost every text and number here is held by a test, and a writer who is not given it can
+only fail. Of GAGOS's own missions until 2026-12-22, 19 of 38 with a test among their files
+were completed, and 3 of 13 without one.
 """
 
 from __future__ import annotations
@@ -28,7 +33,7 @@ from aios.application.intelligence.gateway import GovernedAdvisoryCompletionClie
 from aios.core.web_reader import LIST, WORDS, form
 from aios.domain.capabilities.envelope import is_test_file
 from aios.maintenance.python_static import tracked_files
-from aios.operations.operator_jobs import Found
+from aios.operations.operator_jobs import Found, changeable
 
 #: Who reads the long list, and who chooses. Measured on 27 December: Sonnet choosing
 #: named the right file for 13 of 18 new wishes; Opus for each of the 7 it was asked.
@@ -192,11 +197,32 @@ def _folder_first(rel: str) -> tuple[str, str]:
     return folder, name
 
 
+def _stem(rel: str) -> str:
+    """A file's name without its kind: ``statusQuestion.test.js`` and
+    ``test_statusquestion.py`` have the same."""
+    name = re.sub(r"(?:\.test)?\.[cm]?[jt]sx?$|\.py$", "", rel.rpartition("/")[2])
+    return name.removeprefix("test_").lower()
+
+
+def _naming(rel: str) -> str:
+    """How another file names *rel*, as a pattern."""
+    if rel.endswith(".py"):
+        package, _, name = rel[:-3].replace("/", ".").rpartition(".")
+        package = re.escape(package)
+        return (
+            rf"\b{package}\.{name}\b"
+            rf"|from {package} import (?:\([^)]*|[^\n]*)\b{name}\b"
+        )
+    name = re.sub(r"\.[cm]?[jt]sx?$", "", rel.rpartition("/")[2])
+    return rf"/{re.escape(name)}(?:\.[cm]?[jt]sx?)?['\"]"
+
+
 class Code:
     """GAGOS's own files, as the scout sees them: a numbered list, and what was found."""
 
     def __init__(self, root: Path) -> None:
         listed = tracked_files(root, *_FOLDERS)
+        self.root = root
         self.names = sorted(filter(_holds_code, listed), key=_folder_first)
         whole = [
             (root / rel).read_text(encoding="utf-8", errors="replace")
@@ -238,6 +264,27 @@ class Code:
     def known(self, numbers: Iterable[int]) -> list[int]:
         return [n for n in dict.fromkeys(numbers) if 0 < n <= len(self.names)]
 
+    def tests_of(self, files: list[str], words: Iterable[str]) -> list[str]:
+        """The tests that would notice a change of *files*, at most two, of those GAGOS
+        may change: they name one of the files and hold the most of the *words* that stand
+        in it. Where none holds any, the test called after the file."""
+        lines = [self.texts[self.names.index(rel)] for rel in files]
+        held = "\n".join("\n".join(text) for text in lines)
+        words = {w for w in words if len(w) >= 3 and w in held}
+        naming = re.compile("|".join(map(_naming, files)))
+        theirs = {_stem(rel) for rel in files}
+        found = []
+        for rel in changeable(self.root):
+            if not is_test_file(rel):
+                continue
+            text = (self.root / rel).read_text(encoding="utf-8", errors="replace")
+            holds, called = sum(w in text for w in words), _stem(rel) in theirs
+            if naming.search(text) and (holds or called):
+                found.append((-holds, not called, rel))
+        found.sort()
+        most = found[0][0] if found else 0
+        return [rel for holds, _, rel in found if holds or not most][:2]
+
     def shown(self, maybe: Iterable[int]) -> str:
         """The files worth a look, *maybe* first, with the lines found in them."""
         best = sorted(self._score, key=lambda n: -self._score[n])[:_SHOWN_FILES]
@@ -264,12 +311,14 @@ def find(wish: str, code: Code, ask: Ask, *, before: str = "") -> Answer:
     if read["question"] and not read["maybe"]:
         return Asks(read["question"])
     code.look_for(read["words"])
+    words = list(read["words"])
     chosen: dict[str, Any] = {}
     for look in range(1, _LOOKS + 1):
         last = "\n\nThis is the last look: choose now." if look == _LOOKS else ""
         prompt = f"The job:\n{read['job']}\n\nIn the owner's words: {wish}\n\n"
         prompt += f"The files:\n{code.shown(read['maybe'])}{last}"
         chosen = ask(CHOOSES, _CHOOSE_RULES, prompt, _CHOOSE_FORM)
+        words += chosen["words"]
         more = chosen["read"] or chosen["words"]
         if chosen["sure"] or chosen["question"] or not more:
             break
@@ -278,6 +327,7 @@ def find(wish: str, code: Code, ask: Ask, *, before: str = "") -> Answer:
     files = [code.names[n - 1] for n in code.known(chosen["files"])]
     if chosen["question"] or not files:
         return Asks(chosen["question"] or "What should be different when it is done?")
+    files += code.tests_of(files, words)
     return Found(read["job"], tuple(files), chosen["done_when"])
 
 

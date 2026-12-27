@@ -106,11 +106,16 @@ def put(ledger: Any, found: Found, *, project_root: Path) -> str:
     return task_id
 
 
+def changeable(root: Path) -> set[str]:
+    """The files GAGOS may change by itself."""
+    return {*editable_python_files(root), *editable_frontend_files(root)}
+
+
 def may_not(files: Iterable[str], *, root: Path, envelope: Any) -> str | None:
     """Why GAGOS may not change *files* itself for a job, in plain words; None when it
     may."""
     files = list(files)
-    allowed = {*editable_python_files(root), *editable_frontend_files(root)}
+    allowed = changeable(root)
     shut = [rel.rpartition("/")[2] for rel in files if rel not in allowed]
     if shut:
         return (

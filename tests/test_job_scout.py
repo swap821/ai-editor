@@ -26,6 +26,9 @@ FILES = {
     "frontend/src/Panel.test.jsx": "it('says Good morning', () => {});\n",
     "frontend/src/panel.css": "/** How the panel looks. */\n.panel { color: red; }\n",
     "tests/test_bell.py": "from aios.bell import LINES_SHOWN\n",
+    "tests/test_doorbell.py": "from aios import (\n    bell,\n    core,\n)\nLINES_SHOWN = 3\n",
+    "tests/test_clock.py": "import aios.core.clock as c  # HOUR\n",
+    "tests/test_far.py": "LINES_SHOWN = 3\n",
     "tools/notes.md": "LINES_SHOWN\n",
 }
 #: By their numbers in the list.
@@ -33,13 +36,14 @@ BELL, BROKEN, CLOCK, PANEL, CSS = 1, 2, 3, 4, 5
 
 
 @pytest.fixture()
-def code(tmp_path) -> js.Code:
+def code(tmp_path, monkeypatch) -> js.Code:
     for rel, text in FILES.items():
         path = tmp_path / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
     for args in (["init", "-q"], ["add", "-A"]):
         subprocess.run(["git", "-C", str(tmp_path), *args], check=True)
+    monkeypatch.setattr(js, "changeable", lambda root: set(FILES))
     return js.Code(tmp_path)
 
 
@@ -96,9 +100,10 @@ def test_it_reads_the_list_searches_here_and_chooses(code) -> None:
         _chosen(files=[BELL], sure=True),
     )
     found = js.find("5 lines plz", code, model, before="You: the bell shows 3")
+    tests = ("tests/test_bell.py", "tests/test_doorbell.py")
     assert found == Found(
-        "Show five lines.", ("aios/bell.py",), "Five lines are shown."
-    )
+        "Show five lines.", ("aios/bell.py", *tests), "Five lines are shown."
+    ), "with the tests that hold the number, named after the file or not"
     (reads, first), (chooses, second) = model.asked
     assert (reads, chooses) == (js.READS, js.CHOOSES)
     assert "5 lines plz" in first and "You: the bell shows 3" in first
@@ -117,6 +122,18 @@ def test_a_word_is_searched_as_written_and_then_in_any_case(code) -> None:
     assert "    1: HOUR = 6" in model.asked[1][1]
 
 
+def test_the_tests_that_would_notice_come_along(code, monkeypatch) -> None:
+    panel = ["frontend/src/Panel.jsx"]
+    assert code.tests_of(panel, ["Good morning"]) == []
+    (code.root / "frontend/src/Panel.test.jsx").write_text(
+        "import Panel from './Panel';\nit('says Good morning', () => {});\n"
+    )
+    assert code.tests_of(panel, ["Good morning"]) == ["frontend/src/Panel.test.jsx"]
+    # One GAGOS may not change is never named: the whole job would be refused.
+    monkeypatch.setattr(js, "changeable", lambda root: {"aios/bell.py"})
+    assert code.tests_of(["aios/bell.py"], ["LINES_SHOWN"]) == []
+
+
 def test_a_word_that_stands_everywhere_says_nothing(code, monkeypatch) -> None:
     monkeypatch.setattr(js, "_EVERYWHERE", 1)
     model = Model(_read(words=["ell"]), _chosen(files=[CSS], sure=True))
@@ -127,7 +144,10 @@ def test_a_word_that_stands_everywhere_says_nothing(code, monkeypatch) -> None:
 def test_it_looks_again_at_most_three_times(code) -> None:
     unsure = _chosen(files=[CLOCK], read=[BELL], words=["Good morning"])
     model = Model(_read(maybe=[CLOCK]), unsure, unsure, unsure)
-    assert js.find("x", code, model).files == ("aios/core/clock.py",)
+    assert js.find("x", code, model).files == (
+        "aios/core/clock.py",
+        "tests/test_clock.py",
+    ), "no word helped: the test called after the file"
     looks = [prompt for _, prompt in model.asked[1:]]
     assert len(looks) == 3
     assert ["choose now" in look for look in looks] == [False, False, True]
