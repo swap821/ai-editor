@@ -6,6 +6,10 @@ sandbox, asks Claude Code to review it, and opens its own PR. This module only
 puts tasks into that ledger, lists them with how far each has come, and lets him
 cancel one nobody has taken yet. It never runs a writer and never calls a model.
 
+"Make it a job" (2026-12-27) is the fourth door: only their words. The scout finds
+what they mean and which files it takes, and GAGOS's hour starts on it at once
+(:mod:`aios.operations.operator_jobs`).
+
 GAGOS's daily envelope (2026-11-12) is his here too: he signs it, reads it, and
 ends it (organ 9's envelope authority, :mod:`aios.application.capabilities
 .envelope`). GAGOS's missions are admitted into it elsewhere; this module only
@@ -15,16 +19,19 @@ carries his acts.
 from __future__ import annotations
 
 import re
+import uuid
+from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from aios import config
 from aios.api.action_guard import enforce_action_boundary
 from aios.api.deps import (
+    _session_id_from_request,
     get_authenticated_principal,
     get_emergency_stop,
     get_memory_authority,
@@ -39,6 +46,14 @@ from aios.application.capabilities.skill_envelope import (
     SkillEnvelopeAuthority,
     SkillEnvelopeRefused,
 )
+from aios.application.turns.one_conversation import (
+    chat_so_far,
+    refers_back,
+    remember_work,
+    without_secrets,
+)
+from aios.core.llm import LLMError
+from aios.core.plan_cli import PlanCliClient
 from aios.domain.capabilities.skill_envelope import (
     MAX_ACTIVATIONS,
     MAX_DAYS,
@@ -53,6 +68,7 @@ from aios.domain.capabilities.envelope import (
     EnvelopeTerms,
 )
 from aios.domain.identity.models import Principal, PrincipalType
+from aios.infrastructure.identity.sqlite_store import credential_digest
 from aios.logging_config import get_logger
 from aios.maintenance.daily_work import (
     ledger_path,
@@ -61,6 +77,7 @@ from aios.maintenance.daily_work import (
     DailyLedger,
     TaskRefused,
 )
+from aios.operations import job_scout, operator_jobs
 from aios.operations.looks_outward import LOOKS, Looks, sentences
 from aios.security.audit_logger import log_action
 
@@ -380,6 +397,88 @@ def judge_a_day(
     )
     stands = where_the_thirty_days_stand(now)
     return {"line": thirty_days.line(stands)["text"] if stands else ""}
+
+
+#: How long a job that is over is still told of.
+JOBS_TOLD = timedelta(days=1)
+
+
+class JobRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    words: str = Field(min_length=1, max_length=2_000)
+
+
+def get_job_scout(
+    principal: Principal = Depends(require_work_operator),
+) -> Callable[[str, str], job_scout.Answer]:
+    """Finds what the operator's words mean for GAGOS's own code, on their own Claude
+    plan; tests override this."""
+
+    def look(words: str, before: str) -> job_scout.Answer:
+        ask = job_scout.through_the_gateway(
+            PlanCliClient(
+                claude_models=(job_scout.READS, job_scout.CHOOSES),
+                timeout_s=120,
+                identifiers_shown=True,
+            ),
+            request_id=f"job:{uuid.uuid4().hex}",
+            operator_identity_digest=credential_digest(principal.principal_id),
+            constitution_digest=str(principal.constitution_digest or ""),
+            emergency_stop=get_emergency_stop(),
+        )
+        code = job_scout.Code(config.PROJECT_ROOT)
+        return job_scout.find(words, code, ask, before=before)
+
+    return look
+
+
+@router.post("/api/gagos/jobs")
+def make_it_a_job(
+    body: JobRequest,
+    request: Request,
+    principal: Principal = Depends(require_work_operator),
+    ledger: DailyLedger = Depends(get_gagos_task_ledger),
+    envelope: EnvelopeAuthority = Depends(get_gagos_envelope_authority),
+    scout: Callable[[str, str], job_scout.Answer] = Depends(get_job_scout),
+    memory: Any = Depends(get_memory_authority),
+) -> dict:
+    """What the operator wants of GAGOS itself becomes a pull request, at once. The
+    answer's ``kind``: ``job`` (it has begun), ``question`` (their words fit two things),
+    ``refused`` (GAGOS may not do it itself), or ``outside`` (it is not about GAGOS)."""
+    session = _session_id_from_request(request)
+    # The chat goes along only for a job that points back to it (2026-12-23).
+    chat = chat_so_far(memory, session) if refers_back(body.words) else []
+    before = "\n".join(f"{m['role']}: {m['content']}" for m in without_secrets(chat))
+    try:
+        found = scout(body.words, before)
+    except LLMError as exc:
+        raise HTTPException(503, detail=operator_jobs.no_scout(exc)) from exc
+    if found is None:
+        return {"kind": "outside", "text": ""}
+    if isinstance(found, job_scout.Asks):
+        kind, text = "question", found.question
+    elif why := operator_jobs.may_not(
+        found.files, root=config.PROJECT_ROOT, envelope=envelope
+    ):
+        kind, text = "refused", why
+    else:
+        operator_jobs.put(ledger, found, project_root=config.PROJECT_ROOT)
+        operator_jobs.start_the_hour()
+        kind, text = "job", found.job
+    remember_work(memory, session, body.words, text)
+    return {"kind": kind, "text": text}
+
+
+@router.get("/api/gagos/jobs")
+def list_jobs(
+    principal: Principal = Depends(require_operator_session),
+    ledger: DailyLedger = Depends(get_gagos_task_ledger),
+) -> dict:
+    """How far each job of the operator's is."""
+    since = datetime.now(timezone.utc) - JOBS_TOLD
+    works = operator_jobs.hour_works()
+    return {"jobs": operator_jobs.jobs(ledger, since=since, works=works)}
 
 
 @router.get("/api/gagos/brief")

@@ -407,13 +407,17 @@ def publish(
     # The exact commit is pushed: a push that succeeds means GitHub's branch
     # now holds it, and a branch that moved elsewhere refuses (no force).
     refspec = f"{head}:refs/heads/{branch}"
-    title = (
-        f"GAGOS: daily improvements {_g._today()} "
-        f"({len({led.commit_of(i) for i in ids})} change(s), "
-        "each accepted by its reviewer)"
-    )
     footer = pr_footer or (PR_FOOTER_APP if app else PR_FOOTER_NO_APP)
-    body = pr_body(led, ids, footer)
+    job = _g.job_of(led, ids[0])
+    if job:
+        title, body = _g.job_pull(led, job, ids, footer)
+    else:
+        title = (
+            f"GAGOS: daily improvements {_g._today()} "
+            f"({len({led.commit_of(i) for i in ids})} change(s), "
+            "each accepted by its reviewer)"
+        )
+        body = pr_body(led, ids, footer)
     try:
         if app:
             from aios.operations import github_app as gha
@@ -554,7 +558,9 @@ def cmd_deliver(args: argparse.Namespace) -> int:
     """Apply what reviewers accepted to a daily branch, each change checked
     there and committed. A task over several files is one change: delivered only
     when every file of it is accepted, applied together, checked together, ONE
-    commit naming every file; stale, or failed, together."""
+    commit naming every file; stale, or failed, together. A job of the operator's
+    (``args.only``) goes alone, in a pull request of its own, and never with the
+    day's."""
     from aios.application.promotion.smoke import (
         SmokeStep,
         frontend_smoke,
@@ -563,7 +569,12 @@ def cmd_deliver(args: argparse.Namespace) -> int:
 
     root = Path(args.worktree).resolve()
     led = _g.ledger()
-    accepted = led.proposals(status="accepted")
+    only = getattr(args, "only", None)
+    accepted = [
+        p
+        for p in led.proposals(status="accepted")
+        if _g.job_of(led, p["proposal_id"]) == only
+    ]
     if not accepted:
         print("nothing accepted by its reviewer awaits delivery")
         return 0

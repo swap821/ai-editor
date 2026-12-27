@@ -167,6 +167,11 @@ GATE_SUPPORT = frozenset(
         "aios/core/web_reader.py",
         # How often it looks there for itself, what it asks and what it takes.
         "aios/operations/looks_outward.py",
+        # Which goals are the operator's own, and what of their words a model reads to
+        # find the files (2026-12-27): their jobs go first and past the clerk.
+        "aios/operations/job_scout.py",
+        "aios/operations/operator_jobs.py",
+        "tools/gagos_daily_parts/job.py",
         "aios/maintenance/crew_workspace.py",
         "tools/gagos_crew_files.py",
         "aios/runtime/backends.py",

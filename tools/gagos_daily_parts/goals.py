@@ -250,18 +250,25 @@ def drop_unlet(led: DailyLedger, *, now: datetime | None = None) -> list[str]:
 
 
 def missions_hour(
-    led: DailyLedger, root: Path, *, envelope=None, originate=None
+    led: DailyLedger,
+    root: Path,
+    *,
+    envelope=None,
+    originate=None,
+    only: str | None = None,
 ) -> None:
     """The council's part of the hour (move A2b, 2026-11-12): up to
     MISSIONS_PER_HOUR goals the clerk briefed are originated as council
     missions inside the operator's daily envelope
     (aios.operations.council_origination). Without a live envelope nothing is
-    asked, and the hour says why. Nothing here approves or runs a mission."""
+    asked, and the hour says why. Nothing here approves or runs a mission. With
+    *only*, that one goal and nothing else: a job of the operator's
+    (:mod:`tools.gagos_daily_parts.job`)."""
     if not _g.goals_through_clerk():
         return
     _g.give_back_stranded(led)
     # A goal no one will take again is said, each hour (2026-12-13).
-    for tid, state, reason in _g.never_to_run(led):
+    for tid, state, reason in _g.never_to_run(led) if only is None else ():
         print(
             f"  goal {tid} will not run again: its mission ended {state} "
             f"({reason[:160]}); `task cancel {tid}` withdraws it"
@@ -281,8 +288,9 @@ def missions_hour(
     # An escalated goal waiting for his word is said each hour: it was taken
     # by no one and seen by no one before (2026-12-08: the self-critic's two).
     # One of GAGOS's own waits ESCALATED_WAIT_DAYS, then is dropped (12-13).
-    drop_unlet(led)
-    for t in led.escalated_waiting():
+    if only is None:
+        drop_unlet(led)
+    for t in led.escalated_waiting() if only is None else ():
         until = escalated_until(t)
         print(
             f"  goal {t['task_id']} waits for the operator's word: the clerk "
@@ -303,7 +311,8 @@ def missions_hour(
     todo = [
         t
         for t in led.tasks(status="open")
-        if council_origination.admitted(taken_in.get(t["task_id"]))
+        if only in (None, t["task_id"])
+        and council_origination.admitted(taken_in.get(t["task_id"]))
         and done.get(t["task_id"], {}).get("state") not in (*SLOT_SPENT, *RUN_STATES)
         and not (resting and led.parked_change(t["task_id"]))
     ]
@@ -326,6 +335,9 @@ def missions_hour(
     status = envelope.status()
     if not status.get("live"):
         print(f"  missions: none originated -- {status.get('reason')}")
+        _g.job_waits(
+            led, only, f"my mission permission does not hold ({status.get('reason')})"
+        )
         return
     if originate is None:
         # The council's deliberation builds its verification authority, which
@@ -340,6 +352,7 @@ def missions_hour(
                 "verification with keys not in the operator's keystore: "
                 f"{', '.join(missing)}"
             )
+            _g.job_waits(led, only, "the keys I sign my work with are missing")
             return
         workspace = council_origination.gagos_workspace(config.COUNCIL_WORKSPACE_ROOT)
         config.COUNCIL_RUNTIME_DIR.mkdir(parents=True, exist_ok=True)

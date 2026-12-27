@@ -482,6 +482,16 @@ _ROUTE_AUTHORITY: dict[str, RouteAuthority] = {
         audit_event="gagos_task_add",
         action_type=ActionType.GAGOS_TASK_ADD,
     ),
+    # "Make it a job" (2026-12-27): a task in the operator's own words. It ends in a pull
+    # request that only they merge, so like their yes to a goal it wants no fresh key.
+    "/api/gagos/jobs": RouteAuthority(
+        "YELLOW",
+        20,
+        "session",
+        audit_event="gagos_job",
+        action_type=ActionType.GAGOS_TASK_ADD,
+        needs_fresh_key=False,
+    ),
     "/api/gagos/tasks/{task_id}/cancel": RouteAuthority(
         "YELLOW",
         20,
@@ -1090,6 +1100,18 @@ _METHOD_ROUTE_AUTHORITY: dict[tuple[str, str], RouteAuthority] = {
         120,
         "session",
         audit_event="gagos_task_list",
+        action_type=ActionType.PLAN,
+        serves_operator_data=True,
+    ),
+    # How far each job of the operator's is (2026-12-27). Read-only.
+    (
+        "GET",
+        "/api/gagos/jobs",
+    ): RouteAuthority(
+        "GREEN",
+        120,
+        "session",
+        audit_event="gagos_job_list",
         action_type=ActionType.PLAN,
         serves_operator_data=True,
     ),

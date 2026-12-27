@@ -410,16 +410,23 @@ class PlanCliClient:
         """One sealed session of *model* for the reader of the web (``web_reader.py``),
         with the search in its hands or nothing. What it is told passes the filter
         here, whoever calls."""
-        safe = self._filtered_for_egress(
-            [{"role": "system", "content": rules}, {"role": "user", "content": prompt}]
-        )
-        told, asked = (str(message["content"]) for message in safe)
+        told, asked = self._filtered(rules, prompt)
         model_calls.observe("plan", model, "web")
         argv = [self.claude, *CLAUDE_READER, "--model", model, "--tools", tool]
         argv += ["--allowedTools", tool] if tool else []
         argv += ["--system-prompt", told, "--json-schema", json.dumps(form)]
         with tempfile.TemporaryDirectory(prefix="gagos-web-") as tmp:
             return self._call(argv, asked, tmp, seconds=_WEB_SECONDS)
+
+    def in_form(
+        self, rules: str, prompt: str, form: dict[str, Any], *, model: str
+    ) -> dict[str, Any]:
+        """One answer of *model*, without any tool: the *form*, filled in."""
+        told, asked = self._filtered(rules, prompt)
+        answer = self._ask(model, told, asked, form)
+        if not isinstance(answer, dict):
+            raise LLMError("the plan model did not fill in the form")
+        return answer
 
     def _look_up(self, model: str, messages: list[dict[str, Any]]) -> str:
         """The newest question of the operator, answered from the internet. Nothing
@@ -431,6 +438,12 @@ class PlanCliClient:
         return look_up(question, ask=partial(self.web_session, model=model))
 
     # egress
+    def _filtered(self, rules: str, prompt: str) -> tuple[str, str]:
+        safe = self._filtered_for_egress(
+            [{"role": "system", "content": rules}, {"role": "user", "content": prompt}]
+        )
+        return str(safe[0]["content"]), str(safe[1]["content"])
+
     def _filtered_for_egress(
         self, messages: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:
