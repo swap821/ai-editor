@@ -20,7 +20,7 @@ checks, each injected by the caller:
   of the stage): :func:`write_into_stage`;
 * ``verify(edits)`` is the workshop's sandbox over the change, recorded as the
   runner's own command, its real counts and its exit code
-  (:func:`aios.maintenance.sandbox_tests.ledger_entry`);
+  (:func:`aios.maintenance.sandbox_tests.ledger_entries`);
 * ``review(edits, verdict)``, only for a change whose tests pass, is the
   reviewer judging the change against the operator's words.
 
@@ -234,7 +234,7 @@ class GagosWriterBackend(WorkerBackend):
     ) -> tuple[str, str]:
         """One change written into *stage*, tested and reviewed: the worker's status
         and summary. What was found goes into *evidence*, what it wrote into *files*."""
-        from aios.maintenance.sandbox_tests import PASSED, ledger_entry
+        from aios.maintenance.sandbox_tests import PASSED, ledger_entries
 
         try:
             edits = dict(write())
@@ -245,10 +245,13 @@ class GagosWriterBackend(WorkerBackend):
             return "failed", f"the writer: {exc}"
         files.extend(edits)
         verdict = self.verify(edits)
-        evidence["verification"] = [ledger_entry(verdict, rels=files)]
+        evidence["verification"] = ledger_entries(verdict, rels=files)
         evidence["sandbox"] = {"outcome": verdict.outcome, "summary": verdict.summary}
-        if verdict.outcome != PASSED:
-            return "failed", f"the sandbox: {verdict.outcome}: {verdict.summary}"
+        # Every kind of test the change needs must pass: Python tests are no proof of
+        # a change to the face, whose own tests found nothing to run.
+        for one in (verdict, *verdict.each):
+            if one.outcome != PASSED:
+                return "failed", f"the sandbox: {one.outcome}: {one.summary}"
         if self.review is None:
             return "completed", f"the sandbox: {verdict.summary}"
         accepted, reason = self.review(edits, verdict)

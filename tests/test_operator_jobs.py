@@ -128,6 +128,35 @@ def test_a_first_try_that_did_not_hold_is_no_failure_while_the_job_runs(
     assert _stand(led)[0] == "failed"
 
 
+def test_a_second_try_that_does_not_hold_has_failed_at_once(led, tmp_path) -> None:
+    """2026-12-27, a reviewer of #993: the list went on saying "a writer repairs it"
+    until the run was over, and nobody repaired anything any more."""
+    tid = put(led, FOUND, project_root=tmp_path)
+    led.record_origination(tid, {"state": "awaiting_approval", "mission_id": "m-1"})
+
+    def answer(refusal: str) -> str:
+        pid = led.record_proposal(
+            dw.Finding(REL, dw.TASK_RULE, ()),
+            base_text=BEFORE,
+            base_commit="c" * 40,
+            model="m",
+            new_text=AFTER,
+            verdict=None,
+            refusal=refusal,
+            group_id=tid,
+        )
+        led.take_task(tid, pid)
+        return pid
+
+    first = answer("the proposal's own new tests fail: test_a.py")
+    assert _stand(led)[0] == "writer"
+    led.set_aside(first, "the proposal's own new tests fail: test_a.py")
+    led.return_task(tid, f"{operator_jobs.AGAIN}: test_a.py")
+    answer("the proposal's own new tests fail: test_b.py")
+    station, text = _stand(led)
+    assert station == "failed" and "test_b.py" in text
+
+
 @pytest.mark.parametrize(
     ("state", "reason", "station", "text"),
     [
