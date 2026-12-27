@@ -15,8 +15,41 @@ describe('isStatusQuestion', () => {
     "what's next?", 'what is left?', "what's waiting for me?", 'what happened?',
     'what did you do last night?', 'plz tell me what happened', 'which PRs are ready to merge?',
     'do you need anything from me?', 'anything left?', 'what is open?', 'what did we decide?',
+    "what's left to do?", 'what is still open?', 'what did we decide in this chat?',
+    "so everything's completed & done?", 'evrything done?', 'how much work is done?', 'anything pending left?',
   ])('answers %s from the records', (text) => {
     expect(isStatusQuestion(text)).toBe(true);
+  });
+
+  // The operator names what they mean: the plan, or what was decided. Fourteen such
+  // questions among their messages since June were not understood: a model would have guessed.
+  it.each([
+    'Meanwhile everything done that we planned in this chat?', 'so all things done we decided here',
+    'so we have done everything we discussed about in this chat?', 'Be honest, everything done as planned?',
+    'everything decided in this chat done perfectly and working?',
+    '#919 and #920 merged and is everything we decided done?', 'all open PRs merged, everything planned done?',
+    'So everything decided in this chat is honestly done?', 'so evrything we decided done?',
+    'So everything done honestly, decided in this chat', 'is everything we agreed on done',
+    'So everything done according to the plan?', 'everything done as per plan', 'all done in our plan?',
+    'Ok honestly how much of the plan is completed?', 'how much of our plan completed',
+    'how far are we with the plan?', 'how far is the plan', 'what is left in the plan?',
+  ])('answers "%s" at any time, with or without a question mark', (text) => {
+    expect(isStatusQuestion(text)).toBe(true);
+    expect(isStatusQuestion(text, true)).toBe(true);
+  });
+
+  it.each([
+    'write everything we decided in this chat into a file', 'finish everything we decided',
+    'do everything according to the plan', 'make a plan', 'is the login page done according to the plan?',
+    'everything is done according to the plan, now add the tests', 'how much of the plan costs money?',
+    'how far is the moon?', 'what is left in the fridge?', 'complete what is not done in the plan',
+    'who decided this?', 'how much is a completed plan worth?', 'what did we decide about the tests?',
+    'is everything in this chat private?', 'everything about the plan', 'what is the plan?',
+    'we have done everything we discussed, write the tests', 'how much work is it to add a dark mode?',
+    'is the work we planned done by one worker?', 'list all things we discussed', '919 merged',
+    'all open PRs merged', 'what have we discussed about the backup?', 'is the plan good?',
+  ])('leaves "%s" to a model, though it names a plan or a decision', (text) => {
+    expect(isStatusQuestion(text)).toBe(false);
   });
 
   it.each([
@@ -105,10 +138,17 @@ describe('statusAnswer', () => {
     },
   );
 
-  it('says what was decided when asked for it', () => {
-    expect(statusAnswer(brief({ plan }), 'what did we decide?')).toBe(
+  it.each(['what did we decide?', 'what did we decide in this chat?'])('says what was decided when asked "%s"', (text) => {
+    expect(statusAnswer(brief({ plan }), text)).toBe(
       'Decided, as of 27 December:\n- GAGOS writes no code until 8 January.',
     );
+  });
+
+  it.each([
+    'So everything decided in this chat is done?', 'everything done according to the plan?',
+    'how much of the plan is completed?', 'how far are we with the plan?',
+  ])('answers "%s" with what is open, not with what was decided', (text) => {
+    expect(statusAnswer(brief({ plan }), text)).toMatch(/^As of 27 December, 2 things are open\.\n/);
   });
 
   it.each(['update?', 'what have you done?'])('counts the plan only in one line for "%s"', (text) => {
