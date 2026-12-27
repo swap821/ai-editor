@@ -2320,18 +2320,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip b9d055f03d437f207aa380c6d97f7828a4c90a3f: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip b9d055f03d437f207aa380c6d97f7828a4c90a3f exit=0; artifact=release/phase4/live-evidence-b9d055f03d43.json; EmergencyStopHardWiringAuthority.assert_operational => EmergencyStopHardWiringAuthority.assert_operational accepted real EmergencyStopController and refused non-checkable dependency",
-        "commit_sha": "b9d055f03d437f207aa380c6d97f7828a4c90a3f",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 8a9e7ed84f3c00a45234538f3191f34494f3e17b: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 8a9e7ed84f3c00a45234538f3191f34494f3e17b exit=0; artifact=release/phase4/live-evidence-8a9e7ed84f3c.json; EmergencyStopHardWiringAuthority.assert_operational => EmergencyStopHardWiringAuthority.assert_operational accepted real EmergencyStopController and refused non-checkable dependency",
-        "commit_sha": "8a9e7ed84f3c00a45234538f3191f34494f3e17b",
+        "description": "Phase 4 absolute live run on tip 9d26dbca207c3b52a6fad88241d4a078065b1888: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 9d26dbca207c3b52a6fad88241d4a078065b1888 exit=0; artifact=release/phase4/live-evidence-9d26dbca207c.json; EmergencyStopHardWiringAuthority.assert_operational => EmergencyStopHardWiringAuthority.assert_operational accepted real EmergencyStopController and refused non-checkable dependency",
+        "commit_sha": "9d26dbca207c3b52a6fad88241d4a078065b1888",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "8a9e7ed84f3c00a45234538f3191f34494f3e17b",
+    "last_verified_sha": "9d26dbca207c3b52a6fad88241d4a078065b1888",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 EmergencyStopHardWiringAuthority class defined in production_entrypoints ['aios/runtime/intelligence_gateway.py', 'aios/application/learning/service.py', 'aios/application/maintenance/service.py'] (Decision A / enforce_owner_attestation)",
@@ -3421,38 +3416,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip 64c51222e21c9cc944ed11ed95f08d4bcfb2ad09: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 64c51222e21c9cc944ed11ed95f08d4bcfb2ad09 exit=0; artifact=release/phase4/live-evidence-64c51222e21c.json; RecoveryResumptionAuthority journal append+verify real SQLite => transitions=2 verify=JournalChainStatus(verified=2, unverifiable_legacy=0) report={'interrupted_mission_ids': ['m-p4-42'], 'interrupted_count': 1, 'integrity': 'verified', 'verified_entries': 2, 'unverifiable_legacy_entries': 0}",
-        "commit_sha": "64c51222e21c9cc944ed11ed95f08d4bcfb2ad09",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip d228fe79aa78c192f7b4b7be656d5bf47225edf9: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip d228fe79aa78c192f7b4b7be656d5bf47225edf9 exit=0; artifact=release/phase4/live-evidence-d228fe79aa78.json; RecoveryResumptionAuthority journal append+verify real SQLite => transitions=2 verify=JournalChainStatus(verified=2, unverifiable_legacy=0) report={'interrupted_mission_ids': ['m-p4-42'], 'interrupted_count': 1, 'integrity': 'verified', 'verified_entries': 2, 'unverifiable_legacy_entries': 0}",
-        "commit_sha": "d228fe79aa78c192f7b4b7be656d5bf47225edf9",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 1297bda246b9ed25a70e67cb5dec92888c7090c5: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 1297bda246b9ed25a70e67cb5dec92888c7090c5 exit=0; artifact=release/phase4/live-evidence-1297bda246b9.json; RecoveryResumptionAuthority journal append+verify real SQLite => transitions=2 verify=JournalChainStatus(verified=2, unverifiable_legacy=0) report={'interrupted_mission_ids': ['m-p4-42'], 'interrupted_count': 1, 'integrity': 'verified', 'verified_entries': 2, 'unverifiable_legacy_entries': 0}",
-        "commit_sha": "1297bda246b9ed25a70e67cb5dec92888c7090c5",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 3cb0e6141955ea59269e63dd6a20a43aa67610d1: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 3cb0e6141955ea59269e63dd6a20a43aa67610d1 exit=0; artifact=release/phase4/live-evidence-3cb0e6141955.json; RecoveryResumptionAuthority journal append+verify real SQLite => transitions=2 verify=JournalChainStatus(verified=2, unverifiable_legacy=0) report={'interrupted_mission_ids': ['m-p4-42'], 'interrupted_count': 1, 'integrity': 'verified', 'verified_entries': 2, 'unverifiable_legacy_entries': 0}",
-        "commit_sha": "3cb0e6141955ea59269e63dd6a20a43aa67610d1",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip b9d055f03d437f207aa380c6d97f7828a4c90a3f: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip b9d055f03d437f207aa380c6d97f7828a4c90a3f exit=0; artifact=release/phase4/live-evidence-b9d055f03d43.json; RecoveryResumptionAuthority journal append+verify real SQLite => transitions=2 verify=JournalChainStatus(verified=2, unverifiable_legacy=0) report={'interrupted_mission_ids': ['m-p4-42'], 'interrupted_count': 1, 'integrity': 'verified', 'verified_entries': 2, 'unverifiable_legacy_entries': 0}",
-        "commit_sha": "b9d055f03d437f207aa380c6d97f7828a4c90a3f",
-        "proof_level": "live"
-      },
-      {
-        "description": "Phase 4 absolute live run on tip 8a9e7ed84f3c00a45234538f3191f34494f3e17b: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 8a9e7ed84f3c00a45234538f3191f34494f3e17b exit=0; artifact=release/phase4/live-evidence-8a9e7ed84f3c.json; RecoveryResumptionAuthority journal append+verify real SQLite => transitions=2 verify=JournalChainStatus(verified=2, unverifiable_legacy=0) report={'interrupted_mission_ids': ['m-p4-42'], 'interrupted_count': 1, 'integrity': 'verified', 'verified_entries': 2, 'unverifiable_legacy_entries': 0}",
-        "commit_sha": "8a9e7ed84f3c00a45234538f3191f34494f3e17b",
+        "description": "Phase 4 absolute live run on tip 9d26dbca207c3b52a6fad88241d4a078065b1888: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 9d26dbca207c3b52a6fad88241d4a078065b1888 exit=0; artifact=release/phase4/live-evidence-9d26dbca207c.json; RecoveryResumptionAuthority journal append+verify real SQLite => transitions=2 verify=JournalChainStatus(verified=2, unverifiable_legacy=0) report={'interrupted_mission_ids': ['m-p4-42'], 'interrupted_count': 1, 'integrity': 'verified', 'verified_entries': 2, 'unverifiable_legacy_entries': 0}",
+        "commit_sha": "9d26dbca207c3b52a6fad88241d4a078065b1888",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "8a9e7ed84f3c00a45234538f3191f34494f3e17b",
+    "last_verified_sha": "9d26dbca207c3b52a6fad88241d4a078065b1888",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 RecoveryResumptionAuthority class defined in production_entrypoints ['aios/api/routes/council.py', 'aios/api/routes/maintenance.py', 'aios/council/council_orchestrator.py'] (Decision A / enforce_owner_attestation)",
