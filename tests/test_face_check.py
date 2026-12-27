@@ -6,6 +6,7 @@ about 3,000 tests were green: nothing looked.
 
 from __future__ import annotations
 
+import asyncio
 import struct
 import zlib
 from datetime import datetime, timedelta, timezone
@@ -76,6 +77,40 @@ def test_a_black_screen_with_its_controls_at_the_bottom_is_not_the_being() -> No
     assert share == 0.0 < face_check.ENOUGH
 
 
+# --- the mouse -------------------------------------------------------------------
+
+
+class _Page:
+    """A page that needs *seconds* for each move of the mouse."""
+
+    def __init__(self, *seconds: float) -> None:
+        self.seconds, self.moves = list(seconds), []
+
+    async def evaluate(self, _script: str) -> str:
+        return "[1000, 800]"
+
+    async def send(self, method: str, **where) -> dict:
+        assert method == "Input.dispatchMouseEvent"
+        self.moves.append((where["x"], where["y"]))
+        await asyncio.sleep(self.seconds[len(self.moves) - 1])
+        return {}
+
+
+@pytest.mark.parametrize(
+    ("seconds", "still"),
+    [((0, 0, 0), False), ((0, 9, 0), True), ((9, 0, 0), True)],
+)
+def test_it_notices_a_page_the_mouse_stands_still(monkeypatch, seconds, still) -> None:
+    """2026-12-27: the being was drawn, every check was green, and one move of the mouse
+    stood the page still for 61 seconds. The operator found it."""
+    monkeypatch.setattr(face_check, "MOUSE_S", 0.05)
+    page = _Page(*seconds)
+    assert asyncio.run(face_check._stands_still(page)) is still
+    # The mouse moves where the being stands.
+    share = [(x / 1000, y / 800) for x, y in page.moves]
+    assert all(0.4 < x < 0.95 and 0.05 < y < 0.65 for x, y in share)
+
+
 # --- the daily look --------------------------------------------------------------
 
 
@@ -87,7 +122,7 @@ def test_it_looks_once_a_day_and_rings_when_the_being_is_gone() -> None:
         return "the being is not drawn"
 
     state, rang, seen = hw.check_face({}, look=look, now=NOW)
-    assert state["looked"] and rang[0].title == "GAGOS's face is not there"
+    assert state["looked"] and rang[0].title == "Something is wrong with GAGOS's face"
     assert rang[0].detail == "When you open GAGOS, the being is not drawn."
     later = NOW + timedelta(hours=5)
     assert hw.check_face(seen, look=look, now=later)[1:] == ([], seen)
@@ -121,7 +156,7 @@ def test_a_ring_that_did_not_show_rings_again(tmp_path) -> None:
     _once(tmp_path, lambda title, _: rang.append(title) and False, face=face)
     _once(tmp_path, lambda title, _: not rang.append(title), face=face)
     _once(tmp_path, lambda title, _: not rang.append(title), face=face)
-    assert rang.count("GAGOS's face is not there") == 2
+    assert rang.count("Something is wrong with GAGOS's face") == 2
 
 
 def test_a_look_that_cannot_be_made_is_said_and_made_again(tmp_path) -> None:

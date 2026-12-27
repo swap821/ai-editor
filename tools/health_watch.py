@@ -939,7 +939,13 @@ def check_face(
         from tools.face_check import look
     wrong = look()
     findings = (
-        [Finding("face", "GAGOS's face is not there", f"When you open GAGOS, {wrong}.")]
+        [
+            Finding(
+                "face",
+                "Something is wrong with GAGOS's face",
+                f"When you open GAGOS, {wrong}.",
+            )
+        ]
         if wrong
         else []
     )
