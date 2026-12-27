@@ -86,10 +86,12 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import statistics
 import subprocess
 import sys
 import time
+from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -677,9 +679,33 @@ def windows_toast(title: str, body: str) -> bool:
 # --------------------------------------------------------------------------- #
 #: At most this many lines in one notification; the rest are counted.
 BRIEF_LINES_SHOWN = 3
-#: The one brief line that carries a running count ("silent for N hours"): the
-#: same silence must not ring again each hour it lasts.
-_RUNNING_COUNT = re.compile(r"silent for \d+ hours")
+#: The brief lines that carry a running count: the same silence must not ring again
+#: each hour it lasts, nor the waiting sentences with each one that is answered.
+_RUNNING_COUNT = re.compile(
+    r"(?<=silent for )\d+(?= hours)|\d+ sentences? waits?(?= for your yes)"
+)
+
+
+def _sentences_waiting(memory_db: Path, identity_db: Path) -> int:
+    """How many sentences about the enrolled operator wait for their yes. Reads
+    only: the watch builds no memory of its own."""
+    try:
+        with closing(
+            sqlite3.connect(f"file:{identity_db.as_posix()}?mode=ro", uri=True)
+        ) as db:
+            who = db.execute("SELECT operator_id FROM sovereign_operator").fetchone()
+        if who is None:
+            return 0
+        with closing(
+            sqlite3.connect(f"file:{memory_db.as_posix()}?mode=ro", uri=True)
+        ) as db:
+            return db.execute(
+                "SELECT COUNT(*) FROM fact_proposals "
+                "WHERE status = 'pending' AND principal_id = ?",
+                who,
+            ).fetchone()[0]
+    except sqlite3.Error:  # a store that is not there yet asks nothing
+        return 0
 
 
 def gagos_brief() -> dict:
@@ -700,6 +726,11 @@ def gagos_brief() -> dict:
         stop_engaged=route._stop_engaged(),
         pulls_path=route.get_open_pulls_path(),
         backup_dir=route.config.BACKUP_DIR,
+        sentences_waiting=_sentences_waiting(
+            route.config.MEMORY_DB_PATH, route.config.IDENTITY_DB_PATH
+        ),
+        # This run is not in the log yet, and it proves that the laptop is awake.
+        watched=(*(brief.watch_runs(route.get_watch_log_path()) or ()), now),
     )
     return told.as_dict(whole=True)
 
@@ -707,7 +738,7 @@ def gagos_brief() -> dict:
 def steady(line: str) -> str:
     """A brief line as the doorbell remembers it: its running count dropped,
     every other word (a PR number, an organ, an hour) kept."""
-    return _RUNNING_COUNT.sub("silent for some hours", line)
+    return _RUNNING_COUNT.sub("some", line)
 
 
 def _shown(lines: list[str]) -> str:

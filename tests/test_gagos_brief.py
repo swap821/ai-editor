@@ -23,6 +23,7 @@ from aios.application.observability.brief import (
     organs_waiting_on_operator,
     compose,
     ledger_facts,
+    watch_runs,
 )
 from aios.maintenance.daily_work import DailyLedger
 
@@ -153,6 +154,63 @@ def test_what_broke() -> None:
         "Hour 2026-11-24T04 failed: propose exited 1.",
         "GAGOS's hourly job has been silent for 4 hours (last at 2026-11-24 05:00 UTC).",
     )
+
+
+def _last_hour(ago: timedelta) -> dict:
+    ended = (NOW - ago).isoformat()
+    ran = {"day": "x", "status": "ran", "reason": None, "updated_at": ended}
+    return {"hours": (ran,)}
+
+
+def _every_half_hour(back: timedelta) -> tuple[datetime, ...]:
+    steps = int(back / timedelta(minutes=30))
+    return tuple(NOW - back + timedelta(minutes=30) * n for n in range(steps + 1))
+
+
+def test_a_laptop_that_slept_is_not_a_job_gone_silent() -> None:
+    """The first morning message said "silent for 39 hours": the laptop had slept,
+    which is the operator's choice (2026-12-27)."""
+    slept = _last_hour(timedelta(hours=39, minutes=20))
+    before = NOW - timedelta(hours=39, minutes=26)
+    assert compose(_facts(**slept, watch_runs=(before, NOW))).broke == ()
+
+
+def test_only_the_hours_awake_count_as_silence() -> None:
+    hour = _last_hour(timedelta(hours=39))
+    runs = _every_half_hour(timedelta(hours=5))
+    assert compose(_facts(**hour, watch_runs=runs)).broke == (
+        "GAGOS's hourly job has been silent for 5 hours in which the laptop was "
+        "awake (last at 2026-11-22 18:00 UTC).",
+    )
+    awake = _every_half_hour(timedelta(hours=39))
+    assert compose(_facts(**hour, watch_runs=awake)).broke == (
+        "GAGOS's hourly job has been silent for 39 hours (last at 2026-11-22 18:00 UTC).",
+    )
+
+
+def test_when_the_watch_is_silent_too_it_is_said_as_what_it_is() -> None:
+    """Asleep, or both dead: from here that cannot be told apart."""
+    hour = _last_hour(timedelta(hours=39))
+    runs = (NOW - timedelta(hours=39, minutes=10),)
+    assert compose(_facts(**hour, watch_runs=runs)).broke == (
+        "Neither GAGOS's hourly job nor its watch has run since 2026-11-22 18:00 UTC. "
+        "After a sleep both start again by themselves within the hour.",
+    )
+
+
+def test_when_the_watch_ran_is_read_from_the_end_of_its_log(tmp_path) -> None:
+    log = tmp_path / "health_watch.jsonl"
+    assert watch_runs(log) is None, "no watch here: every hour counts"
+    long_ago = [NOW - timedelta(days=99)] * 3000
+    times = [*long_ago, NOW - timedelta(hours=2), NOW - timedelta(hours=1)]
+    log.write_text(
+        "\n".join(json.dumps({"ts": t.isoformat(), "findings": []}) for t in times)
+        + '\n{"ts": "cut o',
+        encoding="utf-8",
+    )
+    runs = watch_runs(log)
+    assert runs[-2:] == (NOW - timedelta(hours=2), NOW - timedelta(hours=1))
+    assert len(runs) < 3000, "a year of runs is not read for every brief"
 
 
 def test_a_job_that_never_ran_says_so() -> None:

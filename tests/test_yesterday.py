@@ -35,6 +35,12 @@ def test_a_day_without_anything_is_told_as_it_was() -> None:
     ]
 
 
+def test_a_day_the_laptop_slept_is_told_as_that() -> None:
+    broke, mine, _ = three(Day(start=START, awake=False))
+    assert mine["text"] == "The laptop slept all day, and so did I."
+    assert broke["proof"] == ["My health watch did not run that day."]
+
+
 def test_what_broke_comes_first_and_every_sentence_has_its_proof() -> None:
     day = Day(
         start=START,
@@ -164,8 +170,18 @@ def test_trouble_is_told_and_what_only_waits_is_not(stores) -> None:
     ]
 
 
+def test_the_watch_tells_whether_the_laptop_slept(stores) -> None:
+    *_, log = stores
+    for when in (_at(-3), _at(24, 10)):
+        _rang(log, when)
+    assert not _read(stores).awake, "it ran the evening before and this morning only"
+    _rang(log, _at(23, 40))
+    assert _read(stores).awake
+
+
 def test_missing_stores_are_an_empty_day_and_a_broken_one_is_not(tmp_path) -> None:
     nowhere = dict.fromkeys(("ledger_db", "receipts_db", "watch_log"), tmp_path / "no")
+    assert read_day(MORNING, **nowhere).awake, "without a watch, nothing says it slept"
     assert _said_of(read_day(MORNING, **nowhere))[2] == "You did not talk to me."
     broken = tmp_path / "broken.db"
     broken.write_text("not a database, and long enough to be read as one" * 40)

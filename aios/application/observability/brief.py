@@ -12,7 +12,7 @@ The brief is three short lists of facts, each read from GAGOS's own stores:
 * **waiting** -- now: GAGOS's pull requests not yet seen merged, an envelope
   that has ended, organs whose evidence waits on his attestation;
 * **broke** -- now: the emergency stop engaged, an hour that was blocked or
-  failed, the hourly job gone silent, no backup for days.
+  failed, the hourly job gone silent while the laptop was awake, no backup for days.
 
 A fourth list, **standing**, says how things stand when nothing is wrong and
 nothing is his to do: checks still running, when GitHub was last read. The
@@ -47,7 +47,14 @@ from aios.maintenance.daily_work_parts.ledger import REQUIRED_REVIEWERS
 from aios.operations.doctor import newest_backup_age_seconds
 
 #: The hourly job runs every hour; this long without a recorded hour is silence.
+#: Only the time the laptop was awake counts: sleep is the operator's choice.
 SILENT_AFTER = timedelta(hours=3)
+#: The health watch runs every half hour. Between two of its runs that are farther
+#: apart than this, the laptop slept or was off.
+_WATCH_GAP = timedelta(minutes=45)
+#: So much of the end of its log is read: about three days of runs.
+_WATCH_TAIL = 64 * 1024
+_WATCH_RAN = re.compile(r'^\{"ts": "([^"]+)"', re.MULTILINE)
 #: A change of GAGOS's still unjudged this long is a stall, said as broken.
 UNJUDGED_AFTER = timedelta(hours=6)
 #: A usage limit last met longer ago than this is not said: a plan's session
@@ -197,6 +204,9 @@ class Facts:
     plan: Mapping[str, Any] | None = None
     #: Sentences about him that wait for his yes.
     sentences_waiting: int = 0
+    #: When the health watch ran lately. ``None``: there is no watch, so nothing
+    #: tells sleep from silence and every hour counts.
+    watch_runs: tuple[datetime, ...] | None = None
 
 
 def _first_sentence(text: Any) -> str:
@@ -220,6 +230,30 @@ def _ago(span: timedelta) -> str:
         return f"{minutes} minutes ago"
     hours = minutes // 60
     return f"{hours} hours ago" if hours < 48 else f"{hours // 24} days ago"
+
+
+def _silence(facts: Facts, last: datetime) -> str:
+    """What to say of an hourly job whose *last* hour is long ago, or ""."""
+    whole = facts.now - last
+    awake, runs = whole, facts.watch_runs
+    if runs is not None:
+        moments = [last, *sorted(r for r in runs if last < r < facts.now), facts.now]
+        steps = [after - before for before, after in zip(moments, moments[1:])]
+        awake = sum((s for s in steps if s <= _WATCH_GAP), timedelta())
+    since = f"{last.strftime('%Y-%m-%d %H:%M')} UTC"
+    if awake > SILENT_AFTER:
+        slept = awake < whole
+        return (
+            f"GAGOS's hourly job has been silent for {int(awake.total_seconds() // 3600)} hours "
+            f"{'in which the laptop was awake ' if slept else ''}(last at {since})."
+        )
+    if runs is not None and facts.now - max(runs, default=last) > SILENT_AFTER:
+        # Asleep, or both dead: from here that cannot be told apart.
+        return (
+            f"Neither GAGOS's hourly job nor its watch has run since {since}. After a "
+            "sleep both start again by themselves within the hour."
+        )
+    return ""
 
 
 def _github_lines(facts: Facts) -> tuple[list[str], list[str], list[str]]:
@@ -485,12 +519,8 @@ def compose(facts: Facts) -> Brief:
     )
     if last is None:
         broke.append("GAGOS's hourly job has no recorded hour.")
-    elif facts.now - last > SILENT_AFTER:
-        hours = int((facts.now - last).total_seconds() // 3600)
-        broke.append(
-            f"GAGOS's hourly job has been silent for {hours} hours "
-            f"(last at {last.strftime('%Y-%m-%d %H:%M')} UTC)."
-        )
+    elif facts.now - last > SILENT_AFTER and (silence := _silence(facts, last)):
+        broke.append(silence)
 
     return Brief(
         since=facts.since.isoformat(),
@@ -719,6 +749,19 @@ def open_pulls(path: Path) -> dict[str, Any]:
     }
 
 
+def watch_runs(log: Path) -> tuple[datetime, ...] | None:
+    """When the health watch ran lately, from the end of its *log*, oldest first.
+    ``None``: there is no watch here."""
+    try:
+        with log.open("rb") as runs:
+            runs.seek(max(0, log.stat().st_size - _WATCH_TAIL))
+            tail = runs.read().decode("utf-8", "replace")
+    except OSError:
+        return None
+    found = (_when(ran) for ran in _WATCH_RAN.findall(tail))
+    return tuple(when for when in found if when is not None)
+
+
 def short_list(path: Path) -> dict[str, Any] | None:
     """What is open, waits for him and is decided, from the top of *path*
     (HONEST_STATE.md): ``as_of`` and the three lists. ``None``: it has none."""
@@ -752,6 +795,7 @@ def gather(
     backup_dir: Path | None = None,
     state_path: Path | None = None,
     sentences_waiting: int = 0,
+    watched: tuple[datetime, ...] | None = None,
 ) -> Brief:
     """The brief from the stores as they are now; reads only."""
     found = ledger_facts(ledger_db, since)
@@ -774,6 +818,7 @@ def gather(
             organ_waits=organs_waiting_on_operator(organ_ledger(organ_ledger_path)),
             stop_engaged=stop_engaged,
             sentences_waiting=sentences_waiting,
+            watch_runs=watched,
             **found,
         )
     )
@@ -797,4 +842,5 @@ __all__ = [
     "ledger_facts",
     "open_pulls",
     "short_list",
+    "watch_runs",
 ]

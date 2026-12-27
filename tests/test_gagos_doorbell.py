@@ -9,10 +9,12 @@ wording, so the two cannot drift apart.
 
 from __future__ import annotations
 
+import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from aios.application.observability import brief as gagos_brief
+from aios.memory.facts import SemanticFacts
 from tools import health_watch as hw
 
 PR_752 = "GAGOS's pull request #752 is not yet seen merged."
@@ -146,6 +148,8 @@ def test_the_doorbell_reads_the_brief_through_the_faces_providers(monkeypatch) -
     )
     monkeypatch.setattr(route, "_stop_engaged", lambda: True)
     monkeypatch.setattr(route, "get_open_pulls_path", lambda: Path("pulls.json"))
+    monkeypatch.setattr(route, "get_watch_log_path", lambda: Path("no-watch-yet"))
+    monkeypatch.setattr(hw, "_sentences_waiting", lambda memory, identity: 12)
     seen: dict = {}
 
     def gather(**kwargs):
@@ -161,3 +165,47 @@ def test_the_doorbell_reads_the_brief_through_the_faces_providers(monkeypatch) -
     assert seen["stop_engaged"] is True
     assert seen["pulls_path"] == Path("pulls.json")
     assert seen["now"] - seen["since"] == route.BRIEF_FIRST_LOOK
+    assert seen["sentences_waiting"] == 12
+    assert seen["watched"] == (seen["now"],), "the watch that asks is awake itself"
+
+
+def test_it_names_the_sentences_that_wait_and_rings_once_for_them(tmp_path) -> None:
+    """The operator answers them one by one; the doorbell does not count along."""
+
+    def told(n: int) -> dict:
+        now = datetime.now(timezone.utc)
+        facts = gagos_brief.Facts(
+            since=now,
+            now=now,
+            mission_envelope={"live": True},
+            skill_envelope={"live": True},
+            sentences_waiting=n,
+        )
+        whole = gagos_brief.compose(facts).as_dict(whole=True)
+        return {"waiting": whole["waiting"]}
+
+    _, shown = _cycle(tmp_path, told(12))
+    assert "12 sentences wait for your yes" in shown[0][1]
+    for fewer in (11, 1):
+        assert _cycle(tmp_path, told(fewer))[1] == []
+    assert _cycle(tmp_path, told(0))[1] == []
+    assert "1 sentence waits for your yes" in _cycle(tmp_path, told(1))[1][0][1]
+
+
+def test_the_watch_counts_only_the_operators_sentences_and_writes_nothing(
+    tmp_path,
+) -> None:
+    memory, identity = tmp_path / "memory.db", tmp_path / "identity.db"
+    assert hw._sentences_waiting(memory, identity) == 0
+    assert not memory.exists() and not identity.exists()
+    facts = SemanticFacts(db_path=memory)
+    for who, place in (("him", "01-a"), ("him", "02-b"), ("somebody", "01-a")):
+        facts.strengthen_or_propose(
+            "operator", place, "Plain words.", source="t", principal_id=who
+        )
+    with sqlite3.connect(identity) as db:
+        db.execute("CREATE TABLE sovereign_operator (operator_id TEXT)")
+    assert hw._sentences_waiting(memory, identity) == 0, "nobody is enrolled yet"
+    with sqlite3.connect(identity) as db:
+        db.execute("INSERT INTO sovereign_operator VALUES ('him')")
+    assert hw._sentences_waiting(memory, identity) == 2
