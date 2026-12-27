@@ -221,7 +221,7 @@ it('keeps other forbidden responses out of the strong re-authentication recovery
   expect(screen.queryByRole('button', { name: 'Open Sovereign Bond' })).not.toBeInTheDocument();
 });
 
-it.each(['beginner', 'expert'] as const)('%s recovers the original Local-only draft after sign-in and rotation', async (mode) => {
+it.each(['beginner', 'expert'] as const)('%s recovers the original Local-only draft after signing in', async (mode) => {
   localRejection = {
     detail: 'The request needs an operator.', status: 401,
     headers: { 'X-AIOS-Rejection-Code': 'operator_session_required' },
@@ -235,16 +235,8 @@ it.each(['beginner', 'expert'] as const)('%s recovers the original Local-only dr
   expect(within(dialog).queryByRole('button', { name: /claim sovereignty/i })).not.toBeInTheDocument();
   fireEvent.change(within(dialog).getByLabelText('Credential'), { target: { value: 'synthetic-test-credential' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Sign in' }));
-  const rotation = await within(dialog).findByLabelText('Re-present credential (rotates the session)');
-  expect(rotation).toHaveValue('');
-  // The panel moves focus in an effect after the bonded form commits, so the
-  // field can be found a moment before it has focus (CI, 2026-11-30).
-  await waitFor(() => expect(rotation).toHaveFocus());
-  fireEvent.change(rotation, { target: { value: 'synthetic-test-credential' } });
-  fireEvent.click(within(dialog).getByRole('button', { name: /rotate session/i }));
-  expect(await within(dialog).findByText('Session rotated. The bond holds.')).toBeVisible();
-  expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveFocus();
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  // The window closes by itself and leads back to where they were.
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
   await waitFor(() => expect(signIn).toHaveFocus());
   expect(input).toHaveValue('create next.py');
   expect(generatedRequests()).toHaveLength(1);

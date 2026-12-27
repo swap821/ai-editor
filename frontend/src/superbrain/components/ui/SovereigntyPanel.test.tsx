@@ -192,6 +192,48 @@ describe('SovereigntyPanel — the bond ceremony', () => {
     expect(screen.getByPlaceholderText(/enrollment credential/i)).toBeInTheDocument();
   });
 
+  it('renews the session when the credential is presented again', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse({ authenticated: true, operatorId: 'operator-7', csrfToken: 'csrf' })));
+    render(<SovereigntyPanel onClose={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText('Re-present credential (rotates the session)'), { target: { value: 'the-credential' } });
+    fireEvent.click(screen.getByRole('button', { name: /rotate session/i }));
+    expect(await screen.findByText('Session rotated. The bond holds.')).toBeVisible();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/auth/reauth'))).toBe(true);
+  });
+
+  it('opened to sign in, it closes when the credential holds', async () => {
+    // The session itself confirms the sign-in, not the answer alone.
+    let signedIn = false;
+    fetchMock.mockImplementation((url: string) => {
+      signedIn ||= String(url).endsWith('/auth/login');
+      return Promise.resolve(jsonResponse({ authenticated: signedIn, operatorId: signedIn ? 'operator-7' : null }));
+    });
+    const onClose = vi.fn();
+    render(<SovereigntyPanel onClose={onClose} startAtSignIn />);
+    // The field at once: no claim, no panel in between.
+    expect(screen.queryByRole('button', { name: /claim sovereignty/i })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Credential'), { target: { value: 'the-credential' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('opened to sign in, it stays open on a wrong credential and says what to do without one', async () => {
+    fetchMock.mockImplementation((url: string) => Promise.resolve(
+      String(url).endsWith('/auth/login') ? jsonResponse({ detail: 'invalid' }, 401) : jsonResponse({ authenticated: false, operatorId: null })));
+    const onClose = vi.fn();
+    const onNoCredential = vi.fn();
+    render(<SovereigntyPanel onClose={onClose} startAtSignIn onNoCredential={onNoCredential} />);
+    fireEvent.change(screen.getByLabelText('Credential'), { target: { value: 'wrong' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText(/not recognized/i)).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Credential')).toHaveFocus();
+    fireEvent.click(screen.getByText('I cannot find it'));
+    expect(screen.getByText('.venv\\Scripts\\python.exe tools\\operator_recover.py --reset')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'I never had one' }));
+    expect(onNoCredential).toHaveBeenCalledTimes(1);
+  });
+
   it('an invalid login credential narrates failure, never success', async () => {
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {
       if (String(url).endsWith('/auth/login')) {

@@ -66,7 +66,8 @@ export function getMirrorConnectionCopy(
         ? 'The backend answered: this browser has no operator session. The operational picture needs one.'
         : 'GAGOS is running, but this browser is not signed in. Sign in to see the live picture.',
       tone: 'unavailable',
-      canRetry: true,
+      // Trying again signs nobody in; the account control beside it does.
+      canRetry: false,
       technical,
     };
   }

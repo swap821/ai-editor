@@ -664,17 +664,20 @@ export default function GagosChrome({
     inputRef.current?.focus();
   };
 
+  // Signed out there is one thing to do: the control is filled, and opens the window
+  // with the credential field at once.
+  const signedOut = sovereign.measured === 'measured' && !sovereign.operatorId;
   // The measured account owner and handlers never move. Only its single DOM
   // trigger uses the existing phone disclosure instead of a hidden header.
   const accountControl = <button
     ref={bondButtonRef}
     type="button"
-    className={`gagos-pill gagos-pill--bond${sovereign.operatorId ? ' gagos-pill--bond-sovereign' : ''}`}
-    onClick={() => setBondOpen((open) => open ? null : 'account')}
+    className={`gagos-pill gagos-pill--bond${sovereign.operatorId ? ' gagos-pill--bond-sovereign' : ''}${signedOut ? ' gagos-pill--sign-in' : ''}`}
+    onClick={() => setBondOpen((open) => open ? null : signedOut ? 'sign-in' : 'account')}
     aria-haspopup="dialog"
     aria-expanded={Boolean(bondOpen)}
-    aria-label={sovereign.measured === 'measured' && !sovereign.operatorId
-      ? 'Sign in or claim the account. Open the account panel to sign in.'
+    aria-label={signedOut
+      ? 'Sign in to GAGOS'
       : sovereign.operatorId && !guided
       ? `Sovereign bond held by ${sovereign.operatorId}. Open the bond panel.`
       : guided ? 'Account identity status. Open the account panel.'
@@ -772,7 +775,8 @@ export default function GagosChrome({
           onSignIn={() => setBondOpen('sign-in')}
         />
       ) : (
-        <ExpertAccountDialog onClose={closeBond} startAtSignIn={bondOpen === 'sign-in'} />
+        <ExpertAccountDialog onClose={closeBond} startAtSignIn={bondOpen === 'sign-in'}
+          onNoCredential={() => setBondOpen('account')} />
       ) : null}
 
       {pendingApproval && emergencyStopped ? (
