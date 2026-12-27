@@ -817,6 +817,7 @@ def test_reading_ahead_ends_inside_the_system_prompt(monkeypatch) -> None:
 
     def urlopen(request, timeout):
         asked.append(request)
+        assert timeout <= 20, "the memory encoder waits for it"
         return FakeResponse(b'{"done":true}')
 
     monkeypatch.setattr("aios.core.llm.urllib.request.urlopen", urlopen)

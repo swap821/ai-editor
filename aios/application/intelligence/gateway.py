@@ -213,6 +213,8 @@ _ORDINARY_WORD = re.compile(
     r"(?:[A-Za-z][a-z]*(?:['\u2019-][a-z]+)*|[0-9]{1,4})"
     r"[\"')*.,;:!?\u2026]{0,4}\s+"
 )
+#: Everything outside the base64 alphabet.
+_NOT_BASE64 = re.compile(r"[^A-Za-z0-9+/=]")
 #: Words that announce a secret: the ones the scanner listens for around it, as parts
 #: of longer words too, and those its assignment patterns begin with.
 _ANNOUNCES_A_SECRET = re.compile(
@@ -242,7 +244,8 @@ def _redact_stream(chunks: Iterable[Any], policy: SecretPolicy) -> Iterator[str]
     begun and not ended. That is exact for anything the scanner can match, not
     an approximation of it.
 
-    Of the text held back, ordinary words at its front are shown at once (see
+    Of the text held back, ordinary words at its front are shown as soon as
+    nothing that follows can make the scanner hide them (see
     :meth:`_StructuredTextRedactor._ordinary_words`).
 
     Honest, bounded limitation: a single secret longer than
@@ -296,18 +299,37 @@ class _StructuredTextRedactor:
     def _ordinary_words(self) -> str:
         """The ordinary words at the front of what is held back, shown now.
 
-        A word ends the run when it is not ordinary or announces a secret: it and
-        all that follows wait for the judgement above. So a secret can only be shown
-        here if it is made of ordinary words with nothing announcing it, and that
-        the scanner does not find in the whole text either.
+        A word ends the run when it is not ordinary, when it announces a secret, or
+        while the scanner's last pass can still reach it: it and all that follows
+        wait for the judgement above. So nothing is shown here that the judgement
+        would hide.
         """
         at = self._shown
         while word := _ORDINARY_WORD.match(self._carry, at):
             if _ANNOUNCES_A_SECRET.search(word.group()):
                 break
+            if self._within_reach(at, word.end()):
+                break
             at = word.end()
         shown, self._shown = self._carry[self._shown : at], at
         return shown
+
+    def _within_reach(self, start: int, end: int) -> bool:
+        """Whether the scanner's last pass can hide a character between *start* and
+        *end*, whatever text follows.
+
+        It looks for a secret split by spaces, in windows of 20 to 80 characters, and
+        a word like "key" up to 50 characters behind one decides. At most one in 20
+        characters of such a window lies outside the base64 alphabet: one of 20, two
+        of 40, three of 60, four of 80. A window from a place that is followed by more
+        of them than that, each within its length, cannot be one.
+        """
+        others = [m.start() for m in _NOT_BASE64.finditer(self._carry, start, end + 80)]
+        for place in range(start, end):
+            after = [o - place for o in others if o >= place][1:5]
+            if len(after) < 4 or any(o >= 20 * n for n, o in enumerate(after, 1)):
+                return True
+        return False
 
     def _not_shown_yet(self, raw: str) -> str:
         """*raw*, the front of what is held back, redacted, without the words of it
@@ -316,10 +338,12 @@ class _StructuredTextRedactor:
         shown, self._shown = raw[: self._shown], max(0, self._shown - len(raw))
         if redacted.startswith(shown):
             return redacted[len(shown) :]
-        # The redaction took ordinary words along. They stay, and what replaces the
-        # secret follows them.
-        same = len(os.path.commonprefix([redacted, shown]))
-        return redacted[same:]
+        # Only if a word was shown that is hidden after all, which `_within_reach`
+        # rules out: what hides the secret follows it, and nothing is said twice.
+        same = len(os.path.commonprefix([redacted, raw]))
+        rest = len(os.path.commonprefix([redacted[same:][::-1], raw[same:][::-1]]))
+        behind = max(len(shown), len(raw) - rest)
+        return redacted[same : len(redacted) - rest] + raw[behind:]
 
 
 def _redact_structured_value(value: Any, policy: SecretPolicy) -> Any:

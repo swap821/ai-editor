@@ -5,7 +5,6 @@ Behaviour unchanged; ``main`` includes this router and re-exports ``chat``.
 
 from __future__ import annotations
 
-import time
 import uuid
 
 from fastapi import APIRouter
@@ -62,6 +61,7 @@ from aios.application.intelligence.authenticated_chat import (
 from aios.application.intelligence.gateway import (
     complete_compatibility_intelligence_request,
 )
+from aios.application.intelligence.transport_target import classify_chat_client
 from aios.application.memory.about_operator import about_operator
 from aios.application.turns import (
     RuntimeDeps,
@@ -132,11 +132,6 @@ def _load_memory_encoder() -> None:
         _main().logger.info("The memory encoder is not loaded yet", exc_info=True)
 
 
-#: Asked to load a model that is there, Ollama answers in a few hundredths of a second.
-#: A model that took longer was loaded now and has read nothing yet.
-_ALREADY_LOADED_S = 1.0
-
-
 def _read_ahead(
     client: OllamaClient, principal: Principal, memory_authority: Any, stop: Any
 ) -> None:
@@ -144,8 +139,14 @@ def _read_ahead(
 
     The first message after a pause waited 5 s for it (883 tokens, measured on the
     operator's laptop on 2026-12-27); each later one goes on from there. Nobody waits
-    for it here: when it fails, the first message reads it, as before.
+    for it here: when it fails, the first message reads it, as before. It is the prompt
+    of a chat that stays on this machine, so no model on another one gets it.
     """
+    if (
+        classify_chat_client(provider=router.PROVIDER_OLLAMA, chat_client=client)
+        != "local"
+    ):
+        return
     try:
         beginning = begins_with(
             chat_system_prompt=CHAT_SYSTEM_PROMPT,
@@ -192,7 +193,9 @@ def warm_chat_model(
     EmergencyStopHardWiringAuthority.assert_operational(
         emergency_stop, boundary="api-main"
     )
-    asked = time.perf_counter()
+    # Asked before: a model that is there but busy takes as long to answer as one
+    # that is loaded now, and it holds a conversation.
+    held = {m.get("name") for m in client.running_model_metrics()["models"]}
     try:
         complete_compatibility_intelligence_request(
             request_id=f"chat-warm:{uuid.uuid4().hex}",
@@ -202,7 +205,7 @@ def warm_chat_model(
         )
     except LLMError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-    if principal is not None and time.perf_counter() - asked > _ALREADY_LOADED_S:
+    if principal is not None and client.model not in held:
         background.add_task(
             _read_ahead, client, principal, memory_authority, emergency_stop
         )

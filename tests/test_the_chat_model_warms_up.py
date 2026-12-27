@@ -47,7 +47,12 @@ class Model:
         self.entrances: list = []
         self.read: list[str] = []
         self.cannot_read = False
+        self.held = False
         self.asked: list[list[dict]] = []
+
+    def running_model_metrics(self) -> dict:
+        held = [{"name": "local-model"}] if self.held else []
+        return {"available": True, "models": [{"name": "another"}, *held]}
 
     def read_ahead(self, system: str) -> None:
         self.entrances.append(model_calls._ENTRANCE.get())
@@ -85,20 +90,18 @@ def test_it_loads_the_model_for_the_signed_in_operator(model) -> None:
         answer = client.post(WARM, json={})
         assert (answer.status_code, model.loads) == (200, 1), answer.text
         assert answer.json() == {"model": "local-model"}
-        assert model.entrances == ["complete_compatibility"], "through the gateway"
+        assert model.entrances == ["complete_compatibility"] * 2, "through the gateway"
         assert model.encoder.loads == ["from the laptop"]
         # What it loaded is what the memory reads and writes with.
         assert SemanticMemory().embedder is model.encoder
 
 
-def test_it_reads_what_the_first_message_begins_with(model, monkeypatch) -> None:
+def test_it_reads_what_the_first_message_begins_with(model) -> None:
     """The first message read 883 tokens, 5 of the 8 seconds before its first word
     (measured on the operator's first talk, 2026-12-27). All but the last of them are
     the same in every message."""
-    monkeypatch.setattr(chat_route, "_ALREADY_LOADED_S", -1.0)
     with TestClient(api_main.app, client=("127.0.0.1", 12345)) as client:
         assert client.post(WARM, json={}).status_code == 200
-        assert model.entrances == ["complete_compatibility"] * 2, "through the gateway"
         assert "Hello." in client.post("/api/v1/chat", json={"transcript": "Hi"}).text
     (read,), (messages,) = model.read, model.asked
     assert read.startswith(chat_route.CHAT_SYSTEM_PROMPT)
@@ -107,14 +110,24 @@ def test_it_reads_what_the_first_message_begins_with(model, monkeypatch) -> None
 
 
 def test_a_model_that_was_there_already_reads_nothing_again(model) -> None:
-    """It holds the conversation; this would push that out."""
+    """It holds the conversation; this would push that out. A busy one answers late
+    too, so Ollama is asked, not the clock."""
+    model.held = True
     with TestClient(api_main.app, client=("127.0.0.1", 12345)) as client:
         assert client.post(WARM, json={}).status_code == 200
     assert model.read == []
 
 
-def test_reading_ahead_may_fail(model, monkeypatch) -> None:
-    monkeypatch.setattr(chat_route, "_ALREADY_LOADED_S", -1.0)
+@pytest.mark.parametrize("host", ["http://ollama:11434", "http://192.168.1.50:11434"])
+def test_only_a_model_on_this_laptop_reads_ahead(model, host) -> None:
+    """What stands in the prompt of a local chat goes to no other machine."""
+    model.host = host
+    with TestClient(api_main.app, client=("127.0.0.1", 12345)) as client:
+        assert client.post(WARM, json={}).status_code == 200
+    assert model.read == []
+
+
+def test_reading_ahead_may_fail(model) -> None:
     model.cannot_read = True
     with TestClient(api_main.app, client=("127.0.0.1", 12345)) as client:
         assert client.post(WARM, json={}).status_code == 200

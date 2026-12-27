@@ -615,7 +615,8 @@ class OllamaClient:
         Raw, so that it ends inside the system prompt: Ollama can only go on from a
         place just before the end of what it read, and a whole chat request ends with
         the marks of an answer. Only for models with these marks (Qwen's); another
-        would read it for nothing.
+        would read it for nothing. It takes 5 to 13 s on the operator's laptop, and
+        what waits behind it waits no longer than 20.
 
         Raises:
             LLMError: When it could not be read.
@@ -639,7 +640,7 @@ class OllamaClient:
             method="POST",
         )
         try:
-            self._read_response(request, self.timeout_s)
+            self._read_response(request, 20.0)
         except (urllib.error.HTTPError, http.client.HTTPException, OSError) as exc:
             raise LLMError(f"'{self.model}' could not read ahead: {exc}") from exc
 

@@ -2,8 +2,9 @@
 
 The stream held 64 characters back, always, in case a secret begins in them. The
 operator's local model writes about five words in three seconds, so each answer began
-three seconds after its first word was there. Ordinary words are shown at once now; the
-check that held them back still judges the whole text, unchanged.
+three seconds after its first word was there. An ordinary word is shown now as soon as
+nothing that can still come makes the check hide it. The check itself is unchanged, and
+what comes out is the same text as before, character for character.
 """
 
 from __future__ import annotations
@@ -57,17 +58,55 @@ def _shown(pieces: list[str]) -> list[str]:
     return list(gateway._redact_stream(iter(pieces), POLICY))
 
 
-def test_a_word_is_shown_as_soon_as_the_next_one_begins() -> None:
+def test_a_word_is_shown_when_no_window_can_reach_it_any_more() -> None:
+    """The scanner's widest window, 80 characters, forgives four that are not base64."""
     window = gateway._StructuredTextRedactor(POLICY)
-    shown = [(c, "".join(window.feed(c))) for c in "Hello there, how are you today?"]
-    assert [text for _, text in shown if text] == [
-        "Hello ",
-        "there, ",
-        "how ",
-        "are ",
-        "you ",
-    ]
-    assert window.flush() == ["today?"]
+    text, page, first = "Hello there, how are you today? I hope you are well.", "", {}
+    for n, c in enumerate(text, 1):
+        page += "".join(window.feed(c))
+        if page:
+            first.setdefault(page.split()[-1], text[:n])
+    assert first["Hello"] == "Hello there, how are "
+    assert first["there,"] == "Hello there, how are you "
+    assert page + "".join(window.flush()) == text
+
+
+def test_the_scanners_window_is_the_one_the_words_wait_for() -> None:
+    assert secret_scanner._SLIDE_WINDOW_MIN == 20
+    assert secret_scanner._SLIDE_WINDOW_MAX == 80
+    assert secret_scanner._SLIDE_BASE64_RATIO == 0.95
+
+
+@pytest.mark.parametrize("size", [1, 5, 500])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The value Incomprehensible 1234 Telecommunications is the key.",
+        "Okorcptixrudwsz 1261 Rgearvtddcukdvsruln is the password",
+        "Hgfdsalkjhgtre MIIEvQIBADAN bearer: x",
+        "My notes say that wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY is the one.",
+        "Qxjzkvbwpomryt\nsaid\r\nwJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n\nand",
+    ],
+)
+def test_a_split_secret_that_is_announced_afterwards(text: str, size: int) -> None:
+    """Found by a review before this was merged: words were shown that the check hid
+    once "key" or "password" came behind them."""
+    pieces = [text[i : i + size] for i in range(0, len(text), size)]
+    assert "".join(_shown(pieces)) == "".join(_as_before(pieces))
+
+
+def test_nothing_is_said_twice_when_a_shown_word_is_hidden_after_all() -> None:
+    """It cannot happen with the scanner; if it did, the secret still stays hidden."""
+
+    class Strict:
+        def redact_text(self, text: str) -> str:
+            return text.replace("friend, and the code is x9#tango", "<HIDDEN>")
+
+    window = gateway._StructuredTextRedactor(Strict())
+    text = "How are you today, my friend, and the code is x9#tango here, so that is it."
+    page = "".join("".join(window.feed(c)) for c in text) + "".join(window.flush())
+    assert "tango" not in page and page.count("my friend") == 1
+    assert page.endswith("<HIDDEN> here, so that is it.")
 
 
 @pytest.mark.parametrize("size", [1, 3, 7, 500])
@@ -96,7 +135,8 @@ def test_no_piece_of_a_secret_is_shown_early(name: str) -> None:
 
 def test_words_that_announce_a_secret_wait() -> None:
     window = gateway._StructuredTextRedactor(POLICY)
-    page = "".join("".join(window.feed(c)) for c in "Now my password is sunshine and ")
+    text = "Now my password is sunshine and that is it, and I am so glad. "
+    page = "".join("".join(window.feed(c)) for c in text)
     assert page == "Now my "
 
 
@@ -115,7 +155,8 @@ def test_random_talk_hides_its_secrets_as_before() -> None:
     rng = random.Random(20261227)
     words = (
         "I you we the being said today, maybe not; Good morning! it's well-known "
-        "that 7 of 20 steps are done. key monkey capital Author 2026 #999 qwen3.5:9b"
+        "that 7 of 20 steps are done. key monkey capital Author 2026 #999 qwen3.5:9b "
+        "Incomprehensible Telecommunications 1234 Okorcptixrudwsz Hgfdsalkjhgtre 987"
     ).split(" ")
     for _ in range(150):
         parts = [rng.choice(words) for _ in range(rng.randint(3, 40))]
@@ -127,36 +168,7 @@ def test_random_talk_hides_its_secrets_as_before() -> None:
             step = rng.choice([1, 2, 4, 9])
             pieces.append(text[at : at + step])
             at += step
-        now, before = "".join(_shown(pieces)), "".join(_as_before(pieces))
-        assert now.count("<REDACTED:") == before.count("<REDACTED:"), text
-        for secret in SECRETS.values():
-            assert _longest_piece(secret, now) <= _longest_piece(secret, before), text
-        # A redaction can take the ordinary words beside a secret along. Shown at once,
-        # they stay; nothing else differs.
-        assert all(_ORDINARY.fullmatch(w) for w in _only_in(now, before)), text
-
-
-_ORDINARY = re.compile(r"[A-Za-z][a-z'-]*[,;!.]?|[0-9]{1,4}")
-
-
-def _only_in(now: str, before: str) -> list[str]:
-    left = re.sub(r"<REDACTED:\w+:\w+>", " ", before).split()
-    more = []
-    for word in re.sub(r"<REDACTED:\w+:\w+>", " ", now).split():
-        if word in left:
-            left.remove(word)
-        else:
-            more.append(word)
-    return more
-
-
-def _longest_piece(secret: str, page: str) -> int:
-    """How many characters of *secret* stand on the page in one piece."""
-    best = 0
-    for i in range(len(secret)):
-        while i + best < len(secret) and secret[i : i + best + 1] in page:
-            best += 1
-    return best
+        assert "".join(_shown(pieces)) == "".join(_as_before(pieces)), text
 
 
 def _as_before(chunks: list[str]) -> list[str]:
