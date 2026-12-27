@@ -102,6 +102,17 @@ describe('GagosChrome account pill', () => {
     expect(within(signIn).getByLabelText(name)).toHaveFocus();
   });
 
+  it('asks the backend nothing it always refuses while nobody is signed in', async () => {
+    stubSession(SIGNED_OUT);
+    render(<GagosChrome experienceMode="beginner" />);
+    await screen.findByRole('button', { name: SIGN_IN_NAME });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Talk to GAGOS' }), { target: { value: 'write a story' } });
+    await new Promise((resolve) => { setTimeout(resolve, 400); });
+    const asked = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+    expect(asked.some((url) => url.includes('/session'))).toBe(true);
+    expect(asked.filter((url) => url.includes('/intent/preview'))).toEqual([]);
+  });
+
   it('leads somebody who never had a credential to the account panel', async () => {
     stubSession(SIGNED_OUT);
     render(<GagosChrome experienceMode="beginner" />);

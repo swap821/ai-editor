@@ -35,10 +35,11 @@ import {
   Noise,
   wrapEffect,
 } from '@react-three/postprocessing';
-import { BlendFunction, Effect, ToneMappingMode } from 'postprocessing';
+import { BlendFunction, Effect, type EffectComposer as ComposerImpl, ToneMappingMode } from 'postprocessing';
+import { paceDrawing } from '../../lib/pacedDrawing';
 import { POST_FX } from '@/lib/constants';
 import { Uniform, Vector2, Vector3 } from 'three';
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useThree } from '@react-three/fiber';
 import { useQualityTier } from '@/components/QualityTierProvider';
 import { readBeingMode } from '@/lib/beingMode';
@@ -178,6 +179,14 @@ function PostFXPipeline() {
   const bloom = readBeingMode() === 'points' ? POST_FX.bloomPoints : POST_FX.bloom;
   const vignette = readBeingMode() === 'points' ? POST_FX.vignettePoints : POST_FX.vignette;
 
+  const composer = useRef<ComposerImpl>(null);
+  const get = useThree((state) => state.get);
+  // After every render on purpose: another multisampling makes another composer.
+  useEffect(() => {
+    if (!composer.current) return;
+    return paceDrawing(composer.current, () => get().frameloop === 'always');
+  });
+
   const aberrationOffset = useMemo(
     () => new Vector2(POST_FX.chromaticAberration.offset[0], POST_FX.chromaticAberration.offset[1]),
     []
@@ -187,7 +196,7 @@ function PostFXPipeline() {
     // 4x MSAA on the composer's input buffer (high tier only — a lift,
     // never a degrade): with the composer mounted, geometry never touches
     // the canvas backbuffer, so this is the only AA that reaches edges.
-    <EffectComposer multisampling={preference === 'auto' ? autoProfile.multisampling : tier === 'high' ? 4 : 0}>
+    <EffectComposer ref={composer} multisampling={preference === 'auto' ? autoProfile.multisampling : tier === 'high' ? 4 : 0}>
       {/* Bloom: threshold 1.0 + smoothing 0.9 → knee = smoothstep(1.0, 1.9,
           sceneLuma), sampled PRE-exposure (Bloom runs before the AgX
           ToneMapping that consumes exposure). Co-designed with the cortex

@@ -34,6 +34,11 @@ function createOrganismScene() {
   return lazy(() => import('../workbench/OrganismScene'));
 }
 
+/** A lost picture is drawn anew after this long: soon at first, then less and less often. */
+const RETURNS_AFTER_MS = [1500, 5000, 15000, 30000];
+/** A picture that held this long was not lost for the same reason as the one before. */
+const HELD_MS = 120000;
+
 export default function SuperbrainApp({ isolatedFixture = false } = {}) {
   // Preference lifetime belongs to the app, not a replaceable GL context.
   return <QualityTierProvider><SuperbrainAppContent isolatedFixture={import.meta.env.DEV && isolatedFixture} /></QualityTierProvider>;
@@ -145,6 +150,21 @@ function SuperbrainAppContent({ isolatedFixture }) {
     // Continued failure stays an honest fallback, never a recovery claim.
     handleSceneRetry();
   }, [handleSceneRetry]);
+  // A lost picture comes back by itself. The canvas had a healing of its own, but this
+  // app takes the whole scene away at the first sign of a loss, so it never got its turn
+  // and the being stayed gone until somebody pressed Retry (2026-12-27).
+  const lossesRef = useRef({ count: 0, at: 0 });
+  useEffect(() => {
+    if (!rendererFallback) return undefined;
+    const losses = lossesRef.current;
+    const now = performance.now();
+    losses.count = losses.count > 0 && now - losses.at < HELD_MS ? losses.count + 1 : 1;
+    losses.at = now;
+    // Lost again and again it is not a passing thing: the button stays, the page rests.
+    if (losses.count > RETURNS_AFTER_MS.length) return undefined;
+    const timer = window.setTimeout(handleRendererRetry, RETURNS_AFTER_MS[losses.count - 1]);
+    return () => window.clearTimeout(timer);
+  }, [rendererFallback, handleRendererRetry]);
   useEffect(() => {
     const root = appRootRef.current;
     if (!root) return undefined;

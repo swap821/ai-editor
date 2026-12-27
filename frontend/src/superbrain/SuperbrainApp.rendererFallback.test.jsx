@@ -314,7 +314,7 @@ describe('SuperbrainApp renderer fallback bridge', () => {
 
     await waitFor(() => expect(screen.getByTestId('renderer-fallback-notice')).toBeInTheDocument());
     expect(screen.getByTestId('gagos-chrome')).toBeInTheDocument();
-    expect(screen.getByText('GAGOS controls are still working.')).toBeInTheDocument();
+    expect(screen.getByText(/^GAGOS controls are still working\./)).toBeInTheDocument();
   });
 
   it('retries a buttonless renderer fallback without reloading the operational shell', async () => {
@@ -391,6 +391,42 @@ describe('SuperbrainApp renderer fallback bridge', () => {
     expect(contextTrackerState.restored).toHaveBeenCalledOnce();
     act(() => window.dispatchEvent(new CustomEvent('gagos:ready', { detail: { canvas: freshCanvas } })));
     expect(contextTrackerState.restored).toHaveBeenCalledOnce();
+  });
+
+  it('brings a lost picture back by itself, later each time it is lost again, and in the end rests', async () => {
+    // 2026-12-27: the scene was taken away at the first sign of a loss, so the healing
+    // inside it never got its turn, and the being stayed gone until Retry was pressed.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const canvas = () => document.querySelector('.scene-layer canvas');
+    const pass = (ms) => act(() => vi.advanceTimersByTimeAsync(ms));
+    try {
+      render(<SuperbrainApp />);
+      await waitFor(() => expect(canvas()).toBeInTheDocument());
+      const input = screen.getByRole('textbox', { name: 'Fixture input' });
+      for (const [tooEarly, soon] of [[1000, 700], [4300, 900], [14000, 1200], [29000, 1300]]) {
+        fireEvent(canvas(), new Event('webglcontextlost', { cancelable: true }));
+        await waitFor(() => expect(canvas()).not.toBeInTheDocument());
+        expect(screen.getByTestId('renderer-fallback-notice')).toHaveTextContent('comes back by itself');
+        await pass(tooEarly);
+        expect(canvas()).not.toBeInTheDocument();
+        await pass(soon);
+        await waitFor(() => expect(canvas()).toBeInTheDocument());
+        expect(screen.queryByTestId('renderer-fallback-notice')).not.toBeInTheDocument();
+        expect(screen.getByRole('textbox', { name: 'Fixture input' })).toBe(input);
+      }
+      // Lost a fifth time within two minutes: the button stays, the page rests.
+      fireEvent(canvas(), new Event('webglcontextlost', { cancelable: true }));
+      await pass(60000);
+      expect(canvas()).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Retry visual organism' })).toBeEnabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Retry visual organism' }));
+      await waitFor(() => expect(canvas()).toBeInTheDocument());
+      // It held for two minutes: the next loss is a new one, and heals soon again.
+      await pass(121000);
+      fireEvent(canvas(), new Event('webglcontextlost', { cancelable: true }));
+      await pass(1700);
+      await waitFor(() => expect(canvas()).toBeInTheDocument());
+    } finally { vi.useRealTimers(); }
   });
 
   it('does not count readiness from the lost canvas as a recovery', async () => {

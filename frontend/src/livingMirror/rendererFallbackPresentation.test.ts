@@ -95,7 +95,7 @@ describe('useRendererFallbackPresentation', () => {
 describe('rendererFallbackCopy', () => {
   it('tells the user visuals are down while controls still work', () => {
     expect(rendererFallbackCopy.title).toBe('Visual organism unavailable.');
-    expect(rendererFallbackCopy.body).toBe('GAGOS controls are still working.');
+    expect(rendererFallbackCopy.body).toBe('GAGOS controls are still working. The being comes back by itself in a moment.');
     expect(rendererFallbackCopy.retry).toBe('Use the scene retry control to try again.');
   });
 });

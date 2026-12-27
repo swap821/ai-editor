@@ -61,8 +61,9 @@ function extractFiles(nodes: any[]): RepoMapNode[] {
   return files;
 }
 
-/** The GAGOS API base URL (same env var convention as sessionId.ts). */
-const AIOS_BASE = (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_AIOS_URL) || 'http://localhost:8000';
+/** The GAGOS API base URL, as sessionId.ts reads it. A test for `process` stood here:
+ *  a browser has none, so the address set for the face was never used (2026-12-27). */
+const AIOS_BASE = process.env.NEXT_PUBLIC_AIOS_URL ?? 'http://localhost:8000';
 
 /**
  * One-shot fetch of the real top-level project tree via the existing REST
