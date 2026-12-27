@@ -19,10 +19,16 @@ import uuid
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Iterator, Sequence
 
 from aios import config
 from aios.maintenance.daily_work import DailyLedger, TaskRefused
+from aios.application.observability.how_it_went import (
+    Request,
+    failed,
+    long_waits,
+    read_requests,
+)
 from aios.operations import self_critic as sc
 from tools import gagos_daily as _g
 
@@ -49,7 +55,13 @@ CRITIC_LOG_DAYS = 2
 CRITIC_REFUSAL_DAYS = 7
 CRITIC_WATCH_LINES = 96
 #: How many lines each source may give, so none crowds out the rest.
-CRITIC_PER_SOURCE = {"self-model": 20, "hour log": 30, "ledger": 20, "CI watch": 10}
+CRITIC_PER_SOURCE = {
+    sc.THEIRS: 8,
+    "self-model": 20,
+    "hour log": 30,
+    "ledger": 20,
+    "CI watch": 10,
+}
 #: A folder of the envelope with at most this many files is listed to the
 #: critic file by file (a Python file with its docstring's first sentence);
 #: a larger one is named as a folder.
@@ -314,6 +326,17 @@ def _watch_lines(path: Path) -> list[str]:
     return out
 
 
+def _with_writers(root: Path, request: Request) -> str:
+    """How a request of the operator went, and which files write the words it ended
+    with: the critic changes files, and a message names none."""
+    try:
+        writers = quote_writers(root, request.why_without_contents)[:3]
+    except (OSError, subprocess.SubprocessError):  # the line is good without them
+        writers = []
+    names = ", ".join(PurePosixPath(rel).name for rel in writers)
+    return request.for_a_healer + (f"; written in {names}" if names else "")
+
+
 def critic_evidence(
     led: DailyLedger,
     root: Path,
@@ -328,6 +351,15 @@ def critic_evidence(
     from aios.operations import self_model
 
     data = Path(data or config.DATA_DIR)
+    # Where the time went in each request that failed or waited: a weakness alone
+    # ("the model took too long") told the critic nothing to change (2026-12-27).
+    asked = read_requests(
+        data / Path(config.REPRESENTATIVE_CONTEXT_DB_PATH).name,
+        data / Path(config.CORTEX_BUS_DB).name,
+        now - timedelta(days=CRITIC_REFUSAL_DAYS),
+        now,
+    )
+    theirs = [_with_writers(root, r) for r in (*failed(asked), *long_waits(asked))]
     if model is None:
         model = _g.self_model_now(led, root, now=now)
     gaps = [g.what for g in model.owned(self_model.GAGOS)]
@@ -344,6 +376,7 @@ def critic_evidence(
             continue
     since = (now - timedelta(days=CRITIC_REFUSAL_DAYS)).isoformat()
     sources = [
+        (sc.THEIRS, theirs[::-1]),
         ("self-model", gaps),
         ("hour log", sc.trouble_lines(logs, limit=CRITIC_PER_SOURCE["hour log"])),
         ("ledger", _refusal_lines(led, since)),
@@ -410,6 +443,29 @@ def critic_scope(root: Path, files: Sequence[str], status: dict) -> list[str]:
                 if doc:
                     about = ": " + " ".join(doc.split(". ")[0].split())
             out.append(f"- {shortest.get(rel, rel)}{about}"[: sc.MAX_LINE])
+    return out
+
+
+#: A file's name in a line of evidence.
+_FILE_NAME = re.compile(r"[\w-]+(?:\.[\w-]+)*\.(?:py|tsx?|jsx?|mjs|css)\b")
+
+
+def same_names(files: Sequence[str], evidence: Sequence[sc.Evidence]) -> list[str]:
+    """For each file name of *evidence* that several of *files* carry, how the critic
+    names the one it means. Five of its goals were lost for "self_model.py", which is
+    two files (counted 2026-12-27)."""
+    named = dict.fromkeys(name for e in evidence for name in _FILE_NAME.findall(e.text))
+    index = sc.name_index(files)
+    out = []
+    for name in named:
+        carriers = [rel for rel in files if PurePosixPath(rel).name == name]
+        if len(carriers) > 1:
+            each = ["/".join(PurePosixPath(rel).parts[-2:]) for rel in carriers]
+            told = [short for short in each if short in index]
+            out.append(
+                f"- {name} is {len(carriers)} files; name the one you mean: "
+                + ", ".join(told[:6])
+            )
     return out
 
 
@@ -485,26 +541,7 @@ def critic_hour(
     complete = complete or _g.critic_completer(critic)
     request_id = f"gagos:self-critic:{today}:{uuid.uuid4().hex[:8]}"
     scope = [_g.plan_egress_redact(line) for line in critic_scope(root, files, status)]
-    try:
-        answer = complete(
-            sc.critic_prompt(evidence, scope), sc.CRITIC_SYSTEM, request_id
-        )
-    except Exception as exc:  # no answer: asked again next hour
-        print(
-            f"  self-critic: {critic} gave no answer ({type(exc).__name__}: {exc})"[
-                :400
-            ]
-        )
-        return []
-    state.write_text(
-        json.dumps({"day": today, "model": critic, "evidence": len(evidence)}),
-        encoding="utf-8",
-    )
-    try:
-        raws = sc.parse_goals(answer)
-    except sc.CriticRefused as exc:
-        print(f"  self-critic ({critic}): no goal taken: {exc}")
-        return []
+    private = _g.operator_sentences()
     by_id = {e.eid: e for e in evidence}
     # A goal not yet taken holds its files; a taken one holds them only while
     # its work is unmerged, which *busy* already says. Counting every taken
@@ -514,12 +551,40 @@ def critic_hour(
     open_files = {rel for t in led.tasks(status="open") for rel in t["files"]}
     taken: list[str] = []
     refused: list[str] = []
-    for n, raw in enumerate(raws, 1):
+
+    def goals() -> Iterator[dict[str, Any]]:
+        """What the critic answers: first to what went wrong for the operator, and
+        only with room left to its own trouble."""
+        theirs = [e for e in evidence if e.source == sc.THEIRS]
+        own = [e for e in evidence if e.source != sc.THEIRS]
+        asked = ((theirs, sc.THEIRS_SYSTEM, "theirs"), (own, sc.CRITIC_SYSTEM, "own"))
+        for lines, system, which in asked:
+            if not lines or len(taken) >= room:
+                continue
+            prompt = sc.critic_prompt(
+                lines, [*scope, *same_names(files, lines)], private
+            )
+            try:
+                answer = complete(prompt, system, f"{request_id}:{which}")
+            except Exception as exc:  # no answer: asked again next hour
+                why = f"{type(exc).__name__}: {exc}"
+                print(f"  self-critic: {critic} gave no answer ({why})"[:400])
+                return
+            state.write_text(
+                json.dumps({"day": today, "model": critic, "evidence": len(evidence)}),
+                encoding="utf-8",
+            )
+            try:
+                yield from sc.parse_goals(answer)
+            except sc.CriticRefused as exc:
+                refused.append(f"no goal taken: {exc}")
+
+    for n, raw in enumerate(goals(), 1):
         if len(taken) >= room:
             refused.append(f"goal {n}: more than its day's {sc.GOALS_PER_DAY}")
             continue
         try:
-            goal = sc.check_goal(raw, by_id, index.get)
+            goal = sc.check_goal(raw, by_id, index.get, private)
             check_quote_writer(goal, by_id, root, files)
             text = sc.task_text(goal, by_id)
             if _g.egress_redact(text) != text:

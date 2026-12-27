@@ -103,7 +103,9 @@ def test_an_answer_its_first_word_and_its_end(stores) -> None:
         ("turn.completed", _at(9, 0, 7.25), {}),
     )
     assert _read(stores) == (
-        Request(_at(9), QUESTION, ANSWERED, first_word=2.6, took=7.2),
+        Request(
+            _at(9), QUESTION, ANSWERED, "", 2.6, took=7.2, way=(("first word", 2.6),)
+        ),
     )
     assert "private words" not in repr(_read(stores))
 
@@ -115,7 +117,9 @@ def test_a_failure_stays_one_although_it_is_closed_after_it(stores) -> None:
         stores,
         "b",
         ("turn.started", _at(0, 13), {}),
-        ("alignment", _at(0, 13, 50), {}),
+        ("alignment", _at(0, 13, 50), {"text": "what they asked"}),
+        ("step", _at(0, 14, 10), {}),
+        ("step", _at(0, 15, 1), {}),
         ("turn.failed", _at(0, 17), {"text": said}),
         ("turn.completed", _at(0, 17, 1), {}),
     )
@@ -124,6 +128,10 @@ def test_a_failure_stays_one_although_it_is_closed_after_it(stores) -> None:
     assert request.why == "Local inference error: Ollama chat failed: timed out"
     assert request.plainly == "the model took too long"
     assert failed([request, Request(_at(1))]) == (request,)
+    assert request.for_a_healer == (
+        "a job of my operator failed after 240 s (understood after 50 s, last step "
+        "after 121 s): Local inference error: Ollama chat failed: timed out"
+    )
 
 
 def test_one_that_never_got_a_receipt_is_told_too(stores) -> None:

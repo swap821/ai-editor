@@ -118,6 +118,25 @@ def test_one_switch_and_a_broken_memory_leave_the_reply_alone(monkeypatch) -> No
     assert as_prompt(()) == ""
 
 
+def test_gagos_own_work_reads_only_what_may_go_along(monkeypatch) -> None:
+    memory = Memory(("operator", "01-x", PLAIN), ("operator-private", "02-x", HOME))
+    assert door.for_own_plans(memory, ME) == (PLAIN,)
+    assert door.for_own_plans(memory, None) == ()
+    monkeypatch.setattr(config, "OPERATOR_MEMORY_ENABLED", False)
+    assert door.for_own_plans(memory, ME) == ()
+
+
+def test_the_hour_knows_whose_gagos_it_is_without_writing(tmp_path) -> None:
+    nobody = tmp_path / "identity.db"
+    assert door.enrolled_operator(nobody) is None and not nobody.exists()
+    with sqlite3.connect(nobody) as db:
+        db.execute("CREATE TABLE sovereign_operator (operator_id TEXT)")
+    assert door.enrolled_operator(nobody) is None
+    with sqlite3.connect(nobody) as db:
+        db.execute("INSERT INTO sovereign_operator VALUES (?)", (ME,))
+    assert door.enrolled_operator(nobody) == ME
+
+
 # --- through the real app ----------------------------------------------------
 
 
@@ -165,6 +184,18 @@ def test_sixty_sentences_do_not_push_out_the_conversation(client, model) -> None
     _ask(client, "Which colour?")
     said = _said(model.chat_prompts[-1])
     assert ("user", "I like the colour teal.") in said and ("assistant", REPLY) in said
+
+
+def test_gagos_hour_reads_the_same_sentences(client, monkeypatch) -> None:  # noqa: F811
+    from tools.gagos_daily_parts import writers
+
+    _him(client)
+    _approve(client, "operator", "01-language", PLAIN)
+    _approve(client, "operator-private", "02-home", HOME)
+    monkeypatch.setattr(writers, "bedrock_writers", lambda: False)
+    assert writers.operator_sentences() == (PLAIN,)
+    monkeypatch.setattr(writers, "bedrock_writers", lambda: True)
+    assert writers.operator_sentences() == (), "Bedrock is not the operator's own plan"
 
 
 def test_work_knows_him_too_and_reads_it_once(client, model) -> None:  # noqa: F811

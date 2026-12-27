@@ -29,23 +29,46 @@ _SCOPES = {"authenticated-forge": JOB, "authenticated-chat": QUESTION}
 #: The journal's lines that say how a request went. ``alignment`` is only in a job's.
 _BEGAN, _WORD, _ENDED = "turn.started", "text_chunk", "turn.completed"
 _WENT_WRONG, _ONLY_IN_A_JOB = "turn.failed", "alignment"
+#: Its stations on the way, as they are told; of its steps the last one.
+_STATIONS = {
+    _ONLY_IN_A_JOB: "understood",
+    "plan": "planned",
+    "route.selected": "model chosen",
+    _WORD: "first word",
+    "step": "last step",
+}
 #: A request that began before midnight may end after it.
 _MAY_END_LATER = timedelta(hours=2)
 #: GAGOS's words for a failure are told up to this many characters.
 _WHY = 110
-#: Its usual failures as its operator would say them; anything else is a fault of
-#: its own.
-_PLAINLY = tuple(
-    (re.compile(words, re.IGNORECASE), said)
-    for words, said in (
-        (r"timed out|timeout", "the model took too long"),
-        (r"agent loop", "I did the same thing three times and stopped"),
-        (r"out of memory|enough memory", "the laptop had too little memory"),
-        (r"emergency stop", "the emergency stop was on"),
-        (r"oauth|/login|signed out|not signed in", "a model of yours is signed out"),
-        (r"\b(?:usage|session|weekly|rate) limit", "your plan was at its limit"),
+#: So many seconds without a first word of an answer are a long wait.
+SLOW_S = 10
+TOO_SLOW, LOOP, MEMORY = "too-slow", "loop", "memory"
+STOPPED, SIGNED_OUT, AT_ITS_LIMIT = "stopped", "signed-out", "limit"
+FAULT = "fault"
+#: Its usual failures: the words they are known by, the cause, and what its operator
+#: would say. Anything else is a :data:`FAULT` of its own.
+_CAUSES = tuple(
+    (re.compile(words, re.IGNORECASE), cause, said)
+    for words, cause, said in (
+        (r"timed out|timeout", TOO_SLOW, "the model took too long"),
+        (r"agent loop", LOOP, "I did the same thing three times and stopped"),
+        (r"out of memory|enough memory", MEMORY, "the laptop had too little memory"),
+        (r"emergency stop", STOPPED, "the emergency stop was on"),
+        (
+            r"oauth|/login|signed out|not signed in",
+            SIGNED_OUT,
+            "a model of yours is signed out",
+        ),
+        (
+            r"\b(?:usage|session|weekly|rate) limit",
+            AT_ITS_LIMIT,
+            "your plan was at its limit",
+        ),
     )
 )
+#: Where a message begins to repeat what it was working on.
+_CONTENTS = re.compile(r"[({\[\"'`]")
 
 
 @dataclass(frozen=True)
@@ -62,14 +85,44 @@ class Request:
     #: Seconds until the first word, and until the end.
     first_word: float | None = None
     took: float | None = None
+    #: When it reached each of its stations, in seconds, in their order.
+    way: tuple[tuple[str, float], ...] = ()
+
+    def _known(self) -> tuple[str, str]:
+        for words, cause, said in _CAUSES:
+            if words.search(self.why):
+                return cause, said
+        return FAULT, "a fault of mine"
+
+    @property
+    def cause(self) -> str:
+        return self._known()[0]
 
     @property
     def plainly(self) -> str:
         """Why it failed, as its operator would say it."""
-        for words, said in _PLAINLY:
-            if words.search(self.why):
-                return said
-        return "a fault of mine"
+        return self._known()[1]
+
+    @property
+    def why_without_contents(self) -> str:
+        """:attr:`why` for other eyes than the operator's: without the call, the path
+        or the text it may repeat."""
+        return _CONTENTS.split(self.why, maxsplit=1)[0].strip()
+
+    @property
+    def for_a_healer(self) -> str:
+        """How it went, for whoever may heal it: where the time went, and nothing of
+        what was asked."""
+        way = ", ".join(f"{station} after {at:.0f} s" for station, at in self.way)
+        if self.ended == FAILED:
+            return (
+                f"a {self.kind} of my operator failed after {self.took:.0f} s"
+                f"{f' ({way})' if way else ''}: {self.why_without_contents}"
+            )
+        return (
+            f"a {self.kind} of my operator waited {self.first_word or 0:.0f} s for its "
+            f"first word{f' ({way})' if way else ''}"
+        )
 
 
 def _in_short(text: Any) -> str:
@@ -84,6 +137,12 @@ def _with(request: Request, event: str, at: datetime, said: dict[str, Any]) -> R
     since = round((at - request.at).total_seconds(), 1)
     if event == _BEGAN:
         return replace(request, at=at)
+    if (station := _STATIONS.get(event)) and not request.ended:
+        reached = dict(request.way)
+        if event == "step":
+            reached.pop(station, None)  # the last one counts, at its place
+        reached.setdefault(station, since)
+        request = replace(request, way=tuple(reached.items()))
     if event == _ONLY_IN_A_JOB:
         return replace(request, kind=JOB)
     if event == _WORD and request.first_word is None:
@@ -131,18 +190,15 @@ def read_requests(
             if scope in _SCOPES:
                 when = datetime.fromisoformat(at).astimezone(zone)
                 found.setdefault(turn, Request(when, _SCOPES[scope]))
+    wanted = (_BEGAN, _ENDED, _WENT_WRONG, *_STATIONS)
     lines = rows(
         journal_db,
         "SELECT event_type, payload FROM cortex_events WHERE created_at >= ? AND "
-        "created_at < ? AND event_type IN (?, ?, ?, ?, ?) ORDER BY id",
+        f"created_at < ? AND event_type IN ({', '.join('?' * len(wanted))}) ORDER BY id",
         # The journal's own clock is UTC, without a zone and to the second.
         f"{first - _MAY_END_LATER:%Y-%m-%d %H:%M:%S}",
         f"{last + _MAY_END_LATER:%Y-%m-%d %H:%M:%S}",
-        _BEGAN,
-        _WORD,
-        _ENDED,
-        _WENT_WRONG,
-        _ONLY_IN_A_JOB,
+        *wanted,
     )
     for event, payload in lines:
         said = json.loads(payload)
@@ -159,13 +215,30 @@ def failed(requests: Iterable[Request]) -> tuple[Request, ...]:
     return tuple(r for r in requests if r.ended == FAILED)
 
 
+def long_waits(requests: Iterable[Request]) -> tuple[Request, ...]:
+    """The questions whose first word took :data:`SLOW_S` or more. A job shows its
+    steps while it works."""
+    return tuple(
+        r for r in requests if r.kind == QUESTION and (r.first_word or 0) >= SLOW_S
+    )
+
+
 __all__ = [
     "ANSWERED",
+    "AT_ITS_LIMIT",
     "FAILED",
+    "FAULT",
     "JOB",
+    "LOOP",
+    "MEMORY",
     "QUESTION",
     "Request",
+    "SIGNED_OUT",
+    "SLOW_S",
+    "STOPPED",
+    "TOO_SLOW",
     "failed",
+    "long_waits",
     "read_requests",
     "rows",
 ]

@@ -222,6 +222,21 @@ def allocate(
 TASK = "coding"
 
 
+def operator_sentences() -> tuple[str, ...]:
+    """What the operator approved about themselves, for the self-critic, which decides
+    what GAGOS works on. It thinks on the operator's own plans; with the Bedrock
+    writers back on it might not, and none goes out."""
+    from aios.api.deps import get_memory_authority
+    from aios.application.memory import about_operator as about
+
+    if bedrock_writers():
+        return ()
+    # The memory reads its key when it is first built, and this may build it.
+    _g._keys_missing((_g.LEARNING_KEY,))
+    said = about.for_own_plans(get_memory_authority(), about.enrolled_operator())
+    return tuple(_g.plan_egress_redact(sentence) for sentence in said)
+
+
 def _direction_path() -> Path:
     return config.DATA_DIR / "gagos_daily" / "direction.json"
 

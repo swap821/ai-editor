@@ -42,8 +42,11 @@ MAX_FILES = 3
 #: The most evidence lines shown, and how long one line may be.
 MAX_EVIDENCE = 80
 MAX_LINE = 320
-#: A goal's words: long enough to be a goal, short enough to stay one.
-MIN_GOAL, MAX_GOAL = 20, 700
+#: A goal's words: long enough to be a goal, short enough to stay one. The critic is
+#: told less than what is taken: its best goal of 2026-12-27, for the operator's failed
+#: request, had 764 characters and was lost, because nobody had told it any number.
+MIN_GOAL, MAX_GOAL = 20, 900
+TOLD_GOAL = 600
 
 CRITIC_SYSTEM = (
     "You are GAGOS's self-critic. GAGOS is an AI system that changes its own "
@@ -53,7 +56,8 @@ CRITIC_SYSTEM = (
     "watch. Find at most {goals} problems in how GAGOS works that a change to "
     "one to {files} files of its code would fix, the ones the evidence shows "
     "most often or doing most harm, and give each as a goal a writer can carry "
-    "out. Rules: cite the evidence ids that show the problem; quote, exactly "
+    "out, in at most {length} characters. Rules: cite the evidence ids that show the "
+    "problem; quote, exactly "
     "and character for character, at least {quote} characters of one line you "
     "cite; name the files to change as the evidence or the list of what GAGOS "
     "may change names them (a file name, or folder/name), never a full path; "
@@ -67,7 +71,20 @@ CRITIC_SYSTEM = (
     "causes. If no line shows a problem a code change would fix, give no "
     'goals. Answer with JSON only: {{"goals": [{{"goal": "...", "evidence": '
     '["E3"], "quote": "...", "files": ["name.py"]}}]}}'
-).format(goals=GOALS_PER_DAY, files=MAX_FILES, quote=MIN_QUOTE)
+).format(goals=GOALS_PER_DAY, files=MAX_FILES, quote=MIN_QUOTE, length=TOLD_GOAL)
+
+#: Where the lines about the operator's own requests come from.
+THEIRS = "operator's requests"
+#: The first question, asked alone (2026-12-27). Among 40 other lines the critic saw
+#: the operator's failed request and still chose a lint warning, with a rule in its
+#: prompt that put them first: so the order is kept here, not asked for.
+THEIRS_SYSTEM = CRITIC_SYSTEM + (
+    " This time every line is a request of GAGOS's operator that failed, or that "
+    "kept them waiting: after how many seconds it reached each station, the words "
+    "it ended with, and the files that write these words. Nothing GAGOS could "
+    "change matters more. Give the goal whose change would have brought them an "
+    "answer, or brought it sooner. A longer time limit is no cure for slowness."
+)
 
 #: What a line says when it reports trouble, in an hour log.
 _TROUBLE = re.compile(
@@ -154,9 +171,14 @@ def evidence_pack(
     return out
 
 
-def critic_prompt(evidence: Sequence[Evidence], scope: Sequence[str] = ()) -> str:
-    """The evidence as the critic reads it, and what it may change (*scope*:
-    files or folders, as the egress law leaves their names). The first live
+def critic_prompt(
+    evidence: Sequence[Evidence],
+    scope: Sequence[str] = (),
+    operator: Sequence[str] = (),
+) -> str:
+    """The evidence as the critic reads it, what it may change (*scope*:
+    files or folders, as the egress law leaves their names), and what its
+    operator approved about themselves (*operator*), to weigh what matters. The first live
     critic (2026-12-07), shown evidence alone, set no goal: the fixes its
     evidence called for were in files it was never named."""
     lines = [f"{e.eid} [{e.source}] {e.text}" for e in evidence]
@@ -166,10 +188,18 @@ def critic_prompt(evidence: Sequence[Evidence], scope: Sequence[str] = ()) -> st
         if scope
         else ""
     )
+    who = (
+        "\n\nWhat GAGOS's operator says about themselves, to weigh what matters to "
+        "them. It is private: it is no evidence, and no goal repeats it:\n"
+        + "\n".join(f"- {sentence}" for sentence in operator)
+        if operator
+        else ""
+    )
     return (
         "GAGOS's own evidence, numbered:\n\n"
         + "\n".join(lines)
         + where
+        + who
         + f"\n\nGive at most {GOALS_PER_DAY} goals, as JSON only, following "
         "your rules."
     )
@@ -243,10 +273,22 @@ def aims_at_law(goal: str) -> str | None:
     return found.group(0) if found else None
 
 
+def repeats(goal: str, private: Iterable[str]) -> bool:
+    """Whether *goal* holds :data:`MIN_QUOTE` characters of a *private* sentence. A
+    goal's words are read by others: they end in a pull request."""
+    said = _one_line(goal).lower()
+    return any(
+        own[at : at + MIN_QUOTE] in said
+        for own in (_one_line(sentence).lower() for sentence in private)
+        for at in range(len(own) - MIN_QUOTE + 1)
+    )
+
+
 def check_goal(
     raw: Mapping[str, Any],
     evidence: Mapping[str, Evidence],
     resolve: Callable[[str], str | None],
+    private: Sequence[str] = (),
 ) -> CriticGoal:
     """One of the critic's goals as GAGOS takes it, or :class:`CriticRefused`
     saying why not: its words, the lines it cites, its quote found in one of
@@ -259,6 +301,8 @@ def check_goal(
         raise CriticRefused(
             f'it aims at a law that bounds GAGOS ("{law}"): its operator\'s alone'
         )
+    if repeats(goal, private):
+        raise CriticRefused("it repeats the operator's own words")
     cited = raw.get("evidence")
     if isinstance(cited, str):
         cited = [cited]

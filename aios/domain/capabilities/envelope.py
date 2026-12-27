@@ -156,6 +156,11 @@ GATE_SUPPORT = frozenset(
         # What may leave for a cloud model, and what a worker's process holds.
         "aios/core/privacy_filter.py",
         "aios/runtime/secret_policy.py",
+        # Which sentences about the operator, and what of a request of theirs that
+        # went wrong, others may read (2026-12-27).
+        "aios/application/memory/about_operator.py",
+        "aios/application/intelligence/transport_target.py",
+        "aios/application/observability/how_it_went.py",
         "aios/core/injection_scan.py",
         # Its one door to the internet, and who reads behind it (2026-12-27).
         "aios/core/web_page.py",

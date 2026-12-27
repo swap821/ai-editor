@@ -11,7 +11,8 @@ wrote for it.
 The self-model reads those stores and says, in GAGOS's own words, what it is
 missing, and whose it is to fix:
 
-* ``gagos`` -- its own to fix: the refusals it keeps meeting in its own work
+* ``gagos`` -- its own to fix: first of all what went wrong for its operator when
+  they used it (2026-12-27); the refusals it keeps meeting in its own work
   (a file too long to propose, answers that do not apply, tests its proposals
   break), files its writers never see, findings it cannot attempt, files with
   no test, a part of it no producer runs;
@@ -21,8 +22,8 @@ missing, and whose it is to fix:
 * ``outside`` -- neither: what needs another machine or other people.
 
 Nothing here is a new measurement: every gap is read from a record GAGOS
-already keeps (its daily ledger, its hour's own measures, the aliveness pulse,
-the organ ledger). It reads and decides nothing; the goals GAGOS takes on
+already keeps (its journal, its daily ledger, its hour's own measures, the
+aliveness pulse, the organ ledger). It reads and decides nothing; the goals GAGOS takes on
 itself from it are step 2.
 """
 
@@ -40,6 +41,14 @@ from aios.application.observability.brief import (
     OWNER_OUTSIDE as OUTSIDE,
     organ_owner,
     organ_reason,
+)
+from aios.application.observability.how_it_went import (
+    AT_ITS_LIMIT,
+    SIGNED_OUT,
+    STOPPED,
+    Request,
+    failed,
+    long_waits,
 )
 from aios.core.model_availability import is_usage_limit_error
 
@@ -152,6 +161,8 @@ class Gap:
     weight: int = 1
     #: The newest messages behind it, as they were said. Not told with the gap itself.
     examples: tuple[str, ...] = ()
+    #: What went wrong for its operator comes before every other weakness.
+    first: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -178,6 +189,57 @@ def _names(subjects: Iterable[str]) -> str:
     shown = ", ".join(seen[:NAMED])
     more = len(seen) - NAMED
     return shown + (f" and {more} more" if more > 0 else "")
+
+
+#: Whose a failed request is to heal, when it is not GAGOS's own.
+_REQUEST_OWNERS = {SIGNED_OUT: OPERATOR, AT_ITS_LIMIT: OUTSIDE}
+
+
+def operator_gaps(requests: Iterable[Request], *, days: int) -> list[Gap]:
+    """What went wrong for its operator when they used it. "What does my operator
+    need?" is the first question about its own work (their word, 2026-12-23), and
+    these are the answers its journal has: requests that failed, by cause, and long
+    waits. What they asked is not in it."""
+    asked = tuple(requests)
+    groups: dict[str, list[Request]] = {}
+    for request in failed(asked):
+        if request.cause != STOPPED:  # the emergency stop is their own act
+            groups.setdefault(request.cause, []).append(request)
+    out = [
+        Gap(
+            key=f"operator:{cause}",
+            what=(
+                f"my operator's requests fail: {lost[0].plainly} "
+                f"({len(lost)} of {len(asked)} in {days} days)"
+            ),
+            evidence="journal: turn.failed",
+            owner=_REQUEST_OWNERS.get(cause, GAGOS),
+            weight=len(lost),
+            examples=_examples({"text": r.why_without_contents} for r in lost),
+            first=True,
+        )
+        for cause, lost in groups.items()
+    ]
+    if waits := long_waits(asked):
+        longest = max(r.first_word or 0 for r in waits)
+        out.append(
+            Gap(
+                key="operator:waits",
+                what=(
+                    f"my operator waits for the first word of an answer, up to "
+                    f"{longest:.0f} seconds ({_plural(len(waits))} in {days} days)"
+                ),
+                evidence="journal: text_chunk",
+                owner=GAGOS,
+                weight=len(waits),
+                first=True,
+            )
+        )
+    return out
+
+
+def _plural(questions: int) -> str:
+    return f"{questions} question{'' if questions == 1 else 's'}"
 
 
 def friction_gaps(rows: Iterable[Mapping[str, Any]], *, days: int) -> list[Gap]:
@@ -412,9 +474,10 @@ def consistency_gaps(summary: Mapping[str, Any] | None) -> list[Gap]:
 
 
 def compose(*groups: Iterable[Gap]) -> SelfModel:
-    """Every gap, GAGOS's own first, the heaviest first within an owner."""
+    """Every gap, GAGOS's own first; within an owner what went wrong for its operator,
+    then the heaviest."""
     gaps = [g for group in groups for g in group]
-    gaps.sort(key=lambda g: (_ORDER.get(g.owner, 9), -g.weight, g.key))
+    gaps.sort(key=lambda g: (_ORDER.get(g.owner, 9), not g.first, -g.weight, g.key))
     return SelfModel(tuple(gaps))
 
 

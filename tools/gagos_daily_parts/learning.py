@@ -444,16 +444,24 @@ def self_model_now(
     """GAGOS's self-model as :func:`self_model_hour` reads it, unprinted: its
     self-critic reads the same gaps (2026-12-07)."""
     from aios.application.observability import aliveness
+    from aios.application.observability.how_it_went import read_requests
     from aios.operations import self_model
 
     now = now or datetime.now(timezone.utc)
     since = (now - timedelta(days=SELF_MODEL_DAYS)).isoformat()
+    asked = read_requests(
+        Path(config.REPRESENTATIVE_CONTEXT_DB_PATH),
+        Path(config.CORTEX_BUS_DB),
+        now - timedelta(days=SELF_MODEL_DAYS),
+        now,
+    )
     if readings is None:
         readings = aliveness.pulse(Path(config.DATA_DIR), now=now)
     envelope = envelope or _g._envelope_authority()
     if consistency is True:
         consistency = consistency_summary(root)
     model = self_model.compose(
+        self_model.operator_gaps(asked, days=SELF_MODEL_DAYS),
         self_model.friction_gaps(led.friction(since), days=SELF_MODEL_DAYS),
         self_model.withheld_gaps(led.writer_withholdings(since), days=SELF_MODEL_DAYS),
         self_model.measure_gaps(self_model.latest_measures(led)),

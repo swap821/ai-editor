@@ -21,10 +21,12 @@ from types import SimpleNamespace
 
 import pytest
 
+from aios.application.observability.how_it_went import Request
 from aios.domain.capabilities.envelope import EnvelopeTerms
 from aios.maintenance import daily_work as dw
 from aios.operations import self_critic as sc
 from tools import gagos_daily as tool
+from tools.gagos_daily_parts import critic
 
 NOW = datetime(2026, 12, 7, 14, 50, tzinfo=timezone.utc)
 BRIDGE = "frontend/src/workbench/spineFlashBridge.ts"
@@ -145,6 +147,7 @@ def test_a_goal_quoting_its_evidence_is_set_for_the_council(world, capsys) -> No
     assert "Other.ts" not in asked["prompt"]
     assert asked["system"] == sc.CRITIC_SYSTEM
     assert asked["request_id"].startswith("gagos:self-critic:2026-12-07:")
+    assert asked["request_id"].endswith(":own")
     (task,) = world.led.tasks()
     assert task["task_id"] == taken[0] and task["files"] == [BRIDGE]
     critic = tool.critic_model("2026-12-07")
@@ -160,6 +163,91 @@ def test_a_goal_quoting_its_evidence_is_set_for_the_council(world, capsys) -> No
     # Asked once a day.
     again: list = []
     assert _hour(world, _critic([_goal()], again)) == [] and again == []
+
+
+LOST = Request(
+    NOW,
+    "job",
+    "failed",
+    "Local inference error: Ollama chat failed: timed out",
+    None,
+    240.3,
+    (("understood", 47.0), ("planned", 75.0), ("last step", 120.0)),
+)
+
+
+def _asks(monkeypatch, *requests: Request) -> None:
+    monkeypatch.setattr(critic, "read_requests", lambda *a: requests)
+    writes = {"Local inference error: Ollama chat failed: timed out": ["a/llm.py"]}
+    monkeypatch.setattr(critic, "quote_writers", lambda root, q: writes.get(q, []))
+
+
+def test_what_went_wrong_for_the_operator_is_asked_first_and_alone(
+    world, monkeypatch
+) -> None:
+    """Among 40 other lines the real critic saw it and chose a lint warning."""
+    _asks(monkeypatch, LOST)
+    seen: list = []
+    quote = "(understood after 47 s, planned after 75 s"
+    answers = [[_goal(quote=quote, cite="E1")], [_goal(files=["Panel.jsx"], cite="E3")]]
+
+    def complete(prompt, system, request_id):
+        seen.append((prompt, system, request_id))
+        return json.dumps({"goals": answers[len(seen) - 1]})
+
+    assert len(_hour(world, complete)) == 2
+    (first, its_rules, one), (second, usual_rules, other) = seen
+    assert one != other, "the gateway takes each request once"
+    assert (
+        "E1 [operator's requests] a job of my operator failed after 240 s "
+        "(understood after 47 s, planned after 75 s, last step after 120 s): "
+        "Local inference error: Ollama chat failed: timed out; written in llm.py"
+    ) in first
+    assert "[self-model]" not in first and "[hour log]" not in first
+    assert "operator's requests]" not in second and "E2 [self-model]" in second
+    assert (its_rules, usual_rules) == (sc.THEIRS_SYSTEM, sc.CRITIC_SYSTEM)
+
+
+def test_with_its_day_full_of_theirs_its_own_trouble_waits(world, monkeypatch) -> None:
+    _asks(monkeypatch, LOST)
+    quote = "(understood after 47 s, planned after 75 s"
+    goals = [_goal(quote=quote, cite="E1"), _goal(["Panel.jsx"], quote, "E1")]
+    seen: list = []
+    assert len(_hour(world, _critic(goals, seen))) == sc.GOALS_PER_DAY
+    assert len(seen) == 1
+
+
+def test_a_long_wait_of_theirs_counts_and_a_quick_answer_does_not(monkeypatch) -> None:
+    slow = Request(NOW, "question", "answered", "", 14.2, 30.0)
+    quick = Request(NOW, "question", "answered", "", 1.2, 3.0)
+    _asks(monkeypatch, slow, quick)
+    lines = [critic._with_writers(Path(), r) for r in critic.long_waits((slow, quick))]
+    assert lines == ["a question of my operator waited 14 s for its first word"]
+
+
+def test_a_name_that_is_two_files_is_told_as_two() -> None:
+    files = [
+        "aios/core/self_model.py",
+        "aios/operations/self_model.py",
+        "aios/x/one.py",
+    ]
+    said = "my self_model.py and one.py stand still; voice.test.ts too"
+    assert critic.same_names(files, [sc.Evidence("E1", "self-model", said)]) == [
+        "- self_model.py is 2 files; name the one you mean: core/self_model.py, "
+        "operations/self_model.py"
+    ]
+
+
+def test_the_critic_reads_what_the_operator_approved_and_repeats_none_of_it(
+    world, monkeypatch, capsys
+) -> None:
+    own = "The README is the operator's vision. Never change it unless asked."
+    monkeypatch.setattr(tool, "operator_sentences", lambda: (own,))
+    seen: list = []
+    told = {**_goal(), "goal": f"Guard this: {own}"}
+    assert _hour(world, _critic([told], seen)) == []
+    assert own in seen[0]["prompt"]
+    assert "goal 1: it repeats the operator's own words" in capsys.readouterr().out
 
 
 def test_a_goal_that_does_not_hold_is_said_and_not_set(world, capsys) -> None:

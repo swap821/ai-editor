@@ -26,6 +26,7 @@ from aios.application.observability.how_it_went import (
     QUESTION,
     Request,
     failed,
+    long_waits,
     read_requests,
     rows,
 )
@@ -35,8 +36,6 @@ _WAITS = "waiting on you"
 #: A title that says nothing by itself, so what is told is the detail.
 _SOMETHING = "something broke"
 _LINK = re.compile(r"\s*https?://\S+")
-#: So many seconds without a first word are told.
-_SLOW = 10
 _PR_NUMBER = re.compile(r"/pull/(\d+)$")
 
 
@@ -150,9 +149,9 @@ def _what_went_wrong(day: Day) -> str:
             f" {len(lost)} of your {len(day.requests)} requests failed, the first at "
             f"{lost[0].at:%H:%M}: {lost[0].plainly}."
         )
-    wait = max((r.first_word or 0 for r in day.requests), default=0)
-    if wait >= _SLOW:
-        said += f" The longest wait for a first word was {wait:.0f} seconds."
+    if waits := long_waits(day.requests):
+        longest = max(r.first_word or 0 for r in waits)
+        said += f" The longest wait for a first word was {longest:.0f} seconds."
     return said
 
 

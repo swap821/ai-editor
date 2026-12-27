@@ -10,6 +10,10 @@ A sentence's predicate is its place: "01-language" stands before "07-speaks-firs
 
 from __future__ import annotations
 
+import sqlite3
+from collections.abc import Callable
+from contextlib import closing
+from pathlib import Path
 from typing import Any, Optional
 
 from aios import config
@@ -55,12 +59,37 @@ def about_operator(
 ) -> tuple[str, ...]:
     """The operator's sentences that a prompt for *chat_client* may carry, the most
     important first. None when that cannot be read: a reply without them is a reply."""
+    return _read(memory, principal_id, lambda: _subjects_for(chat_client, provider))
+
+
+def for_own_plans(memory: Any, principal_id: Optional[str]) -> tuple[str, ...]:
+    """The same for GAGOS's own work, whose brains are all on the operator's plans."""
+    return _read(memory, principal_id, lambda: (MAY_GO_ALONG,))
+
+
+def enrolled_operator(identity_db: Path = config.IDENTITY_DB_PATH) -> Optional[str]:
+    """Whose GAGOS this is, for a part of it that runs without a sign-in. Reads only."""
+    try:
+        with closing(
+            sqlite3.connect(f"file:{Path(identity_db).as_posix()}?mode=ro", uri=True)
+        ) as db:
+            row = db.execute("SELECT operator_id FROM sovereign_operator").fetchone()
+    except sqlite3.Error:  # nobody is enrolled yet
+        return None
+    return str(row[0]) if row else None
+
+
+def _read(
+    memory: Any,
+    principal_id: Optional[str],
+    subjects: Callable[[], tuple[str, ...]],
+) -> tuple[str, ...]:
     if not config.OPERATOR_MEMORY_ENABLED or memory is None or not principal_id:
         return ()
     try:
         rows = [
             row
-            for subject in _subjects_for(chat_client, provider)
+            for subject in subjects()
             for row in memory.facts_for(subject, principal=principal_id)
         ]
     except Exception as exc:  # noqa: BLE001 - see above
@@ -93,4 +122,6 @@ __all__ = [
     "STAYS_HERE",
     "about_operator",
     "as_prompt",
+    "enrolled_operator",
+    "for_own_plans",
 ]
