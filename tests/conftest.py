@@ -427,3 +427,12 @@ def _no_live_local_model(request, monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", connect)
     monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _no_key_of_the_operators(monkeypatch):
+    """On the operator's laptop the key store is real. A test that took a key from it
+    would leave it in this process for every test after (2026-12-27)."""
+    from aios.operations import keystore
+
+    monkeypatch.setattr(keystore, "default_keystore", keystore.MemoryKeystore)

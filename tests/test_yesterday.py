@@ -133,7 +133,13 @@ def _rang(log: Path, when: datetime, *found: tuple[str, str]) -> None:
 
 def _read(stores) -> Day:
     ledger, receipts, log = stores
-    return read_day(MORNING, ledger_db=ledger.path, receipts_db=receipts, watch_log=log)
+    return read_day(
+        MORNING,
+        ledger_db=ledger.path,
+        receipts_db=receipts,
+        watch_log=log,
+        record_db=log.with_name("record.db"),
+    )
 
 
 def test_the_day_is_the_operators_not_the_one_of_the_stores(stores) -> None:
@@ -145,6 +151,31 @@ def test_the_day_is_the_operators_not_the_one_of_the_stores(stores) -> None:
     day = _read(stores)
     assert [f"{m:%H:%M}" for m in day.questions] == ["00:00", "23:59"]
     assert [f"{m:%H:%M}" for m in day.jobs] == ["12:00"]
+
+
+def test_what_it_signed_that_day_is_part_of_its_proof(stores) -> None:
+    *_, log = stores
+    assert _read(stores).signed is None
+    with sqlite3.connect(log.with_name("record.db")) as db:
+        db.execute(
+            "CREATE TABLE tamper_audit_trail "
+            "(entry_id INTEGER PRIMARY KEY, actor TEXT, timestamp TEXT)"
+        )
+        for who, when in (
+            ("gagos", _at(-1)),
+            ("gagos", _at(1)),
+            ("operator", _at(2)),
+            ("gagos", _at(3)),
+            ("gagos", _at(24)),
+        ):
+            utc = when.astimezone(timezone.utc).isoformat()
+            db.execute(
+                "INSERT INTO tamper_audit_trail (actor, timestamp) VALUES (?, ?)",
+                (who, utc),
+            )
+    day = _read(stores)
+    assert day.signed == (2, 4)
+    assert three(day)[1]["proof"][-1] == "Signed in the record: lines 2 to 4"
 
 
 def test_trouble_is_told_and_what_only_waits_is_not(stores) -> None:
@@ -165,7 +196,8 @@ def test_trouble_is_told_and_what_only_waits_is_not(stores) -> None:
 
 
 def test_missing_stores_are_an_empty_day_and_a_broken_one_is_not(tmp_path) -> None:
-    nowhere = dict.fromkeys(("ledger_db", "receipts_db", "watch_log"), tmp_path / "no")
+    names = ("ledger_db", "receipts_db", "watch_log", "record_db")
+    nowhere = dict.fromkeys(names, tmp_path / "no")
     assert _said_of(read_day(MORNING, **nowhere))[2] == "You did not talk to me."
     broken = tmp_path / "broken.db"
     broken.write_text("not a database, and long enough to be read as one" * 40)

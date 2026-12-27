@@ -1,7 +1,11 @@
 # Proposal (§VIII): an operator-signed epoch boundary for the audit chain
 
-*Status: PROPOSED 2026-10-19, not applied. `aios/security/audit_logger.py` is
-frozen core (organ 4, spine). Only the operator decides and applies it.*
+*Status: SOLVED ANOTHER WAY 2026-12-27; the change below was never applied. The line
+is drawn between two files instead of inside one: `aios/operations/audit_seal.py`
+closes the old record as it is, and the first entry of a new one holds the old one's
+digest, signed with a key the operator keeps. The frozen logger verifies the new
+one completely, unchanged, so no frozen file is touched and no spine is signed
+again. See "The signed record" in `docs/operations/DAILY_BACKEND.md`.*
 
 ## Observe (measured 2026-10-19, live install)
 
