@@ -13,23 +13,30 @@ from __future__ import annotations
 
 import json
 import re
-import sqlite3
 from collections.abc import Sequence
-from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 from typing import Any
 
 from aios.application.observability.brief import watch_runs
+from aios.application.observability.how_it_went import (
+    FAILED,
+    JOB,
+    QUESTION,
+    Request,
+    failed,
+    read_requests,
+    rows,
+)
 
 #: How the health watch titles what only waits; everything else it rings is trouble.
 _WAITS = "waiting on you"
 #: A title that says nothing by itself, so what is told is the detail.
 _SOMETHING = "something broke"
 _LINK = re.compile(r"\s*https?://\S+")
-#: What a receipt of the operator's request is for (its consent scope).
-_JOB, _QUESTION = "authenticated-forge", "authenticated-chat"
+#: So many seconds without a first word are told.
+_SLOW = 10
 _PR_NUMBER = re.compile(r"/pull/(\d+)$")
 
 
@@ -46,8 +53,8 @@ class Day:
     changes: tuple[tuple[str, str], ...] = ()
     delivered: tuple[str, ...] = ()
     merged: tuple[str, ...] = ()
-    questions: tuple[datetime, ...] = ()
-    jobs: tuple[datetime, ...] = ()
+    #: What they asked of GAGOS, and how it went.
+    requests: tuple[Request, ...] = ()
     #: GAGOS's questions they said yes to: ``(id, when)``.
     answered: tuple[tuple[str, datetime], ...] = ()
     #: The first and the last line it signed in the operator's record that day.
@@ -123,14 +130,41 @@ def _mine(day: Day) -> dict[str, Any]:
     return {"text": text, "proof": proof}
 
 
+def _how(request: Request) -> str:
+    if request.ended == FAILED:
+        went = f"failed after {request.took:.0f} s ({request.why})"
+    else:
+        went = request.ended or "no ending"
+        if request.first_word is not None:
+            went += f", first word after {request.first_word:.1f} s"
+    return f"{request.at:%H:%M} {went}"
+
+
+def _what_went_wrong(day: Day) -> str:
+    """What of their requests failed, and the longest wait when it was long."""
+    said, lost = "", failed(day.requests)
+    if lost and len(day.requests) == 1:
+        said = f" It failed: {lost[0].plainly}."
+    elif lost:
+        said = (
+            f" {len(lost)} of your {len(day.requests)} requests failed, the first at "
+            f"{lost[0].at:%H:%M}: {lost[0].plainly}."
+        )
+    wait = max((r.first_word or 0 for r in day.requests), default=0)
+    if wait >= _SLOW:
+        said += f" The longest wait for a first word was {wait:.0f} seconds."
+    return said
+
+
 def _with_them(day: Day) -> dict[str, Any]:
     did, proof = [], []
-    if day.questions:
-        did.append(f"asked me {_n(len(day.questions), 'question')}")
-        proof.append(f"Your questions: {_times(day.questions)}")
-    if day.jobs:
-        did.append(f"gave me {_n(len(day.jobs), 'job')}")
-        proof.append(f"Your jobs: {_times(day.jobs)}")
+    for kind, verb in ((QUESTION, "asked me"), (JOB, "gave me")):
+        of_it = [r for r in day.requests if r.kind == kind]
+        if of_it:
+            did.append(f"{verb} {_n(len(of_it), kind)}")
+            proof.append(f"Your {kind}s: " + "; ".join(map(_how, of_it[:6])))
+            if len(of_it) > 6:
+                proof[-1] += f"; and {len(of_it) - 6} more"
     if day.answered:
         did.append(f"said yes to {_n(len(day.answered), 'question')} of mine")
         proof.append(f"Your yes: {', '.join(i for i, _ in day.answered[:6])}")
@@ -140,9 +174,9 @@ def _with_them(day: Day) -> dict[str, Any]:
     if not did:
         return {
             "text": "You did not talk to me.",
-            "proof": ["No receipt of a question or a job of yours."],
+            "proof": ["No question or job of yours in my journal."],
         }
-    return {"text": f"You {_listed(did)}.", "proof": proof}
+    return {"text": f"You {_listed(did)}.{_what_went_wrong(day)}", "proof": proof}
 
 
 def three(day: Day) -> list[dict[str, Any]]:
@@ -151,21 +185,6 @@ def three(day: Day) -> list[dict[str, Any]]:
 
 
 # -- reading the stores (read-only) ------------------------------------------------
-
-
-def _rows(path: Path, sql: str, *values: Any) -> list[sqlite3.Row]:
-    """The rows, or none when the store or its table is not there."""
-    if not path.is_file():
-        return []
-    uri = f"file:{path.as_posix()}?mode=ro"
-    with closing(sqlite3.connect(uri, uri=True)) as conn:
-        conn.row_factory = sqlite3.Row
-        try:
-            return conn.execute(sql, values).fetchall()
-        except sqlite3.OperationalError as exc:
-            if "no such table" in str(exc):
-                return []
-            raise
 
 
 def _pr(url: str) -> str:
@@ -200,6 +219,7 @@ def read_day(
     *,
     ledger_db: Path,
     receipts_db: Path,
+    journal_db: Path,
     watch_log: Path,
     record_db: Path,
 ) -> Day:
@@ -213,19 +233,8 @@ def read_day(
     def local(value: str) -> datetime:
         return datetime.fromisoformat(value).astimezone(zone)
 
-    questions, jobs = [], []
-    for row in _rows(
-        receipts_db,
-        "SELECT recorded_at, receipt_json FROM representative_context_receipts "
-        "WHERE recorded_at >= ? AND recorded_at < ? ORDER BY recorded_at",
-        *span,
-    ):
-        scope = json.loads(row["receipt_json"]).get("consent_scope") or ()
-        for kind, moments in ((_QUESTION, questions), (_JOB, jobs)):
-            if kind in scope:
-                moments.append(local(row["recorded_at"]))
     watched = watch_runs(watch_log)
-    signed = _rows(
+    signed = rows(
         record_db,
         "SELECT MIN(entry_id) AS first, MAX(entry_id) AS last FROM tamper_audit_trail "
         "WHERE actor = 'gagos' AND timestamp >= ? AND timestamp < ?",
@@ -240,7 +249,7 @@ def read_day(
         trouble=tuple(_trouble_rung(watch_log, start, end, zone)),
         hours=tuple(
             (local(r["updated_at"]), r["status"])
-            for r in _rows(
+            for r in rows(
                 ledger_db,
                 "SELECT status, updated_at FROM days "
                 "WHERE updated_at >= ? AND updated_at < ? ORDER BY updated_at",
@@ -249,7 +258,7 @@ def read_day(
         ),
         changes=tuple(
             (r["proposal_id"], r["status"])
-            for r in _rows(
+            for r in rows(
                 ledger_db,
                 "SELECT proposal_id, status FROM proposals "
                 "WHERE created_at >= ? AND created_at < ? ORDER BY created_at",
@@ -259,7 +268,7 @@ def read_day(
         delivered=tuple(
             dict.fromkeys(
                 _pr(r["pr_url"])
-                for r in _rows(
+                for r in rows(
                     ledger_db,
                     "SELECT pr_url FROM deliveries WHERE outcome = 'delivered' "
                     "AND created_at >= ? AND created_at < ? ORDER BY created_at",
@@ -270,18 +279,17 @@ def read_day(
         ),
         merged=tuple(
             _pr(r["pr_url"])
-            for r in _rows(
+            for r in rows(
                 ledger_db,
                 "SELECT pr_url FROM merged_prs "
                 "WHERE seen_at >= ? AND seen_at < ? ORDER BY seen_at",
                 *span,
             )
         ),
-        questions=tuple(questions),
-        jobs=tuple(jobs),
+        requests=read_requests(receipts_db, journal_db, start, end),
         answered=tuple(
             (r["task_id"], local(r["said_at"]))
-            for r in _rows(
+            for r in rows(
                 ledger_db,
                 "SELECT task_id, said_at FROM operator_lets "
                 "WHERE said_at >= ? AND said_at < ? ORDER BY said_at",
