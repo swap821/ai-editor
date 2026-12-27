@@ -12,7 +12,6 @@ import {
 } from '../../superbrain/lib/aiosAdapter';
 import { publishCognition } from '../../superbrain/lib/cognitionBus';
 import { LOOK_IT_UP } from '../gagosChromeHelpers';
-import { askForJob, takeBack, withTheQuestion } from '../jobs';
 import { asksTheWeb, withoutSources } from '../webAnswer';
 import {
   setConversationPhase,
@@ -33,6 +32,7 @@ import {
   getContentSurfacePlacement,
   selectNextAvailableVertebraSeat,
 } from '../../superbrain/lib/surfacePlacement';
+import { useJobTurn } from './useJobTurn';
 import { useStatusAnswer } from './useStatusAnswer';
 import { isCompleteWorkResult, isEstablishedTurn, localWorkFailureMessage, signInMessage } from './turnOutcome';
 import { cleanText, extractStreamingCode, extractWork, stripAlignmentPreamble, workFilepath } from './workText';
@@ -121,10 +121,6 @@ export function useWorkMaterialization({
   const writingTabIdRef = useRef(null);
   const activeWorkRef = useRef(null);
   const activeReplyRef = useRef(null);
-  /** What GAGOS asked about a job: the next words answer it, and its message says so. */
-  const jobQuestionRef = useRef(null);
-  /** The scout looks: nothing is generated yet, and a job may begin any moment. */
-  const scoutingRef = useRef(false);
   const mountedRef = useRef(false);
   const ownedSurfaceRef = useRef(null);
 
@@ -167,6 +163,8 @@ export function useWorkMaterialization({
     setMessages((prev) => [...prev, { id, role, text, ...(extra || {}) }].slice(-MAX_MESSAGES));
     return id;
   }, []);
+
+  const { beginJob, dropJobQuestion, scoutingRef, takeQuestion } = useJobTurn({ mountedRef, pushMessage, setMessages });
 
   const updateMessage = useCallback((id, text, extra) => {
     setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, text, ...(extra || {}) } : m)));
@@ -272,7 +270,7 @@ export function useWorkMaterialization({
     // Audio/glyph output can outlive the finished network request. The same
     // explicit stop retires queued/playing output without deleting DOM history.
     publishCognition({ type: 'voice-speaking', source: 'gagos', intensity: 0, data: { phase: 'stopped' } });
-  }, [pushMessage, settlePartialWork, retireChatReply]);
+  }, [pushMessage, settlePartialWork, retireChatReply, scoutingRef]);
 
   const stopTurn = useCallback((forceLocal = false) => {
     const work = activeReplayRef.current ?? activeWorkRef.current;
@@ -368,9 +366,8 @@ export function useWorkMaterialization({
     // The internet is asked when the operator names it, or by its button.
     const askedOf = retry ? retry.modelId : (!localWork && asksTheWeb(text) ? LOOK_IT_UP : undefined);
     const forceLocalWork = !askedOf && (retry ? retry.localOnly === true : draftRequiresLocalWork);
-    const jobQuestion = askedOf || forceLocalWork ? null
-      : retry && 'jobQuestion' in retry ? retry.jobQuestion : jobQuestionRef.current;
-    jobQuestionRef.current = null;
+    const answered = takeQuestion(retry);
+    const jobQuestion = askedOf || forceLocalWork ? null : answered;
     const workIntent = !askedOf && (forceLocalWork || Boolean(jobQuestion) || retry?.work === true);
     const localOnly = workIntent && (forceLocalWork || (retry?.localOnly ?? localWork));
     // "Local only" keeps the chat on this laptop too, whatever brain is chosen for it.
@@ -412,28 +409,7 @@ export function useWorkMaterialization({
     let work = workIntent;
     try {
       if (workIntent && !localOnly) {
-        const words = jobQuestion ? withTheQuestion(jobQuestion, text) : text;
-        scoutingRef.current = true;
-        const job = await askForJob(words).finally(() => { scoutingRef.current = false; });
-        if (turnTokenRef.current !== token) {
-          // Stopped while the scout looked: what began meanwhile is taken back.
-          if (job?.id && await takeBack(job.id) && mountedRef.current) {
-            pushMessage('gagos', 'Your job had just begun. I took it back.');
-          }
-          return;
-        }
-        if (job) {
-          const asks = job.kind === 'question' ? { words, question: job.text } : null;
-          jobQuestionRef.current = asks;
-          pushMessage('gagos', job.kind === 'job' ? `I do it: ${job.text}` : job.text, {
-            ...(asks ? { asksAboutJob: true } : {}),
-            ...(job.kind === 'failed' ? { retry: text, retryWork: true, retryJobQuestion: jobQuestion, ...job.extra } : {}),
-          });
-          setConversationPhase(job.kind === 'failed' ? 'error' : 'complete');
-          publishCognition({ type: 'voice-speaking', source: 'gagos', intensity: 0.82, data: { phase: 'reply', reply: job.text } });
-          publishCognition({ type: 'voice-speaking', source: 'gagos', intensity: 0.6, data: { phase: 'reply-complete' } });
-          return;
-        }
+        if (await beginJob(text, jobQuestion, () => turnTokenRef.current === token)) return;
         // Not about GAGOS itself: a model does it, as before. What was no answer to its
         // question after all is a message like any other: the chat takes it.
         work = !jobQuestion;
@@ -737,13 +713,7 @@ export function useWorkMaterialization({
         setStopStatus(null);
       }
     }
-  }, [pushMessage, updateMessage, setOnline, setMilestones, chatModelId, localWork, draftRequiresLocalWork, setDraft, onTurnAdmitted, onTurnFailed, settlePartialWork, retireChatReply, emergencyStopped, ownsWorkSurface, releaseOwnedSurface, claimSurface, workControl, answerStatus]);
-
-  /** "Never mind": the next words are a message like any other again. */
-  const dropJobQuestion = useCallback(() => {
-    jobQuestionRef.current = null;
-    setMessages((prev) => prev.map((m) => (m.asksAboutJob ? { ...m, asksAboutJob: false } : m)));
-  }, []);
+  }, [pushMessage, updateMessage, setOnline, setMilestones, chatModelId, localWork, draftRequiresLocalWork, setDraft, onTurnAdmitted, onTurnFailed, settlePartialWork, retireChatReply, emergencyStopped, ownsWorkSurface, releaseOwnedSurface, claimSurface, workControl, answerStatus, beginJob, takeQuestion]);
 
   return {
     dropJobQuestion,
