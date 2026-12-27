@@ -296,6 +296,7 @@ def frontend_smoke(
         )
     steps.append(SmokeStep("frontend toolchain", True))
     rel = [t.relative_to(frontend).as_posix() for t in targets]
+    scripts = [r for r in rel if not r.endswith(".css")]
 
     def step(name: str, argv: list[str]) -> tuple[bool, str]:
         remaining = deadline - time.monotonic()
@@ -331,9 +332,44 @@ def frontend_smoke(
         )
         return ok, proc.stdout or ""
 
+    if len(scripts) < len(rel):
+        # A style file: the operator's palette holds, and what CSS makes slow is not in it.
+        canon = str(project_root / "tools" / "check_css_canon.py")
+        ok, _ = step("the palette", [sys.executable, canon])
+        if not ok:
+            return "a style file leaves the operator's palette"
+    if scripts:
+        why = _scripts_hold(step, node, modules, scripts, steps)
+        if why:
+            return why
+    ok, _ = step(
+        "vitest related",
+        [
+            node,
+            str(modules / _FRONTEND_TOOLS["vitest"]),
+            "related",
+            *rel,
+            "--run",
+            "--passWithNoTests",
+            f"--testTimeout={FRONTEND_TEST_TIMEOUT_MS}",
+        ],
+    )
+    if not ok:
+        return "the tests related to the frontend targets did not pass"
+    return None
+
+
+def _scripts_hold(
+    step: Callable[[str, list[str]], tuple[bool, str]],
+    node: str,
+    modules: Path,
+    scripts: list[str],
+    steps: list[SmokeStep],
+) -> str | None:
+    """That the *scripts* parse and ESLint finds no error in them, or why not."""
     ok, _ = step(
         "parse (TypeScript)",
-        [node, "-e", _PARSE_SCRIPT, str(modules / "typescript"), *rel],
+        [node, "-e", _PARSE_SCRIPT, str(modules / "typescript"), *scripts],
     )
     if not ok:
         return "a frontend target does not parse"
@@ -341,7 +377,7 @@ def frontend_smoke(
     # string is then not JSON, and the check fails instead of counting 0 errors.
     _ok, report = step(
         "eslint",
-        [node, str(modules / _FRONTEND_TOOLS["eslint"]), "--format", "json", *rel],
+        [node, str(modules / _FRONTEND_TOOLS["eslint"]), "--format", "json", *scripts],
     )
     try:
         errors = sum(
@@ -357,20 +393,6 @@ def frontend_smoke(
     steps[-1].passed = errors == 0
     if errors:
         return f"ESLint reports {errors} error(s) in the frontend targets"
-    ok, _ = step(
-        "vitest related",
-        [
-            node,
-            str(modules / _FRONTEND_TOOLS["vitest"]),
-            "related",
-            *rel,
-            "--run",
-            "--passWithNoTests",
-            f"--testTimeout={FRONTEND_TEST_TIMEOUT_MS}",
-        ],
-    )
-    if not ok:
-        return "the tests related to the frontend targets did not pass"
     return None
 
 

@@ -44,12 +44,29 @@ PORT_MANIFEST = "frontend/superbrain-source.json"
 #: Where the port's managed files live, relative to the project root.
 PORT_ROOT = "frontend/src/superbrain"
 
+#: The operator's palette, the one sacred canon of the face. GAGOS uses its variables
+#: and never changes them.
+PALETTE = frozenset(
+    {
+        "frontend/src/styles/tokens.css",
+        "frontend/src/superbrain/superbrain.css",
+    }
+)
+STYLE = ".css"
+
 _SCRIPT = r"""
 const path = require('path');
 const fs = require('fs');
 const frontend = process.argv[1];
 const { ESLint } = require(path.join(frontend, 'node_modules', 'eslint'));
 const ts = require(path.join(frontend, 'node_modules', 'typescript'));
+// A style file has a grammar and no linter: what cannot be read is its only fault here.
+const readStyle = (text) => {
+  try {
+    require(path.join(frontend, 'node_modules', 'postcss')).parse(text);
+    return [];
+  } catch (e) { return [String(e.message)]; }
+};
 (async () => {
   const input = JSON.parse(fs.readFileSync(0, 'utf8'));
   const eslint = new ESLint({ cwd: frontend });
@@ -70,6 +87,11 @@ const ts = require(path.join(frontend, 'node_modules', 'typescript'));
   }));
   const out = {};
   for (const [rel, text] of Object.entries(input.files)) {
+    if (rel.endsWith('.css')) {
+      out[rel] = { messages: [], parse: readStyle(text),
+        inline_off: bare ? [] : null, comments: bare ? [] : null };
+      continue;
+    }
     const filePath = path.join(input.root, rel);
     const messages = shape(await eslint.lintText(text, { filePath }));
     const off = bare ? shape(await bare.lintText(text, { filePath })) : null;
@@ -270,9 +292,15 @@ def editable_frontend_files(project_root: Path) -> list[str]:
     all of them. Until 2026-11-11 the files the port owns were left out; the
     operator then chose that GAGOS works on them through the port: a change to
     one is delivered with the manifest updated as a port from the lab would
-    (:func:`port_manifest_after`)."""
+    (:func:`port_manifest_after`). Its style files too since 2026-12-27, for a wish
+    like "make the buttons bigger"; never the palette (:data:`PALETTE`)."""
     root = Path(project_root).resolve()
-    return [p.relative_to(root).as_posix() for p in frontend_files(root)]
+    scripts = [p.relative_to(root).as_posix() for p in frontend_files(root)]
+    styles = (
+        p.relative_to(root).as_posix()
+        for p in (root / "frontend" / "src").rglob(f"*{STYLE}")
+    )
+    return scripts + sorted(set(styles) - PALETTE)
 
 
 #: File kinds the port carries (frontend/tools/sync-superbrain.mjs).
