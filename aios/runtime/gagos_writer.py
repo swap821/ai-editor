@@ -80,7 +80,8 @@ def _no_link(root: Path, rel: str) -> None:
 
 
 def _put_back(stage: Path, was: Mapping[str, bytes | None]) -> None:
-    """The files in *was* as they were before a change was written into *stage*."""
+    """The files in *was* as they were before a change was written into *stage*; one
+    that did not exist is gone again."""
     root = Path(stage).resolve()
     for rel, data in was.items():
         _no_link(root, rel)
@@ -198,7 +199,7 @@ class GagosWriterBackend(WorkerBackend):
             )
             if again is not None:
                 first = summary
-                _put_back(stage, {rel: was[rel] for rel in files})
+                _put_back(stage, was)
                 evidence = {"first_try": {"why": first, **evidence}}
                 files.clear()
                 status, summary = self._work(

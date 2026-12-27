@@ -334,6 +334,12 @@ class _LedgerWrites:
         is no part of the task as it now stands (:meth:`current_members`)."""
         self.refuse(proposal_id, why + self._SET_ASIDE)
 
+    def set_aside_for(self, task_id: str) -> list[str]:
+        """Why earlier changes of a task over several files were :meth:`set_aside`."""
+        noes = [m["refusal"] or "" for m in self.group_members(task_id)]
+        ours = [n for n in noes if n.endswith(self._SET_ASIDE)]
+        return list(dict.fromkeys(n.removesuffix(self._SET_ASIDE) for n in ours))
+
     def record_sandbox(
         self, proposal_id: str, verdict: str, *, refusal: str | None = None
     ) -> None:

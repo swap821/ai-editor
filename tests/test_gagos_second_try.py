@@ -37,12 +37,15 @@ repo, world = run_tests.repo, run_tests.world
 TEST, BASE, NEW = run_tests.TEST, run_tests.BASE, run_tests.NEW
 BETTER = "it('starts', () => {});\nit('is bounded', () => {});\n"
 CONTRACT = SimpleNamespace(mission_id="mission-0123456789ab", metadata={})
+#: The full filter takes a name like this for a secret; the operator's plans are
+#: shown it, as they are shown GAGOS's files (2026-12-27, the first real second try).
+LONG = "test_a_long_list_shows_three_lines_and_counts_the_rest"
 PASSED = run_tests._passed()
 BROKE = sb.SandboxVerdict(
     sb.BROKE,
     "1 new test(s) it adds fail: a.test.ts",
     broken=("a.test.ts",),
-    said="a.test.ts:3\nE   assert 1 == 2",
+    said=f"a.test.ts:3: in {LONG}\nE   assert 1 == 2",
 )
 
 
@@ -218,7 +221,7 @@ def test_the_writer_sees_its_change_the_reason_and_what_the_tests_say(
     )
     assert "+it('stays bounded', () => {});" in second
     assert "It did not hold: the sandbox: broke: a.test.ts\n\n" in second
-    assert "What the failing tests say:\n\na.test.ts:3\nE   assert 1 == 2\n\n" in second
+    assert f"What the failing tests say:\n\n{BROKE.said}\n\nAnswer the" in second
     # The first is history; the task is the second's, for its review and delivery.
     old, new = led.proposals()
     assert old["status"] == "refused" and "(set aside" in old["refusal"]

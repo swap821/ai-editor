@@ -834,11 +834,13 @@ def second_note(work: Any, job: tuple, why: str) -> str:
     altered = _g.plan_would_be_altered if plan else _g.would_be_altered
     if change and altered(change, ""):
         change = "(it holds something that may not be shown here)\n"
-    said = _g.egress_redact(work._verified[1].said) if work._verified else ""
+    # A test's name and words are GAGOS's own code: shown as its files are.
+    shown = _g.plan_egress_redact if plan else _g.egress_redact
+    said = shown(work._verified[1].said) if work._verified else ""
     return (
         "\n\nThis goal was tried once already"
         + (f", with this change:\n\n{change}\n" if change else ". ")
-        + f"It did not hold: {_g.egress_redact(why)}\n\n"
+        + f"It did not hold: {shown(why)}\n\n"
         + (f"What the failing tests say:\n\n{said}\n\n" if said else "")
         + "Answer the whole goal again, in the same form, against the files as they "
         "are shown above, not against that change. Keep what was right in it and "
