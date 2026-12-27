@@ -29,7 +29,8 @@ def test_the_settings_are_the_ones_the_operator_chose() -> None:
     roots = settings["AIOS_SCOPE_ROOTS"].split(os.pathsep)
     # training_ground FIRST: commands run from the parent of the first root.
     assert roots == [str(REPO / n) for n in ("training_ground", "lab", "work")]
-    assert settings["AIOS_TASK_SCOPE"] == os.path.join("work", "ai-editor")
+    # 2026-12-27: a folder of its own, no more a copy of GAGOS from October.
+    assert settings["AIOS_TASK_SCOPE"] == os.path.join("work", "things")
     assert settings["AIOS_EXECUTOR_TIMEOUT_S"] == "120"
     assert settings["AIOS_REPLAY_APPROVED_COMMANDS"] == "1"
     # 2026-11-03: his own plans at the counter, for his own user-wide classes.
@@ -307,8 +308,7 @@ def test_status_reports_the_face_health_and_pid(face, monkeypatch, capsys) -> No
 # --------------------------------------------------------------------------- #
 @pytest.fixture()
 def backend_up(face, monkeypatch):
-    work = face.tmp / "repo" / "work" / "ai-editor"
-    work.mkdir(parents=True)
+    (face.tmp / "repo").mkdir()
     monkeypatch.setattr(daily_backend, "REPO", face.tmp / "repo")
     monkeypatch.setattr(daily_backend, "_face_health", lambda *a, **k: 200)
     monkeypatch.setattr(daily_backend, "_health", lambda *a, **k: None)
@@ -356,6 +356,27 @@ def test_a_slow_backend_it_started_is_waited_for_never_doubled(
     assert daily_backend.main(["up"]) == 0
     assert backend_up.events == []
     assert "answered after a wait; not starting another" in capsys.readouterr().out
+
+
+def test_the_start_makes_the_folder_where_things_are_made(
+    backend_up, monkeypatch
+) -> None:
+    """2026-12-27: what he asks for that is not GAGOS itself was written into a copy of
+    GAGOS from October, and without that copy nothing started at all."""
+    monkeypatch.setattr(daily_backend, "_wait_health", lambda port, s: 200)
+    things = backend_up.tmp / "repo" / "work" / "things"
+    assert daily_backend.main(["up"]) == 0 and things.is_dir()
+    (things / "his.txt").write_text("kept", encoding="utf-8")
+    assert daily_backend.main(["up"]) == 0
+    assert (things / "his.txt").read_text(encoding="utf-8") == "kept"
+
+
+def test_gagos_starts_without_that_folder_too(backend_up, monkeypatch, capsys) -> None:
+    (backend_up.tmp / "repo" / "work").write_text("a file, no folder", encoding="utf-8")
+    monkeypatch.setattr(daily_backend, "_wait_health", lambda port, s: 200)
+    assert daily_backend.main(["up"]) == 0
+    assert "the folder for things could not be made: " in capsys.readouterr().out
+    assert [kind for kind, _ in backend_up.events].count("spawn") == 2
 
 
 def test_a_hung_backend_is_stopped_before_a_new_one_starts(

@@ -15,6 +15,7 @@ declared by the client (``scopeRoot``) or the launch environment
 from __future__ import annotations
 
 import contextvars
+import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Optional
@@ -260,6 +261,22 @@ def test_a_bound_turn_tells_the_model_its_scope_and_where_commands_run() -> None
     # lab's parent is the project root, so lab is named as `lab`.
     assert "only inside lab." in note
     assert ROOT.as_posix() in note
+
+
+def test_the_model_is_told_names_its_tools_take() -> None:
+    """2026-12-27: it was told `things/file.py` for both; the file tools refused that
+    name, and took `work/things/file.py`, which it was not told."""
+    from aios.agents import tool_handlers
+    from aios.application.turns.task_scope import task_scope_guidance
+
+    with scope_lock.scope_context([ROOT / "lab" / "things"]):
+        file, command = re.findall(r"`([^`]+)`", task_scope_guidance())
+        answer = tool_handlers.resolve_sandbox_file(file, read_root=ROOT)
+        named = scope_lock.command_cwd() / command.removeprefix("pytest ")
+    assert file == "lab/things/path/to/file.py"
+    assert "does not exist; use create_file" in answer, "in scope, only not made yet"
+    assert command == "pytest things/tests/"
+    assert named == ROOT / "lab" / "things" / "tests"
 
 
 def test_a_path_outside_the_roots_is_refused_before_the_disk_is_touched(

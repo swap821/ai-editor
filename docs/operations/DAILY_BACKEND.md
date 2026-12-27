@@ -90,7 +90,7 @@ What it does not protect against: somebody who holds the operator's own Windows 
 | Setting | Value | Decided |
 |---|---|---|
 | `AIOS_SCOPE_ROOTS` | `training_ground;lab;work`, in that order | 2026-10-28 (`WORK_SCOPE.md`) |
-| `AIOS_TASK_SCOPE` | `work\ai-editor` | 2026-10-29 (#554) |
+| `AIOS_TASK_SCOPE` | `work\things`: what he asks for that is not GAGOS itself is made there | 2026-12-27; `work\ai-editor` from 2026-10-29 |
 | `AIOS_CONTAINER_IMAGE` | `aios-verify:<first 12 of the sha256 of requirements.txt followed by Dockerfile.verify>` | 2026-10-28; the recipe since 2026-12-08 |
 | `AIOS_EXECUTOR_TIMEOUT_S` | `120` | 2026-10-28 |
 | `AIOS_REPLAY_APPROVED_COMMANDS` | `1` | 2026-10-19 |
@@ -137,11 +137,11 @@ The entries already written stay unverifiable: 351 unsigned June entries, and th
 | `not applicable: ...` (a scope) | The backend runs under a different scope identity from the one the reflex was earned in | Start the backend with this tool |
 | `would ask for approval: replay of approved commands is off` | Started without `AIOS_REPLAY_APPROVED_COMMANDS=1` | Start it with this tool |
 | `would ask for approval: no approval of exactly this command ...` | No recorded approval of that exact command, by him, in this workspace | Approve that exact command once in a normal turn |
-| `stale, and the first matching turn will withdraw it` | A file the skill touches changed since he activated it, for example after refreshing `work/ai-editor` | Review the change, then re-activate with `tools/activate_skills.py`, **before** the matching request. A matching turn withdraws it, and after that only re-activation brings it back |
+| `stale, and the first matching turn will withdraw it` | A file the skill touches changed since he activated it | Review the change, then re-activate with `tools/activate_skills.py`, **before** the matching request. A matching turn withdraws it, and after that only re-activation brings it back |
 | `its skill is not active ...` | The skill was suspended or retired | Re-activate it; that is his act |
 | `... is RED here` | The command is refused outright | Nothing; RED is never replayed |
 
-After refreshing the work checkout (`git -C work/ai-editor pull --rebase origin master`), run `check` before relying on a reflex.
+Since 2026-12-27 the four reflexes earned in `work/ai-editor` say `not applicable`: they run tests of that old copy, and work no longer happens there. `check` therefore exits 1 until a reflex is earned in `work/things`. Whether an update to master holds is judged by the backend's own answer, not by `check`.
 
 ## Proving it
 

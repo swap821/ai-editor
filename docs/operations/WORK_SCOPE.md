@@ -5,6 +5,15 @@ this design from three: a `work/` scope root, rather than a checkout inside
 `lab/` or per-task scope binding. Per-task binding inside it was added on
 2026-10-29 (below).*
 
+**Since 2026-12-27** work happens in `work/things`, an empty folder of its own.
+It is for what the operator asks for that is not GAGOS itself. A change of GAGOS
+itself goes through "Make it a job": the hour's own checkout, the council, a pull
+request. `work/ai-editor`, the copy of GAGOS described below, is no longer worked
+in. **Do not delete it yet:** an update that does not start is undone, and the
+start from before 2026-12-27 refuses to run without that folder. Once a later
+update is live it may go. What this page says about scope roots, the sandbox and
+per-task binding still holds.
+
 ## Why
 
 Until now the operator's backend could not verify a single test of this
