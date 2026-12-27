@@ -129,6 +129,11 @@ def face(tmp_path, monkeypatch):
     monkeypatch.setattr(daily_backend, "FRONTEND", frontend)
     monkeypatch.setattr(daily_backend, "SERVICES", tmp_path / "services")
     monkeypatch.setattr(daily_backend, "STATE", tmp_path / "services" / "daily.json")
+    monkeypatch.setattr(daily_backend, "FACE_DIR", tmp_path / "services" / "face")
+    # Nothing can be built here unless a test says so (``_buildable``).
+    monkeypatch.setattr(daily_backend, "_build_face", lambda into: False)
+    monkeypatch.setattr(daily_backend, "_git", lambda *a, **k: "")
+    monkeypatch.setattr(daily_backend.follow_master, "why_not_now", lambda now: "")
     monkeypatch.setattr(daily_backend.subprocess, "Popen", _FakePopen)
     monkeypatch.setattr(daily_backend.time, "sleep", lambda _s: None)
     _FakePopen.launched = []
@@ -250,6 +255,166 @@ def test_up_drops_a_stale_face_record_when_another_server_answers(
     monkeypatch.setattr(daily_backend, "_face_health", lambda *a, **k: 200)
     assert "left alone" in daily_backend._ensure_face()
     assert "face" not in json.loads(daily_backend.STATE.read_text(encoding="utf-8"))
+
+
+# --------------------------------------------------------------------------- #
+# The finished face (2026-12-27): the workshop server exchanged pieces of an open
+# page after each merge, five times on that day. No real build: `_build_face` is
+# replaced by one that writes the files a build writes.
+# --------------------------------------------------------------------------- #
+OURS = {"pid": 4242, "created": "2026-11-03T13:01:04.8287920Z", "port": 5173}
+
+
+def _buildable(monkeypatch, tree: str, program: str) -> list[Path]:
+    """The code that is here builds, and its page names *program*."""
+    built: list[Path] = []
+
+    def build(into: Path) -> bool:
+        built.append(into)
+        (into / "assets").mkdir(parents=True)
+        (into / "assets" / program).write_text("// the program", encoding="utf-8")
+        (into / "index.html").write_text(program, encoding="utf-8")
+        return True
+
+    monkeypatch.setattr(daily_backend, "_build_face", build)
+    monkeypatch.setattr(daily_backend, "_git", lambda *a, **k: tree)
+    return built
+
+
+def _page() -> str:
+    return (daily_backend.FACE_DIR / "index.html").read_text(encoding="utf-8")
+
+
+def test_up_serves_the_face_as_a_finished_program(face, monkeypatch) -> None:
+    _buildable(monkeypatch, "tree-1", "index-1.js")
+    answers = iter([None, 200])
+    monkeypatch.setattr(daily_backend, "_face_health", lambda *a, **k: next(answers))
+    assert "started on :5173 (pid 4242)" in daily_backend._ensure_face()
+    (launch,) = _FakePopen.launched
+    assert "preview" in launch["command"] and "dev" not in launch["command"]
+    assert str(daily_backend.FACE_DIR) in launch["command"]
+    assert launch["command"][-3:] == ["--port", "5173", "--strictPort"]
+    # ``gagos_journeys.served_tree`` finds the checkout by this path.
+    assert str(face.frontend / "node_modules" / "vite") in launch["command"][1]
+    assert launch["env"]["VITE_API_BASE"] == "http://localhost:8000"
+    state = json.loads(daily_backend.STATE.read_text(encoding="utf-8"))
+    assert state["face"]["finished"] is True
+
+
+def test_the_workshop_server_gives_way_to_the_finished_face(face, monkeypatch) -> None:
+    _buildable(monkeypatch, "tree-1", "index-1.js")
+    daily_backend._write_state({"face": dict(OURS)})
+    # Answers until it is stopped, and again once the new one runs.
+    monkeypatch.setattr(
+        daily_backend,
+        "_face_health",
+        lambda *a, **k: 200 if _FakePopen.launched or not face.killed else None,
+    )
+    assert "started on :5173" in daily_backend._ensure_face()
+    assert face.killed == [4242]
+    (launch,) = _FakePopen.launched
+    assert "preview" in launch["command"]
+
+
+def test_the_workshop_stays_while_somebody_uses_gagos(face, monkeypatch) -> None:
+    _buildable(monkeypatch, "tree-1", "index-1.js")
+    daily_backend._write_state({"face": dict(OURS)})
+    monkeypatch.setattr(daily_backend, "_face_health", lambda *a, **k: 200)
+    monkeypatch.setattr(
+        daily_backend.follow_master, "why_not_now", lambda now: "in use"
+    )
+    assert "for now: in use" in daily_backend._ensure_face()
+    assert face.killed == [] and _FakePopen.launched == []
+
+
+def test_a_finished_face_that_does_not_answer_gives_way_to_the_workshop(
+    face, monkeypatch
+) -> None:
+    _buildable(monkeypatch, "tree-1", "index-1.js")
+    monkeypatch.setattr(
+        daily_backend,
+        "_face_health",
+        lambda *a, **k: 200 if len(_FakePopen.launched) == 2 else None,
+    )
+    assert "in the workshop" in daily_backend._ensure_face(wait_s=0.05)
+    assert face.killed == [4242]
+    first, second = _FakePopen.launched
+    assert "preview" in first["command"] and "dev" in second["command"]
+    state = json.loads(daily_backend.STATE.read_text(encoding="utf-8"))
+    assert state["face"]["finished"] is False
+
+
+def test_a_new_face_takes_the_place_of_the_old_without_a_restart(
+    face, monkeypatch
+) -> None:
+    monkeypatch.setattr(daily_backend, "_face_health", lambda *a, **k: 200)
+    daily_backend._write_state({"face": {**OURS, "finished": True}})
+    first = _buildable(monkeypatch, "tree-1", "index-1.js")
+    assert "left alone" in daily_backend._ensure_face()
+    assert "left alone" in daily_backend._ensure_face()
+    assert len(first) == 1, "built again only when the face's files changed"
+
+    _buildable(monkeypatch, "tree-2", "index-2.js")
+    assert "left alone" in daily_backend._ensure_face()
+    assert _page() == "index-2.js"
+    # A page that is still open asks for the parts of its own program later.
+    assert (daily_backend.FACE_DIR / "assets" / "index-1.js").is_file()
+    assert face.killed == [] and _FakePopen.launched == []
+
+
+def test_a_face_that_cannot_be_built_leaves_the_one_from_before(
+    face, monkeypatch
+) -> None:
+    _buildable(monkeypatch, "tree-1", "index-1.js")
+    assert daily_backend._finished_face() is True
+    monkeypatch.setattr(daily_backend, "_git", lambda *a, **k: "tree-2")
+
+    def breaks_off(into: Path) -> bool:
+        into.mkdir(parents=True)
+        (into / "index.html").write_text("half a page", encoding="utf-8")
+        return False
+
+    monkeypatch.setattr(daily_backend, "_build_face", breaks_off)
+    assert daily_backend._finished_face() is True
+    assert _page() == "index-1.js"
+
+
+def test_parts_no_open_page_can_ask_for_go_after_three_days(face, monkeypatch) -> None:
+    parts = daily_backend.FACE_DIR / "assets"
+    parts.mkdir(parents=True)
+    for name, days in (("yesterday.js", 1), ("last-week.js", 7)):
+        (parts / name).write_text("", encoding="utf-8")
+        long_ago = daily_backend.time.time() - days * 24 * 3600
+        os.utime(parts / name, (long_ago, long_ago))
+    _buildable(monkeypatch, "tree-1", "index-1.js")
+    assert daily_backend._finished_face() is True
+    assert {p.name for p in parts.iterdir()} == {"index-1.js", "yesterday.js"}
+
+
+def test_a_face_started_by_hand_is_not_replaced(face, monkeypatch) -> None:
+    _buildable(monkeypatch, "tree-1", "index-1.js")
+    monkeypatch.setattr(daily_backend, "_face_health", lambda *a, **k: 200)
+    assert "left alone" in daily_backend._ensure_face()
+    assert face.killed == [] and _FakePopen.launched == []
+
+
+def test_the_build_asks_the_backend_the_workshop_asked(face, monkeypatch) -> None:
+    """A finished program asks the address it came from unless it is told one."""
+    asked: list[dict] = []
+
+    def run(command, **kwargs):
+        asked.append({"command": command, **kwargs})
+        (tmp := face.tmp / "new").mkdir()
+        (tmp / "index.html").write_text("", encoding="utf-8")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.undo()
+    monkeypatch.setattr(daily_backend, "FRONTEND", face.frontend)
+    monkeypatch.setattr(daily_backend.subprocess, "run", run)
+    assert daily_backend._build_face(face.tmp / "new") is True
+    (call,) = asked
+    assert call["env"]["VITE_API_BASE"] == "http://localhost:8000"
+    assert "build" in call["command"] and call["cwd"] == str(face.frontend)
 
 
 def test_a_process_is_known_by_its_pid_and_creation_time(monkeypatch) -> None:

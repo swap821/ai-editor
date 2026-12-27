@@ -37,16 +37,24 @@ What the operator asks for that is not GAGOS itself is made in ``work/things``
 written into ``work/ai-editor``, a copy of GAGOS from October. A change of GAGOS
 itself goes through "Make it a job" to a pull request.
 
-The face (2026-11-03, D14: "plz honestly do all"). The frontend dev server on
-:5173 did not start by itself after a reboot. ``up`` now also makes sure it
-answers: if ``http://localhost:5173`` is silent it starts ``npm run dev`` from
-``frontend/`` (no window, detached, output to ``data/services/frontend.log``)
-and records the pid in the state file; if something already answers, it is left
-alone and is not recorded as ours, so ``down`` never stops a server he started
-by hand. Without ``frontend/node_modules`` it starts nothing and says to run
-``npm ci``. The watchdog that already runs ``up`` every 15 minutes
-(``\\GAGOS\\backend``) thereby brings the face back after every reboot, with no
-change to his scheduled tasks.
+The face (2026-11-03, D14: "plz honestly do all"). The face on :5173 did not
+start by itself after a reboot. ``up`` now also makes sure it answers: if
+``http://localhost:5173`` is silent it starts it from ``frontend/`` (no window,
+detached, output to ``data/services/frontend.log``) and records the pid in the
+state file; if something already answers, it is left alone and is not recorded
+as ours, so ``down`` never stops a server he started by hand. Without
+``frontend/node_modules`` it starts nothing and says to run ``npm ci``. The
+watchdog that already runs ``up`` every 15 minutes (``\\GAGOS\\backend``)
+thereby brings the face back after every reboot, with no change to his scheduled
+tasks.
+
+It is a finished program (2026-12-27). Until then it was Vite's workshop, which
+exchanged pieces of the page while it was open, each time a merge changed the
+face, five times on that day. Now ``up`` builds the face when its files changed,
+beside the one that is served, and puts it in place whole (``data/services/face``);
+an open page keeps its own program until it loads itself anew
+(``frontend/src/workbench/hooks/useNewerFace.js``). What cannot be built leaves the
+face from before; the workshop is served only where there is none.
 
 After the operator's merge (2026-12-23) ``up`` first brings this checkout to
 master, when :mod:`tools.follow_master` finds a good moment, and starts the new
@@ -75,9 +83,11 @@ or written; the state file names which were loaded.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import secrets
+import shutil
 import subprocess
 import sys
 import time
@@ -102,6 +112,10 @@ BACKEND_PORT = 8000
 EXECUTOR_PORT = 8081
 FACE_PORT = 5173
 FRONTEND = REPO / "frontend"
+#: The finished face that is served: `vite build` of ``frontend/``.
+FACE_DIR = SERVICES / "face"
+#: An open page asks for parts of its own program later: they stay this long.
+KEEP_PARTS_S = 3 * 24 * 3600
 #: The keys the daily backend needs, and no others. Loading every stored key
 #: also sets ``AIOS_API_TOKEN``, which turns on token-only auth and refused the
 #: operator's own local tools (2026-10-19).
@@ -211,10 +225,90 @@ def _face_health(timeout: float = 3.0) -> Optional[int]:
         return None
 
 
-def _face_command() -> list[str]:
+def _vite(*args: str) -> list[str]:
+    vite = FRONTEND / "node_modules" / "vite" / "bin" / "vite.js"
+    return [shutil.which("node") or "node", str(vite), *args]
+
+
+def _face_command(finished: bool) -> list[str]:
     # --strictPort: never drift to :5174 and leave :5173 silent.
-    run = ["npm", "run", "dev", "--", "--port", str(FACE_PORT), "--strictPort"]
+    where = ["--port", str(FACE_PORT), "--strictPort"]
+    if finished:
+        return _vite("preview", "--outDir", str(FACE_DIR), *where)
+    run = ["npm", "run", "dev", "--", *where]
     return ["cmd.exe", "/c", *run] if os.name == "nt" else run
+
+
+def _face_env() -> dict[str, str]:
+    """The build writes the backend's address into the program, and the server
+    allows the page to call that address and no other."""
+    return {**os.environ, "VITE_API_BASE": f"http://localhost:{BACKEND_PORT}"}
+
+
+def _build_face(into: Path) -> bool:
+    """``vite build`` of the code that is here: 5 seconds, and up to 1.3 GB of memory
+    for them (measured on his laptop, 2026-12-27)."""
+    try:
+        done = subprocess.run(  # noqa: S603 - fixed argv, no shell
+            _vite("build", "--outDir", str(into), "--emptyOutDir"),
+            cwd=str(FRONTEND),
+            env=_face_env(),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=300,
+            check=False,
+            creationflags=_FACE_FLAGS,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"the face could not be built: {type(exc).__name__}: {exc}")
+        return False
+    if done.returncode:
+        print("the face could not be built:", (done.stderr or done.stdout)[-800:])
+        return False
+    return (into / "index.html").is_file()
+
+
+def _finished_face() -> bool:
+    """Whether there is a finished face to serve, after building the one of the code
+    that is here if its files changed.
+
+    It is built beside the one that is served and copied over it part by part, the
+    page that names the parts last: whoever loads the face meanwhile gets the old one
+    or the new one, whole."""
+    page, built_from = FACE_DIR / "index.html", FACE_DIR / "built-from"
+    tree = _git("rev-parse", "HEAD:frontend")
+    with contextlib.suppress(OSError):
+        if page.is_file() and built_from.read_text(encoding="utf-8") == tree != "":
+            return True
+    fresh = SERVICES / "face-new"
+    shutil.rmtree(fresh, ignore_errors=True)
+    if not _build_face(fresh):
+        return page.is_file()
+    parts = FACE_DIR / "assets"
+    try:
+        but_the_page = shutil.ignore_patterns("index.html")
+        shutil.copytree(fresh, FACE_DIR, dirs_exist_ok=True, ignore=but_the_page)
+        os.replace(fresh / "index.html", page)
+        built_from.write_text(tree, encoding="utf-8")
+        for part in parts.iterdir():
+            old = time.time() - part.stat().st_mtime > KEEP_PARTS_S
+            if old and not (fresh / "assets" / part.name).exists():
+                part.unlink()
+    except OSError as exc:
+        print(f"the new face could not be put in place: {type(exc).__name__}: {exc}")
+    shutil.rmtree(fresh, ignore_errors=True)
+    return page.is_file()
+
+
+def _wait_face(answers: bool, seconds: float) -> bool:
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        if (_face_health() is not None) is answers:
+            return True
+        time.sleep(1)
+    return False
 
 
 def _write_state(state: dict[str, Any]) -> None:
@@ -223,26 +317,52 @@ def _write_state(state: dict[str, Any]) -> None:
 
 
 def _ensure_face(wait_s: float = 60) -> str:
-    """Make sure the face answers. Starts it only when :5173 is silent."""
+    """Make sure the face answers, and is the finished one of the code that is here.
+    Starts it when :5173 is silent, or in place of the workshop this tool started."""
+    installed = (FRONTEND / "node_modules").is_dir()
+    finished = installed and _finished_face()
     status = _face_health()
     if status is not None:
         state = _read_state()
         face = state.get("face")
-        if face and not _face_is_ours(face):
+        ours = bool(face) and _face_is_ours(face)
+        if face and not ours:
             # Not the one this tool started: its record is stale.
             del state["face"]
             _write_state(state)
-        return f"already answers on :{FACE_PORT} (HTTP {status}); left alone"
-    if not (FRONTEND / "node_modules").is_dir():
+        if not ours or not finished or face.get("finished"):
+            return f"already answers on :{FACE_PORT} (HTTP {status}); left alone"
+        if in_use := follow_master.why_not_now(time.time()):
+            return f"the workshop on :{FACE_PORT}, for now: {in_use}"
+        _kill_tree(face["pid"])
+        _wait_face(answers=False, seconds=20)
+    if not installed:
         return (
             f"not started: {FRONTEND / 'node_modules'} is missing; "
             f"run npm ci in {FRONTEND}"
         )
+    if finished:
+        pid = _start_face(finished=True)
+        if _wait_face(answers=True, seconds=wait_s):
+            return f"started on :{FACE_PORT} (pid {pid})"
+        # A face in the workshop is better than none.
+        _kill_tree(pid)
+    pid = _start_face(finished=False)
+    if _wait_face(answers=True, seconds=wait_s):
+        return f"started on :{FACE_PORT} (pid {pid}), in the workshop"
+    return (
+        f"started (pid {pid}) but :{FACE_PORT} did not answer; "
+        f"see {SERVICES / 'frontend.log'}"
+    )
+
+
+def _start_face(finished: bool) -> int:
     SERVICES.mkdir(parents=True, exist_ok=True)
     with (SERVICES / "frontend.log").open("w", encoding="utf-8") as log:
         process = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
-            _face_command(),
+            _face_command(finished),
             cwd=str(FRONTEND),
+            env=_face_env(),
             stdout=log,
             stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL,
@@ -256,17 +376,10 @@ def _ensure_face(wait_s: float = 60) -> str:
         "created": _process_created(process.pid),
         "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "port": FACE_PORT,
+        "finished": finished,
     }
     _write_state(state)
-    deadline = time.time() + wait_s
-    while time.time() < deadline:
-        if _face_health() is not None:
-            return f"started on :{FACE_PORT} (pid {process.pid})"
-        time.sleep(1)
-    return (
-        f"started (pid {process.pid}) but :{FACE_PORT} did not answer; "
-        f"see {SERVICES / 'frontend.log'}"
-    )
+    return process.pid
 
 
 def _process_created(pid: int) -> Optional[str]:
