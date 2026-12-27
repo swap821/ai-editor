@@ -204,7 +204,7 @@ def test_the_scout_asks_through_the_gateway_with_the_operator_named(
     monkeypatch.setattr(
         gagos_tasks.job_scout,
         "find",
-        lambda words, code, ask, *, before: (words, code, ask, before),
+        lambda words, code, ask, **how: (words, code, ask, how),
     )
     who = SimpleNamespace(principal_id="operator-1", constitution_digest="c" * 64)
     look = gagos_tasks.get_job_scout(who, plan="the operator's plan")
@@ -212,8 +212,10 @@ def test_the_scout_asks_through_the_gateway_with_the_operator_named(
         "5 lines",
         ("code", config.PROJECT_ROOT),
         "the ask",
-        "before",
+        {"chooses": "claude-sonnet-5-5", "before": "before"},
     )
+    monkeypatch.setattr(config, "PLAN_JOB_MODEL", "claude-opus-5-5")
+    assert look("5 lines", "")[-1]["chooses"] == "claude-opus-5-5", "their setting"
     assert built["constitution_digest"] == "c" * 64
     assert built["emergency_stop"] is gagos_tasks.get_emergency_stop()
     assert "operator-1" not in str(built), "only a digest of who asks"

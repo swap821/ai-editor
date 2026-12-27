@@ -99,13 +99,15 @@ def test_it_reads_the_list_searches_here_and_chooses(code) -> None:
         _read(maybe=[CLOCK, 99], words=["LINES_SHOWN", "ab"]),
         _chosen(files=[BELL], sure=True),
     )
-    found = js.find("5 lines plz", code, model, before="You: the bell shows 3")
+    found = js.find(
+        "5 lines plz", code, model, chooses="another", before="You: the bell shows 3"
+    )
     tests = ("tests/test_bell.py", "tests/test_doorbell.py")
     assert found == Found(
         "Show five lines.", ("aios/bell.py", *tests), "Five lines are shown."
     ), "with the tests that hold the number, named after the file or not"
     (reads, first), (chooses, second) = model.asked
-    assert (reads, chooses) == (js.READS, js.CHOOSES)
+    assert (reads, chooses) == (js.READS, "another")
     assert "5 lines plz" in first and "You: the bell shows 3" in first
     assert "1 bell.py: Rings the doorbell." in first and "return lines" not in first
     assert "3 clock.py" in second, "what it named first is shown, found or not"
@@ -229,6 +231,15 @@ def test_a_form_is_filled_in_on_the_plan_without_any_tool(monkeypatch) -> None:
     assert argv[argv.index("--json-schema") + 1] == '{"f": 1}'
     assert "Tr0ub4dor" not in str(how) and "Users" not in str(how["input"])
     assert "has_blocking_verdict" in how["input"], "the names in its own code are shown"
+
+    for named in ("", "claude-opus-5-5"):
+        monkeypatch.setattr("aios.config.PLAN_JOB_MODEL", named)
+        if named:
+            assert client.in_form("rules", "x", {"f": 1}, model="claude-opus-5-5")
+            continue
+        with pytest.raises(LLMError, match="'claude-opus-5-5' is not offered here"):
+            client.in_form("rules", "x", {"f": 1}, model="claude-opus-5-5")
+    assert len(ran) == 2, "a model the operator left out is not asked"
 
     def says_nothing(argv, **how):
         return SimpleNamespace(returncode=0, stdout='{"result": "no"}', stderr="")

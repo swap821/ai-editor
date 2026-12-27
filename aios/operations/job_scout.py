@@ -35,9 +35,10 @@ from aios.domain.capabilities.envelope import is_test_file
 from aios.maintenance.python_static import tracked_files
 from aios.operations.operator_jobs import Found, changeable
 
-#: Who reads the long list, and who chooses. Measured on 27 December: Sonnet choosing
-#: named the right file for 13 of 18 new wishes; Opus for each of the 7 it was asked.
-READS, CHOOSES = "claude-sonnet-5-5", "claude-opus-5-5"
+#: Who reads the long list, and who chooses unless ``config.PLAN_JOB_MODEL`` names
+#: another. Measured on 27 December on wishes it had not seen: choosing itself it named the
+#: right file for 13 of 18, with Opus choosing for 15 of 15.
+READS = "claude-sonnet-5-5"
 #: ``(model, rules, prompt, form)`` to the filled-in form.
 Ask = Callable[[str, str, str, dict[str, Any]], dict[str, Any]]
 
@@ -298,9 +299,12 @@ class Code:
         return "\n".join(out)[:_SHOWN_CHARS]
 
 
-def find(wish: str, code: Code, ask: Ask, *, before: str = "") -> Answer:
-    """What the operator's *wish* means for GAGOS's code. *before*: what was said just
-    before it, for a wish that points back ("make that shorter")."""
+def find(
+    wish: str, code: Code, ask: Ask, *, chooses: str = READS, before: str = ""
+) -> Answer:
+    """What the operator's *wish* means for GAGOS's code. *chooses*: the model that
+    chooses the files. *before*: what was said just before it, for a wish that points
+    back ("make that shorter")."""
     words = f"The owner's words:\n{wish}"
     if before:
         words += f"\n\nWhat was said before, only to understand them:\n{before}"
@@ -317,7 +321,7 @@ def find(wish: str, code: Code, ask: Ask, *, before: str = "") -> Answer:
         last = "\n\nThis is the last look: choose now." if look == _LOOKS else ""
         prompt = f"The job:\n{read['job']}\n\nIn the owner's words: {wish}\n\n"
         prompt += f"The files:\n{code.shown(read['maybe'])}{last}"
-        chosen = ask(CHOOSES, _CHOOSE_RULES, prompt, _CHOOSE_FORM)
+        chosen = ask(chooses, _CHOOSE_RULES, prompt, _CHOOSE_FORM)
         words += chosen["words"]
         more = chosen["read"] or chosen["words"]
         if chosen["sure"] or chosen["question"] or not more:

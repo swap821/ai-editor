@@ -427,7 +427,8 @@ def get_job_scout(
             emergency_stop=get_emergency_stop(),
         )
         code = job_scout.Code(config.PROJECT_ROOT)
-        return job_scout.find(words, code, ask, before=before)
+        chooses = config.PLAN_JOB_MODEL or job_scout.READS
+        return job_scout.find(words, code, ask, chooses=chooses, before=before)
 
     return look
 
