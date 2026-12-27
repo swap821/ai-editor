@@ -11,7 +11,7 @@ const MAX_LENGTH = 70;
 
 /** Words that carry no meaning here: "so", "plz", "honestly", "gagos". */
 const FILLER = new RegExp(
-  '\\b(?:so|ok|okay|hey|hi|hello|btw|meanwhile|now|and|then|also|just|please|plz|pls|be honest|honest|honestly|brutally|'
+  '\\b(?:so(?! far)|ok|okay|hey|hi|hello|btw|meanwhile|now|and|then|also|just|please|plz|pls|be honest|honest|honestly|brutally|'
   + 'really|perfectly|completely|fully|gagos|again|currently|right now|today|tell me|give me|show me|can i get|do we have|'
   + 'in (?:this|our|the) (?:chat|conversation))\\b',
   'g',
@@ -45,9 +45,9 @@ const ALWAYS_WHEN_ASKED = [
   /^(?:(?:is|are) )?(?:everything|all of it) (?:is |are |all )?(?:done|finished|complete|completed)$/,
 ];
 
-/** With the plan or a decision named these can mean nothing else, whatever was being
- *  talked about, and the operator often leaves the question mark out. What named it
- *  is taken away first: "how much of the plan is done" is "how much is done" here. */
+/** With the plan or a decision named these need no question mark, which the operator
+ *  often leaves out. What named it is taken away first: "how much of the plan is
+ *  done" is "how much is done" here. */
 const WITH_THE_LIST_NAMED = [
   /^(?:(?:is|are) )?(?:everything|all(?: of it| (?:the )?things?)?) (?:is |are |all )?(?:done|finished|completed?)(?: working)?$/,
   /^(?:have )?we (?:have )?(?:done|finished|completed) (?:everything|all(?: of it| (?:the )?things?)?)$/,
@@ -55,6 +55,7 @@ const WITH_THE_LIST_NAMED = [
   /^how far are we$/,
   /^(?:what is|what's|whats|what) (?:still )?(?:left|remaining|pending|open|next)(?: to do)?$/,
 ];
+const A_PLAN = /\bplan(?:s|ned|ning)?\b/i;
 const HOW_FAR_IS_THE_PLAN = /^how far (?:along )?is (?:(?:the|our|ur|your) )?plan$/;
 
 /** About GAGOS only when nothing else is being talked about. */
@@ -66,7 +67,7 @@ const ALONE = [
   /^(?:is there )?anything (?:new|broken|running|open|pending|(?:still |pending )?left)$/,
   /^how much work (?:is |was |has been )?(?:done|finished|completed?|left|remaining)$/,
   // what did we decide?
-  /^what (?:did|have) we (?:decide|decided)$/,
+  /^what (?:did|have) we (?:decide|decided)(?: so far)?$/,
   // what did you do? / what happened?
   /^what (?:did|have|has) (?:you|u|it) (?:do|done|been doing)(?: so far)?$/,
   /^what(?: has|'s)? happened$/,
@@ -101,20 +102,26 @@ const plainly = (said) => oneSpace(said
   .replace(/\b(?:done|finished|completed?) (?=(?:done|finished|completed?)\b)/g, '')
   .replace(MERGES_FIRST, '');
 
+/** Whether a plan was talked about that is not GAGOS's own: the operator asked a model
+ *  for one, or a model wrote one. What GAGOS says from its records is marked. */
+export const talkedOfAnotherPlan = (messages) => messages.some(({ text, fromRecords }) => !fromRecords && A_PLAN.test(text));
+
 /**
  * Whether *text*, as a whole, asks how GAGOS is doing. While *talking* (a turn
  * was just taken) "is it working?" is about what was just made, so only a
- * question that can mean nothing else counts, or one that names GAGOS.
+ * question that can mean nothing else counts, or one that names GAGOS. "The plan"
+ * is GAGOS's own, unless *anotherPlan* is what is being talked about.
  */
-export function isStatusQuestion(text, talking = false) {
+export function isStatusQuestion(text, talking = false, anotherPlan = false) {
   const said = String(text ?? '').trim();
   if (!said || said.length > MAX_LENGTH) return false;
   const plain = plainly(said);
   const unnamed = oneSpace(plain.replace(OF_THE_LIST, ' '));
-  if (HOW_FAR_IS_THE_PLAN.test(plain)) return true;
-  if (unnamed !== plain && WITH_THE_LIST_NAMED.some((question) => question.test(unnamed))) return true;
-  const asked = said.includes('?');
   const alone = !talking || /\bgagos\b/i.test(said);
+  const named = HOW_FAR_IS_THE_PLAN.test(plain)
+    || (unnamed !== plain && WITH_THE_LIST_NAMED.some((question) => question.test(unnamed)));
+  if (named && (alone || !anotherPlan || !A_PLAN.test(plain))) return true;
+  const asked = said.includes('?');
   if (!alone && !asked) return false;
   const matches = (questions) => questions.some((question) => question.test(plain));
   return matches(ALWAYS) || (asked && matches(ALWAYS_WHEN_ASKED))

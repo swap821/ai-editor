@@ -49,7 +49,7 @@ useEffect(() => {
       lines.push(...askingLine(asked));
       // What waits is in every brief. After a reload the last one still stands there.
       if (messagesRef.current.some(({ text }) => lines.every((line) => text.includes(line)))) return;
-      pushMessageRef.current('gagos', lines.join('\n'), { questions: asked, proofs: proofsOf(brief.yesterday) });
+      pushMessageRef.current('gagos', lines.join('\n'), { questions: asked, proofs: proofsOf(brief.yesterday), fromRecords: true });
       spoken = [...lines.map((line) => line.replace(/^- /, '')), ...asked.map(({ text }) => text)].join(' ');
       window.addEventListener('pointerdown', sayBrief);
       window.addEventListener('keydown', sayBrief);

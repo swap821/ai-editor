@@ -17,6 +17,7 @@ describe('isStatusQuestion', () => {
     'do you need anything from me?', 'anything left?', 'what is open?', 'what did we decide?',
     "what's left to do?", 'what is still open?', 'what did we decide in this chat?',
     "so everything's completed & done?", 'evrything done?', 'how much work is done?', 'anything pending left?',
+    'what did we decide so far?', 'what have you done so far?', 'is everything we decided so far done?',
   ])('answers %s from the records', (text) => {
     expect(isStatusQuestion(text)).toBe(true);
   });
@@ -36,6 +37,24 @@ describe('isStatusQuestion', () => {
   ])('answers "%s" at any time, with or without a question mark', (text) => {
     expect(isStatusQuestion(text)).toBe(true);
     expect(isStatusQuestion(text, true)).toBe(true);
+  });
+
+  const ABOUT_A_PLAN = [
+    "what's next in the plan?", 'is everything in the plan done?', 'how much of the plan is left',
+    'how far is the plan', 'how far are we with the plan?', 'is everything done as planned?',
+  ];
+  it.each(ABOUT_A_PLAN)('takes "%s" as about its own plan, unless another one was talked about', (text) => {
+    expect(isStatusQuestion(text)).toBe(true);
+    expect(isStatusQuestion(text, true, false)).toBe(true);
+    // The operator had a model plan a trip a minute ago: "the plan" is that one.
+    expect(isStatusQuestion(text, true, true)).toBe(false);
+    // Half an hour later, or with GAGOS named, it is GAGOS's own again.
+    expect(isStatusQuestion(text, false, true)).toBe(true);
+    expect(isStatusQuestion(`gagos ${text}`, true, true)).toBe(true);
+  });
+
+  it('knows what was decided, whatever plan was talked about', () => {
+    expect(isStatusQuestion('So everything we decided in this chat is done?', true, true)).toBe(true);
   });
 
   it.each([

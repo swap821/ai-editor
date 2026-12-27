@@ -855,6 +855,9 @@
    bottom (newest, by the intake), dissolving toward the top (older memory). */
 .gagos-thread::before {
   content: '';
+  /* Its top moves with the length of the conversation. Held in place by the browser's
+     scroll anchoring it dragged the text along while an answer was written. */
+  overflow-anchor: none;
   position: absolute;
   left: 9px;
   top: 8%;

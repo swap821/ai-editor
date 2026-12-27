@@ -16,6 +16,7 @@ import { beginRetractingMaterializedTab, getTabStoreSnapshot, openWorkspacePanel
 import { GagosJobs } from './GagosJobs';
 import { GagosQuestions } from './GagosQuestions';
 import { interruptSpeech, setVoiceSpeakMuted } from './voiceSpeak';
+import { useReadingPosition } from './hooks/useReadingPosition';
 import { useWarmModel } from './hooks/useWarmModel';
 import { setSwarmMode } from '../superbrain/lib/aiosAdapter';
 
@@ -28,7 +29,6 @@ export function GagosConversation({
   bondRecoveryTrigger,
   busy,
   canSend,
-  chatContextRef,
   chatModel,
   correctMessageHumanState,
   cycleChatModel,
@@ -54,7 +54,6 @@ export function GagosConversation({
   micLevel,
   milestones,
   nextChatModel,
-  onChatContextScroll,
   onExperienceModeChange,
   onboarded,
   openHumanStateMsgId,
@@ -92,6 +91,7 @@ export function GagosConversation({
   voiceSupported,
   waitingForWork,
   workTabIdsRef,
+  workspaceFocusId,
 }) {
   const warmModel = useWarmModel({ enabled: !emergencyStopped });
   const intakeRef = useRef(null);
@@ -108,6 +108,8 @@ export function GagosConversation({
   // on a wide screen) and is closed; elsewhere the log alone speaks.
   const beingRest = useBeingRestViewport();
   const lastReply = beingRest && !transcriptShown ? latestFinishedReply(messages) : null;
+  // It is hidden while the transcript is closed, and in the workspace in compact mode.
+  const { scrollerRef, onScroll } = useReadingPosition(messages, `${transcriptShown} ${workspaceFocusId}`);
   return (
     <section className="gagos-chat" aria-label="Conversation" data-transcript={transcriptShown ? 'open' : 'closed'}>
       {/* While the transcript is closed this, not the log, is in the
@@ -115,7 +117,7 @@ export function GagosConversation({
       <div className="gagos-reply-voice" aria-live="polite" aria-atomic="true">
         {lastReply ? <>GAGOS: {renderWithRedactionChips(lastReply.text)}</> : null}
       </div>
-      <div id="gagos-chat-context" className="gagos-chat__context" ref={chatContextRef} onScroll={onChatContextScroll}>
+      <div id="gagos-chat-context" className="gagos-chat__context" ref={scrollerRef} onScroll={onScroll}>
         {emergencyStopped ? (
           <p id="gagos-stop-request-hold" className="gagos-voice-note">
             Emergency stop is engaged. New requests cannot be sent; your draft is kept. Use the emergency stop control to clear it, then send explicitly.

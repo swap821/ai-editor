@@ -73,7 +73,6 @@ import {
 import { GagosConversation } from './GagosConversation';
 import { makeApprovalSettledHandler } from './approvalSettlement';
 import { useNewerFace } from './hooks/useNewerFace';
-import { useReadingPosition } from './hooks/useReadingPosition';
 import { useSpokenBrief } from './hooks/useSpokenBrief';
 
 /**
@@ -327,10 +326,6 @@ export default function GagosChrome({
     const next = deriveReceipt({ ...input, verification: verdict });
     if (next.kind !== receipt.kind || next.message !== receipt.message) setReceipt(next);
   }, [liveTabs, recoverableTabs, receipt]);
-
-  // Placed anew when the conversation returns from the workspace, where compact
-  // mode can hide the scroller.
-  const { scrollerRef: chatContextRef, onScroll: onChatContextScroll } = useReadingPosition(messages, workspaceFocusId);
 
   // Focus intake on desktop mount
   useEffect(() => {
@@ -788,7 +783,6 @@ export default function GagosChrome({
         bondRecoveryTrigger={bondRecoveryTrigger}
         busy={busy}
         canSend={canSend}
-        chatContextRef={chatContextRef}
         chatModel={chatModel}
         correctMessageHumanState={correctMessageHumanState}
         cycleChatModel={cycleChatModel}
@@ -814,7 +808,6 @@ export default function GagosChrome({
         micLevel={micLevel}
         milestones={milestones}
         nextChatModel={nextChatModel}
-        onChatContextScroll={onChatContextScroll}
         onExperienceModeChange={onExperienceModeChange}
         onboarded={onboarded}
         openHumanStateMsgId={openHumanStateMsgId}
@@ -852,6 +845,7 @@ export default function GagosChrome({
         voiceSupported={voiceSupported}
         waitingForWork={waitingForWork}
         workTabIdsRef={workTabIdsRef}
+        workspaceFocusId={workspaceFocusId}
       />
     </div>
   );

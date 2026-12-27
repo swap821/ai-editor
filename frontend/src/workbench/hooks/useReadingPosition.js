@@ -2,8 +2,10 @@ import { useCallback, useLayoutEffect, useRef } from 'react';
 
 /** Room above the question when it stands at the upper edge. */
 const ABOVE = 12;
-/** A reader this near the end is at the end. */
-const NEAR_THE_END = 32;
+/** A reader who came down this near the end, about three lines, is at the end. */
+const NEAR_THE_END = 64;
+/** Positions are fractions of a pixel on a scaled screen. */
+const ROUNDING = 2;
 
 const fromTheTopOfThePage = (node) => {
   let top = 0;
@@ -25,28 +27,34 @@ function topOfTheQuestion(scroller) {
  * After the operator's own message the newest words are followed, but only until
  * that message has reached the upper edge: an answer longer than the window is read
  * from its beginning. A reader who scrolls is left where they are; at the very end
- * they follow the newest words again.
+ * they follow the newest words again. Nobody is ever moved up.
  *
- * The browser moves the text a little by itself, when older messages shrink, and it
- * reports that before an ordinary effect has run. Taken for the reader's, that
- * report stopped the following, and a whole answer arrived below the window. So the
- * place is set in the layout effect, before anything is drawn or reported, and only
- * a move away from the end counts as the reader's.
+ * The browser moves the text by itself too, to hold in place what is on the screen, and
+ * it reports that before an ordinary effect has run. Taken for the reader's, that report
+ * stopped the following, and a whole answer arrived below the window. So the place is
+ * set in the layout effect, before anything is drawn or reported.
  *
- * *shownAgain* changes when the conversation comes back into view.
+ * *shownAgain* changes when the conversation is hidden or comes back into view. The
+ * browser forgets the place of what it does not draw, so it is kept here.
  */
 export function useReadingPosition(messages, shownAgain) {
   const scrollerRef = useRef(null);
   const followRef = useRef('question'); // up to the 'question', to the 'end', or null
   const questionIdRef = useRef(null);
   const placedAtRef = useRef(null);
+  const seenAtRef = useRef(0);
+  const hiddenRef = useRef(false);
 
   const onScroll = useCallback(() => {
     const el = scrollerRef.current;
-    if (!el || el.clientHeight === 0 || el.scrollTop === placedAtRef.current) return;
-    const atTheEnd = el.scrollHeight - el.scrollTop - el.clientHeight <= NEAR_THE_END;
-    if (!atTheEnd) followRef.current = null;
-    else followRef.current ??= 'end';
+    if (!el || el.clientHeight === 0) return;
+    const wentUp = el.scrollTop < seenAtRef.current;
+    seenAtRef.current = el.scrollTop;
+    if (el.scrollTop === placedAtRef.current) return;
+    // A finger on the touch pad goes up a few pixels at a time: any of them leaves the end.
+    const toTheEnd = el.scrollHeight - el.scrollTop - el.clientHeight;
+    if (toTheEnd > (wentUp ? ROUNDING : NEAR_THE_END)) followRef.current = null;
+    else followRef.current = el.scrollTop > topOfTheQuestion(el) + NEAR_THE_END ? 'end' : 'question';
   }, []);
 
   useLayoutEffect(() => {
@@ -57,13 +65,15 @@ export function useReadingPosition(messages, shownAgain) {
       questionIdRef.current = newest.id;
       followRef.current = 'question';
     }
-    if (!followRef.current) return;
-    const question = topOfTheQuestion(el);
-    // Well past the question: the reader went on to the end by themselves.
-    if (el.scrollTop > question + NEAR_THE_END) followRef.current = 'end';
-    const before = el.scrollTop;
-    el.scrollTop = followRef.current === 'end' ? el.scrollHeight : Math.min(el.scrollHeight, question);
-    if (el.scrollTop !== before) placedAtRef.current = el.scrollTop;
+    const hidden = el.clientHeight === 0;
+    let to = hiddenRef.current && !hidden ? seenAtRef.current : 0;
+    hiddenRef.current = hidden;
+    if (followRef.current === 'end') to = el.scrollHeight;
+    if (followRef.current === 'question') to = Math.max(to, Math.min(el.scrollHeight, topOfTheQuestion(el)));
+    if (to <= el.scrollTop) return;
+    el.scrollTop = to;
+    placedAtRef.current = el.scrollTop;
+    if (!hidden) seenAtRef.current = el.scrollTop;
   }, [messages, shownAgain]);
 
   return { scrollerRef, onScroll };

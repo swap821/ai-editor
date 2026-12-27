@@ -79,7 +79,7 @@ const workSurfaceOwners = new Map();
  * retryJobQuestion?: { words: string, question: string } | null, asksAboutJob?: boolean,
  * localRequestToEdit?: string, checkLocalWorkSetup?: boolean, question?: string, modelId?: string,
  * questions?: import('../../superbrain/lib/aiosPolling').GagosQuestion[], proofs?: string[],
- * localModel?: string, interruptedReply?: string, reauthenticationRequired?: boolean, operatorSessionRequired?: boolean,
+ * fromRecords?: boolean, localModel?: string, interruptedReply?: string, reauthenticationRequired?: boolean, operatorSessionRequired?: boolean,
  * humanState?: import('../../superbrain/lib/aiosAdapter').HumanStateHypothesis & { corrected?: string | null } }} ConversationMessage
  */
 
@@ -352,7 +352,7 @@ export function useWorkMaterialization({
     return true;
   }, []);
 
-  const answerStatus = useStatusAnswer({ mountedRef, setDraft, pushMessage });
+  const answerStatus = useStatusAnswer({ mountedRef, setDraft, pushMessage, messages });
 
   const submit = useCallback(async (raw, retry) => {
     const text = String(raw ?? '').trim();
