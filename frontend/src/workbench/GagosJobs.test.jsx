@@ -3,9 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GagosJobs } from './GagosJobs';
 import { useWorkMaterialization } from './hooks/useWorkMaterialization';
 
-const { sendGuardedCommand, sendDirective } = vi.hoisted(() => ({
+const { sendGuardedCommand, sendDirective, sendVoiceTurn } = vi.hoisted(() => ({
   sendGuardedCommand: vi.fn(),
   sendDirective: vi.fn(),
+  sendVoiceTurn: vi.fn(),
 }));
 
 vi.unmock('./jobs');
@@ -13,6 +14,7 @@ vi.mock('../livingMirror/commands', () => ({ sendGuardedCommand }));
 vi.mock('../superbrain/lib/aiosAdapter', async (original) => ({
   ...(await original()),
   sendDirective,
+  sendVoiceTurn,
   fetchOnboardingState: vi.fn(async () => ({})),
 }));
 
@@ -30,6 +32,7 @@ beforeEach(() => {
     : { ok: false, json: async () => ({}) })));
   sendGuardedCommand.mockReset();
   sendDirective.mockReset();
+  sendVoiceTurn.mockReset();
 });
 afterEach(() => {
   cleanup();
@@ -73,6 +76,19 @@ it('takes a job back that no writer has yet', async () => {
   expect(screen.getByText('You withdrew it.')).toBeInTheDocument();
 });
 
+it('says that it cannot tell while nobody is signed in, and nothing without a job', async () => {
+  told = [JOB];
+  render(<GagosJobs asked={0} />);
+  await later(0);
+  fetch.mockResolvedValue({ ok: false, status: 401, json: async () => ({}) });
+  await later(5_000);
+  expect(screen.getByRole('list')).toHaveTextContent(/^Sign in to see how far your jobs are\.$/);
+  cleanup();
+  const { container } = render(<GagosJobs asked={0} />);
+  await later(0);
+  expect(container).toBeEmptyDOMElement();
+});
+
 it('is not there while there is no job', async () => {
   const { container } = render(<GagosJobs asked={0} />);
   await later(0);
@@ -85,6 +101,8 @@ const face = () => renderHook(() => useWorkMaterialization({
   setOnline: () => {}, setMilestones: () => {}, chatModelId: undefined,
 })).result;
 const press = (turn, words, retry = { work: true }) => act(async () => { await turn.current.submit(words, retry); });
+/** Written and sent with Enter, no button. */
+const enter = (turn, words) => act(async () => { await turn.current.submit(words); });
 const said = (turn) => turn.current.messages.map(({ role, text }) => `${role}: ${text}`);
 
 it('begins a job and says how it understood the words', async () => {
@@ -103,11 +121,52 @@ it('asks back, and the next words answer without a button', async () => {
     .mockResolvedValue(accepted({ kind: 'job', text: 'Show five lines.', id: 'gt-1' }));
   const turn = face();
   await press(turn, '5 lines');
-  await press(turn, 'the bell', undefined);
+  await enter(turn, 'the bell');
   expect(sendGuardedCommand).toHaveBeenLastCalledWith('/api/gagos/jobs', {
     words: '5 lines\n(You asked: The bell or the list?\nMy answer: the bell)',
   }, expect.any(Number));
   expect(said(turn).slice(1)).toEqual(['gagos: The bell or the list?', 'user: the bell', 'gagos: I do it: Show five lines.']);
+});
+
+it('takes the next words for an answer only while its question says so', async () => {
+  sendGuardedCommand.mockResolvedValue(accepted({ kind: 'question', text: 'The bell or the list?' }));
+  sendVoiceTurn.mockResolvedValue('Half full.');
+  const turn = face();
+  await press(turn, '5 lines');
+  expect(turn.current.messages.at(-1).asksAboutJob).toBe(true);
+  act(() => turn.current.dropJobQuestion());
+  expect(turn.current.messages.at(-1).asksAboutJob).toBe(false);
+  await enter(turn, 'how full is my disk');
+  expect(sendGuardedCommand).toHaveBeenCalledTimes(1);
+  expect(turn.current.messages.at(-1).text).toBe('Half full.');
+});
+
+it('gives a message that was no answer to the chat, never to the work', async () => {
+  sendGuardedCommand
+    .mockResolvedValueOnce(accepted({ kind: 'question', text: 'The bell or the list?' }))
+    .mockResolvedValue(accepted({ kind: 'outside', text: '' }));
+  sendVoiceTurn.mockResolvedValue('Half full.');
+  const turn = face();
+  await press(turn, '5 lines');
+  await enter(turn, 'how full is my disk');
+  expect(sendDirective).not.toHaveBeenCalled();
+  expect(sendVoiceTurn).toHaveBeenCalledWith('how full is my disk', expect.anything());
+  expect(turn.current.messages.at(-1).text).toBe('Half full.');
+});
+
+it('repeats an answer that got lost with the question it answers, in their own words', async () => {
+  sendGuardedCommand
+    .mockResolvedValueOnce(accepted({ kind: 'question', text: 'The bell or the list?' }))
+    .mockResolvedValueOnce({ status: 'rejected', httpStatus: 401, data: null })
+    .mockResolvedValue(accepted({ kind: 'job', text: 'Show five lines.', id: 'gt-1' }));
+  const turn = face();
+  await press(turn, '5 lines');
+  await enter(turn, 'the bell');
+  const failed = turn.current.messages.at(-1);
+  expect(failed).toMatchObject({ retry: 'the bell', operatorSessionRequired: true });
+  await press(turn, failed.retry, { work: true, jobQuestion: failed.retryJobQuestion });
+  expect(sendGuardedCommand.mock.calls[2]).toEqual(sendGuardedCommand.mock.calls[1]);
+  expect(said(turn).at(-2)).toBe('user: the bell');
 });
 
 it('leaves what is not about GAGOS to the model that did it before', async () => {
@@ -143,6 +202,7 @@ it('takes a job back that began while Stop was pressed', async () => {
   expect(turn.current.lookingIntoItself).toBe(true);
   act(() => turn.current.stopTurn());
   expect(turn.current.busy).toBe(false);
+  expect(turn.current.messages.at(-1).text).toBe('Stopped. Should your job begin all the same, I take it back.');
   await act(async () => { answer(accepted({ kind: 'job', text: 'Show five lines.', id: 'gt-1' })); });
   expect(sendGuardedCommand).toHaveBeenLastCalledWith('/api/gagos/tasks/gt-1/cancel', {});
   expect(turn.current.messages.at(-1).text).toBe('Your job had just begun. I took it back.');

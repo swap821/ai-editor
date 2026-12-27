@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { fetchJobs, takeBack } from './jobs';
+import { SIGNED_OUT, fetchJobs, takeBack } from './jobs';
 import './GagosJobs.css';
 
 const WHILE_ONE_RUNS_MS = 5_000;
@@ -15,6 +15,7 @@ const CAN_BE_TAKEN_BACK = ['waiting', 'council'];
  */
 export function GagosJobs({ asked }) {
   const [jobs, setJobs] = useState([]);
+  const [signedOut, setSignedOut] = useState(false);
   const [looks, setLooks] = useState(0);
   const running = useRef(false);
 
@@ -24,7 +25,8 @@ export function GagosJobs({ asked }) {
     const look = async () => {
       const told = await fetchJobs();
       if (gone) return;
-      if (told) {
+      if (told) setSignedOut(told === SIGNED_OUT);
+      if (Array.isArray(told)) {
         running.current = told.some((job) => !job.over);
         setJobs(told);
       }
@@ -40,7 +42,7 @@ export function GagosJobs({ asked }) {
   if (jobs.length === 0) return null;
   return (
     <ul className="gagos-jobs" aria-label="Your jobs">
-      {jobs.map((job) => (
+      {signedOut ? <li role="status">Sign in to see how far your jobs are.</li> : jobs.map((job) => (
         <li key={job.id} className="gagos-jobs__job" data-station={job.station}>
           <span className="gagos-jobs__words">{job.job}</span>
           <span className="gagos-jobs__stand" role="status">{job.text}</span>

@@ -54,6 +54,7 @@ from aios.application.turns.one_conversation import (
     without_secrets,
 )
 from aios.core.llm import LLMError
+from aios.core.web_reader import SOURCES
 from aios.domain.capabilities.skill_envelope import (
     MAX_ACTIVATIONS,
     MAX_DAYS,
@@ -447,8 +448,10 @@ def make_it_a_job(
     answer's ``kind``: ``job`` (it has begun), ``question`` (their words fit two things),
     ``refused`` (GAGOS may not do it itself), or ``outside`` (it is not about GAGOS)."""
     session = _session_id_from_request(request)
-    # The chat goes along only for a job that points back to it (2026-12-23).
+    # The chat goes along only for a job that points back to it (2026-12-23), and never
+    # an answer from the internet: what a page says is no order.
     chat = chat_so_far(memory, session) if refers_back(body.words) else []
+    chat = [m for m in chat if f"\n{SOURCES}\n" not in m["content"]]
     before = "\n".join(f"{m['role']}: {m['content']}" for m in without_secrets(chat))
     try:
         found = scout(body.words, before)

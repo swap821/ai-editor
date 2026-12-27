@@ -195,6 +195,7 @@ export default function GagosChrome({
 
   // 2. Work Materialization custom hook
   const {
+    dropJobQuestion,
     messages,
     pushMessage,
     correctMessageHumanState,
@@ -463,7 +464,7 @@ export default function GagosChrome({
     ? (localWorkPending ? 'Waiting for Local-only Work to resume.' : 'Waiting for work to resume.')
     : localWorkPending ? 'Waiting for Local-only Work.'
     : lookingItUp ? 'Looking it up on the internet. That takes about half a minute.'
-    : lookingIntoItself ? 'Finding out what has to change. That takes up to a minute.' : '';
+    : lookingIntoItself ? 'Finding out what has to change. That takes about half a minute, sometimes longer.' : '';
 
   const closeBond = useCallback(() => {
     setBondOpen(null);
@@ -823,6 +824,7 @@ export default function GagosChrome({
         listening={listening}
         jobDraft={jobDraft}
         localDraft={localDraft}
+        dropJobQuestion={dropJobQuestion}
         messages={messages}
         micLevel={micLevel}
         milestones={milestones}

@@ -305,6 +305,18 @@ def test_the_days_pull_request_leaves_a_job_alone(led, hour, tmp_path, capsys) -
     assert hour.ran == [] and len(hour.pulls) == 1, "only its last station was missing"
 
 
+def test_a_jobs_open_pull_request_holds_back_nothing_of_gagoss_own(
+    led, hour, tmp_path
+) -> None:
+    """Found by a reviewer: one unmerged job would have stopped the day's deliveries."""
+    tid = put(led, FOUND, project_root=tmp_path)
+    tool.jobs_hour(led, hour.root, region="r")
+    (url,) = tool.unsettled_prs(led)
+    assert tool.job_pulls(led) == {url}
+    assert led.rels_in_prs([url]) == {REL}, "its file is still left alone"
+    assert _stand(led)[0] == "ready" and tid
+
+
 def test_what_a_job_waits_for_is_kept_and_the_next_hour_goes_on(
     led, hour, tmp_path, monkeypatch
 ) -> None:

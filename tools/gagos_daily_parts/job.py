@@ -20,6 +20,12 @@ def job_of(led: DailyLedger, proposal_id: str) -> str | None:
     return task["task_id"] if task.get("said_by") == JOB_BY else None
 
 
+def job_pulls(led: DailyLedger) -> set[str]:
+    """The pull requests of the operator's jobs."""
+    changes = (t["proposal"] for t in led.task_progress() if t["said_by"] == JOB_BY)
+    return {change["pr_url"] for change in changes if change and change["pr_url"]}
+
+
 def job_pull(
     led: DailyLedger, tid: str, ids: list[str], footer: str
 ) -> tuple[str, str]:
