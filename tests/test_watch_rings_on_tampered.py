@@ -362,7 +362,9 @@ def test_main_runs_without_config(monkeypatch) -> None:
     monkeypatch.setattr(
         hw,
         "run_once",
-        lambda *, data_dir, quiet: seen_dirs.append(data_dir) or hw.RunReport(ts="t"),
+        lambda *, data_dir, quiet, face: (
+            seen_dirs.append(data_dir) or hw.RunReport(ts="t")
+        ),
     )
     assert hw.main(["--once", "--quiet"]) == 0
     assert seen_dirs == [hw.REPO_ROOT / "data" / "health_watch"]

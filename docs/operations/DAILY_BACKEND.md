@@ -42,7 +42,7 @@ The watchdog task `\GAGOS\backend` already runs `up` every 15 minutes, so the fa
 
 ## After the operator's merge
 
-`up` runs every 15 minutes, and since 2026-12-23 it also brings this checkout to master by itself: the operator merges, and nobody has to write "merged" any more. It takes the merge (`--ff-only`), stops the backend it started, starts the new code in a new process, and tells the operator "Your merge is live: ..." as a Windows notification.
+`up` runs every 15 minutes, and since 2026-12-23 it also brings this checkout to master by itself: the operator merges, and nobody has to write "merged" any more. It takes the merge (`--ff-only`), stops the backend it started, starts the new code in a new process, and tells the operator "Your merge is live: ..." as a Windows notification. Before it says so it looks at the face in a headless browser (`tools/face_check.py`, up to a minute) and adds what is wrong when the being is not there.
 
 It waits for the next quarter-hour while
 

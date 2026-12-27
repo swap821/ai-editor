@@ -84,7 +84,7 @@ if str(REPO) not in sys.path:
 
 # Found through the line above, and loaded now: after an update the files hold the
 # new code, while this process still runs the old one.
-from tools import follow_master, health_watch  # noqa: E402
+from tools import face_check, follow_master, health_watch  # noqa: E402
 
 SERVICES = REPO / "data" / "services"
 STATE = SERVICES / "daily.json"
@@ -520,6 +520,17 @@ def _follow_master(args: argparse.Namespace, began: float) -> Optional[int]:
     return _finish_update(args, step)
 
 
+def _and_the_face() -> str:
+    """What to add when the being is not there after an update, or "". A merge once
+    left the operator a black screen for 19 days, and every check was green."""
+    try:
+        wrong = face_check.look()
+    except Exception as exc:  # noqa: BLE001 - said in the log; the watch looks daily
+        print("the face could not be looked at:", type(exc).__name__, exc)
+        return ""
+    return f". But look at the face: {wrong}" if wrong else ""
+
+
 def _update_ended(**more: Any) -> None:
     state = {**_read_state(), **more}
     for done in ("updating", "told"):
@@ -535,7 +546,7 @@ def _finish_update(args: argparse.Namespace, step: follow_master.Step) -> int:
     code = _up_again(args)
     if _health(BACKEND_PORT) == 200:
         _update_ended()
-        _tell(f"Your merge is live: {what}")
+        _tell(f"Your merge is live: {what}{_and_the_face()}")
         return code
     _stop_ours()
     follow_master.back(REPO, step)
