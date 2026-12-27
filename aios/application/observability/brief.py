@@ -18,9 +18,10 @@ A fourth list, **standing**, says how things stand when nothing is wrong and
 nothing is his to do: checks still running, when GitHub was last read. The
 doorbell never rings for it; it answers him when he asks "update?" (2026-12-22).
 
-The **questions** are what GAGOS itself asks him: council goals the clerk
-escalated, which run only on his word (2026-12-08), and sentences about him that
-become memory only on his yes. The face puts the answers beside each (2026-12-27);
+The **questions** are what GAGOS itself asks him: whether it was useful on the day
+before (from 8 January 2027; the doorbell does not ring for it), council goals the
+clerk escalated, which run only on his word (2026-12-08), and sentences about him
+that become memory only on his yes. The face puts the answers beside each (2026-12-27);
 the doorbell reads them among what waits.
 
 The **plan** is not GAGOS's own finding: it is the short list at the top of
@@ -204,6 +205,8 @@ class Facts:
     plan: Mapping[str, Any] | None = None
     #: Sentences about him that wait for his yes.
     sentences_waiting: int = 0
+    #: What GAGOS asks after a day they used it (``thirty_days.question``).
+    was_it_useful: Mapping[str, str] | None = None
     #: When the health watch ran lately. ``None``: there is no watch, so nothing
     #: tells sleep from silence and every hour counts.
     watch_runs: tuple[datetime, ...] | None = None
@@ -386,7 +389,10 @@ def compose(facts: Facts) -> Brief:
         )
     # 2026-12-08, his choice A: a council goal the clerk escalates runs only on
     # his word. The self-critic's first two of that day waited unseen.
-    questions = [
+    questions: list[Mapping[str, Any]] = (
+        [facts.was_it_useful] if facts.was_it_useful else []
+    )
+    questions += [
         {
             "kind": "goal",
             "id": goal["task_id"],
@@ -795,6 +801,7 @@ def gather(
     backup_dir: Path | None = None,
     state_path: Path | None = None,
     sentences_waiting: int = 0,
+    was_it_useful: Mapping[str, str] | None = None,
     watched: tuple[datetime, ...] | None = None,
 ) -> Brief:
     """The brief from the stores as they are now; reads only."""
@@ -818,6 +825,7 @@ def gather(
             organ_waits=organs_waiting_on_operator(organ_ledger(organ_ledger_path)),
             stop_engaged=stop_engaged,
             sentences_waiting=sentences_waiting,
+            was_it_useful=was_it_useful,
             watch_runs=watched,
             **found,
         )

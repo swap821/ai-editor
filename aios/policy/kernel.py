@@ -500,6 +500,16 @@ _ROUTE_AUTHORITY: dict[str, RouteAuthority] = {
         action_type=ActionType.GAGOS_TASK_LET,
         needs_fresh_key=False,
     ),
+    # Whether a day with GAGOS was useful (from 2027-01-08). It changes nothing but
+    # the count of the operator's thirty days, and only they can say it.
+    "/api/gagos/useful-day": RouteAuthority(
+        "GREEN",
+        20,
+        "session",
+        audit_event="gagos_useful_day",
+        action_type=ActionType.GAGOS_USEFUL_DAY,
+        serves_operator_data=True,
+    ),
     # GAGOS's daily envelope (2026-11-12): his once-a-day signature lets GAGOS
     # originate missions inside it, so signing is YELLOW, like approving a
     # repair; ending it only takes authority away, and is YELLOW for its audit.

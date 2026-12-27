@@ -39,6 +39,20 @@ describe('GagosQuestions', () => {
     expect(screen.getByRole('button', { name: /^Yes/ })).toBeEnabled();
   });
 
+  it.each([['Yes', true, 'Thank you.'], ['No', false, 'What was missing?']])(
+    'whether a day was useful is answered with %s and counted',
+    async (button, useful, said) => {
+      const line = 'Day 2 of 30: I was useful to you on 1 so far.';
+      mocks.send.mockResolvedValue({ status: 'accepted', message: '', data: { line }, httpStatus: 200 });
+      render(<GagosQuestions questions={[{ kind: 'useful', id: '2027-01-08', text: 'Was I useful to you yesterday?' }]} />);
+      fireEvent.click(screen.getByRole('button', { name: `${button}: Was I useful to you yesterday?` }));
+      expect(await screen.findByRole('status')).toHaveTextContent(said);
+      expect(screen.getByRole('status')).toHaveTextContent(line);
+      expect(mocks.send).toHaveBeenCalledExactlyOnceWith('/api/gagos/useful-day', { day: '2027-01-08', useful });
+      expect(screen.queryByRole('button')).toBeNull();
+    },
+  );
+
   it('shows the whole goal only when there is more than the question says', () => {
     const { rerender } = render(<GagosQuestions questions={[GOAL]} />);
     expect(screen.getByText('All of it')).toBeInTheDocument();

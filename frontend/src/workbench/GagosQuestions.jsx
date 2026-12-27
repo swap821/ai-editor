@@ -3,6 +3,11 @@ import { sendGuardedCommand } from '../livingMirror/commands';
 import { WaitingSentences } from './WaitingSentences';
 import './GagosQuestions.css';
 
+const JUDGED = {
+  yes: 'Thank you.',
+  no: 'Thank you for saying so. What was missing? Write it to me here.',
+};
+
 const SAID = {
   let: 'Yes. I do it in one of my next working hours, and you see it before it becomes part of me.',
   cancel: 'No. I leave it.',
@@ -63,7 +68,37 @@ function Sentences({ question }) {
   );
 }
 
-const KINDS = { goal: Goal, sentences: Sentences };
+/** Whether a day with GAGOS was useful is the operator's word alone: it counts toward
+ *  their thirty days (aios/application/observability/thirty_days.py). */
+function Useful({ question }) {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const answer = async (word) => {
+    setBusy(true);
+    setNotice('');
+    const result = await sendGuardedCommand('/api/gagos/useful-day', { day: question.id, useful: word === 'yes' });
+    if (result.status === 'accepted') setSaid([JUDGED[word], result.data?.line].filter(Boolean).join(' '));
+    else setNotice(whyNot(result));
+    setBusy(false);
+  };
+
+  return (
+    <li className="gagos-questions__item">
+      <span>{question.text}</span>
+      {said ? <span role="status">{said}</span> : (
+        <span className="gagos-next">
+          <button type="button" className="gagos-retry" disabled={busy} aria-label={`Yes: ${question.text}`} onClick={() => answer('yes')}>Yes</button>
+          <button type="button" className="gagos-retry" disabled={busy} aria-label={`No: ${question.text}`} onClick={() => answer('no')}>No</button>
+        </span>
+      )}
+      {notice ? <span role="alert">{notice}</span> : null}
+    </li>
+  );
+}
+
+const KINDS = { useful: Useful, goal: Goal, sentences: Sentences };
 
 /** What GAGOS asks its operator, answered where it is asked. Until 2026-12-27 a goal
  *  that needed their word could only be answered in a terminal. */

@@ -15,7 +15,7 @@ carries his acts.
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated
 
@@ -32,6 +32,7 @@ from aios.api.deps import (
     require_work_operator,
 )
 from aios.application.observability import brief as gagos_brief
+from aios.application.observability import thirty_days
 from aios.application.observability.yesterday import read_day, three
 from aios.application.capabilities.envelope import EnvelopeAuthority, EnvelopeRefused
 from aios.application.capabilities.skill_envelope import (
@@ -61,6 +62,7 @@ from aios.maintenance.daily_work import (
     TaskRefused,
 )
 from aios.operations.looks_outward import LOOKS, Looks, sentences
+from aios.security.audit_logger import log_action
 
 logger = get_logger(__name__)
 router = APIRouter(
@@ -307,9 +309,20 @@ def get_honest_state_path() -> Path:
     return config.PROJECT_ROOT / "HONEST_STATE.md"
 
 
+def where_the_thirty_days_stand(now: datetime) -> thirty_days.ThirtyDays | None:
+    """By the laptop's clock; None before the first of them is over."""
+    return thirty_days.read(
+        now.astimezone(),
+        receipts_db=Path(config.REPRESENTATIVE_CONTEXT_DB_PATH),
+        journal_db=Path(config.CORTEX_BUS_DB),
+        record_db=Path(config.AUDIT_DB_PATH),
+    )
+
+
 def yesterday(now: datetime, ledger_db: Path) -> list[dict]:
-    """The three sentences about the day before *now*, by the laptop's clock, and what
-    GAGOS read on the internet about its own weakness since then."""
+    """The three sentences about the day before *now*, by the laptop's clock, where
+    the operator's thirty days stand, and what GAGOS read on the internet about its
+    own weakness since then."""
     told = three(
         read_day(
             now.astimezone(),
@@ -320,6 +333,8 @@ def yesterday(now: datetime, ledger_db: Path) -> list[dict]:
             record_db=Path(config.AUDIT_DB_PATH),
         )
     )
+    if stands := where_the_thirty_days_stand(now):
+        told.append(thirty_days.line(stands))
     looks = Looks.read(ledger_db.parent / LOOKS).since(now - timedelta(days=1))
     return told + sentences(looks)
 
@@ -339,6 +354,32 @@ def _stop_engaged() -> bool:
         return bool(stop is not None and stop.is_engaged())
     except Exception:  # noqa: BLE001 - an unreadable stop is reported, not hidden
         return True
+
+
+class UsefulDayRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    day: date
+    useful: bool
+
+
+@router.post("/api/gagos/useful-day")
+def judge_a_day(
+    body: UsefulDayRequest,
+    principal: Principal = Depends(require_operator_session),
+) -> dict:
+    """Whether GAGOS was useful to its operator on a day, in their own word. It stands
+    in the signed record, and it alone counts toward the twenty of thirty days."""
+    now = datetime.now(timezone.utc)
+    if body.day not in thirty_days.the_days(now.astimezone().date()):
+        raise HTTPException(
+            status_code=422, detail="only a day of the thirty that is over is judged"
+        )
+    log_action(
+        thirty_days.OPERATOR, thirty_days.as_said(body.day, body.useful), "GREEN"
+    )
+    stands = where_the_thirty_days_stand(now)
+    return {"line": thirty_days.line(stands)["text"] if stands else ""}
 
 
 @router.get("/api/gagos/brief")
@@ -364,6 +405,12 @@ def brief(
         if asked.tzinfo is None:
             asked = asked.replace(tzinfo=timezone.utc)
         start = min(max(asked, now - BRIEF_LONGEST_LOOK), now)
+    today = now.astimezone().date()
+    try:
+        stands = where_the_thirty_days_stand(now)
+    except Exception as exc:  # noqa: BLE001 - a brief without it is still a brief
+        logger.warning("The thirty days were not read", error=type(exc).__name__)
+        stands = None
     told = gagos_brief.gather(
         since=start,
         now=now,
@@ -376,6 +423,9 @@ def brief(
         backup_dir=config.BACKUP_DIR,
         state_path=get_honest_state_path(),
         sentences_waiting=_sentences_waiting(principal.principal_id),
+        was_it_useful=(
+            thirty_days.question(stands.ask, today) if stands and stands.ask else None
+        ),
         watched=gagos_brief.watch_runs(get_watch_log_path()),
     ).as_dict()
     # With the first look of a day: who last looked before midnight.
