@@ -1,7 +1,7 @@
 'use client';
 import { subscribeCognition } from '@/lib/cognitionBus';
 
-import { useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { PerspectiveCamera, OrbitControls } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -676,7 +676,9 @@ export default function CortexEngine({ mode, activity, tier = 'high', sky = 'voy
         </SubsystemErrorBoundary>
       )}
 
-      {BEING_MODE === 'points' && <BodySpeech />}
+      {/* Its text waits for its font on its own. While it waited with the rest,
+          the whole scene started over, and the being came later. */}
+      {BEING_MODE === 'points' && <Suspense fallback={null}><BodySpeech /></Suspense>}
 
       <PostFX />
     </>

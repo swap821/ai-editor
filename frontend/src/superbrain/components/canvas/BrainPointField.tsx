@@ -5,8 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { getWeather, hesitationFlinch, installWeather, tensionOf } from '@/lib/phaseWeather';
 import { subscribeCognition } from '@/lib/cognitionBus';
 import * as THREE from 'three';
-import { samplePointField, type PointFieldSource, type PointFieldData } from '@/lib/pointFieldSampler';
-import { buildSpinePoints, BODY_AXIS_MIN, BODY_AXIS_MAX } from '@/lib/spinePointField';
+import { useBeingPoints } from '@/lib/useBeingPoints';
 import { createPointFieldMaterial, POINT_SPRITE_LUMINOUS_AREA } from '@/lib/pointFieldMaterial';
 import { pointPresenceHeight, pointViewportScale } from '@/lib/pointViewportScale';
 import { lifecycleTargets } from '@/lib/pointFieldLifecycle';
@@ -14,59 +13,11 @@ import { bodyHoldForProjection, deriveBodyPosture, lifecyclePhaseForPhysicalProj
 import { getOrganismPhase } from '@/lib/organismPhaseBus';
 import { getConversationPhase, conversationToOrganismPhase } from '@/lib/conversationPhaseBus';
 import { setSpineFusion, setCortexAnchor, getCortexAnchor, getBrainDockScale, setCortexShape, clearCortexShape } from '@/lib/spineFusionBus';
-import { bodyColumnBounds } from '@/lib/bodyEnvelope';
-import { SEGMENT_BOTTOM_Y } from '@/lib/spineAnatomyData';
 import { getTabStoreSnapshot } from '@/lib/tabStore';
 import { easeOutBack, easeOutExpo, easeOutQuint, flashBell, clamp01 } from '@/lib/motionEasing';
 import { ATTENTION_BRIGHTEN, deriveCursorAttention } from '@/lib/cursorAttention';
 import { useReducedMotion } from '@/lib/reducedMotion';
 import type { CognitionUniforms } from './SuperbrainScene';
-
-/** Concatenate two point-field datasets into one (brain first, then spine). */
-function mergeData(a: PointFieldData, b: PointFieldData): PointFieldData {
-  const total = a.count + b.count;
-  const m3 = (x: Float32Array, y: Float32Array) => {
-    const o = new Float32Array(total * 3);
-    o.set(x, 0); o.set(y, a.count * 3); return o;
-  };
-  const m1 = (x: Float32Array, y: Float32Array) => {
-    const o = new Float32Array(total);
-    o.set(x, 0); o.set(y, a.count); return o;
-  };
-  return {
-    positions: m3(a.positions, b.positions),
-    colors: m3(a.colors, b.colors),
-    normals: m3(a.normals, b.normals),
-    sizes: m1(a.sizes, b.sizes),
-    phases: m1(a.phases, b.phases),
-    speeds: m1(a.speeds, b.speeds),
-    scatter: m3(a.scatter, b.scatter),
-    births: m1(a.births, b.births),
-    bands: m1(a.bands, b.bands),
-    count: total,
-  };
-}
-
-/** Centroid of the extreme-Y slice of a point set (lowest if `lowest`, else highest). */
-function extremeCentroid(pos: Float32Array, n: number, lowest: boolean, frac: number): [number, number, number] {
-  let minY = Infinity, maxY = -Infinity;
-  for (let i = 0; i < n; i++) { const y = pos[i * 3 + 1]; if (y < minY) minY = y; if (y > maxY) maxY = y; }
-  const cut = lowest ? minY + (maxY - minY) * frac : maxY - (maxY - minY) * frac;
-  let sx = 0, sy = 0, sz = 0, c = 0;
-  for (let i = 0; i < n; i++) {
-    const y = pos[i * 3 + 1];
-    if (lowest ? y <= cut : y >= cut) { sx += pos[i * 3]; sy += y; sz += pos[i * 3 + 2]; c++; }
-  }
-  c = c || 1;
-  return [sx / c, sy / c, sz / c];
-}
-
-/** Mean of a point set's upper region — the brain-HEAD/cortex centre (cloud-local).
- *  Biased to the top half so reabsorbing energy lands in the glowing head, not the
- *  lower brainstem. */
-function headCentroid(pos: Float32Array, n: number): [number, number, number] {
-  return extremeCentroid(pos, n, false, 0.55);
-}
 
 /** Conservative head footprint in CSS pixels, using the achieved camera and
  * ancestor dock transform. Eight corners, one reused vector, no DOM/per-point
@@ -151,79 +102,34 @@ export default function BrainPointField({
   const gl = useThree((s) => s.gl);
   const getRootState = useThree((s) => s.get);
 
-  const { geometry, cortexBounds, bodyBounds, cortexSpriteArea } = useMemo(() => {
-    let data: PointFieldData;
-    let cortexBounds: THREE.Box3 | null = null;
-    let cortexSpriteArea = 0;
-    // Where the cord ends and the root fan begins, in this field's space.
-    let columnFloorY: number | null = null;
-    if (kind === 'spine') {
-      data = buildSpinePoints(count, 0x5350494e);
-    } else {
-      // aBand spans the FULL body axis so the flow band sweeps brain↔roots together.
-      const brain = samplePointField(
-        [{ object: source!, share: 1, axisMin: BODY_AXIS_MIN, axisMax: BODY_AXIS_MAX } as PointFieldSource],
-        count,
-        0x50494e54,
-      );
-      // Publish the brain-head centroid (cloud-local) so reabsorbing motes land in
-      // the visible cortex (× the live brain dock scale), not a hardcoded point.
-      setCortexAnchor(headCentroid(brain.positions, brain.count));
-      for (const size of brain.sizes) cortexSpriteArea += size * size;
-      cortexBounds = new THREE.Box3().setFromArray(brain.positions);
-      // Existing shader breath + maximum micro-shimmer, not new motion.
-      const radius = Math.max(cortexBounds.min.length(), cortexBounds.max.length());
-      cortexBounds.expandByScalar(radius * 0.014 + 0.006);
-      if (spineCount > 0) {
-        // FUSE the spine into the brain cloud — the cord grows from the brain's
-        // REAL brainstem vertices, so the join is exact and orbit-proof by design.
-        const spine = buildSpinePoints(spineCount, 0x5350494e);
-        const anchor = extremeCentroid(brain.positions, brain.count, true, 0.04); // brain brainstem
-        const cordTop = extremeCentroid(spine.positions, spine.count, false, 0.04); // spine cord-top
-        const s = spineScale;
-        // scale the scene-space spine to brain-local proportions, then translate so
-        // its cord-top lands exactly on the brain's brainstem centroid.
-        const tx = anchor[0] - cordTop[0] * s;
-        const ty = anchor[1] - cordTop[1] * s;
-        const tz = anchor[2] - cordTop[2] * s;
-        // Publish the EXACT weld so work slabs can anchor onto the visible spine.
-        setSpineFusion(s, [tx, ty, tz]);
-        columnFloorY = SEGMENT_BOTTOM_Y * s + ty;
-        const sp = spine.positions;
-        for (let i = 0; i < spine.count; i++) {
-          sp[i * 3] = sp[i * 3] * s + tx;
-          sp[i * 3 + 1] = sp[i * 3 + 1] * s + ty;
-          sp[i * 3 + 2] = sp[i * 3 + 2] * s + tz;
-          spine.sizes[i] *= 0.7; // spine dots a touch finer than the brain's
-        }
-        data = mergeData(brain, spine);
-      } else {
-        data = brain;
-      }
-    }
+  // Made beside the page, and kept: a scene that starts over finds them again.
+  const being = useBeingPoints({ kind, source, count, spineCount, spineScale });
+  const { cortexSpriteArea, headCount } = being;
+  const { geometry, cortexBounds, bodyBounds } = useMemo(() => {
+    // Publish the brain-head centroid (cloud-local) so reabsorbing motes land in
+    // the visible cortex (× the live brain dock scale), not a hardcoded point.
+    if (being.cortexAnchor) setCortexAnchor(being.cortexAnchor);
+    // Publish the EXACT weld so work slabs can anchor onto the visible spine.
+    if (being.weld) setSpineFusion(spineScale, being.weld);
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
-    g.setAttribute('aColor', new THREE.BufferAttribute(data.colors, 3));
-    g.setAttribute('aNormal', new THREE.BufferAttribute(data.normals, 3));
-    g.setAttribute('aSize', new THREE.BufferAttribute(data.sizes, 1));
-    g.setAttribute('aPhase', new THREE.BufferAttribute(data.phases, 1));
-    g.setAttribute('aSpeed', new THREE.BufferAttribute(data.speeds, 1));
-    g.setAttribute('aScatter', new THREE.BufferAttribute(data.scatter, 3));
-    g.setAttribute('aBirth', new THREE.BufferAttribute(data.births, 1));
-    g.setAttribute('aBand', new THREE.BufferAttribute(data.bands, 1));
+    g.setAttribute('position', new THREE.BufferAttribute(being.positions, 3));
+    g.setAttribute('aColor', new THREE.BufferAttribute(being.colors, 3));
+    g.setAttribute('aNormal', new THREE.BufferAttribute(being.normals, 3));
+    g.setAttribute('aSize', new THREE.BufferAttribute(being.sizes, 1));
+    g.setAttribute('aPhase', new THREE.BufferAttribute(being.phases, 1));
+    g.setAttribute('aSpeed', new THREE.BufferAttribute(being.speeds, 1));
+    g.setAttribute('aScatter', new THREE.BufferAttribute(being.scatter, 3));
+    g.setAttribute('aBirth', new THREE.BufferAttribute(being.births, 1));
+    g.setAttribute('aBand', new THREE.BufferAttribute(being.bands, 1));
     // The fused cord must not be dimmed by the head's overlapping sprites.
-    const cortexMask = new Uint8Array(data.count);
-    if (kind === 'brain') cortexMask.fill(1, 0, count);
-    g.setAttribute('aCortex', new THREE.BufferAttribute(cortexMask, 1));
+    g.setAttribute('aCortex', new THREE.BufferAttribute(being.cortexMask, 1));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...being.sphere.center), being.sphere.radius);
+    const box = ({ min, max }: { min: [number, number, number]; max: [number, number, number] }) => (
+      new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max)));
     // Waiting work is placed beside the head and cord, not beside the root
     // fan on the ground (bodyEnvelope.ts).
-    const bodyBounds = bodyColumnBounds(data.positions, columnFloorY);
-    // Same existing breath/micro-shimmer envelope as the head publication;
-    // compute once from the actual fused field, never resample in a frame.
-    const bodyRadius = Math.max(bodyBounds.min.length(), bodyBounds.max.length());
-    bodyBounds.expandByScalar(bodyRadius * 0.014 + 0.006);
-    return { geometry: g, cortexBounds, bodyBounds, cortexSpriteArea };
-  }, [source, count, kind, spineScale, spineCount]);
+    return { geometry: g, cortexBounds: being.cortexBounds && box(being.cortexBounds), bodyBounds: box(being.bodyBounds) };
+  }, [being, spineScale]);
 
   useEffect(() => {
     const points = pointsRef.current;
@@ -312,7 +218,7 @@ export default function BrainPointField({
     // fused spine, point size, hues, geometry, posture gains and lab look intact.
     const size = u.uSize.value * u.uViewportScale.value;
     const dpr = u.uPixelRatio.value;
-    const spriteArea = Math.max(cortexSpriteArea * size * size, count / (dpr * dpr))
+    const spriteArea = Math.max(cortexSpriteArea * size * size, headCount / (dpr * dpr))
       * POINT_SPRITE_LUMINOUS_AREA;
     const existingLight = u.uProjectionEnergy.value;
     if (area !== null && Number.isFinite(spriteArea) && spriteArea > 0 && existingLight > 0) {

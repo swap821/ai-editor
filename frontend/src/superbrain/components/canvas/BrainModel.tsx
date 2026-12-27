@@ -596,9 +596,12 @@ export function BrainModel({
             each candidate memory. The queue is quarantined server-side; this
             halo is the only window through which a proposal becomes knowledge.
             Renders nothing while the queue is empty. */}
-        <MemoryHalo reducedMotion={reduceMotion} />
+        {/* A text of these two that waits for its font must not take the being away. */}
+        <Suspense fallback={null}><MemoryHalo reducedMotion={reduceMotion} /></Suspense>
       </group>
-      <MaterializationLayer reducedMotion={reduceMotion} physical={physical} breathRef={uniforms.uBreath} />
+      <Suspense fallback={null}>
+        <MaterializationLayer reducedMotion={reduceMotion} physical={physical} breathRef={uniforms.uBreath} />
+      </Suspense>
       {/* Status FROM the body (poster #6): a calm green pulse at the brainstem —
           the "supervised / overseen mind" mark. Rides the voyage/orbit; reduced-
           motion holds it steady. Sacred green (#54f0a0 = supervised). */}
