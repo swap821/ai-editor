@@ -194,11 +194,11 @@ def read_requests(
     lines = rows(
         journal_db,
         "SELECT event_type, payload FROM cortex_events WHERE created_at >= ? AND "
-        f"created_at < ? AND event_type IN ({', '.join('?' * len(wanted))}) ORDER BY id",
+        "created_at < ? AND event_type IN (SELECT value FROM json_each(?)) ORDER BY id",
         # The journal's own clock is UTC, without a zone and to the second.
         f"{first - _MAY_END_LATER:%Y-%m-%d %H:%M:%S}",
         f"{last + _MAY_END_LATER:%Y-%m-%d %H:%M:%S}",
-        *wanted,
+        json.dumps(wanted),
     )
     for event, payload in lines:
         said = json.loads(payload)
