@@ -1,0 +1,60 @@
+name: macOS
+
+# The backend tests on macOS, apart from CI since 2026-12-27. GAGOS does not run
+# there; the installer (scripts/install.sh) supports it, so it is looked at once a
+# week. GitHub had no machine for 10 of 36 macOS jobs between 12-20 and 12-22, and
+# each time master counted as broken. Here a missing machine breaks nothing: no
+# check waits for this run, and the health watch does not ring for it.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 6 * * 0"   # weekly, Sunday; off the hour, as GitHub asks
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The suite checks signed commits against the history (see ci.yml).
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          # The one ruff pin stands in ci.yml.
+          pip install radon pip-audit "ruff==$(python -c "import re; print(re.search(r'RUFF_VERSION: .([0-9.]+)', open('.github/workflows/ci.yml').read()).group(1))")"
+
+      - name: Restore the embedding model
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface
+          key: hf-${{ runner.os }}-all-MiniLM-L6-v2-1
+
+      - name: Fetch the embedding model
+        timeout-minutes: 10
+        run: python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
+
+      - name: Run test suite
+        env:
+          AIOS_VERIFICATION_AUTHORITY_KEY: "ci-verification-authority-key-32-bytes-long!"
+          AIOS_PROMOTION_AUTHORITY_KEY: "ci-promotion-authority-key-32-bytes-long!!"
+          CHECKPOINT_AUTHORITY_KEY: "ci-checkpoint-authority-key-32-bytes-long!"
+          HF_HUB_OFFLINE: "1"
+        run: python -m pytest -q

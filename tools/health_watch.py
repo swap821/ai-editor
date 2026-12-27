@@ -93,6 +93,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+#: Workflows that inform and break nothing. macOS runs apart (macos.yml), GAGOS
+#: does not run there, and GitHub often has no machine for it: no bell for that.
+INFORMS_ONLY = frozenset({"macOS"})
 #: GitHub conclusions that mean "this broke", as opposed to cancelled/skipped.
 FAILED_CONCLUSIONS = frozenset({"failure", "timed_out", "startup_failure"})
 #: A pull request's check that failed.
@@ -318,7 +321,7 @@ def check_ci(
     history as a burst of alerts.
     """
     try:
-        listing = runs()
+        listing = [r for r in runs() if r.get("workflowName") not in INFORMS_ONLY]
     except (OSError, subprocess.SubprocessError, ValueError) as exc:
         # Not being able to look is itself worth one line in the log, but not a
         # notification every half hour: gh may simply be logged out.
@@ -557,7 +560,7 @@ def check_stuck_ci(
     that was not stuck before: a jam that lasts all evening is one doorbell,
     and *seen* keeps only runs that are still stuck."""
     try:
-        listing = runs()
+        listing = [r for r in runs() if r.get("workflowName") not in INFORMS_ONLY]
     except (OSError, subprocess.SubprocessError, ValueError) as exc:
         return {"checked": False, "error": str(exc)[:300]}, [], seen
     moment = now or datetime.now(timezone.utc)

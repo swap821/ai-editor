@@ -52,11 +52,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # GAGOS runs on the operator's Windows laptop and in a Linux sandbox.
+        # macOS runs apart, once a week (macos.yml): GitHub often has no machine
+        # for it, and a missing machine turned the whole run red and skipped
+        # release-authority, in spite of continue-on-error (2026-12-23).
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    # macOS informs and decides nothing (see `backend` below). GitHub often has
-    # no machine for it, and master then counted as broken: twice on 2026-12-23.
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     # A healthy run takes 25-60 minutes (Windows is the slowest). Without a
     # bound, a stalled run held #863 for nearly three hours and would have
     # held it for six, GitHub's default.
@@ -146,27 +147,13 @@ jobs:
     needs: backend-tests
     if: always()
     runs-on: ubuntu-latest
-    permissions:
-      actions: read
     steps:
-      # The matrix gives one result for its three jobs, so each is looked up.
-      # macOS is not required: GAGOS runs on the operator's Windows laptop and in
-      # a Linux sandbox, and GitHub had no machine for 10 of 36 macOS jobs
-      # between 12-20 and 12-22.
       - name: Linux and Windows backend tests passed
         env:
-          GH_TOKEN: ${{ github.token }}
-          JOBS: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100
+          RESULT: ${{ needs.backend-tests.result }}
         run: |
-          for os in ubuntu-latest windows-latest; do
-            for _ in 1 2 3 4 5 6; do
-              result=$(gh api "$JOBS" --jq ".jobs[] | select(.name == \"backend-tests ($os)\") | .conclusion // empty")
-              if [ -n "$result" ]; then break; fi
-              sleep 5
-            done
-            echo "backend-tests ($os): ${result:-no result}"
-            if [ "$result" != success ]; then exit 1; fi
-          done
+          echo "backend-tests: $RESULT"
+          test "$RESULT" = success
 
   local-clerk-live:
     # Organs 35 and 37 have carried "no Ollama — live local clerk runtime

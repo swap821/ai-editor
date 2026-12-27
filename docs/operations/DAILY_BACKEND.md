@@ -40,6 +40,25 @@ The face's start does not change `up`'s exit code or anything about the backend:
 
 The watchdog task `\GAGOS\backend` already runs `up` every 15 minutes, so the face now comes back after every reboot and after any crash, with no change to his scheduled tasks. `--strictPort` makes a busy :5173 a visible failure in `frontend.log` instead of a silent move to :5174.
 
+## After the operator's merge
+
+`up` runs every 15 minutes, and since 2026-12-23 it also brings this checkout to master by itself: the operator merges, and nobody has to write "merged" any more. It takes the merge (`--ff-only`), stops the backend it started, starts the new code in a new process, and tells the operator "Your merge is live: ..." as a Windows notification.
+
+It waits for the next quarter-hour while
+
+- GitHub has not passed the required checks (the pull request's own count for its merge, when the files are the same);
+- GAGOS works its hour (`data/gagos_daily/job.lock`), or the hour begins within 12 minutes;
+- GAGOS was used in the last 10 minutes, or a permission is open;
+- Docker does not answer, or more than 3 minutes of this run are gone: the scheduled starter ends a run after 15, and an update with its undoing takes up to 11.
+
+This is asked again right before anything changes, because GitHub's answer takes a while.
+
+It leaves the step to a person when files were changed here by hand, when master does not continue what runs here, or when something must be installed or built first (`requirements*.txt`, `package-lock.json`, a Dockerfile). The operator is told so once, and the reason stands in `data/services/gagos_backend_job.log` as `master: ...`. When git refuses the merge (an untracked file is in the way), nothing is stopped, the operator is told, and it is not tried again.
+
+A merge that does not start is undone with `git reset --keep` (which refuses rather than lose a change), what ran before starts again, and the operator is told. The same merge is not tried twice (`refused_master` in `daily.json`); the next one is.
+
+What an update is about to do is written down first (`updating` in `daily.json`). When a power cut ends it halfway, the next `up` finishes it: the new code is started if it is here already, and undone if it does not answer.
+
 ## What it sets
 
 | Setting | Value | Decided |
