@@ -141,7 +141,7 @@ def test_without_his_permission_no_job_begins(door) -> None:
         ),
         (
             "Claude Code exited 1: it broke.",
-            "I could not ask Claude what has to change: Claude Code exited 1: it broke.",
+            "Claude did not answer. Try again in a few minutes.",
         ),
     ],
 )

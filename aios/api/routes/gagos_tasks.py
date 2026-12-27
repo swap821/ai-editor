@@ -54,6 +54,7 @@ from aios.application.turns.one_conversation import (
     without_secrets,
 )
 from aios.core.llm import LLMError
+from aios.core.privacy_filter import scrub_exception
 from aios.core.web_reader import SOURCES
 from aios.domain.capabilities.skill_envelope import (
     MAX_ACTIVATIONS,
@@ -456,7 +457,8 @@ def make_it_a_job(
     try:
         found = scout(body.words, before)
     except LLMError as exc:
-        raise HTTPException(503, detail=operator_jobs.no_scout(exc)) from exc
+        logger.warning("The scout was not answered", error=scrub_exception(str(exc)))
+        raise HTTPException(503, detail=operator_jobs.no_scout(exc)) from None
     if found is None:
         return {"kind": "outside", "text": ""}
     if isinstance(found, job_scout.Asks):
