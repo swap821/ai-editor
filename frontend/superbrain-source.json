@@ -116,8 +116,8 @@
     "components/ui/ApprovalPanel.tsx": "a750ac3aae904d362254c86c12afebb616c9d3f0da9421c0b25e2723acb57b28",
     "components/ui/BodyArrival.test.tsx": "549a344b7a1846452dfa7cecf93c5891cb130cf76f1cc0f2f094311f15851da9",
     "components/ui/BodyArrival.tsx": "fff9072fe875f7723e699d41d98b860a19ba9e7f9d03f5f9535ceca49c530559",
-    "components/ui/SovereigntyPanel.test.tsx": "7824970d06b86180ec7a1548480e3c2ad3f72a3f461c7dc15465d91bdcd58d8f",
-    "components/ui/SovereigntyPanel.tsx": "faee02c213fff331f5fc12848fd68ce1a8cf5530ee2b3e18eaa9552d32bf01fd",
+    "components/ui/SovereigntyPanel.test.tsx": "80da044f668840b3411a9debbf726fb09449c49b306409837dd5af5e455079a3",
+    "components/ui/SovereigntyPanel.tsx": "e8e74c32e48980eb7ed66afd722b6c565f90fd8f207adc3886c03c558a8f537b",
     "components/ui/SwarmHUD.test.tsx": "19251d85c0bb46bba5ecf4580a34f98e8b6bfc9cf90c050c46946f0362bd3fdf",
     "components/ui/SwarmHUD.tsx": "a260bbcf07085cd2e9db39f1d5ea5baa47a232b762315804d44fe81fcb60d3ee",
     "core/AccretionCore/CoreGeometry.test.ts": "aa7d551fca2463c171e9b98aa763af37394efa40e9ec2f5dbb41a996bb56cb29",
@@ -324,7 +324,7 @@
     "lib/websocketAdapter.js": "5821f95e3d845d891e9db0f9348e7ee75b539b88ba1c3420f5cb8f25f5c04e5e",
     "lib/websocketAdapter.test.js": "6864ae45e4bcdf7eb0299caae975c1aa1886d30c0ceeef51f3d9ec5a7db0fd73",
     "superbrain.css": "8796c74585d416b45bbaf692b3dfbf3afa9d64609f03619c383b3f6fd1d0b63b",
-    "superbrain.panels.css": "dba8d9bc0b20313f746879553a2b19846b1936941c755ba02c44d984b9092962",
+    "superbrain.panels.css": "d775cc705e44f1001cb22c4df08049372b0277ca298e513d32b06663157a05b8",
     "components/canvas/cognitiveGraspTrail.ts": "5ab14ebdaeb00f05c4c376b10ed5ac767c4a1f1f068dc3aba5cfa1e92af12fa7",
     "components/canvas/cognitiveGraspTrail.test.ts": "671f7a0ccba03b0e5536a448bb07078ae1fae15869810d26ce3f4536f9aa5229"
   }
