@@ -6,7 +6,8 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 ## In short, 2026-12-28
 
 ### Open
-- The face comes first until 8 January: its architecture, its experience and its appearance. Every button does what it says, and a robot tries it before each change.
+- The being and the face, up to 9.9 of 10: eleven steps, the face comes first until 8 January. Step 1 is live, step 2 is done, step 3 was a trial, and you like the body.
+- The local model writes about a third slower while the face is open, today's face too. The face is to draw less while it writes.
 - GAGOS watches Claude Code, at first only watching: agreed on 23 December for this week, then left out of the plan. Not begun.
 - Only the security queen may stop a job alone, and you decide when queens disagree: decided, not built. The memory queen can still stop one.
 - More sentences about you: 13 of the 50 to 80 planned are in. Then the test: 20 questions about you, at least 18 right.
@@ -23,7 +24,7 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - One command draws the line under the old signed record; from then on GAGOS signs its work.
 - One command gives Docker's disk space back to Windows, when you like.
 - One appointment of 15 minutes: about 13 small decisions, each with a recommendation.
-- Your look at the new face: the being, the conversation beside it, the buttons.
+- A number from 1 to 10 after each step of the face. The bottom line has an 8 from you; it comes again with the conversation.
 - On 8 January: your signature under the permission for missions.
 
 ### Decided
@@ -34,7 +35,26 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - GAGOS may read the internet freely to understand and improve itself. To act there it needs your yes each time.
 - The security queen may stop a job alone, the others warn. When queens disagree, you decide. (Not built yet.)
 - From January GAGOS sets its own goals. Its first question: what does my operator need?
+- The brain is closed at rest, with your own painted folds, and opens where it thinks. Clear gestures with you, still while you work. Five rooms in front, one door to the rest.
+- GAGOS shows each moment with its posture. It raises a hand when it needs your yes; a gap at the neck means that the connection is lost.
+- The writing line goes to the foot of the conversation with your first question, and returns when you hide the conversation.
 - The README stays as it is.
+
+## 2026-12-28 UTC, until 09:00: the calm bottom line is live; the plan for the being and the whole face approved; a trial body wears the painted folds (branch `docs/state-1228-face`)
+
+- **Approved by the operator** at 06:50: eleven steps for the being and the whole face. Their three decisions are in the short list above. A step counts as finished only when the operator gives it a 9 or more.
+- **Merged by the operator:** #1010, one calm line at the bottom of the resting face, at 07:16. GAGOS brought it live by itself at 07:21, and the being is there. The operator gives it an 8. Below 9 a step is not finished, so it comes again, with the conversation.
+- **Merged by the operator:** #1011, at 08:40. The robot that looks at the face is in the repository: it presses the controls, photographs 29 states, and measures how fast the being answers and what it costs the graphics card. Its checks found two mistakes first, both repaired: one test only held for a GAGOS that had never worked, and its small test server repeated what a request says about itself. That server is now exactly as strict as GAGOS.
+- **The trial body** is a branch that is never merged. The operator likes it. On the real page, in a build of its own:
+  - The painted folds are visible: a ridge is 3.9 times as bright as a furrow. Today there is no difference.
+  - The whole body bends from one table. In ten of eleven held poses the lights on the vertebrae sit within 1.5 pixels of their place, asleep within 3.1. During the movement itself this is not measured.
+  - 60 pictures a second. From one picture to the next 0.3 to 0.6% of its light changes, today 0.4 to 0.5%. At rest the graphics card works as hard as with today's face.
+  - Near the outline a little of the far side still shows. That has to go before it is built.
+- **The postures are decided,** eleven of them, as the operator asked. ChatGPT named the plain shadows without knowing the answers: 6, 6 and 5 of 11 with the first draft, 11 of 11 three times with the last. A gap at the neck, which the plan had for "needs your yes", was read as "connection lost" every time. It means that now, and "needs your yes" raises a hand. No person has done the test yet.
+- **Found:** while a face is open, the local model writes about a third slower: 13.7 and 11.8 pieces of words a second instead of 22.7 and 19.9. With the trial body it is 13.4 and 10.8. When the face draws only every fourth picture, most of the speed comes back. Measured with the small 3B model, not with the one the operator talks to.
+- **Two corrections of Claude Code's own words:**
+  - The being does not make the graphics card hot. It is at 85 to 86 degrees with the face closed, and about one degree more with it open.
+  - "Typing and Send trigger nothing in the being" was wrong. Send makes it about 30% brighter for one second and then darker than before; a key lights only the roots. What is true: nothing in it moves.
 
 ## 2026-12-28 UTC, morning: the package updates are live, the laptop is restarted, and the freeze of the face is measured (branch `docs/state-1228-morning`)
 
