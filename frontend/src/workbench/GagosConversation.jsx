@@ -12,6 +12,8 @@ import {
   keepTranscriptChoice, latestFinishedReply, latestQuestions, readTranscriptChoice, transcriptIsShown,
 } from './transcriptOnDemand';
 import { useBeingRestViewport } from '../livingMirror/beingRest';
+import { RestSlot } from '../livingMirror/RestSlot';
+import { useInRestMenu } from '../livingMirror/restSlots';
 import { beginRetractingMaterializedTab, getTabStoreSnapshot, openWorkspacePanel } from '../superbrain/lib/tabStore';
 import { GagosJobs } from './GagosJobs';
 import { GagosQuestions } from './GagosQuestions';
@@ -107,6 +109,7 @@ export function GagosConversation({
   // The reply voice holds words only where the transcript can close (at rest
   // on a wide screen) and is closed; elsewhere the log alone speaks.
   const beingRest = useBeingRestViewport();
+  const inRestMenu = useInRestMenu();
   const lastReply = beingRest && !transcriptShown ? latestFinishedReply(messages) : null;
   // It is hidden while the transcript is closed, and in the workspace in compact mode.
   const { scrollerRef, onScroll } = useReadingPosition(messages, `${transcriptShown} ${workspaceFocusId}`);
@@ -362,7 +365,7 @@ export function GagosConversation({
           className={`gagos-input${transcriptPending ? ' has-transcript' : ''}`}
           type="text"
           value={draft}
-          placeholder={listening ? 'listening…' : showHint ? EXAMPLE_DIRECTIVE : 'talk to GAGOS…'}
+          placeholder={listening ? 'listening…' : showHint ? EXAMPLE_DIRECTIVE : 'Talk to GAGOS'}
           onFocus={() => setFocused(true)}
           onPointerDown={warmModel}
           onBlur={() => setFocused(false)}
@@ -386,8 +389,9 @@ export function GagosConversation({
         {emergencyStopped ? (
           <span className="gagos-voice-note" aria-hidden="true">Stopped · draft kept</span>
         ) : null}
-        <button
+        <RestSlot name="talk" label="Conversation beside the being"><button
           type="button"
+          aria-label="Transcript"
           className="gagos-btn gagos-transcript-toggle"
           aria-expanded={transcriptShown}
           aria-controls="gagos-chat-context"
@@ -398,14 +402,14 @@ export function GagosConversation({
             setTranscriptChoice(choice);
             keepTranscriptChoice(choice);
           }}
-        >Transcript</button>
-        {integrated && guided && recentWorkAvailable && <button
+        >{inRestMenu ? (transcriptShown ? 'Shown' : 'Hidden') : 'Transcript'}</button></RestSlot>
+        {integrated && guided && recentWorkAvailable && <RestSlot name="talk" label="Recent activity"><button
           type="button"
           className="gagos-btn gagos-recent"
           aria-label="Recent activity"
           title="Review open work or reopen closed work in Recent activity"
           onClick={() => openWorkspacePanel('history', 'Recent activity')}
-        >Recent</button>}
+        >{inRestMenu ? 'Open' : 'Recent'}</button></RestSlot>}
         {voiceSupported || backendVoice.stt ? (
           <button
             type="button"
@@ -438,7 +442,8 @@ export function GagosConversation({
           </button>
         ) : null}
         {voice.supported ? (
-          <button
+          // While GAGOS speaks, the button that interrupts it stays at hand.
+          <RestSlot name="talk" label="GAGOS speaks aloud" when={!voice.speaking}><button
             type="button"
             className={`gagos-btn gagos-speaker ${voice.muted ? 'is-muted' : ''} ${voice.speaking ? 'is-speaking' : ''}`}
             onClick={() => {
@@ -449,32 +454,32 @@ export function GagosConversation({
             aria-label={voice.speaking ? 'Interrupt speech' : voice.muted ? 'Unmute GAGOS voice' : 'Mute GAGOS voice'}
             title={voice.speaking ? 'Tap to interrupt' : voice.muted ? 'Unmute voice' : 'Mute voice'}
           >
-            <SpeakerIcon muted={voice.muted} />
-          </button>
+            {inRestMenu && !voice.speaking ? (voice.muted ? 'Off' : 'On') : <SpeakerIcon muted={voice.muted} />}
+          </button></RestSlot>
         ) : null}
         {voiceSupported ? (
-          <button
+          <RestSlot name="talk" label="Language you speak"><button
             type="button"
             className="gagos-btn gagos-lang"
             onClick={cycleVoiceLang}
             aria-label={`Voice language: ${voiceLang === 'en-IN' ? 'English' : 'Hindi'}. Click to switch.`}
             title={voiceLang === 'en-IN' ? 'Switch to Hindi' : 'Switch to English'}
           >
-            {voiceLang === 'en-IN' ? 'EN' : 'HI'}
-          </button>
+            {voiceLang === 'en-IN' ? (inRestMenu ? 'English' : 'EN') : inRestMenu ? 'Hindi' : 'HI'}
+          </button></RestSlot>
         ) : null}
         {!guided ? (
           <>
-            <button
+            <RestSlot name="talk" label="Chat model"><button
               type="button"
               className="gagos-btn gagos-model gagos-expert-only"
               onClick={cycleChatModel}
               aria-label={`Chat model: ${chatModel.name}. Click to switch to ${nextChatModel.name}.`}
               title={`Switch chat to ${nextChatModel.name}.`}
             >
-              Chat: {chatModel.label}
-            </button>
-            <button
+              {inRestMenu ? chatModel.label : `Chat: ${chatModel.label}`}
+            </button></RestSlot>
+            <RestSlot name="talk" label="Work as a swarm"><button
               type="button"
               className={`gagos-btn gagos-swarm gagos-expert-only ${swarmOn ? 'is-on' : ''}`}
               onClick={() => {
@@ -492,8 +497,8 @@ export function GagosConversation({
               }
               title={swarmOn ? 'Swarm mode ON' : 'Run as swarm'}
             >
-              SWARM
-            </button>
+              {inRestMenu ? (swarmOn ? 'On' : 'Off') : 'SWARM'}
+            </button></RestSlot>
           </>
         ) : null}
         </div>

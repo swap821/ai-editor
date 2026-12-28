@@ -128,7 +128,7 @@ describe('GagosChrome account pill', () => {
     const pill = await screen.findByRole('button', {
       name: 'Account identity status. Open the account panel.',
     });
-    expect(pill.textContent).toContain('account linked');
+    expect(pill.textContent).toContain('Signed in');
     expect(pill).not.toHaveClass('gagos-pill--sign-in');
     expect(screen.queryByRole('button', { name: SIGN_IN_NAME })).toBeNull();
   });

@@ -46,10 +46,10 @@ describe("Expert's workspaces at rest on a wide screen", () => {
     expect(navigation.querySelector('.lm-expert-group')).toBeNull();
   });
 
-  it('are placed at the being\'s base, opening upward, and the band\'s space goes to the being', () => {
+  it('are placed above Stop, where they also stand while work is open, opening upward, and the band\'s space goes to the being', () => {
     const css = readLivingMirrorStylesheet();
     const rest = css.slice(css.lastIndexOf(`@media ${BEING_REST} {`));
-    expect(rest).toMatch(/\.lm-app\[data-working="false"\]\[data-experience-mode="expert"\] \.lm-navigation,\s*\.lm-app\[data-working="false"\] \.lm-shell\[data-experience-mode="expert"\] \.lm-navigation \{[^}]*position: fixed;[^}]*left: calc\(var\(--intake-x, 50%\) - var\(--intake-w\) \/ 2 - 12px\);/);
+    expect(rest).toMatch(/\.lm-app\[data-working="false"\]\[data-experience-mode="expert"\] \.lm-navigation,\s*\.lm-app\[data-working="false"\] \.lm-shell\[data-experience-mode="expert"\] \.lm-navigation \{[^}]*position: fixed;[^}]*left: 28px;[^}]*bottom: 84px;/);
     expect(rest).toMatch(/\.lm-expert-mobile-surfaces__groups \{[^}]*bottom: calc\(100% \+ 8px\);/);
     expect(rest).toContain('.lm-app[data-working="false"]:has(.lm-shell[data-experience-mode="expert"]) .lm-scene { top: 0; }');
     expect(rest).toContain('.lm-app[data-working="false"] .lm-brand { display: none; }');

@@ -137,6 +137,8 @@ export default function PresenceViewport({ phoneFocusRef, workPaneRef, motionHel
         // read as a top band it left the being a strip as high as a thumb.
         const middle = top + height / 2;
         for (const element of host!.querySelectorAll('.lm-header, .gagos-experience-mode')) {
+          // In the resting face's menu it is over the being for a moment, not a band.
+          if (element.closest('.lm-rest-menu')) continue;
           const rect = element.getBoundingClientRect();
           if (rect.width > 0 && rect.height > 0 && rect.left < left + width && rect.right > left
             && rect.bottom > top && rect.bottom <= middle) top = Math.max(top, rect.bottom + 12);

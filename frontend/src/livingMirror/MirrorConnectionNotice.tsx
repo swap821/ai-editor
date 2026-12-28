@@ -10,6 +10,8 @@ import { useMirrorStore } from '../superbrain/lib/mirrorStore';
 import { startMirrorClient, stopMirrorClient } from '../superbrain/lib/aiosMirror';
 import { refreshSovereignStatus } from '../superbrain/lib/sovereignIdentity';
 import { RenderingQualityControls } from './RenderingQualityControls';
+import { RestSlot } from './RestSlot';
+import { useInRestMenu } from './restSlots';
 
 const COMPACT_CONNECTION_QUERY = '(max-width: 767px)';
 
@@ -32,6 +34,8 @@ export function MirrorConnectionNotice({ experienceMode = 'beginner', onOpenAuth
   const mirror = useMirrorStore();
   const copy = getMirrorConnectionCopy(mirror, experienceMode, identity);
   const [detailsOpen, setDetailsOpen] = useState(detailsOpenByDefault);
+  const inMenu = useInRestMenu() && !detailsHost;
+  const authorityWaits = Boolean(mirror.approvalRequired && onOpenAuthority && experienceMode === 'expert');
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -55,7 +59,9 @@ export function MirrorConnectionNotice({ experienceMode = 'beginner', onOpenAuth
 
   const connectionDetails = <details className="lm-connection__details" open={detailsOpen}
     onToggle={(event) => setDetailsOpen(event.currentTarget.open)}>
-    <summary>More connection details</summary>
+    <summary>{inMenu
+      ? <><span className="lm-rest-menu__label">Connection</span><span className="lm-rest-menu__value">{copy.tone === 'ready' ? 'Connected' : copy.label}</span></>
+      : 'More connection details'}</summary>
     <span className="lm-connection__detail-content">
       <span className="lm-connection__detail">{copy.detail}</span>
       {experienceMode === 'expert' ? <span className="lm-connection__technical">{copy.technical}</span> : null}
@@ -69,18 +75,20 @@ export function MirrorConnectionNotice({ experienceMode = 'beginner', onOpenAuth
     <div
       className={`lm-connection lm-connection--${copy.tone}`}
       data-details-open={detailsOpen ? 'true' : 'false'}
+      // At rest a good connection is only the dot on the menu (livingMirror.being.css).
+      data-quiet={copy.tone === 'ready' && !authorityWaits ? 'true' : 'false'}
       role="status"
       aria-live="polite"
     >
       <span className="lm-connection__signal" aria-hidden="true" />
       <div className="lm-connection__message">
         <strong>{copy.label}</strong>
-        {detailsHost ? createPortal(connectionDetails, detailsHost) : connectionDetails}
+        {detailsHost ? createPortal(connectionDetails, detailsHost) : <RestSlot name="connection">{connectionDetails}</RestSlot>}
       </div>
       <div className="lm-connection__actions">
         {copy.canRetry ? <button type="button" onClick={retry}>Try again</button> : null}
-        {mirror.approvalRequired && onOpenAuthority && experienceMode === 'expert' ? (
-          <button type="button" onClick={(event) => onOpenAuthority(event.currentTarget)}>Pending authority needs review</button>
+        {authorityWaits ? (
+          <button type="button" onClick={(event) => onOpenAuthority?.(event.currentTarget)}>Pending authority needs review</button>
         ) : null}
       </div>
     </div>

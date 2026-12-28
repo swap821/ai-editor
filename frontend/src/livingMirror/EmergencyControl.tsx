@@ -4,6 +4,8 @@ import { useResource } from './resource';
 import { ResourceNotice } from './ResourceNotice';
 import { sendGuardedCommand, type CommandResult } from './commands';
 import { setEmergencyStopPresentation } from './emergencyStopPresentation';
+import { RestSlot } from './RestSlot';
+import { useInRestMenu } from './restSlots';
 
 const stopPath = '/api/v1/governance/emergency-stop';
 const guidedDefaultReason = 'I asked GAGOS to stop';
@@ -21,6 +23,7 @@ const neverEmpty = () => false;
 export function EmergencyControl({ guided = false }: { guided?: boolean }) {
   const state = useResource(stopPath, parseStop, neverEmpty);
   const [expanded, expand] = useState(false);
+  const engageRef = useRef<HTMLButtonElement>(null);
   const detailsButtonRef = useRef<HTMLButtonElement>(null);
   const detailsRef = useRef<HTMLElement>(null);
   const restoreDetailsFocus = useRef(false);
@@ -76,7 +79,9 @@ export function EmergencyControl({ guided = false }: { guided?: boolean }) {
   useEffect(() => {
     if (expanded || !restoreDetailsFocus.current) return;
     restoreDetailsFocus.current = false;
-    detailsButtonRef.current?.focus();
+    // In the resting face Details waits in a menu that has closed: the stop is in sight.
+    const details = detailsButtonRef.current;
+    (details?.closest('[hidden]') ? engageRef.current : details)?.focus();
   }, [expanded]);
   function toggleDetails() {
     if (expanded) restoreDetailsFocus.current = true;
@@ -93,15 +98,18 @@ export function EmergencyControl({ guided = false }: { guided?: boolean }) {
     finally { setBusy(false); state.refresh(); }
   }
   const latched = state.data?.engaged === true;
+  const inMenu = useInRestMenu() && !latched;
   const confirmed = state.status === 'available';
   const hooks = Object.entries(state.data?.actions ?? {});
   const hooksComplete = ['revoke_capabilities', 'cancel_queued_missions', 'kill_active_workers', 'disable_autonomy', 'preserve_evidence']
     .every((key) => /^(completed|completed:\d+)$/.test(state.data?.actions[key] ?? ''));
   return <aside className="lm-stop" aria-label="Emergency stop">
-    <button type="button" className="lm-stop__engage" disabled={busy || (confirmed && latched)} onClick={() => void submit('engage')}>
+    <button ref={engageRef} type="button" className="lm-stop__engage" disabled={busy || (confirmed && latched)} onClick={() => void submit('engage')}>
       {busy ? 'Stop request pending' : confirmed && latched ? (guided ? 'Stop is on' : 'Stop latch engaged') : 'Emergency stop'}
     </button>
-    <button ref={detailsButtonRef} type="button" aria-expanded={expanded} aria-controls="emergency-stop-details" onClick={toggleDetails} aria-label="Inspect emergency stop">Details</button>
+    <RestSlot name="stop" label="About the emergency stop" when={!latched}>
+      <button ref={detailsButtonRef} type="button" className="lm-stop__details" aria-expanded={expanded} aria-controls="emergency-stop-details" onClick={toggleDetails} aria-label="Inspect emergency stop">{inMenu ? 'Open' : 'Details'}</button>
+    </RestSlot>
     {expanded && <section ref={detailsRef} id="emergency-stop-details" className="lm-stop__detail" aria-label="Stop state and outcomes">
       <h2>Human control</h2>
       <p>{!state.data ? 'Stop state unavailable.' : latched ? `${confirmed ? 'Confirmed' : 'Last-known'} ${guided ? 'stop is on.' : 'latch engaged.'}` : `${confirmed ? 'Confirmed' : 'Last-known'} ${guided ? 'stop is off.' : 'latch disengaged.'}`}</p>

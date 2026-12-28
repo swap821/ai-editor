@@ -197,37 +197,41 @@ describe('status is read off the body, at rest on a wide screen', () => {
     expect(restRule(css, '.lm-app[data-working="false"] .gagos-status')).toMatch(/animation:\s*none/);
   });
 
-  it('keeps Stop at the brainstem, beside the intake on its left, opening upward', () => {
+  it('keeps Stop in the left corner, where it also stands while work is open, opening upward', () => {
     const stop = restRule(css, '.lm-app[data-working="false"] .lm-stop');
     expect(stop).toMatch(/position:\s*fixed/);
-    expect(stop).toMatch(/left:\s*calc\(var\(--intake-x, 50%\) - var\(--intake-w\) \/ 2 - 12px\)/);
-    expect(stop).toMatch(/translateX\(-100%\)/);
-    expect(restRule(css, '.lm-app[data-working="false"][data-intake-anchored="true"] .lm-stop'))
-      .toMatch(/top:\s*calc\(var\(--intake-y\) \+ 12px\)/);
+    expect(stop).toMatch(/left:\s*28px;\s*bottom:\s*28px/);
     const inspection = restRule(css, '.lm-app[data-working="false"] .lm-stop__detail');
     expect(inspection).toMatch(/bottom:\s*calc\(100% \+ 10px\)/);
     expect(inspection).toMatch(/top:\s*auto/);
   });
 
-  it('keeps the account control above Stop, beside the intake on its left', () => {
-    const account = restRule(css, '.lm-app[data-working="false"] .gagos-status > .gagos-pill--bond');
-    expect(account).toMatch(/position:\s*fixed/);
-    expect(account).toMatch(/left:\s*calc\(var\(--intake-x, 50%\) - var\(--intake-w\) \/ 2 - 12px\)/);
-    expect(account).toMatch(/translateX\(-100%\)/);
-    expect(restRule(css, '.lm-app[data-working="false"][data-intake-anchored="true"] .gagos-status > .gagos-pill--bond'))
-      .toMatch(/top:\s*calc\(var\(--intake-y\) - 40px\)/);
+  it('gives the being all the room above the bottom line when only the being shows', () => {
+    // Its empty box stood drawn in the middle of the screen, and the being above it.
+    const box = restRule(css, '.lm-app[data-working="false"][data-being-focus="true"]:not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)) .gagos-chat');
+    expect(box).toMatch(/inset:\s*auto 0 0;/);
+    expect(box).toMatch(/padding:\s*28px 0 0;/);
+    expect(box).toMatch(/border:\s*0;/);
+    expect(box).toMatch(/background:\s*none;/);
+    expect(box).toMatch(/pointer-events:\s*none;/);
   });
 
-  it('keeps the connection line beside the intake, on its right, without a panel', () => {
+  it('keeps Sign in in sight, above the menu\'s button', () => {
+    const account = restRule(css, '.lm-app[data-working="false"] .gagos-status > .gagos-pill--bond');
+    expect(account).toMatch(/position:\s*fixed/);
+    expect(account).toMatch(/right:\s*28px;\s*bottom:\s*84px/);
+  });
+
+  it('says a good connection quietly, and any other at the top right, without a panel', () => {
     const line = restRule(css, '.lm-app[data-working="false"][data-being-focus="true"] .lm-connection');
     expect(line).toMatch(/position:\s*fixed/);
-    expect(line).toMatch(/left:\s*calc\(var\(--intake-x, 50%\) \+ var\(--intake-w\) \/ 2 \+ 14px\)/);
+    expect(line).toMatch(/inset:\s*16px 16px auto auto/);
     expect(line).toMatch(/background:\s*none/);
     expect(line).toMatch(/border:\s*0/);
-    expect(restRule(css, '.lm-app[data-working="false"][data-intake-anchored="true"] .lm-connection'))
-      .toMatch(/bottom:\s*calc\(100dvh - var\(--intake-y\) - var\(--intake-h\)\)/);
-    // Its details are a visible disclosure there (elsewhere the summary is hidden).
-    expect(restRule(css, '.lm-app[data-working="false"] .lm-connection__details > summary'))
-      .toMatch(/display:\s*flex/);
+    const quiet = restRule(css, '.lm-app[data-working="false"] .lm-connection[data-quiet="true"]');
+    expect(quiet).toMatch(/clip-path:\s*inset\(50%\)/);
+    expect(quiet).not.toMatch(/display:\s*none|visibility:\s*hidden/);
+    // Its details are a visible disclosure in the menu (elsewhere the summary is hidden).
+    expect(css).toMatch(/\.lm-rest-menu \.lm-connection__details > summary \{\s*position: relative;\s*display: flex;/);
   });
 });

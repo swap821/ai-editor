@@ -276,7 +276,8 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
   const focusConversation = useCallback(() => {
     // Guided navigation is CSS-hidden. Its real app-owned intake remains
     // mounted, so return there without selecting or clearing the draft.
-    if (experienceMode === 'beginner' && onReturnToConversation) {
+    // So is Expert's Conversation button at rest: there it is where you are.
+    if ((experienceMode === 'beginner' || readBeingRestViewport()) && onReturnToConversation) {
       onReturnToConversation();
       return;
     }

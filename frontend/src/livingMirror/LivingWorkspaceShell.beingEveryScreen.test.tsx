@@ -6,9 +6,9 @@ import { BEING_REST_QUERY } from './beingRest';
 // 1264 x 625 laptop window, and every tablet, still showed the old column
 // (welcome, composer, pills and the connection notice stacked at the left, the
 // composer over the starter cards at 1024 x 700). It now covers every screen
-// 768 x 521 or more. Below 1200 wide one row cannot hold Stop, the intake and
-// the connection line, so the last block re-places them; phones and screens
-// under 521 tall keep their own layout.
+// 768 x 521 or more. Since 2026-12-28 the bottom is one line (Stop, the
+// intake, the menu's button) that fits every one of these widths; below 1200
+// only the intake narrows. Phones and screens under 521 tall keep their own layout.
 
 const REST = '@media (min-width: 768px) and (min-height: 521px) {';
 const NARROW = '@media (min-width: 768px) and (max-width: 1199px) and (min-height: 521px) {';
@@ -31,40 +31,23 @@ describe('the being is the whole face on every laptop and tablet', () => {
     for (const sheet of [rest, working]) expect(sheet).not.toContain('min-height: 700px');
   });
 
-  it('re-places the intake row on narrower screens in one last block, at rest only', () => {
+  it('changes only the width of the intake on narrower screens, in one last block, at rest only', () => {
     expect(rest.indexOf(NARROW)).toBeGreaterThan(rest.indexOf(REST));
     expect(rest.indexOf('@media', rest.indexOf(NARROW) + 1)).toBe(-1);
-    const selectors = (narrow.match(/[^{}]+(?=\{)/g) ?? [])
-      .flatMap((group) => group.split(','))
-      .map((selector) => selector.trim())
-      .filter(Boolean);
-    expect(selectors.length).toBeGreaterThan(8);
-    for (const selector of selectors) expect(selector).toMatch(/^\.lm-app\[data-working="false"\]/);
+    const selectors = (narrow.match(/[^{}]+(?=\{)/g) ?? []).map((selector) => selector.trim()).filter(Boolean);
+    expect(selectors).toEqual(['.lm-app[data-working="false"]']);
   });
 
-  it('keeps the intake under the conus, never wider than fits beside it', () => {
-    expect(narrowRule('.lm-app[data-working="false"][data-experience-mode="expert"]'))
-      .toContain('--intake-w: min(560px, calc(2 * (100vw - 16px - var(--intake-x, 50vw))));');
-    expect(narrowRule('.lm-app[data-working="false"] .gagos-intake .gagos-bar')).toContain('flex-wrap: wrap;');
-  });
-
-  it('puts Stop just above the intake on its left, opening upward and inward', () => {
-    expect(narrowRule('.lm-app[data-working="false"][data-intake-anchored="true"] .lm-stop'))
-      .toContain('top: calc(var(--intake-y) - 56px);');
-    expect(narrowRule('.lm-app[data-working="false"] .lm-stop')).toContain('transform: none;');
-    expect(narrowRule('.lm-app[data-working="false"] .lm-stop__detail')).toContain('left: 0;');
-  });
-
-  it('waits the connection line at the top right, out of the intake row', () => {
-    const connection = narrowRule('.lm-app[data-working="false"][data-intake-anchored="true"] .lm-connection');
-    expect(connection).toMatch(/right: 16px;[^}]*top: 16px;[^}]*bottom: auto;/);
+  it('keeps the intake under the conus, never under the menu\'s button', () => {
+    // 96px: the button, its distance from the edge, and air.
+    expect(narrowRule('.lm-app[data-working="false"]'))
+      .toContain('--intake-w: min(560px, max(300px, calc(2 * (100vw - 96px - var(--intake-x, 50vw)))));');
   });
 });
 
 // Frontend plan: "Guided and Expert remain as visibility levels, not chrome".
-// The mode switch was the last thing left at the top of the resting face; it
-// now waits at the intake, its bottom anchored above it on the right, so its
-// own height can never push it into the intake.
+// The switch waited above the intake until 2026-12-28; now it is the first row
+// of the resting menu (RestMenu), which opens upward from the right corner.
 const restBlock = rest
   .slice(rest.indexOf(REST) + REST.length, rest.indexOf(NARROW))
   .replace(/\/\*[\s\S]*?\*\//g, '');
@@ -74,23 +57,28 @@ function restRule(selector: string): string {
   return restBlock.slice(at, restBlock.indexOf('}', at));
 }
 
-describe('how you work waits at the intake, not at the top of the screen', () => {
-  it('sits above the intake, its right edge on the intake\'s right edge', () => {
-    const resting = restRule('.lm-app[data-working="false"] .gagos-experience-switch');
-    expect(resting).toMatch(/position: fixed;[^}]*top: auto;[^}]*right: auto;/);
-    expect(resting).toContain('left: calc(var(--intake-x, 50%) + var(--intake-w) / 2);');
-    expect(restRule('.lm-app[data-working="false"][data-intake-anchored="true"] .gagos-experience-switch'))
-      .toMatch(/top: calc\(var\(--intake-y\) - 8px\);[^}]*transform: translate\(-100%, -100%\);/);
+describe('what is not the line waits in one menu at the right corner', () => {
+  it('has one button in the corner, and a panel that opens upward and never leaves the window', () => {
+    expect(restRule('.lm-app[data-working="false"] .lm-rest-menu')).toMatch(/position: fixed;[^}]*right: 28px;[^}]*bottom: 28px;/);
+    const panel = restRule('.lm-app[data-working="false"] .lm-rest-menu__panel:not([hidden])');
+    expect(panel).toMatch(/right: 0;[^}]*bottom: calc\(100% \+ var\(--space-4\)\);/);
+    expect(panel).toMatch(/width: min\(340px, calc\(100vw - 56px\)\);[^}]*max-height: calc\(100dvh - 120px\);[^}]*overflow-y: auto;/);
   });
 
-  it('keeps its words for the screen reader while showing only the choices', () => {
-    const words = restRule('.lm-app[data-working="false"] .gagos-experience-mode__state');
+  it('takes no switch out of the menu again: how you work has no place of its own', () => {
+    for (const selector of restBlock.match(/[^{},]+(?=[,{])/g) ?? []) {
+      if (/\.gagos-(experience-switch|focus-toggle|transcript-toggle)/.test(selector)) expect(selector).toContain('.lm-rest-menu ');
+    }
+  });
+
+  it('keeps the words of how you work for the screen reader while showing only the choices', () => {
+    const words = restRule('.lm-app[data-working="false"] .lm-rest-menu .gagos-experience-mode__state');
     expect(words).toContain('clip-path: inset(50%);');
     expect(words).not.toContain('display: none');
   });
 
-  it('waits a row higher on narrower screens, above the account', () => {
-    expect(narrowRule('.lm-app[data-working="false"][data-intake-anchored="true"] .gagos-experience-switch'))
-      .toMatch(/top: calc\(var\(--intake-y\) - 60px\);[^}]*transform: translate\(-100%, -100%\);/);
+  it('shows by the dot whether GAGOS is connected', () => {
+    expect(restRule('.lm-app[data-working="false"] .lm-rest-menu__signal')).toContain('background: var(--lm-orange);');
+    expect(restRule('.lm-app[data-working="false"]:has(.lm-connection--ready) .lm-rest-menu__signal')).toContain('background: var(--lm-green);');
   });
 });
