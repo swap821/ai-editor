@@ -111,7 +111,8 @@
  "in GET /api/gagos/jobs": {
   "status": 200,
   "json": {
-   "jobs": []
+   "jobs": [],
+   "questions": []
   }
  },
  "in GET /api/v1/audit/verify": {

@@ -22,6 +22,16 @@ describe('workspace connection projection', () => {
     expect(connection?.target).toEqual({ x: 578, y: 240 });
     expect(connection?.path).toMatch(/^M 320 240 C /);
   });
+  it('leads to what the work points out, and never past its edge', () => {
+    const lead = (dock?: number) => projectWorkspaceConnection({
+      origin: new Vector3(), bodyWorld: new Matrix4(), dockScale: 1, camera, canvas, plane, overlay, dock,
+    })?.target.y;
+    const nearest = lead();
+    expect(lead(400)).toBe(400 - overlay.top);
+    expect(lead(400)).not.toBe(nearest);
+    expect(lead(20)).toBe(plane.top + 24 - overlay.top);
+    expect(lead(5_000)).toBe(plane.top + plane.height - 24 - overlay.top);
+  });
   it('applies dock scale without moving the published body translation', () => {
     const connection = projectWorkspaceConnection({
       origin: new Vector3(2, 0, 0), bodyWorld: new Matrix4().makeTranslation(2, 0, 0),

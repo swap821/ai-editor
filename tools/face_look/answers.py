@@ -40,12 +40,53 @@ LONG = (
     "Your day has three appointments. The first is at nine with the dentist, then a"
     " call at noon, and in the evening you wanted to go for a run. "
 ) * 4
+#: One job as GAGOS tells it (aios.operations.operator_jobs.jobs).
 A_JOB = {
     "id": "j1",
     "job": "Add a dark mode to the settings page",
-    "text": "GAGOS is working on it.",
-    "station": "council",
+    "files": ["frontend/src/workbench/SettingsPanel.jsx"],
+    "asked": "you",
     "over": False,
+    "station": "council",
+    "text": "My council weighs it.",
+    "pr_url": None,
+}
+#: Something of every kind: a question, a job at work, one that is done, and a goal the
+#: operator allowed that begins later.
+ALL_KINDS = {
+    "questions": [
+        {
+            "kind": "goal",
+            "id": "gt-1",
+            "text": "May I work on document_reader.py? Read PDFs longer than 40 pages.",
+            "detail": "Read PDFs longer than 40 pages. Yesterday I stopped at page 40 of"
+            " a contract that has 62.\nThen say in the answer how many pages I read.",
+        }
+    ],
+    "jobs": [
+        A_JOB
+        | {"id": "j2", "station": "tests", "text": "The tests run on the change."},
+        A_JOB
+        | {
+            "id": "j3",
+            "job": "Say in plain words why a job didn't work",
+            "files": ["aios/a.py", "aios/b.py", "tests/test_a.py"],
+            "over": True,
+            "station": "ready",
+            "text": "Done: pull request #7. GitHub tests it, then it waits for your"
+            " merge.",
+            "pr_url": "https://github.com/owner/repo/pull/7",
+        },
+        A_JOB
+        | {
+            "id": "gt-2",
+            "job": "Ring once when something breaks. Not five times in an hour.",
+            "files": ["tools/health_watch.py"],
+            "asked": "me",
+            "station": "waiting",
+            "text": "I begin on 8 January: until then my own work rests.",
+        },
+    ],
 }
 
 Book = dict[str, dict[str, Any]]
@@ -76,12 +117,15 @@ def _stop(engaged: bool) -> dict[str, Any]:
 
 
 def book(name: str = "plain") -> Book:
-    """The answers of one situation: ``plain``, ``stopped`` or ``jobs``."""
+    """The answers of one situation: ``plain``, ``stopped``, ``jobs`` or ``asks``."""
     told: Book = json.loads(RECORDED.read_text(encoding="utf-8"))
     told[f"in GET {STOP}"] = _stop(name == "stopped")
     told["in POST /api/v1/chat"] = {"status": 200, "said": LONG}
     if name == "jobs":
-        told["in GET /api/gagos/jobs"] = {"status": 200, "json": {"jobs": [A_JOB]}}
+        alone = {"jobs": [A_JOB], "questions": []}
+        told["in GET /api/gagos/jobs"] = {"status": 200, "json": alone}
+    if name == "asks":
+        told["in GET /api/gagos/jobs"] = {"status": 200, "json": ALL_KINDS}
     return told
 
 

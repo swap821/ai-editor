@@ -102,6 +102,8 @@ def _run(argv: list[str], root: Path, text: str | None = None):
         input=None if text is None else text.encode("utf-8"),
         capture_output=True,
         timeout=_TIMEOUT_S,
+        # GAGOS has no window of its own: without this, one flashes on the screen.
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     return subprocess.CompletedProcess(
         proc.args,
@@ -111,16 +113,26 @@ def _run(argv: list[str], root: Path, text: str | None = None):
     )
 
 
-def tracked_files(root: Path, *pathspec: str) -> list[str]:
+def _git(root: Path, *args: str) -> list[str]:
     git = shutil.which("git")
     if git is None:
         raise StaticCheckUnavailable("git is not installed")
-    proc = _run([git, "ls-files", "--", *pathspec], root)
+    proc = _run([git, *args], root)
     if proc.returncode != 0:
         raise StaticCheckUnavailable(
-            f"git ls-files failed: {proc.stderr.strip()[:200]}"
+            f"git {args[0]} failed: {proc.stderr.strip()[:200]}"
         )
     return proc.stdout.splitlines()
+
+
+def tracked_files(root: Path, *pathspec: str) -> list[str]:
+    return _git(root, "ls-files", "--", *pathspec)
+
+
+def main_line(root: Path, most: int = 300) -> list[str]:
+    """The first lines of the *most* newest commits on the main line of *root*. Each
+    merge of the operator's is one of them."""
+    return _git(root, "log", "--first-parent", "-n", str(most), "--format=%s")
 
 
 def _organ_records(project_root: Path) -> list:

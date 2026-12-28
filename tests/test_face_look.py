@@ -17,7 +17,16 @@ from typing import Any
 import pytest
 
 from tools.face_look import reaction, robot, stage, states
-from tools.face_look.answers import LOGIN, SESSION, SIGNED_OUT, STOP, Player, book
+from tools.face_look.answers import (
+    A_JOB,
+    ALL_KINDS,
+    LOGIN,
+    SESSION,
+    SIGNED_OUT,
+    STOP,
+    Player,
+    book,
+)
 
 RECORDED = book()
 #: Not asked of the backend: they need a key, a browser's proof, a model or a file.
@@ -94,6 +103,23 @@ def test_signed_out_gagos_refuses_as_the_player_does() -> None:
     assert really.json() == SIGNED_OUT["json"]
 
 
+def test_the_examples_say_what_gagos_says() -> None:
+    """Found by a reviewer: a picture for the operator held a sentence GAGOS never says."""
+    from datetime import date
+
+    from aios.application.observability.thirty_days import BEGIN
+    from aios.operations import operator_jobs
+
+    done = {"status": "ready", "pr_url": "https://github.com/owner/repo/pull/7"}
+    says = {
+        **operator_jobs._SAYS,
+        "waiting": operator_jobs.begins(BEGIN, date(2026, 12, 28)),
+        "ready": operator_jobs._of_its_change(done).text,
+    }
+    for job in ALL_KINDS["jobs"] + [A_JOB]:
+        assert job["text"] == says[job["station"]]
+
+
 def test_a_difference_is_noticed() -> None:
     told = _shape({"jobs": [], "since": None, "ok": True})
     assert _differs(told, _shape({"jobs": [1], "since": "today", "ok": False})) == []
@@ -155,7 +181,10 @@ def _ask(gagos: Player, method: str, path: str) -> tuple[int, Any]:
 def test_signing_in_and_out_changes_the_answers(gagos: Player) -> None:
     assert _ask(gagos, "GET", "/api/gagos/jobs") == (401, SIGNED_OUT["json"])
     assert _ask(gagos, "POST", LOGIN)[0] == 200
-    assert _ask(gagos, "GET", "/api/gagos/jobs") == (200, {"jobs": []})
+    assert _ask(gagos, "GET", "/api/gagos/jobs") == (
+        200,
+        {"jobs": [], "questions": []},
+    )
     assert _ask(gagos, "GET", STOP)[1]["engaged"] is False
     _ask(gagos, "DELETE", SESSION)
     assert _ask(gagos, "GET", "/api/gagos/jobs")[0] == 401

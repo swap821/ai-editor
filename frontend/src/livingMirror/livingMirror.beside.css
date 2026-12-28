@@ -100,7 +100,10 @@
   }
   .lm-app[data-work="beside"] .lm-surface__header button:last-child { margin-right: -10px; }
   .lm-app[data-work="beside"] .lm-surface__header button:hover { color: var(--lm-text); }
-  .lm-app[data-work="beside"] .lm-surface__body { padding: 10px 0 24px; }
+  .lm-app[data-work="beside"] .lm-surface__body {
+    padding: 10px 0 24px;
+    mask-image: linear-gradient(#000 calc(100% - 24px), transparent);
+  }
   /* The other open rooms are in the title; the rail would stand on the work. */
   .lm-app[data-work="beside"] .lm-workspace-rail { display: none; }
 

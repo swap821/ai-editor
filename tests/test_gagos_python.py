@@ -387,3 +387,17 @@ def test_a_missing_ruff_is_not_a_clean_answer(monkeypatch, tmp_path) -> None:
         ps.check_python_texts(tmp_path, {"aios/x.py": "x = 1\n"})
     with pytest.raises(StaticCheckUnavailable, match="No module named ruff"):
         ps.format_python_text(tmp_path, "aios/x.py", "x = 1\n")
+
+
+def test_no_window_flashes_while_it_asks_git(monkeypatch) -> None:
+    """GAGOS runs without a console: Windows would open one for each program it asks."""
+    how: dict[str, object] = {}
+
+    def run(argv, **more):
+        how.update(more)
+        return subprocess.CompletedProcess(argv, 0, b"Merge pull request #7 x\n", b"")
+
+    monkeypatch.setattr(ps.subprocess, "CREATE_NO_WINDOW", 0x08000000, raising=False)
+    monkeypatch.setattr(ps.subprocess, "run", run)
+    assert ps.main_line(Path(".")) == ["Merge pull request #7 x"]
+    assert how["creationflags"] == 0x08000000
