@@ -36,6 +36,22 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - From January GAGOS sets its own goals. Its first question: what does my operator need?
 - The README stays as it is.
 
+## 2026-12-27 UTC, late night: the page opens without standing still, and the being comes even when a file is late (branch `fix/slow-opening`)
+
+- **Merged by the operator:** #1002 at 20:47. GAGOS took it over by itself at 21:05; its list answers "is everything done?" now. All of master's checks at `e8071fda` are green.
+- **Each opening of the page stood still four times, 0.8 seconds together. Now it is once, for 0.1 seconds,** and the being is there after 0.9 seconds, not 1.3 (medians in Chrome on the operator's laptop, five openings before and nine after).
+  - **The cause was not what the list of 12-27 said.** It named the 256,000 points of the being, computed on the page. They were computed three times, with the same result: a text of the scene that nobody sees at the start waited for its font, React began the whole scene anew each time, and threw the finished points away.
+  - **Now** a worker computes them beside the page, once, and they are kept. The texts wait for their font on their own. When the quality changes, the being keeps its points until the new ones are there; before, the page computed those on the spot too.
+  - **The being is the same to the last byte:** all arrays at the three densities, and what reaches the graphics card.
+  - **What is left** is the first picture itself: 15 programs for the graphics card and 18 MB of points. Making the programs side by side gained 0.01 seconds, asking for no error texts another 0.01; neither was worth what it would have cost, and both were left out.
+- **Two ways to a black screen are gone,** found by taking files away one after another:
+  - Without the font of its texts the being never came. It comes now, without the words beside it.
+  - When the model of the brain failed to arrive once, for example because the page was opened while GAGOS replaced its face, the being never came, and the page was busy 99 percent of the time, for ever. The model is asked for again after 1, 2, 4 and at the most 30 seconds, and the page stays quiet. Whether this was one of the operator's "crashes" cannot be told any more.
+- **Reviewed before the merge** by two reviewers and one skeptic. One remark came: when the model never arrives, the page asks for ever and offers no way out. It did not before either; the skeptic refuted it as a fault of this change. It stays in mind for the wording of that state.
+- **The weekly updates of packages:** #1003 (Python) passes every check. When it is merged, GAGOS says that something must be installed first, and Claude Code does it. #1004 (the face) cannot pass: `three` 0.188 is newer than the library of the being's glow accepts. #1005 holds `three` back, then the other seven updates come alone.
+- **The new disk watch rang for the first time, and it was right.** Between 22:44 and 23:14 the free space fell from 13.8 to 6.0 GB. Claude Code had run the repository's guards, tests of the face and a browser at the same time; memory reached its limit, and Windows made its paging file 7.6 GB larger. It gives that back at the next restart of the laptop. Nothing was lost; such runs go one after another from now on.
+- **Seen in GAGOS's start log:** since #996 every start ends with "exit 1". It means that none of the 13 reflexes is ready, which is so since work outside GAGOS has a folder of its own; the backend itself is healthy.
+
 ## 2026-12-27 UTC, night: "is everything we decided done?" held against the code; what had been lost without a word; GAGOS understands the question now (branch `fix/everything-done`)
 
 - **Merged by the operator:** #1001 at 18:42. GAGOS took it over by itself at 19:06; the first word comes sooner now. How much sooner in a real talk is not measured yet.

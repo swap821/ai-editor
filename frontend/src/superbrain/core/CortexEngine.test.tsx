@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { act, Suspense, type ReactNode } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import CortexEngine from './CortexEngine';
@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   panels: [] as Array<{ id: string; open: boolean }>,
   focusId: '',
   orchestrationFocus: '',
+  speechFont: null as Promise<void> | null,
   cognitionCleanup: vi.fn(),
   lifecycleCleanup: vi.fn(),
   metabolismCleanup: vi.fn(),
@@ -45,7 +46,12 @@ vi.mock('../components/canvas/BodyIntakeAnchors', () => ({ default: () => null }
 vi.mock('../components/canvas/PresenceViewport', () => ({ default: () => null }));
 vi.mock('../components/canvas/KnowledgeHorizon', () => ({ default: () => null }));
 vi.mock('../components/canvas/MemoryGalaxy', () => ({ default: () => null }));
-vi.mock('../components/canvas/BodySpeech', () => ({ default: () => null }));
+vi.mock('../components/canvas/BodySpeech', () => ({
+  default: () => {
+    if (state.speechFont) throw state.speechFont;
+    return <i data-testid="speech" />;
+  },
+}));
 vi.mock('../components/canvas/SubsystemErrorBoundary', () => ({
   SubsystemErrorBoundary: ({ children }: { children: ReactNode }) => children,
 }));
@@ -115,6 +121,7 @@ afterEach(() => {
   state.panels = [];
   state.focusId = '';
   state.orchestrationFocus = '';
+  state.speechFont = null;
   vi.clearAllMocks();
 });
 
@@ -156,6 +163,27 @@ describe('CortexEngine', () => {
     rerender(<CortexEngine mode="observe" activity={0} />);
     expect(screen.getByTestId('controls').dataset.rotate).toBe('false');
     expect(screen.getByTestId('float').dataset.paused).toBe('true');
+  });
+
+  it('shows the being before the font of its speech has arrived', async () => {
+    let arrive!: () => void;
+    state.speechFont = new Promise<void>((resolve) => {
+      arrive = () => {
+        state.speechFont = null;
+        resolve();
+      };
+    });
+    render(
+      <Suspense fallback={<p>nothing yet</p>}>
+        <CortexEngine mode="observe" activity={0} />
+      </Suspense>,
+    );
+    const brain = screen.getByTestId('brain');
+    expect(screen.queryByTestId('speech')).toBeNull();
+
+    await act(async () => arrive());
+    expect(screen.getByTestId('speech')).toBeInTheDocument();
+    expect(screen.getByTestId('brain')).toBe(brain);
   });
 
   it('unsubscribes from its event sources on unmount', () => {

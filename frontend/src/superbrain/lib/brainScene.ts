@@ -26,20 +26,32 @@ function brainLoader(): GLTFLoader {
   return loader;
 }
 
+/** How long to wait before asking again: 1, 2, 4 ... seconds, at the most 30. */
+const pauseMs = (failures: number) => Math.min(30_000, 1000 * 2 ** (failures - 1));
+
+/**
+ * One promise for everybody, and it never breaks. Broken, it made React ask again
+ * without a pause: a single failed download (the page opened while its server was
+ * being replaced) left the being black and the page 99% busy, for ever.
+ */
 function startLoad(): Promise<void> {
-  if (!pending) {
-    pending = new Promise<void>((resolve, reject) => {
-      brainLoader().load(
-        BRAIN_GLB,
-        (gltf) => {
-          cachedScene = gltf.scene;
-          resolve();
-        },
-        undefined,
-        (err) => reject(err),
-      );
-    });
-  }
+  pending ??= new Promise<void>((resolve) => {
+    let failures = 0;
+    const ask = () => brainLoader().load(
+      BRAIN_GLB,
+      (gltf) => {
+        cachedScene = gltf.scene;
+        resolve();
+      },
+      undefined,
+      (why) => {
+        failures += 1;
+        console.warn('[being] its model did not arrive; asking again:', why);
+        setTimeout(ask, pauseMs(failures));
+      },
+    );
+    ask();
+  });
   return pending;
 }
 
