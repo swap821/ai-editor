@@ -355,9 +355,10 @@ class _Rooms(_Tab):
 
     rooms = ("Files", "Skills", "Terminal")
 
-    def __init__(self) -> None:
+    def __init__(self, lost: str = "") -> None:
+        """*lost* is a room that no scrolling brings into sight."""
         super().__init__()
-        self.room, self.open, self.scrolled = "", False, False
+        self.room, self.open, self.scrolled, self.lost = "", False, False, lost
 
     def js(self, expression: str, wait: float = 40) -> Any:
         if expression == robot.WHERE:
@@ -366,14 +367,15 @@ class _Rooms(_Tab):
             was, self.open = self.open, True
             return not was
         if expression.startswith(robot.REACH.partition("%")[0]):
-            self.scrolled = True
-            return json.dumps({"seen": True, "free": True})
+            name = self.names[int(expression.rpartition("[")[2].partition("]")[0])]
+            self.scrolled = name != self.lost
+            return json.dumps({"seen": True, "free": self.scrolled})
         if expression == robot.CONTROLS:
             seen = [_control("Send"), _control("Workspaces")]
             if self.open:
-                last = {"free": self.scrolled}
                 seen += [
-                    _control(n, **(last if n == "Terminal" else {})) for n in self.rooms
+                    _control(n, free=n not in ("Terminal", self.lost) or self.scrolled)
+                    for n in self.rooms
                 ]
             if self.room:
                 seen += [_control(n, room=True) for n in ("Close workspace", "Refresh")]
@@ -406,6 +408,66 @@ def test_the_robot_goes_into_every_room(tmp_path) -> None:
     assert inside == [f"expert / {room} / : Refresh" for room in _Rooms.rooms]
     # What stands beside every room is pressed once with a room open, not in each.
     assert len([p for p in tester.pressed if p.endswith(": Send")]) == 2
+
+
+class _Wire:
+    """Chrome's end of the line: a click opens a question, and until somebody has said
+    yes or no nothing else is answered."""
+
+    def __init__(self) -> None:
+        self.sent, self.waiting = list[dict[str, Any]](), list[dict[str, Any]]()
+
+    def send(self, text: str) -> None:
+        self.sent.append(json.loads(text))
+        if self.sent[-1]["method"] == "Page.handleJavaScriptDialog":
+            self.waiting += [{"id": m["id"], "result": {}} for m in self.sent[::-1]]
+        else:
+            asks = {"type": "confirm", "message": "Clear it?"}
+            self.waiting.append(
+                {"method": "Page.javascriptDialogOpening", "params": asks}
+            )
+
+    def recv(self, timeout: float | None = None) -> str:
+        if not self.waiting:
+            raise TimeoutError
+        return json.dumps(self.waiting.pop(0))
+
+
+def test_the_browsers_own_question_gets_a_no() -> None:
+    """On 2026-12-28 "Clear Sandbox" opened one. The page stood still until somebody
+    answered, the robot waited for the page, and its whole run was lost."""
+    page = robot.Page.__new__(robot.Page)
+    page.wire, page.counter, page.problems = _Wire(), 0, []
+    page.click(1, 1)
+    assert page.wire.sent[1]["params"] == {"accept": False}
+    assert page.problems[0] == "the browser's own window: Clear it?"
+
+
+def test_the_robot_says_what_it_could_not_reach(tmp_path) -> None:
+    """On 2026-12-28 eight open rooms pushed every name out of the list. The robot
+    stopped there, after twelve rooms of seventeen, and called it a day."""
+    tester = robot.Robot(_Rooms(lost="Skills"), tmp_path)
+    tester.crawl("signed in, Expert", 60, 60)
+    assert tester.found["out of reach, signed in, Expert"] == ["Skills"]
+
+
+def test_the_robot_opens_the_menu_last_and_closes_it_again(tmp_path) -> None:
+    """The menu lies over a part of every room. Opened first, it hid "Pin" and "Close"
+    in most of them (2026-12-28)."""
+    page, menu = _Rooms(), list[str]()
+    tester = robot.Robot(page, tmp_path)
+
+    def turn(wanted: bool) -> bool:
+        if wanted == (bool(menu) and menu[-1] == "open"):
+            return False
+        menu.append("open" if wanted else "closed")
+        page.clicked.append(f"menu {menu[-1]}")
+        return True
+
+    tester.menu = turn
+    tester.crawl("signed in, Expert", 60, 60)
+    assert page.clicked.index("menu open") > page.clicked.index("Close workspace")
+    assert menu[-1] == "closed"
 
 
 def test_a_robot_nobody_signed_in_stops(tmp_path, gagos: Player) -> None:

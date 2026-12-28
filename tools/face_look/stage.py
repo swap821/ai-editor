@@ -141,6 +141,12 @@ class Page:
         elif kind == "Log.entryAdded" and p["entry"]["level"] == "error":
             if "status of" not in p["entry"]["text"]:  # said above as an answer
                 self.problems.append(f"log: {p['entry']['text'][:240]}")
+        elif kind == "Page.javascriptDialogOpening":
+            # The whole page stands still until somebody answers: a careful no.
+            self.counter += 1
+            no = {"method": "Page.handleJavaScriptDialog", "params": {"accept": False}}
+            self.wire.send(json.dumps({"id": self.counter, **no}))
+            self.problems.append(f"the browser's own window: {p['message'][:120]}")
         elif kind == "Inspector.targetCrashed":
             self.problems.append("THE PAGE CRASHED")
 

@@ -28,6 +28,14 @@ it('leaves your words, your writing line, Emergency stop and the menu where they
   expect(about.filter((one) => /gagos-(chat|intake|bar|msg|thread)|lm-stop(?!__detail)|lm-rest-menu/.test(one))).toEqual([]);
 });
 
+it('lists open workspaces one below the other, however many there are', () => {
+  const being = readFileSync('src/livingMirror/livingMirror.being.css', 'utf8');
+  for (const part of ['.lm-expert-mobile-surfaces__groups {', '.lm-expert-mobile-open {']) {
+    const at = being.indexOf(part);
+    expect(being.slice(at, being.indexOf('}', at)), part).toContain('grid-template-columns: minmax(0, 1fr)');
+  }
+});
+
 it('gives the top right to the work: notices and Sign in stand at the foot, beside the menu', () => {
   for (const one of ['.gagos-status > .gagos-pill--bond', '.lm-connection', '.gagos-account-panel', '.bond-panel']) {
     const at = body!.indexOf(one);

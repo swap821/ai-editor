@@ -183,13 +183,11 @@ class Robot:
     def crawl(self, name: str, most: int, seconds: float) -> None:
         """Every control once in each place it stands in. What stands beside an open
         room is one place for all rooms; each room is a place of its own."""
-        done, tried, menus, folds = set(), set(), 0, 0
+        done, beyond, folds, looks = set(), set(), 0, 0
         first, until = len(self.pressed), time.monotonic() + seconds
         while len(self.pressed) - first < most and time.monotonic() < until:
             where = self.page.js(WHERE) or "?"
             dialog = where.split(" / ")[-1].strip(" /")
-            if not dialog and menus < most and self.menu(True):
-                menus += 1  # what waits in the menu is a control like any other
             view, room = [*where.split(" / "), "", ""][:2]
             beside = f"{room == 'Conversation'} / {dialog}"
             named = [
@@ -210,14 +208,19 @@ class Robot:
                 self.page.listen(0.3)
                 continue
             for key, c in [] if fresh else named:
-                if key not in tried:
-                    tried.add(key)
-                    c |= json.loads(self.page.js(REACH % c["i"]) or "{}")
-                    if may_press(c):
-                        fresh = [(key, c)]
-                        break
+                c |= json.loads(self.page.js(REACH % c["i"]) or "{}")
+                if may_press(c):
+                    fresh = [(key, c)]
+                    break
+                beyond.add(key)
             if not fresh:
+                # What waits in the menu is a control like any other. The menu lies
+                # over a part of the room, so it comes last, and is closed again.
+                if not dialog and looks < 2 and (self.menu(True) or self.menu(False)):
+                    looks += 1
+                    continue
                 break
+            looks = 0
             key, c = fresh[0]
             done.add(key)
             self.pressed.append(f"{where}: {c['name']}")
@@ -238,6 +241,9 @@ class Robot:
         rooms = {p.split(" / ")[1] for p in pressed if p.count(" / ") > 1}
         rooms -= {"Conversation"}
         self.say(f"{name}: {len(pressed)} controls pressed, in {len(rooms)} rooms")
+        if beyond - done:
+            out = sorted({key[2] for key in beyond - done})
+            self.found[f"out of reach, {name}"].extend(out)
 
     def _leave(self, where: str, name: str) -> bool:
         """Out of a dialog, with Escape as a person would."""
