@@ -27,6 +27,21 @@ it('asks once, and again only when Ollama may have dropped the model', () => {
   expect(asked).toHaveBeenCalledTimes(2);
 });
 
+it('leaves the laptop\'s model alone while Claude or GPT answers, and loads it when he chooses it again', () => {
+  const { result, rerender } = renderHook((props) => useWarmModel({ enabled: true, ...props }), { initialProps: { modelId: 'plan.gpt-6.1-sol' } });
+  result.current();
+  rerender({ modelId: 'plan.claude-sonnet-5-5' });
+  result.current();
+  expect(asked).not.toHaveBeenCalled();
+  rerender({ modelId: 'auto' });
+  result.current();
+  expect(asked).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(4 * 60_000);
+  rerender({ modelId: undefined });
+  result.current();
+  expect(asked).toHaveBeenCalledTimes(2);
+});
+
 it('does nothing while the emergency stop is engaged', () => {
   const { result } = renderHook(() => useWarmModel({ enabled: false }));
   result.current();

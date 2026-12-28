@@ -120,10 +120,9 @@ def _load_memory_encoder() -> None:
     """Load the encoder that semantic memory reads and writes with.
 
     The first turn after a start loaded it itself, 9 to 27 s (measured
-    2026-12-23): a work request before it reached the model, a chat after its
-    answer, and until then the face sends no next message. Only files that are
-    already on the laptop are read; when that fails, the first turn loads it as
-    before.
+    2026-12-23): a work request before it reached the model, a chat when it files
+    the exchange. Only files that are already on the laptop are read; when that
+    fails, the first turn loads it as before.
     """
     try:
         with cached_embedding_loads():
@@ -371,6 +370,8 @@ def chat(
     )
 
     task = infer_task(user_text)
+    # Runs when the stream has ended, also when the face hung up at "done".
+    after_the_answer = BackgroundTasks()
     turn = TurnCoordinator(
         deps=RuntimeDeps(
             bedrock=bedrock,
@@ -423,6 +424,7 @@ def chat(
                 ),
                 "authenticated_representation": authenticated_representation,
                 "index_turn": _index_turn,
+                "after_the_answer": after_the_answer.add_task,
                 # CRAG's judge and cloud source are model calls: this route
                 # passes them gated, as /api/generate does. With none passed,
                 # recall used to call the model itself (docs/ONE_GATEWAY.md).
@@ -457,4 +459,5 @@ def chat(
         turn.events,
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        background=after_the_answer,
     )

@@ -886,8 +886,8 @@
   {
    "id": "4c:P25 a chat turn indexes with no principal",
    "file": "aios/application/turns/conversation_pipeline.py",
-   "old": "        authority=runtime.memory_authority,\n        principal=extra[\"principal_id\"],\n    )\n    if extra[\"facts_auto_extract\"]:",
-   "new": "        authority=runtime.memory_authority,\n        principal=None,\n    )\n    if extra[\"facts_auto_extract\"]:",
+   "old": "        authority=runtime.memory_authority,\n        principal=extra[\"principal_id\"],\n    )\n    # The face sends the next message when it has read",
+   "new": "        authority=runtime.memory_authority,\n        principal=None,\n    )\n    # The face sends the next message when it has read",
    "tests": [
     "tests/test_conversation_pipeline.py::test_a_chat_turn_reads_and_writes_learned_memory_as_its_caller"
    ],

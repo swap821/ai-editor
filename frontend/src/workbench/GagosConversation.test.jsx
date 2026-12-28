@@ -105,6 +105,21 @@ describe('GagosConversation', () => {
     }
   });
 
+  it('does not load the laptop\'s model when he talks to GPT', () => {
+    const asked = vi.fn(async () => new Response('{}'));
+    vi.stubGlobal('fetch', asked);
+    try {
+      const gpt = { id: 'plan.gpt-6.1-sol', label: 'GPT', name: 'GPT-6.1 sol (your plan)' };
+      render(<GagosConversation {...makeProps({ setFocused: vi.fn(), chatModel: gpt })} />);
+      const input = screen.getByRole('textbox', { name: 'Talk to GAGOS' });
+      fireEvent.pointerDown(input);
+      fireEvent.change(input, { target: { value: 'h' } });
+      expect(asked.mock.calls.filter(([url]) => url.endsWith('/api/v1/chat/warm'))).toHaveLength(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('asks again soon when it was refused: he opens the page signed out and signs in then', async () => {
     vi.useFakeTimers();
     let answer = new Response('{}', { status: 403 });

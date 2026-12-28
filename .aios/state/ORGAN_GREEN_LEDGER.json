@@ -2267,13 +2267,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip a9d5be8270cf1aa62bbcfed1fd388acfbcfb7ae0: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip a9d5be8270cf1aa62bbcfed1fd388acfbcfb7ae0 exit=0; artifact=release/phase4/live-evidence-a9d5be8270cf.json; ConstitutionalKernelAuthority.get_active_snapshot after enroll => enrolled+authenticated session_ok=True; active_snapshot version=1 digest=",
-        "commit_sha": "a9d5be8270cf1aa62bbcfed1fd388acfbcfb7ae0",
+        "description": "Phase 4 absolute live run on tip 524328f09378d4fb026a54be5d250ed4b23dd90c: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 524328f09378d4fb026a54be5d250ed4b23dd90c exit=0; artifact=release/phase4/live-evidence-524328f09378.json; ConstitutionalKernelAuthority.get_active_snapshot after enroll => enrolled+authenticated session_ok=True; active_snapshot version=1 digest=",
+        "commit_sha": "524328f09378d4fb026a54be5d250ed4b23dd90c",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "a9d5be8270cf1aa62bbcfed1fd388acfbcfb7ae0",
+    "last_verified_sha": "524328f09378d4fb026a54be5d250ed4b23dd90c",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 ConstitutionalKernelAuthority class defined in production_entrypoints ['aios/application/governance/constitution_authority.py', 'aios/infrastructure/governance/constitution_snapshot_store.py', 'aios/domain/governance/constitution.py'] (Decision A / enforce_owner_attestation)",
@@ -2320,13 +2320,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip a9d5be8270cf1aa62bbcfed1fd388acfbcfb7ae0: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip a9d5be8270cf1aa62bbcfed1fd388acfbcfb7ae0 exit=0; artifact=release/phase4/live-evidence-a9d5be8270cf.json; EmergencyStopHardWiringAuthority.assert_operational => EmergencyStopHardWiringAuthority.assert_operational accepted real EmergencyStopController and refused non-checkable dependency",
-        "commit_sha": "a9d5be8270cf1aa62bbcfed1fd388acfbcfb7ae0",
+        "description": "Phase 4 absolute live run on tip 524328f09378d4fb026a54be5d250ed4b23dd90c: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 524328f09378d4fb026a54be5d250ed4b23dd90c exit=0; artifact=release/phase4/live-evidence-524328f09378.json; EmergencyStopHardWiringAuthority.assert_operational => EmergencyStopHardWiringAuthority.assert_operational accepted real EmergencyStopController and refused non-checkable dependency",
+        "commit_sha": "524328f09378d4fb026a54be5d250ed4b23dd90c",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "a9d5be8270cf1aa62bbcfed1fd388acfbcfb7ae0",
+    "last_verified_sha": "524328f09378d4fb026a54be5d250ed4b23dd90c",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 EmergencyStopHardWiringAuthority class defined in production_entrypoints ['aios/runtime/intelligence_gateway.py', 'aios/application/learning/service.py', 'aios/application/maintenance/service.py'] (Decision A / enforce_owner_attestation)",
@@ -2520,13 +2520,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip a9d5be8270cf1aa62bbcfed1fd388acfbcfb7ae0: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip a9d5be8270cf1aa62bbcfed1fd388acfbcfb7ae0 exit=0; artifact=release/phase4/live-evidence-a9d5be8270cf.json; HumanStateInterpreterAuthority.classify => classify ASAP => state=rushed conf=0.6; noted => state=neutral",
-        "commit_sha": "a9d5be8270cf1aa62bbcfed1fd388acfbcfb7ae0",
+        "description": "Phase 4 absolute live run on tip 524328f09378d4fb026a54be5d250ed4b23dd90c: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 524328f09378d4fb026a54be5d250ed4b23dd90c exit=0; artifact=release/phase4/live-evidence-524328f09378.json; HumanStateInterpreterAuthority.classify => classify ASAP => state=rushed conf=0.6; noted => state=neutral",
+        "commit_sha": "524328f09378d4fb026a54be5d250ed4b23dd90c",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "a9d5be8270cf1aa62bbcfed1fd388acfbcfb7ae0",
+    "last_verified_sha": "524328f09378d4fb026a54be5d250ed4b23dd90c",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 HumanStateInterpreterAuthority class defined in production_entrypoints ['aios/domain/memory/human_representation.py', 'aios/application/memory/human_representation.py', 'aios/application/turns/conversation_pipeline.py'] (Decision A / enforce_owner_attestation)",
@@ -2634,13 +2634,13 @@
     ],
     "live_evidence": [
       {
-        "description": "Phase 4 absolute live run on tip a9d5be8270cf1aa62bbcfed1fd388acfbcfb7ae0: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip a9d5be8270cf1aa62bbcfed1fd388acfbcfb7ae0 exit=0; artifact=release/phase4/live-evidence-a9d5be8270cf.json; UniversalIntelligenceGatewayAuthority.route local model_call; an ungated production call refused => route output='phase4-local-output-no-secrets' secrets_redacted=False context_digest=53e3a48a7eb641d3\u2026; an ungated production call was refused before it was sent",
-        "commit_sha": "a9d5be8270cf1aa62bbcfed1fd388acfbcfb7ae0",
+        "description": "Phase 4 absolute live run on tip 524328f09378d4fb026a54be5d250ed4b23dd90c: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 524328f09378d4fb026a54be5d250ed4b23dd90c exit=0; artifact=release/phase4/live-evidence-524328f09378.json; UniversalIntelligenceGatewayAuthority.route local model_call; an ungated production call refused => route output='phase4-local-output-no-secrets' secrets_redacted=False context_digest=53e3a48a7eb641d3\u2026; an ungated production call was refused before it was sent",
+        "commit_sha": "524328f09378d4fb026a54be5d250ed4b23dd90c",
         "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "a9d5be8270cf1aa62bbcfed1fd388acfbcfb7ae0",
+    "last_verified_sha": "524328f09378d4fb026a54be5d250ed4b23dd90c",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 UniversalIntelligenceGatewayAuthority class defined in production_entrypoints ['aios/application/intelligence/gateway.py', 'aios/council/gateway_reasoning.py', 'aios/application/intelligence/authenticated_chat.py'] (Decision A / enforce_owner_attestation)",
