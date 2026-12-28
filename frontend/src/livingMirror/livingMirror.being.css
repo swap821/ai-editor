@@ -29,6 +29,8 @@
        waiting decision makes the face taller than a small window. Then the
        face, not the window, holds what is fixed (livingMirror.wide.css). */
     --rest-floor: calc(100% - 100dvh + 28px);
+    /* For words over roots and nerve: their light passes behind the letters. */
+    --word-ground: 0 0 3px var(--lm-canvas), 0 0 3px var(--lm-canvas), 0 0 6px var(--lm-canvas), 0 0 6px var(--lm-canvas), 0 0 9px var(--lm-canvas), 0 0 9px var(--lm-canvas), 0 0 14px var(--lm-canvas), 0 0 14px var(--lm-canvas), 0 0 14px var(--lm-canvas);
   }
   /* "Brainstem intake at the base. You speak here." The composer sits under
      the conus, below the cauda rings: --intake-y is its lower edge, so what
@@ -61,7 +63,7 @@
     flex: 1 1 max(10rem, (440px - 100%) * 99);
     color: var(--lm-muted);
     overflow-wrap: normal;
-    text-shadow: 0 0 3px var(--lm-canvas), 0 0 8px var(--lm-canvas);
+    text-shadow: var(--word-ground);
   }
   .lm-app[data-working="false"] .gagos-intake .gagos-local-work {
     padding: 0;
@@ -71,7 +73,7 @@
     font: 500 14px/1.2 var(--font-inter), sans-serif;
     text-decoration: underline transparent;
     text-underline-offset: 5px;
-    text-shadow: 0 0 3px var(--lm-canvas), 0 0 8px var(--lm-canvas);
+    text-shadow: var(--word-ground);
     transition: color var(--dur-base) ease, text-decoration-color var(--dur-base) ease;
   }
   .lm-app[data-working="false"] .gagos-intake .gagos-local-work:hover,
@@ -129,6 +131,10 @@
     overflow-wrap: anywhere;
     overflow: hidden auto;
     scrollbar-width: none;
+    /* The room above and below is its border, so what moves in it moves by whole rows. */
+    padding-block: 0;
+    border-block: calc((44px - 1lh) / 2) solid transparent;
+    text-shadow: var(--word-ground);
   }
   .lm-app[data-working="false"] .gagos-intake .gagos-input::placeholder { color: var(--lm-muted); opacity: 1; white-space: pre; }
   /* The line itself shows the focus; a second frame inside it would be a box again. */

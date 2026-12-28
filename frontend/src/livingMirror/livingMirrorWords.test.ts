@@ -56,11 +56,28 @@ describe('the conversation beside the being', () => {
     expect(rule('.lm-app[data-working="false"] .gagos-msg--user::before')).toContain(`inset: ${middle} `);
   });
 
+  it('lets the light of roots and nerve pass behind the words above the line', () => {
+    const being = read('livingMirror.being.css');
+    expect((/--word-ground: ([^;]*);/.exec(being)?.[1] ?? '').split('var(--lm-canvas)').length - 1, 'one soft layer does not cover').toBeGreaterThan(6);
+    for (const word of ['.gagos-draft-route > p', '.gagos-local-work', '.gagos-input']) {
+      expect(rule(`.lm-app[data-working="false"] .gagos-intake ${word}`, being)).toContain('text-shadow: var(--word-ground);');
+    }
+  });
+
+  it('leaves the line in sight on a phone: where your words go is a row of its own there', () => {
+    const phone = read('livingMirror.phone.css');
+    expect(rule('.lm-app .gagos-draft-route:not([hidden])', phone)).toContain('flex-wrap: wrap;');
+    expect(rule('.lm-app .gagos-draft-route > p', phone)).toContain('flex: 1 0 100%;');
+  });
+
   it('grows with what you write where there is room, and stays one row everywhere else', () => {
     const field = rule('.lm-app[data-working="false"] .gagos-intake .gagos-input', read('livingMirror.being.css'));
     expect(field).toContain('field-sizing: content;');
     expect(field).toContain('white-space: pre-wrap;');
     expect(field).toContain('max-height: calc(44px + 4lh);');
+    // Room inside would cut a row through its letters once the text moves.
+    expect(field).toContain('padding-block: 0;');
+    expect(field).toContain('border-block: calc((44px - 1lh) / 2) solid transparent;');
     // Send keeps its place while the line grows, and with it the nerve.
     expect(rule('.lm-app[data-working="false"] .gagos-intake .gagos-bar', read('livingMirror.being.css'))).toContain('align-items: flex-end;');
     const elsewhere = rule('.gagos-input', read('../workbench/GagosChrome.conversation.css'));

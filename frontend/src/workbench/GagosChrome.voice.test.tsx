@@ -469,7 +469,8 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
 
   it('says what voice may do beside the words while it listens; at rest that waits in the menu', async () => {
     const { default: GagosChrome } = await import('./GagosChrome');
-    const slots = Object.fromEntries(REST_SLOTS.map((name) => [name, document.body.appendChild(document.createElement('div'))])) as RestSlots;
+    const slots = {} as RestSlots;
+    for (const name of REST_SLOTS) slots[name] = document.body.appendChild(document.createElement('div'));
     const { unmount } = render(<RestSlotsContext.Provider value={slots}><GagosChrome experienceMode="beginner" /></RestSlotsContext.Provider>);
     const inTheMenu = () => slots.talk.contains(screen.getByText('Voice is for conversation; actions still need your approval.'));
     expect(inTheMenu()).toBe(true);
