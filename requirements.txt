@@ -7,8 +7,8 @@
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
-boto3==1.45.3
-botocore==1.45.3
+boto3==1.45.8
+botocore==1.45.8
 beautifulsoup4==4.15.0
 certifi==2026.11.20
 click==8.5.1
@@ -16,8 +16,8 @@ colorama==0.4.6
 coverage==7.18.0
 cryptography==51.0.1
 faiss-cpu==1.16.1
-fastapi==0.168.2
-filelock==4.6.1
+fastapi==0.168.4
+filelock==4.7.0
 fsspec==2026.9.0
 gitdb==4.0.12
 GitPython==3.2.1
@@ -70,7 +70,7 @@ pydantic==2.14.4
 # (2026-11-09) did it a third time: pydantic 2.14.3, core left at 2.50.2. #732
 # (2026-11-22) a fourth: pydantic 2.14.4, core left at 2.50.4.
 pydantic_core==2.50.5
-Pygments==2.21.0
+Pygments==2.21.1
 bandit==1.9.4
 mypy==2.5.0
 pytest==9.2.0
@@ -78,14 +78,14 @@ pytest-asyncio==1.5.0
 pytest-cov==7.1.0
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.4
-python-multipart==0.0.36
+python-multipart==0.0.37
 PyYAML==6.0.5
 radon==6.0.1
 rank-bm25==0.2.2
-regex==2026.12.10
+regex==2026.12.23
 requests==2.34.2
 rich==15.0.0
-s3transfer==0.19.4
+s3transfer==0.19.5
 safetensors==0.8.0
 scikit-learn==1.10.0
 scipy==1.18.1
@@ -96,7 +96,7 @@ six==1.17.0
 structlog==26.1.0
 prometheus-client==0.27.0
 smmap==5.0.3
-starlette==1.10.0
+starlette==1.11.2
 sympy==1.14.0
 threadpoolctl==3.8.0
 # Ceilinged by transformers, NOT by preference: transformers 5.15.0 requires
@@ -116,7 +116,7 @@ tokenizers==0.23.3
 torch==2.14.1
 tqdm==4.70.2
 transformers==5.24.1
-typer==0.29.4
+typer==0.29.5
 typing-inspection==0.4.5
 typing_extensions==4.16.0
 urllib3==2.8.1
