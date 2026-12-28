@@ -3,6 +3,7 @@ import { _roots, advance, createRoot, extend, useFrame, type RootState } from '@
 import * as THREE from 'three';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import CommandNerve3D from '../../superbrain/components/canvas/CommandNerve3D';
+import { clearImpulses, IMPULSES, sendImpulse } from '../../superbrain/lib/nerveImpulse';
 import { __resetFunnelAnchorForTests, setFunnelAnchor } from '../../superbrain/lib/funnelAnchorBus';
 
 extend({ Group: THREE.Group, Mesh: THREE.Mesh, BufferGeometry: THREE.BufferGeometry,
@@ -14,10 +15,19 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 });
 afterEach(() => {
-  __resetFunnelAnchorForTests();
+  __resetFunnelAnchorForTests(); clearImpulses();
   document.querySelector('.gagos-send')?.remove();
   vi.restoreAllMocks(); vi.unstubAllGlobals();
 });
+
+/** The clock stands still, with a light of each kind on the nerve: a word a quarter of the
+ *  way in, what you sent half way, a phrase of GAGOS's three quarters of the way out. */
+function lightTheNerve() {
+  vi.spyOn(performance, 'now').mockReturnValue(5000);
+  sendImpulse('word', 5000 - IMPULSES.word.travelMs / 4);
+  sendImpulse('send', 5000 - IMPULSES.send.travelMs / 2);
+  sendImpulse('voice', 5000 - IMPULSES.voice.travelMs * 0.75);
+}
 
 // An unchecked below-cauda control point must fail the actual painted-tube
 // bounds, even when both attachment nodes remain on screen. Only WebGL is
@@ -78,7 +88,9 @@ it.each([false, true])('keeps the complete receiving nerve in its canvas; reduce
       }
       let beadGap = 0;
       expect(beads.visible).toBe(!reduced);
-      if (beads.visible) for (const bead of beads.children) {
+      const lit = beads.children.filter(bead => bead.visible);
+      if (beads.visible) expect(lit).toHaveLength(3);
+      if (beads.visible) for (const bead of lit) {
         const point = bead.getWorldPosition(new THREE.Vector3());
         let nearest = Infinity;
         for (let segment = 1; segment < centers.length; segment++) {
@@ -100,7 +112,7 @@ it.each([false, true])('keeps the complete receiving nerve in its canvas; reduce
       const point = fixedSocket?.clone() ?? new THREE.Vector3((socket[0] - bounds.left) / bounds.width * 2 - 1,
         1 - (socket[1] - bounds.top) / bounds.height * 2, depth).unproject(camera);
       setFunnelAnchor({ x: socket[0], y: socket[1], world: point.toArray(), visible: true,
-        presence: 1, intake: 0.72, flow: reduced ? 0 : 0.32 });
+        presence: 1, intake: 0.72 });
     });
     return null;
   }
@@ -108,6 +120,7 @@ it.each([false, true])('keeps the complete receiving nerve in its canvas; reduce
   const step = (time: number) => act(() => advance(time, false, store.getState()));
   try {
     await act(async () => { root.render(<><CurrentAnchor /><CommandNerve3D reducedMotion={reduced} /><ComposerOwner /></>); });
+    lightTheNerve();
     step(100);
     // The short desktop corresponds to the measured 1280x720 fixture app;
     // subsequent independently chosen socket poses keep its nodes in view.

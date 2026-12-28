@@ -195,7 +195,9 @@ export default function CortexEngine({ mode, activity, tier = 'high', sky = 'voy
         }
         if (event.type === 'voice-speaking') {
           const phase = String(event.data?.phase ?? '');
-          if (event.source === 'reply' && (phase === 'reply-start' || phase === 'reply' || phase === 'reply-complete')) {
+          // Only an answer carries these phases; the voice that reads it aloud says 'speaking'.
+          // (It asked for the sender 'reply', which nobody ever was: the glow never came.)
+          if (phase === 'reply-start' || phase === 'reply' || phase === 'reply-complete') {
             replyGlowRef.current = Math.max(
               replyGlowRef.current,
               THREE.MathUtils.clamp(event.intensity ?? 0.72, 0.28, 1),
@@ -658,7 +660,7 @@ export default function CortexEngine({ mode, activity, tier = 'high', sky = 'voy
       {/* Default-priority callbacks run in mounted order: body → floating parent
           → current socket projection → nerve. Never sample the previous pose. */}
       {BEING_MODE === 'points' && <>
-        <BodyIntakeAnchors physical={physical} reducedMotion={reducedMotion} />
+        <BodyIntakeAnchors physical={physical} listening={inputAttentionActive} />
         <CommandNerve3D reducedMotion={reducedMotion} />
       </>}
 

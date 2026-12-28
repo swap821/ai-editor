@@ -6,8 +6,10 @@ import CortexEngine from '../../superbrain/core/CortexEngine';
 import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene';
 import { __resetSpineFusionForTests, setBodyGroupWorldMatrix, setSpineFusion } from '../../superbrain/lib/spineFusionBus';
 import { __resetStemAnchorForTests, getStemAnchor } from '../../superbrain/lib/stemAnchorBus';
+import { clearImpulses, IMPULSES, sendImpulse } from '../../superbrain/lib/nerveImpulse';
 import { __resetFunnelAnchorForTests, getFunnelAnchor } from '../../superbrain/lib/funnelAnchorBus';
 import { __resetTabStoreForTests, showContentSurface } from '../../superbrain/lib/tabStore';
+import { publishCognition } from '../../superbrain/lib/cognitionBus';
 import { setAmbientMotionPaused } from '../../superbrain/lib/reducedMotion';
 import BodyIntakeAnchors from '../../superbrain/components/canvas/BodyIntakeAnchors';
 import { deriveOrganismCameraFrame } from '../../superbrain/lib/organismCameraFrame';
@@ -45,7 +47,7 @@ extend({ Group: THREE.Group, Mesh: THREE.Mesh, Color: THREE.Color, PerspectiveCa
   DirectionalLight: THREE.DirectionalLight, PointLight: THREE.PointLight });
 
 beforeEach(() => {
-  fixture.field = null; fixture.realCamera = false;
+  fixture.field = null; fixture.realCamera = false; clearImpulses();
   __resetSpineFusionForTests(); __resetStemAnchorForTests();
   __resetFunnelAnchorForTests(); __resetTabStoreForTests();
   localStorage.removeItem('gagos-pause-motion-v1');
@@ -230,19 +232,46 @@ describe('intake attachment through the rendered engine', () => {
         if (object instanceof THREE.Mesh && object.geometry instanceof THREE.SphereGeometry
           && object.geometry.parameters.radius === 0.02) beads = object.parent as THREE.Group;
       });
-      expect(getFunnelAnchor().flow).toBe(0.32);
+      // Nothing runs on the nerve without a cause, however attentive the being is.
+      expect(beads.visible).toBe(false);
+      vi.spyOn(performance, 'now').mockReturnValue(5000);
+      sendImpulse('word', 5000 - IMPULSES.word.travelMs / 2);
+      act(() => advance(3.008, false, store.getState()));
       expect(beads.visible).toBe(true);
       const beforePause = beads.children.map(bead => bead.position.toArray());
       await act(async () => { setAmbientMotionPaused(true); });
       act(() => advance(3.016, false, store.getState()));
-      expect(getFunnelAnchor().flow).toBe(0);
       expect(beads.visible).toBe(false);
       act(() => advance(60, false, store.getState()));
       expect(beads.children.map(bead => bead.position.toArray())).toEqual(beforePause);
       await act(async () => { setAmbientMotionPaused(false); });
       act(() => advance(60.016, false, store.getState()));
-      expect(getFunnelAnchor().flow).toBe(0.32);
       expect(beads.visible).toBe(true);
+    } finally { await act(async () => { root.unmount(); }); }
+  });
+
+  it('glows while GAGOS answers, by the name its answers really carry', async () => {
+    const root = createRoot(document.createElement('canvas')), store = _roots.get([..._roots.keys()].at(-1)!)!.store;
+    await root.configure({ gl: { render() {}, setSize() {}, setPixelRatio() {} } as unknown as RootState['gl'],
+      scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(26, 1, 0.1, 100), frameloop: 'never',
+      size: { width: 500, height: 500, left: 0, top: 0 } });
+    let time = 0;
+    const run = (seconds: number) => { for (let i = 0; i < seconds * 60; i += 1) { time += 1 / 60; act(() => advance(time, false, store.getState())); } };
+    const answer = (source: string, phase: string) => act(() => publishCognition({
+      type: 'voice-speaking', source, intensity: 0.82, data: { phase, reply: 'It is ready.' } }));
+    try {
+      await act(async () => { root.render(<CortexEngine mode="observe" activity={0} tier="low" physical={{
+        phase: 'acting', taskState: 'working', coherence: 'fresh', motion: 'conduct',
+        cortex: { posture: 'conduct' }, verification: { state: 'none' }, membrane: { state: 'clear' },
+      }} />); });
+      run(0.5);
+      expect(SCENE_UNIFORMS.uAwaken.value).toBeLessThan(0.01);
+      answer('voice-tts', 'speaking'); run(0.3);
+      expect(SCENE_UNIFORMS.uAwaken.value).toBeLessThan(0.01);
+      answer('gagos', 'reply'); run(0.3);
+      expect(SCENE_UNIFORMS.uAwaken.value).toBeGreaterThan(0.3);
+      run(4);
+      expect(SCENE_UNIFORMS.uAwaken.value).toBeLessThan(0.02);
     } finally { await act(async () => { root.unmount(); }); }
   });
 
@@ -262,11 +291,10 @@ describe('intake attachment through the rendered engine', () => {
       // Exercise the supported snapshot publisher with independently chosen
       // view-space poses, rather than mocking matrix reads or clipping logic.
       setBodyGroupWorldMatrix(new THREE.Matrix4().makeTranslation(0, 0, -5));
-      await act(async () => { roots[0].root.render(<BodyIntakeAnchors physical={physical} reducedMotion />); });
+      await act(async () => { roots[0].root.render(<BodyIntakeAnchors physical={physical} />); });
       step(0, 1);
       expect(getFunnelAnchor().visible).toBe(true);
       expect(getFunnelAnchor().intake).toBe(0.72);
-      expect(getFunnelAnchor().flow).toBe(0);
       setBodyGroupWorldMatrix(new THREE.Matrix4().makeTranslation(20, 0, -5));
       step(0, 2);
       expect(getStemAnchor().visible).toBe(false);
@@ -280,7 +308,7 @@ describe('intake attachment through the rendered engine', () => {
       expect(nearNdc.z).toBeLessThan(-1);
       expect(getFunnelAnchor().visible).toBe(false);
       setBodyGroupWorldMatrix(new THREE.Matrix4().makeTranslation(0, 0, -5));
-      await act(async () => { roots[1].root.render(<BodyIntakeAnchors physical={physical} reducedMotion />); });
+      await act(async () => { roots[1].root.render(<BodyIntakeAnchors physical={physical} />); });
       step(1, 1);
       const replacementStem = getStemAnchor();
       const replacementFunnel = getFunnelAnchor();
@@ -290,7 +318,7 @@ describe('intake attachment through the rendered engine', () => {
       expect(getFunnelAnchor().visible).toBe(true);
       await act(async () => { roots[1].root.render(null); });
       expect(getStemAnchor().visible).toBe(false);
-      expect(getFunnelAnchor()).toMatchObject({ visible: false, intake: 0, flow: 0 });
+      expect(getFunnelAnchor()).toMatchObject({ visible: false, intake: 0 });
     } finally {
       for (const { root } of roots) await act(async () => { root.unmount(); });
     }

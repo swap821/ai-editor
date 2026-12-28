@@ -7,23 +7,24 @@ import { readBeingMode } from '@/lib/beingMode';
 import { getStemAnchor, setStemAnchor, type StemAnchor } from '@/lib/stemAnchorBus';
 import { getFunnelAnchor, setFunnelAnchor, type FunnelAnchor } from '@/lib/funnelAnchorBus';
 import { intakeNerveDrive } from '@/lib/intakeNerveDrive';
-import { getEffectiveOrganismPhase } from '@/lib/conversationPhaseBus';
+import { getConversationPhase, getEffectiveOrganismPhase } from '@/lib/conversationPhaseBus';
 import { lifecyclePhaseForPhysicalProjection, type PhysicalBodyProjection } from '@/lib/bodyPosture';
 
 /** Project AFTER the body and AmbientFloat, BEFORE its sibling command nerve.
  * Default frame priority preserves automatic/composer render ownership. These
  * are the existing authored sockets, not a new anatomical or semantic system.
  */
-export default function BodyIntakeAnchors({ physical, reducedMotion }: {
+export default function BodyIntakeAnchors({ physical, listening = false }: {
   physical?: PhysicalBodyProjection;
-  reducedMotion: boolean;
+  /** You are at the line: writing, or speaking into the microphone. */
+  listening?: boolean;
 }) {
   const points = readBeingMode() === 'points';
   const matrix = useRef(new Matrix4());
   const stemPoint = useRef(new Vector3());
   const funnelPoint = useRef(new Vector3());
   const stem = useRef<StemAnchor>({ x: 0, y: 0, visible: false });
-  const funnel = useRef<FunnelAnchor>({ x: 0, y: 0, visible: false, world: [0, 0, 0], intake: 0, flow: 0 });
+  const funnel = useRef<FunnelAnchor>({ x: 0, y: 0, visible: false, world: [0, 0, 0], intake: 0 });
 
   useLayoutEffect(() => {
     const ownedStem = stem.current;
@@ -32,7 +33,7 @@ export default function BodyIntakeAnchors({ physical, reducedMotion }: {
       // A late old-root cleanup must not erase a replacement renderer's anchors.
       if (getStemAnchor() === ownedStem) setStemAnchor({ x: 0, y: 0, visible: false });
       if (getFunnelAnchor() === ownedFunnel) {
-        setFunnelAnchor({ x: 0, y: 0, visible: false, world: [0, 0, 0], intake: 0, flow: 0 });
+        setFunnelAnchor({ x: 0, y: 0, visible: false, world: [0, 0, 0], intake: 0 });
       }
     };
   }, []);
@@ -43,7 +44,7 @@ export default function BodyIntakeAnchors({ physical, reducedMotion }: {
     const f = funnel.current;
     if (size.width <= 0 || size.height <= 0 || !Number.isFinite(dockScale) || dockScale <= 0 || !copyBodyGroupWorldMatrix(matrix.current)) {
       s.visible = f.visible = false;
-      f.intake = f.flow = 0;
+      f.intake = 0;
       f.presence = 0;
       setStemAnchor(s); setFunnelAnchor(f);
       return;
@@ -83,9 +84,7 @@ export default function BodyIntakeAnchors({ physical, reducedMotion }: {
     f.y = size.top + (0.5 - funnelPoint.current.y * 0.5) * size.height;
     f.visible = inView(funnelPoint.current);
     const phase = physical ? lifecyclePhaseForPhysicalProjection(physical) : getEffectiveOrganismPhase();
-    const drive = intakeNerveDrive(phase);
-    f.intake = drive.drive;
-    f.flow = reducedMotion ? 0 : drive.flow;
+    f.intake = intakeNerveDrive(phase, listening || getConversationPhase() === 'streaming');
     setFunnelAnchor(f);
   });
   return null;

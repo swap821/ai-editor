@@ -35,6 +35,9 @@ export const BODY_AXIS_MAX = 0.7;
 const TAU = Math.PI * 2;
 const ROOT_FILAMENTS = 11; // poster phase 2: a WIDE luminous root splay (was 6)
 const INTAKE_RING_COUNT = 5; // concentric "you speak here" base ripple rings
+const INTAKE_RING_INNER = 0.28;
+/** How far the outermost ring lies from the cord's axis. */
+export const INTAKE_RING_OUTER = 1.33;
 
 // ── Project-standard mulberry32 PRNG (byte-identical to pointFieldSampler.ts) ─
 function createSeededRandom(seed: number) {
@@ -205,7 +208,7 @@ export function buildSpinePoints(count: number, seed: number): PointFieldData {
   const ringBaseY = SEGMENT_BOTTOM_Y - 0.5;
   for (let i = 0; i < ringN; i++, wi++) {
     const ringIdx = Math.floor(random() * INTAKE_RING_COUNT);
-    const ringR = 0.28 + (ringIdx / (INTAKE_RING_COUNT - 1)) * 1.05; // 0.28 → 1.33
+    const ringR = INTAKE_RING_INNER + (ringIdx / (INTAKE_RING_COUNT - 1)) * (INTAKE_RING_OUTER - INTAKE_RING_INNER);
     const ang = random() * TAU;
     const rr = ringR + (random() - 0.5) * 0.025; // soft band, not a hard wire
     const x = Math.cos(ang) * rr;

@@ -80,7 +80,7 @@ it.each([false, true])('welcomes eligible input without losing retained work; re
     await act(async () => { root.render(<>
       <BrainModel activity={0} mode="observe" burst={burst} arrival={arrival} tier="low" uniforms={SCENE_UNIFORMS}
         physical={projection ?? undefined} workPaneRef={workPane} inputAttentionActive={input} />
-      <BodyIntakeAnchors physical={projection ?? undefined} reducedMotion={reduced} />
+      <BodyIntakeAnchors physical={projection ?? undefined} />
       <CommandNerve3D reducedMotion={reduced} /><ComposerOwner />
     </>); });
   };
@@ -123,8 +123,9 @@ it.each([false, true])('welcomes eligible input without losing retained work; re
     expect.soft(material.uniforms.uReplyRise.value).toBe(0);
     expect.soft(material.uniforms.uStatePulse.value).toBe(0);
     expect.soft(socket.visible && tube.visible).toBe(true);
-    // Input engagement changes anatomy, not the measured outcome or pulse flow.
-    expect(getFunnelAnchor().flow).toBe(0);
+    // Input engagement changes anatomy, not the measured outcome; no word, no light.
+    expect(material.uniforms.uDrops.value.toArray()).toEqual([0, 0, 0, 0]);
+    expect(material.uniforms.uVoiceAt.value).toBe(-1);
     expect(physical.taskState).toBe('done-unverified');
     await render(false); step(130);
     expect(material.uniforms.uSprayHide.value).toBeGreaterThan(0.999);

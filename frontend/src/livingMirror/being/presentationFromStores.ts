@@ -49,6 +49,8 @@ const WORKER_STATES = new Set<WorkerPresentationState>([
 const MAX_PRESENTATION_WORKERS = 8;
 const TERMINAL_WORKER_STATES = new Set<WorkerPresentationState>(['returned', 'dissolved', 'failed', 'killed']);
 const VERIFICATION_EVENT_TYPES = new Set(['verify_result', 'verification.passed', 'verification.failed', 'verification.completed']);
+/** What a turn reports once something is worked on. A conversation reports none of these. */
+const WORK_EVENT_TYPES = new Set(['plan', 'plan.created', 'step', 'code', 'code_chunk', ...VERIFICATION_EVENT_TYPES]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -248,6 +250,13 @@ export function beingFactsFromStores(
   const rollbackObserved = currentTurnTypes.has('mission.rolled_back')
     || currentTurnTypes.has('worker.rolled_back')
     || currentTurnTypes.has('rollback');
+  // Every question is a turn, and the mirror calls every turn active. Until something is
+  // worked on, GAGOS is thinking about what you asked: the body stays with you, and
+  // bright. (It counted as work, and the body went dark for a workspace nobody opened.)
+  // A turn that is over says nothing about the question that came after it.
+  const turnIsWork = !currentTurnTypes.has('turn.completed')
+    && currentTurnEvents.some((event) => WORK_EVENT_TYPES.has(event.type));
+  const thinking = conversation === 'thinking' && !hasStreamingSurface && !turnIsWork;
   const taskActivity: BeingFacts['taskActivity'] = refusalObserved || localDeclined
     ? 'refused'
     : rollbackObserved
@@ -258,6 +267,8 @@ export function beingFactsFromStores(
       ? 'idle'
     : localReplayPending
       ? 'awaiting-replay'
+    : thinking
+      ? 'thinking'
     : hasStreamingSurface || mirror.phase === 'active' || conversation === 'thinking' || conversation === 'streaming'
       ? 'streaming'
       : localIncompleteResult

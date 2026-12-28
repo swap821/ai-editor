@@ -724,7 +724,7 @@ export default function SuperbrainScene({ mode, activity, tier = 'high', sky = '
       </AmbientFloat>
 
       {BEING_MODE === 'points' && <>
-        <BodyIntakeAnchors physical={physical} reducedMotion={reducedMotion} />
+        <BodyIntakeAnchors physical={physical} />
         <CommandNerve3D reducedMotion={reducedMotion} />
       </>}
 
