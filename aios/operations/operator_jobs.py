@@ -234,7 +234,10 @@ def _of_its_change(change: Mapping[str, Any]) -> Stand:
 
 
 def _stand(
-    task: Mapping[str, Any], mission: Mapping[str, Any], works: bool, repaired: bool
+    task: Mapping[str, Any],
+    mission: Mapping[str, Any],
+    works: bool,
+    repaired: Callable[[], bool],
 ) -> Stand:
     state, why = mission.get("state"), mission.get("reason")
     if task["status"] == "cancelled":
@@ -246,7 +249,7 @@ def _stand(
         stand = _of_its_change(task["proposal"])
         # While its mission runs, a change that did not hold is written once more, and
         # only once: what does not hold after that has failed.
-        once_more = runs and stand.station == FAILED and not repaired
+        once_more = runs and stand.station == FAILED and not repaired()
         return Stand(WRITER, _REPAIRS) if once_more else stand
     if task["status"] == "refused":
         return _failed(task.get("reason"))
@@ -266,8 +269,9 @@ def jobs(ledger: Any, *, since: datetime, works: bool) -> list[dict[str, Any]]:
     for task in ledger.task_progress():
         if task["said_by"] != JOB_BY:
             continue
-        repaired = bool(ledger.set_aside_for(task["task_id"]))
-        stand = _stand(task, missions.get(task["task_id"]) or {}, works, repaired)
+        tid = task["task_id"]
+        mission = missions.get(tid) or {}
+        stand = _stand(task, mission, works, lambda: bool(ledger.set_aside_for(tid)))
         if stand.over and datetime.fromisoformat(task["created_at"]) < since:
             continue
         said = {"id": task["task_id"], "job": task["text"], "files": task["files"]}
