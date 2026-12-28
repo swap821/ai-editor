@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from tools.face_look import reaction, robot, states
+from tools.face_look import reaction, robot, stage, states
 from tools.face_look.answers import LOGIN, SESSION, SIGNED_OUT, STOP, Player, book
 
 RECORDED = book()
@@ -159,6 +159,26 @@ def test_signing_in_and_out_changes_the_answers(gagos: Player) -> None:
     assert _ask(gagos, "GET", STOP)[1]["engaged"] is False
     _ask(gagos, "DELETE", SESSION)
     assert _ask(gagos, "GET", "/api/gagos/jobs")[0] == 401
+
+
+def test_the_face_may_ask_here_what_it_may_ask_gagos(gagos: Player) -> None:
+    """Neither more, or a look would miss what GAGOS refuses, nor anything a request
+    says about itself (CodeQL, #1011)."""
+    from aios.api import http_middleware as real
+
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{gagos.server_address[1]}/health",
+        method="OPTIONS",
+        headers={
+            "Origin": "http://somewhere.else",
+            "Access-Control-Request-Headers": "x-anything",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=5) as answer:
+        said = answer.headers
+    assert said["Access-Control-Allow-Origin"] == stage.FACE
+    assert said["Access-Control-Allow-Headers"].split(", ") == real._CORS_HEADERS
+    assert said["Access-Control-Allow-Methods"].split(", ") == real._CORS_METHODS
 
 
 def test_a_question_nobody_recorded_is_remembered(gagos: Player) -> None:

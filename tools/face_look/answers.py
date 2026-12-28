@@ -14,6 +14,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+#: The one page that may ask, and what it may ask: the lists of GAGOS itself
+#: (``aios/api/http_middleware.py``), so that a look meets the same refusals.
+FACE_PORT = 5174
+FACE = f"http://127.0.0.1:{FACE_PORT}"
+MAY_SEND = (
+    "Authorization, Content-Type, X-AIOS-Capability, X-Correlation-ID, X-Request-ID"
+)
+MAY_DO = "GET, POST, OPTIONS, DELETE"
 RECORDED = Path(__file__).with_name("answers.json")
 LOGIN, SESSION = "/api/v1/auth/login", "/api/v1/auth/session"
 STOP, STREAM = "/api/v1/governance/emergency-stop", "/api/v1/mirror/stream"
@@ -131,14 +139,10 @@ class _Answer(BaseHTTPRequestHandler):
     def _begin(self, status: int, kind: str) -> None:
         self.send_response(status)
         self.send_header("Content-Type", kind)
-        origin = self.headers.get("Origin") or "http://127.0.0.1"
-        asked = self.headers.get("Access-Control-Request-Headers") or "content-type"
-        self.send_header("Access-Control-Allow-Origin", origin)
+        self.send_header("Access-Control-Allow-Origin", FACE)
         self.send_header("Access-Control-Allow-Credentials", "true")
-        self.send_header("Access-Control-Allow-Headers", asked)
-        self.send_header(
-            "Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS"
-        )
+        self.send_header("Access-Control-Allow-Headers", MAY_SEND)
+        self.send_header("Access-Control-Allow-Methods", MAY_DO)
         self.send_header("Access-Control-Expose-Headers", "X-AIOS-Rejection-Code")
 
     def _give(self, answer: dict[str, Any]) -> None:

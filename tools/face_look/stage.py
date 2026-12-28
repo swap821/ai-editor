@@ -18,10 +18,9 @@ from pathlib import Path
 from typing import Any
 
 from tools import gagos_journeys as journeys
-from tools.face_look.answers import Player
+from tools.face_look.answers import FACE, FACE_PORT, Player
 
-FACE_PORT, ANSWERS_PORT = 5174, 8010
-FACE = f"http://127.0.0.1:{FACE_PORT}"
+ANSWERS_PORT = 8010
 ANSWERS = f"http://127.0.0.1:{ANSWERS_PORT}"
 FIELD = '[aria-label="Talk to GAGOS"]'
 MENU = ".lm-rest-menu__button"
