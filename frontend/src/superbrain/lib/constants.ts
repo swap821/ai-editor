@@ -35,7 +35,6 @@ export const POST_FX = {
   // block in points mode; mesh mode keeps `bloom` above byte-for-byte.
   bloomPoints: { intensity: 0.72, luminanceThreshold: 1.08, luminanceSmoothing: 0.28 },
 
-  chromaticAberration: { offset: [0.00055, 0.00055] as [number, number] },
 
   // FilmGrade custom effects (PostFX.tsx):
   //   GradePre  — BEFORE AgX, scene-referred log-space contrast.

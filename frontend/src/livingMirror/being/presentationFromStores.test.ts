@@ -44,6 +44,32 @@ function mirror(overrides: Partial<CortexMirrorState> = {}): CortexMirrorState {
   } as CortexMirrorState;
 }
 
+describe('a question in the conversation', () => {
+  const asked = (events: string[], overrides: Partial<CortexMirrorState> = {}) => mirror({ phase: 'active',
+    lastTurnStartedEventId: 10, recentEvents: ['turn.started', ...events].map((type, i) => event(10 + i, type)), ...overrides });
+  const posture = (state: CortexMirrorState, conversation: 'thinking' | 'streaming' = 'thinking') => {
+    const presentation = beingPresentationFromStores(state, tabs, conversation);
+    return [presentation.taskState, deriveBodyPosture({ phase: 'rest', physical: derivePhysicalSnapshot(presentation) }).key];
+  };
+
+  it('is thinking, not work, though the mirror calls its turn active', () => {
+    expect(posture(asked(['human_state', 'route.selected']))).toEqual(['understood', 'think']);
+    expect(beingPresentationFromStores(asked([]), tabs, 'thinking')).toMatchObject({ phase: 'understanding', attention: 'human' });
+    expect(posture(mirror())).toEqual(['understood', 'think']);
+    expect(posture(asked(['text_chunk']), 'streaming')).toEqual(['working', 'stream']);
+  });
+
+  it.each(['step', 'code_chunk', 'verify_result'])('is work as soon as the turn reports a %s', (type) => {
+    expect(posture(asked([type]))).toEqual(['working', 'stream']);
+  });
+
+  it('is not made work by the job before it, nor by what workers do meanwhile', () => {
+    expect(posture(asked(['step', 'code', 'turn.completed']))).toEqual(['understood', 'think']);
+    const busy = mirror({ activeWorkers: ['w'], workers: { w: { id: 'w', state: 'started', cursor: 3 } } as never });
+    expect(posture(busy)).toEqual(['understood', 'think']);
+  });
+});
+
 describe('presentation facts from admitted stores', () => {
   const returningReader = (): TabSnapshot => ({ ...tabs, workResultOutcome: null, tabs: [{
     id: 'older-checked-reader', kind: 'content', lifecycle: 'retracting', seatIndex: 2,

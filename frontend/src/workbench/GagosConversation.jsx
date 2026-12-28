@@ -6,7 +6,7 @@ import { Proofs, WebSources } from './WebSources';
 import { HumanStateHint, LocalWorkRouteStatus, LocalWorkSetupCheck, MicIcon, SendIcon, SpeakerIcon, StopIcon } from './GagosChromeParts';
 import { ReceiptCard } from '../livingMirror/experience/ReceiptCard';
 import { flushSync } from 'react-dom';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useBrainstemIntake } from './brainstemIntake';
 import {
   keepTranscriptChoice, latestFinishedReply, latestQuestions, readTranscriptChoice, transcriptIsShown,
@@ -18,9 +18,14 @@ import { beginRetractingMaterializedTab, getTabStoreSnapshot, openWorkspacePanel
 import { GagosJobs } from './GagosJobs';
 import { GagosQuestions } from './GagosQuestions';
 import { interruptSpeech, setVoiceSpeakMuted } from './voiceSpeak';
+import { Spoken } from './Spoken';
+import { useLineAtTheWords } from './hooks/useLineAtTheWords';
+import { useNerveSignals } from './hooks/useNerveSignals';
 import { useReadingPosition } from './hooks/useReadingPosition';
 import { useWarmModel } from './hooks/useWarmModel';
 import { setSwarmMode } from '../superbrain/lib/aiosAdapter';
+import { useReducedMotion } from '../superbrain/lib/reducedMotion';
+import { setWordsBeside } from '../superbrain/lib/replyVoiceBus';
 
 const A_JOB = 'GAGOS does it instead of answering. A change to itself ends in a pull request that waits for your merge. For anything else it asks before it changes a file.';
 const THE_WEB = 'GAGOS searches the internet for this one question, reads the pages and names them. It takes about half a minute. The rest of this chat stays here.';
@@ -119,6 +124,14 @@ export function GagosConversation({
   // The reply voice holds words only where the transcript can close (at rest
   // on a wide screen) and is closed; elsewhere the log alone speaks.
   const beingRest = useBeingRestViewport();
+  // GAGOS's morning message alone leaves the line under the being: a conversation begins with you.
+  const atTheWords = beingRest && transcriptShown && messages.some(({ role }) => role === 'user');
+  const wordsBeside = beingRest && transcriptShown && !workspaceFocusId;
+  useEffect(() => { setWordsBeside(wordsBeside); return () => setWordsBeside(false); }, [wordsBeside]);
+  const still = useReducedMotion();
+  const nerveRef = useRef(null);
+  useLineAtTheWords(intakeRef, atTheWords, still);
+  useNerveSignals({ nerveRef, inputRef, draft, messages, atTheWords, still, stopped: emergencyStopped });
   const inRestMenu = useInRestMenu();
   const lastReply = beingRest && !transcriptShown ? latestFinishedReply(messages) : null;
   // It is hidden while the transcript is closed, and in the workspace in compact mode.
@@ -199,7 +212,7 @@ export function GagosConversation({
                           <span>{renderWithRedactionChips(m.interruptedReply)}</span>
                         </span>
                       ) : null}
-                      {renderWithRedactionChips(m.modelId === LOOK_IT_UP ? withoutSources(m.text) : m.text)}
+                      <Spoken text={m.modelId === LOOK_IT_UP ? withoutSources(m.text) : m.text} />
                       {m.modelId === LOOK_IT_UP ? <WebSources text={m.text} /> : null}
                       {streaming ? <span className="gagos-caret" aria-hidden="true" /> : null}
                       {m.localModel ? <span className="gagos-msg__model">Local model used · {m.localModel}</span> : null}
@@ -226,12 +239,13 @@ export function GagosConversation({
                           ) : null}
                         </span>
                       ) : null}
-                      {m.proofs?.length > 0 ? (
+                      {m.proofs?.length > 0 ? (<>
+                        <br />{/* or it would slip in front of a short last line */}
                         <details className="gagos-questions__detail">
                           <summary>How I know</summary>
                           <Proofs lines={m.proofs} />
                         </details>
-                      ) : null}
+                      </>) : null}
                       {m.questions?.length > 0 ? <GagosQuestions questions={m.questions} /> : null}
                       {m.asksAboutJob && depth === 0 ? (
                         <span className="gagos-next">
@@ -277,7 +291,7 @@ export function GagosConversation({
         </div>
     
         {showThinkingEcho || showReplyingEcho ? (
-          <div className="gagos-thinking-echo" aria-hidden="true">
+          <div className={`gagos-thinking-echo${showReplyingEcho ? ' gagos-thinking-echo--replying' : ''}`} aria-hidden="true">
             <span className="gagos-thinking-echo__label">{showReplyingEcho ? 'replying…' : 'thinking…'}</span>
             <span className="gagos-typing"><i /><i /><i /></span>
           </div>
@@ -370,10 +384,11 @@ export function GagosConversation({
           {intentHint === 'swarm' && '◫'}
           {intentHint === 'command' && '$'}
         </span>
-        <input
+        <textarea
           ref={inputRef}
           className={`gagos-input${transcriptPending ? ' has-transcript' : ''}`}
-          type="text"
+          rows={1}
+          enterKeyHint="send"
           value={draft}
           placeholder={listening ? 'listening…' : showHint ? EXAMPLE_DIRECTIVE : 'Talk to GAGOS'}
           onFocus={() => setFocused(true)}
@@ -384,11 +399,10 @@ export function GagosConversation({
           onKeyDown={(e) => {
             // Enter and Escape belong to the active input method until it finishes.
             if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
-            if (e.key === 'Enter') { e.preventDefault(); setTranscriptPending(false); void submit(draft); }
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); setTranscriptPending(false); void submit(draft); }
             else if (e.key === 'Escape') {
               if (listening) { stopMic(); }
               else if (busy && !stopStatus) { e.preventDefault(); stopTurn(); }
-              else if (draft) { setDraft(''); setTranscriptPending(false); }
               else { inputRef.current?.blur(); }
             }
           }}
@@ -529,6 +543,7 @@ export function GagosConversation({
           {busy ? <StopIcon /> : <SendIcon />}
         </button>
       </div>
+      <span className="gagos-nerve" ref={nerveRef} aria-hidden="true" />
       </div>
     
       {messages.length === 0 && !busy ? (

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { useLayoutEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { getFunnelAnchor } from '@/lib/funnelAnchorBus';
 import { getWeather, installWeather, phaseHueOf } from '@/lib/phaseWeather';
+import { LIGHT_SIZE, MAX_IMPULSES, nerveLight, readNerve } from '@/lib/nerveImpulse';
+import { ITS_LIGHT, YOUR_LIGHT, addBallOfLight, addNerveGlow, nerveGlowUniforms } from '@/lib/nerveGlow';
 
 /**
  * CommandNerve3D — the operator's command nerve as a REAL 3D tube in the scene
@@ -16,18 +18,24 @@ import { getWeather, installWeather, phaseHueOf } from '@/lib/phaseWeather';
  * core + soft halo) so it plugs in strongly + beautifully.
  *
  * PHASE-AWARE (operator: "think how this adjusts in every phase/posture"): the nerve is
- * the being's INTAKE channel, so it BLAZES while receiving you (attentive → intake) —
- * command-beads pour down into the socket — and RECEDES as the being tucks its cauda
- * tail to work (materializing → working → conducting), mirroring uSprayHide so it never
- * floats over the hidden conus. Position rides the group's voyage/orbit/posture/lift for
- * free (the anchor is a fixed group-local point). The phase drive arrives via the funnel
- * anchor bus (intake + flow), damped here so transitions are smooth, never snapped.
+ * the being's INTAKE channel, so it BLAZES while receiving you (attentive → intake) and
+ * RECEDES as the being tucks its cauda tail to work (materializing → working →
+ * conducting), mirroring uSprayHide so it never floats over the hidden conus. Position
+ * rides the group's voyage/orbit/posture/lift for free (the anchor is a fixed group-local
+ * point). The phase drive arrives via the funnel anchor bus, damped here so transitions
+ * are smooth, never snapped.
+ *
+ * THE LIGHT ON IT IS REAL (28 December 2026): a word you finished and what you sent run
+ * to the being, a phrase GAGOS says runs to the words (nerveImpulse). Until then six
+ * beads circled for as long as it was thinking, whether anybody wrote or not.
  */
 
 const TUBE_SEGMENTS = 48;
 const RADIAL_SEGMENTS = 10;
 const TUBE_RADIUS = 0.013;
-const BEAD_COUNT = 6;
+/** Where a light passes, the nerve swells by this much and bends upward by that much. */
+const SWELL = TUBE_RADIUS * 1.2;
+const BEND = TUBE_RADIUS * 1.8;
 
 const _conv = new THREE.Vector3();
 const _convNdc = new THREE.Vector3();
@@ -47,6 +55,7 @@ const REBUILD_EPS = 0.004; // world units — rebuild the tube only when an endp
 const NERVE_BASE_COLOR = new THREE.Color('#b06eff');
 const NERVE_TINT_TARGET = new THREE.Color();
 const NERVE_PHASE_COLOR = new THREE.Color();
+const LIGHT_COLORS = [new THREE.Color(YOUR_LIGHT), new THREE.Color(ITS_LIGHT)];
 
 interface CommandNerve3DProps {
   reducedMotion: boolean;
@@ -61,8 +70,9 @@ export default function CommandNerve3D({ reducedMotion }: CommandNerve3DProps) {
   const beadGroupRef = useRef<THREE.Group>(null);
   const beadRefs = useRef<(THREE.Mesh | null)[]>([]);
   const driveRef = useRef(0); // damped channel liveliness (0..1)
-  const flowRef = useRef(0); // damped bead flow (0..1)
-  const beadTRef = useRef(0); // bead travel phase
+  const light = useMemo(nerveLight, []);
+  const glow = useMemo(() => nerveGlowUniforms(light.lights, TUBE_RADIUS), [light]);
+  const lightTheTube = useCallback<THREE.Material['onBeforeCompile']>((shader) => addNerveGlow(shader, glow), [glow]);
   // Geometry belongs to this renderer. A replacement at identical endpoints
   // must build its own tube, not inherit another root's rebuild cache.
   const lastBtn = useRef(new THREE.Vector3(1e9, 1e9, 1e9));
@@ -116,20 +126,14 @@ export default function CommandNerve3D({ reducedMotion }: CommandNerve3DProps) {
     // damp the phase-driven channel toward its target every frame, so the nerve eases
     // between blaze (intake) and tuck-away (working) instead of snapping.
     let driveTarget = funnel.visible && sendBtn ? funnel.intake : 0;
-    let flowTarget = funnel.visible && sendBtn ? funnel.flow : 0;
-    // dev preview/tuning (remote): window.__NERVE_DRIVE = { drive, flow } overrides the
+    // dev preview/tuning (remote): window.__NERVE_DRIVE = { drive } overrides the
     // phase drive so each phase's look can be previewed without driving the lifecycle.
     if (typeof window !== 'undefined') {
-      const dial = (window as { __NERVE_DRIVE?: { drive?: number; flow?: number } }).__NERVE_DRIVE;
-      if (dial) {
-        if (typeof dial.drive === 'number') driveTarget = dial.drive;
-        if (typeof dial.flow === 'number') flowTarget = dial.flow;
-      }
+      const dial = (window as { __NERVE_DRIVE?: { drive?: number } }).__NERVE_DRIVE;
+      if (typeof dial?.drive === 'number') driveTarget = dial.drive;
     }
     driveRef.current = THREE.MathUtils.damp(driveRef.current, driveTarget, 3.4, delta);
-    flowRef.current = THREE.MathUtils.damp(flowRef.current, flowTarget, 4.5, delta);
     const drive = driveRef.current;
-    const flow = flowRef.current;
 
     // fully gone (no being / off-screen / deep-work recede) → hide everything cheaply
     if (!funnel.visible || !sendBtn || drive < 0.02 || presence <= 0.02) {
@@ -140,6 +144,15 @@ export default function CommandNerve3D({ reducedMotion }: CommandNerve3DProps) {
       return;
     }
     mesh.visible = true;
+
+    // Paused motion: nothing travels, only the end that was reached brightens.
+    readNerve(performance.now(), light);
+    const running = reducedMotion ? 0 : light.count;
+    _cameraUp.setFromMatrixColumn(state.camera.matrixWorld, 1);
+    glow.uLightCount.value = running;
+    glow.uEnds.value.set(light.words, light.being).multiplyScalar(presence);
+    glow.uSwell.value = SWELL;
+    glow.uBend.value.copy(_cameraUp).multiplyScalar(BEND);
 
     // conus (cord bottom end) world pos + its depth in NDC
     _conv.set(funnel.world[0], funnel.world[1], funnel.world[2]);
@@ -165,14 +178,14 @@ export default function CommandNerve3D({ reducedMotion }: CommandNerve3DProps) {
     if (btnNode) {
       btnNode.visible = true;
       btnNode.position.copy(_btn);
-      btnNode.scale.setScalar(1 + breath * 0.1 * drive * Math.sin(t * 2.4));
-      setGroupOpacity(btnNode, nodeFade);
+      btnNode.scale.setScalar(1 + breath * 0.1 * drive * Math.sin(t * 2.4) + light.words * 0.5);
+      setGroupOpacity(btnNode, Math.min(1, nodeFade + light.words * presence));
     }
     if (cordNode) {
       cordNode.visible = true;
       cordNode.position.copy(_conv);
-      cordNode.scale.setScalar(1 + breath * 0.13 * drive * Math.sin(t * 2.0 + 1.1));
-      setGroupOpacity(cordNode, nodeFade);
+      cordNode.scale.setScalar(1 + breath * 0.13 * drive * Math.sin(t * 2.0 + 1.1) + light.being * 0.6);
+      setGroupOpacity(cordNode, Math.min(1, nodeFade + light.being * presence));
     }
 
     // The interior clearance is camera-relative even when both world contacts
@@ -202,7 +215,6 @@ export default function CommandNerve3D({ reducedMotion }: CommandNerve3DProps) {
       // viewport, not just for its centerline. Only its two interior controls
       // adapt near an edge; the DOM and anatomical contacts never move.
       _cameraRight.setFromMatrixColumn(state.camera.matrixWorld, 0);
-      _cameraUp.setFromMatrixColumn(state.camera.matrixWorld, 1);
       _clearance.copy(_conv).addScaledVector(_cameraRight, TUBE_RADIUS * 3)
         .addScaledVector(_cameraUp, TUBE_RADIUS * 3).project(state.camera);
       const padX = Math.abs(_clearance.x - _convNdc.x);
@@ -219,6 +231,8 @@ export default function CommandNerve3D({ reducedMotion }: CommandNerve3DProps) {
       curve.v1.copy(_c1);
       curve.v2.copy(_c2);
       curve.v3.copy(_conv);
+      // The lights measure their way along the nerve: its lengths belong to this shape.
+      curve.updateArcLengths();
 
       const next = new THREE.TubeGeometry(curve, TUBE_SEGMENTS, TUBE_RADIUS, RADIAL_SEGMENTS, false);
       ownedTube.current?.dispose();
@@ -226,24 +240,23 @@ export default function CommandNerve3D({ reducedMotion }: CommandNerve3DProps) {
       mesh.geometry = next;
     }
 
-    // Update travelling words AFTER the current tube, including first paint
-    // and viewport changes. Retain the same clock, phase and pause policy.
+    // The bright cores ride the current tube, AFTER it was laid, including the first
+    // picture and a changed window. The tube draws the light around them (nerveGlow).
     if (beadGroup) {
-      const beadsLive = !reducedMotion && flow > 0.02;
-      beadGroup.visible = beadsLive;
-      if (beadsLive) {
-        beadTRef.current = (beadTRef.current + delta * (0.35 + flow * 0.95)) % 1;
-        const curve = curveRef.current;
-        for (let i = 0; i < BEAD_COUNT; i++) {
-          const b = beadRefs.current[i];
-          if (!b) continue;
-          const u = (beadTRef.current + i / BEAD_COUNT) % 1;
-          curve.getPoint(u, _beadPos);
-          b.position.copy(_beadPos);
-          const mat = b.material as THREE.MeshBasicMaterial;
-          mat.opacity = flow * Math.sin(u * Math.PI) * 0.95 * presence;
-          b.scale.setScalar(0.7 + 0.5 * Math.sin(u * Math.PI));
-        }
+      beadGroup.visible = running > 0;
+      for (let i = 0; i < MAX_IMPULSES; i++) {
+        const core = beadRefs.current[i];
+        if (!core) continue;
+        core.visible = i < running;
+        if (!core.visible) continue;
+        const at = i * LIGHT_SIZE;
+        const brightness = light.lights[at + 1];
+        curveRef.current.getPointAt(light.lights[at], _beadPos);
+        core.position.copy(_beadPos).addScaledVector(_cameraUp, BEND * brightness);
+        const mat = core.material as THREE.MeshBasicMaterial;
+        mat.color.copy(LIGHT_COLORS[light.lights[at + 3]]);
+        mat.opacity = Math.min(1, brightness * 1.3) * presence;
+        core.scale.setScalar(0.6 + brightness);
       }
     }
   });
@@ -263,42 +276,45 @@ export default function CommandNerve3D({ reducedMotion }: CommandNerve3DProps) {
           metalness={0.2}
           transparent
           opacity={0.4}
+          depthWrite={false}
           toneMapped={false}
+          onBeforeCompile={lightTheTube}
+          customProgramCacheKey={nerveProgram}
         />
       </mesh>
 
       {/* SYNAPSE — where the nerve roots into the -> button (crisp core + soft halo) */}
-      <group ref={btnNodeRef} frustumCulled={false}>
+      <group ref={btnNodeRef} name="nerve-words" frustumCulled={false}>
         <mesh renderOrder={12}>
-          <sphereGeometry args={[0.026, 18, 18]} />
-          <meshBasicMaterial color="#f3e9ff" transparent opacity={0.96} depthWrite={false} toneMapped={false} />
+          <sphereGeometry args={[0.024, 18, 18]} />
+          <meshBasicMaterial onBeforeCompile={round} customProgramCacheKey={roundProgram} color="#f3e9ff" transparent opacity={0.96} depthWrite={false} toneMapped={false} />
         </mesh>
         <mesh renderOrder={10}>
-          <sphereGeometry args={[0.075, 18, 18]} />
-          <meshBasicMaterial color="#b06eff" transparent opacity={0.4} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+          <sphereGeometry args={[0.09, 18, 18]} />
+          <meshBasicMaterial onBeforeCompile={glowing} customProgramCacheKey={glowingProgram} color="#b06eff" transparent opacity={0.6} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </mesh>
       </group>
 
       {/* SOCKET — where the nerve merges into the conus (bottom end of the cord). A
           stronger, brighter junction so it owns the convergence amid the willow dots. */}
-      <group ref={cordNodeRef} frustumCulled={false}>
+      <group ref={cordNodeRef} name="nerve-root" frustumCulled={false}>
         <mesh renderOrder={12}>
-          <sphereGeometry args={[0.034, 20, 20]} />
-          <meshBasicMaterial color="#f6efff" transparent opacity={0.98} depthWrite={false} toneMapped={false} />
+          <sphereGeometry args={[0.026, 20, 20]} />
+          <meshBasicMaterial onBeforeCompile={round} customProgramCacheKey={roundProgram} color="#f6efff" transparent opacity={0.98} depthWrite={false} toneMapped={false} />
         </mesh>
         <mesh renderOrder={11}>
-          <sphereGeometry args={[0.058, 20, 20]} />
-          <meshBasicMaterial color="#d8b8ff" transparent opacity={0.55} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+          <sphereGeometry args={[0.072, 20, 20]} />
+          <meshBasicMaterial onBeforeCompile={glowing} customProgramCacheKey={glowingProgram} color="#d8b8ff" transparent opacity={0.75} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </mesh>
         <mesh renderOrder={10}>
-          <sphereGeometry args={[0.13, 20, 20]} />
-          <meshBasicMaterial color="#b06eff" transparent opacity={0.32} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+          <sphereGeometry args={[0.17, 20, 20]} />
+          <meshBasicMaterial onBeforeCompile={glowing} customProgramCacheKey={glowingProgram} color="#b06eff" transparent opacity={0.6} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </mesh>
       </group>
 
-      {/* COMMAND-BEADS — pulses of the operator's words flowing INTO the socket */}
-      <group ref={beadGroupRef} frustumCulled={false} renderOrder={11}>
-        {Array.from({ length: BEAD_COUNT }).map((_, i) => (
+      {/* THE LIGHTS' CORES — your words on their way in, GAGOS's on their way out */}
+      <group ref={beadGroupRef} name="nerve-lights" frustumCulled={false} renderOrder={11}>
+        {Array.from({ length: MAX_IMPULSES }).map((_, i) => (
           <mesh
             key={i}
             ref={(el) => {
@@ -306,13 +322,21 @@ export default function CommandNerve3D({ reducedMotion }: CommandNerve3DProps) {
             }}
           >
             <sphereGeometry args={[0.02, 12, 12]} />
-            <meshBasicMaterial color="#e6d4ff" transparent opacity={0} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+            <meshBasicMaterial onBeforeCompile={glowing} customProgramCacheKey={glowingProgram} color={YOUR_LIGHT} transparent opacity={0} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
           </mesh>
         ))}
       </group>
     </group>
   );
 }
+
+/** One program for every nerve, apart from the unlit standard material's. */
+const nerveProgram = () => 'nerve_glow_v2';
+/** The balls of light at its ends and on it: a glow without an outline, and a round core. */
+const glowing: THREE.Material['onBeforeCompile'] = (shader) => addBallOfLight(shader, 2.4);
+const glowingProgram = () => 'nerve_ball_glow_v1';
+const round: THREE.Material['onBeforeCompile'] = (shader) => addBallOfLight(shader, 0.7);
+const roundProgram = () => 'nerve_ball_round_v1';
 
 /** Fade a junction group's layered spheres together (preserves each layer's own ratio). */
 const BASE_OPACITY = new WeakMap<THREE.Material, number>();

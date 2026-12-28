@@ -7,6 +7,7 @@ import BodyIntakeAnchors from '../../superbrain/components/canvas/BodyIntakeAnch
 import CommandNerve3D from '../../superbrain/components/canvas/CommandNerve3D';
 import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene';
 import { __resetSpineFusionForTests, setBodyGroupWorldMatrix } from '../../superbrain/lib/spineFusionBus';
+import { clearImpulses, IMPULSES, sendImpulse } from '../../superbrain/lib/nerveImpulse';
 import { __resetFunnelAnchorForTests, getFunnelAnchor } from '../../superbrain/lib/funnelAnchorBus';
 import { __resetTabStoreForTests, beginRetractingMaterializedTab, showContentSurface, upsertInputSurface } from '../../superbrain/lib/tabStore';
 
@@ -23,7 +24,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   document.querySelector('.gagos-send')?.remove();
-  __resetSpineFusionForTests(); __resetFunnelAnchorForTests(); __resetTabStoreForTests();
+  __resetSpineFusionForTests(); __resetFunnelAnchorForTests(); __resetTabStoreForTests(); clearImpulses();
   vi.restoreAllMocks(); vi.unstubAllGlobals();
 });
 
@@ -51,9 +52,9 @@ it.each([[false, false], [false, true], [true, false], [true, true]] as const)(
           if (!(object instanceof THREE.Mesh)) return;
           if (object.material instanceof THREE.MeshStandardMaterial) tube = object;
           if (!(object.geometry instanceof THREE.SphereGeometry)) return;
-          if (object.geometry.parameters.radius === 0.034) socket = object.parent as THREE.Group;
-          if (object.geometry.parameters.radius === 0.026) input = object.parent as THREE.Group;
-          if (object.geometry.parameters.radius === 0.02) beads = object.parent as THREE.Group;
+          if (object.parent?.name === 'nerve-root') socket = object.parent as THREE.Group;
+          if (object.parent?.name === 'nerve-words') input = object.parent as THREE.Group;
+          if (object.parent?.name === 'nerve-lights') beads = object.parent as THREE.Group;
         });
       },
     } as unknown as RootState['gl'];
@@ -65,10 +66,13 @@ it.each([[false, false], [false, true], [true, false], [true, true]] as const)(
       setBodyGroupWorldMatrix(new THREE.Matrix4());
       await act(async () => { root.render(<>
         <BrainPointField source={source} uniforms={uniforms} count={96} spineCount={256} spineScale={0.4} physical={physical} />
-        <BodyIntakeAnchors physical={physical} reducedMotion={reduced} />
+        <BodyIntakeAnchors physical={physical} />
         <CommandNerve3D reducedMotion={reduced} />
         {composer && <ComposerOwner />}
       </>); });
+      // A word stands half way on the nerve, so there is a light that can withdraw.
+      vi.spyOn(performance, 'now').mockReturnValue(5000);
+      sendImpulse('word', 5000 - IMPULSES.word.travelMs / 2);
       step(100);
       const material = body.material as THREE.ShaderMaterial, geometry = body.geometry;
       // A replacement root must build its own tube even at identical endpoints.
@@ -81,7 +85,7 @@ it.each([[false, false], [false, true], [true, false], [true, true]] as const)(
       expect(Array.from(geometry.getAttribute('aBand').array).slice(96).some(band => band === 0)).toBe(true);
       expect(tube.visible && socket.visible && input.visible).toBe(true);
       expect(baseTube).toBeGreaterThan(0.5);
-      expect(getFunnelAnchor()).toMatchObject({ intake: 0.72, flow: reduced ? 0 : 0.32 });
+      expect(getFunnelAnchor()).toMatchObject({ intake: 0.72 });
       expect(beads.visible).toBe(!reduced);
       // A typed input alone must not retract its own receiving channel.
       upsertInputSurface('Keep the intake alive'); step(100.05);
@@ -101,7 +105,7 @@ it.each([[false, false], [false, true], [true, false], [true, true]] as const)(
       expect.soft(tube.visible).toBe(false); expect.soft(socket.visible).toBe(false);
       expect.soft(input.visible).toBe(false); expect.soft(beads.visible).toBe(false);
       // Phase targets remain intact even when anatomy is withdrawn.
-      expect(getFunnelAnchor()).toMatchObject({ intake: 0.72, flow: reduced ? 0 : 0.32 });
+      expect(getFunnelAnchor()).toMatchObject({ intake: 0.72 });
       expect(beginRetractingMaterializedTab(first.id)).toBe(true); step(111);
       expect(material.uniforms.uSprayHide.value).toBeGreaterThan(0.999);
       expect.soft(socket.visible).toBe(false); // another live result still owns withdrawal

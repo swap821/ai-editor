@@ -104,7 +104,7 @@ describe('installed product post-FX under context loss', () => {
   it.each(['high', 'low'])('suspends setup and restores the unchanged %s-tier chain on the same root', async tier => {
     quality.tier = tier;
     const expected = tier === 'high'
-      ? ['BloomEffect', 'ChromaticAberrationEffect', 'GradePreEffect', 'ToneMappingEffect',
+      ? ['BloomEffect', 'GradePreEffect', 'ToneMappingEffect',
         'GradePostEffect', 'VignetteEffect', 'NoiseEffect']
       : ['GradePreEffect', 'ToneMappingEffect', 'GradePostEffect', 'VignetteEffect'];
     await act(async () => { root.render(<FaultProbe><PostFX /></FaultProbe>); });

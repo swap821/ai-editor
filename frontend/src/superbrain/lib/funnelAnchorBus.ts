@@ -23,11 +23,9 @@ export interface FunnelAnchor {
   /** 0..1 phase-driven channel liveliness: blazes while RECEIVING you (intake),
    *  recedes as the being tucks its tail to work (mirrors uSprayHide). */
   intake: number;
-  /** 0..1 command-bead flow toward the socket (your words entering); 0 under reduced motion. */
-  flow: number;
 }
 
-let anchor: FunnelAnchor = { x: 0, y: 0, visible: false, world: [0, 0, 0], intake: 0, flow: 0 };
+let anchor: FunnelAnchor = { x: 0, y: 0, visible: false, world: [0, 0, 0], intake: 0 };
 
 export function setFunnelAnchor(next: FunnelAnchor): void {
   anchor = next;
@@ -45,5 +43,5 @@ if (typeof window !== 'undefined') {
 }
 
 export function __resetFunnelAnchorForTests(): void {
-  anchor = { x: 0, y: 0, visible: false, world: [0, 0, 0], intake: 0, flow: 0 };
+  anchor = { x: 0, y: 0, visible: false, world: [0, 0, 0], intake: 0 };
 }

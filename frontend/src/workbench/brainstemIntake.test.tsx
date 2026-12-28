@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { useRef } from 'react';
@@ -204,12 +205,10 @@ describe('the composer is the brainstem intake', () => {
   });
 });
 
-/** The body of `selector`'s rule inside the being-only rest block: the last
- *  part of the face's stylesheet (livingMirror.being.css, loaded last). */
+/** The body of `selector`'s rule inside the being-only rest block, livingMirror.being.css. */
 function restRule(css: string, selector: string): string {
-  const start = css.lastIndexOf('@media (min-width: 768px) and (min-height: 521px) {');
-  expect(start, 'no being-only rest block').toBeGreaterThanOrEqual(0);
-  const block = css.slice(start);
+  const block = readFileSync('src/livingMirror/livingMirror.being.css', 'utf8');
+  expect(css, 'the resting face is not loaded').toContain(block);
   const at = block.indexOf(`${selector} {`);
   expect(at, `no rest rule for ${selector}`).toBeGreaterThanOrEqual(0);
   return block.slice(at, block.indexOf('}', at));

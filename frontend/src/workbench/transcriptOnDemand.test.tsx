@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import GagosChrome from './GagosChrome';
@@ -127,12 +128,13 @@ describe('the transcript is summoned from the intake', () => {
     expect(readGagosChromeStylesheet())
       .toMatch(/\.gagos-transcript-toggle, \.gagos-reply-voice \{ display: none; \}/);
     const css = readLivingMirrorStylesheet();
-    const rest = css.slice(css.lastIndexOf('@media (min-width: 768px) and (min-height: 521px) {'));
+    const rest = readFileSync('src/livingMirror/livingMirror.being.css', 'utf8');
     expect(rest).toMatch(/\.lm-app\[data-working="false"\] \.lm-rest-menu__row > button,[^{}]*\{[^}]*display: flex;/);
     expect(rest).toContain('.lm-app[data-working="false"] .gagos-chat[data-transcript="closed"] .gagos-chat__context { display: none; }');
     // Exactly one of the log and the reply voice is in the accessibility tree.
     expect(rest).toMatch(/\.gagos-chat\[data-transcript="closed"\] \.gagos-reply-voice \{\s*display: block;[^}]*clip-path: inset\(50%\)/);
-    const elsewhere = css.slice(0, css.lastIndexOf('@media (min-width: 768px) and (min-height: 521px) {'));
+    // Both sheets of the resting face; LivingWorkspaceShell.beingRest.test.tsx keeps them there.
+    const elsewhere = css.replace(rest, '').replace(readFileSync('src/livingMirror/livingMirror.words.css', 'utf8'), '');
     expect(elsewhere).not.toContain('data-transcript');
   });
 });

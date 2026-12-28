@@ -112,8 +112,9 @@ export function CortexAttentionCurrent({ points, color, lineWidth, opacity, redu
       syncCortexAttentionGeometry(buffer.spring, buffer.scratchPoints, line.geometry);
     }
     const caudaAvailable = !frame || getCaudaIntakePresence() > 0.02;
-    const hasIntake = !inputAttention || caudaAvailable;
-    if (line) line.visible = hasIntake;
+    // While you are at the line, the live nerve says so, and what you both say runs
+    // through the spine as light (nerveImpulse). A still rod over it hid just that.
+    if (line) line.visible = !inputAttention;
     if (inputAttention && frame) {
       // Both transit directions use the same live physical path. Re-entering
       // input must not jump onto the independently easing calm curve.
@@ -156,6 +157,7 @@ export function CortexAttentionCurrent({ points, color, lineWidth, opacity, redu
       data-testid="cortex-current"
       points={initialPoints}
       color={color}
+      visible={!inputAttention}
       lineWidth={inputAttention ? Math.max(2, lineWidth) : lineWidth}
       frustumCulled={false}
       depthTest={!inputAttention}

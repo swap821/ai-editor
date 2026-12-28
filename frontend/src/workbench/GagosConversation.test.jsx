@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { areWordsBeside } from '../superbrain/lib/replyVoiceBus';
 import { GagosConversation } from './GagosConversation';
 
 const mocks = vi.hoisted(() => ({
@@ -79,6 +80,44 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  localStorage.clear(); // whether you hid the conversation is remembered there
+});
+
+describe('the line at the foot of the words', () => {
+  const morning = { id: 'm1', role: 'gagos', text: 'Good morning.' };
+  const asked = { id: 'm2', role: 'user', text: 'What did you learn?' };
+  const page = (wide, props) => {
+    vi.stubGlobal('matchMedia', (query) => ({ media: query, matches: wide && query.includes('min-width: 768px'),
+      addEventListener() {}, removeEventListener() {} }));
+    const { container } = render(<GagosConversation {...makeProps(props)} />);
+    return container.querySelector('.gagos-chat').dataset.line;
+  };
+
+  it('goes there with your first words, not with a message GAGOS wrote by itself', () => {
+    expect(page(true, { messages: [morning] })).toBeUndefined();
+    cleanup();
+    expect(page(true, { messages: [morning, asked] })).toBe('words');
+  });
+
+  it('stays where it is in a small window, on a phone and while you hide the conversation', () => {
+    expect(page(false, { messages: [morning, asked] })).toBeUndefined();
+    cleanup();
+    expect(page(true, { messages: [morning, asked] })).toBe('words');
+    fireEvent.click(screen.getByRole('button', { name: 'Transcript', expanded: true }));
+    expect(document.querySelector('.gagos-chat').dataset.line).toBeUndefined();
+  });
+
+  it('tells the being whether its words stand beside it', () => {
+    page(false, { messages: [morning] });
+    expect(areWordsBeside()).toBe(false);
+    cleanup();
+    page(true, { messages: [morning] });
+    expect(areWordsBeside()).toBe(true);
+    cleanup();
+    expect(areWordsBeside()).toBe(false);
+    page(true, { messages: [morning], workspaceFocusId: 'files' });
+    expect(areWordsBeside()).toBe(false);
+  });
 });
 
 describe('GagosConversation', () => {
@@ -154,7 +193,11 @@ describe('GagosConversation', () => {
     fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
     expect(props.submit).not.toHaveBeenCalled();
 
-    fireEvent.keyDown(input, { key: 'Enter' });
+    // Shift and Enter begin a new row: the browser does it, and nothing is sent.
+    expect(fireEvent.keyDown(input, { key: 'Enter', shiftKey: true })).toBe(true);
+    expect(props.submit).not.toHaveBeenCalled();
+
+    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(props.submit.mock.calls).toEqual([['build it'], ['build it']]);
   });
@@ -169,6 +212,16 @@ describe('GagosConversation', () => {
     expect(props.stopTurn).toHaveBeenCalledTimes(2);
     expect(props.setDraft).not.toHaveBeenCalled();
     expect(props.submit).not.toHaveBeenCalled();
+  });
+
+  it('steps out of the line on Escape and never throws away what you wrote', () => {
+    const props = makeProps({ draft: 'first row\nsecond row', setFocused: vi.fn() });
+    render(<GagosConversation {...props} />);
+    const input = screen.getByRole('textbox');
+    input.focus();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(props.setDraft).not.toHaveBeenCalled();
+    expect(input).not.toHaveFocus();
   });
 
   it('retries with the local-only flag and blocks editing over an existing draft', () => {
@@ -317,5 +370,7 @@ describe('GagosConversation', () => {
     const proof = screen.getByText('How I know').closest('details');
     expect(proof).not.toHaveAttribute('open');
     expect(proof).toHaveTextContent('Hours that ran: 2 gd-1');
+    // It floats: without a break it would slip in front of a short last line.
+    expect(proof.previousElementSibling.tagName).toBe('BR');
   });
 });

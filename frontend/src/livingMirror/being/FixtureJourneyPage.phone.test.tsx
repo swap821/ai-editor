@@ -429,5 +429,10 @@ it.each([
   expect(fixture.getSnapshot().pending).toBe(false);
   fireEvent.keyDown(input, { key });
   if (key === 'Enter') await waitFor(() => expect(fixture.getSnapshot().pending).toBe(true));
-  else { expect(input).toHaveValue(''); expect(fixture.getSnapshot().pending).toBe(false); }
+  else {
+    // It steps out of the line and never throws away what was written.
+    expect(input).toHaveValue('unfinished composition');
+    expect(input).not.toHaveFocus();
+    expect(fixture.getSnapshot().pending).toBe(false);
+  }
 });

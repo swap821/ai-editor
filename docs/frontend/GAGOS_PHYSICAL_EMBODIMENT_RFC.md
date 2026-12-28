@@ -126,8 +126,9 @@ The baseline exposes several cost centers:
 - `SuperbrainScene.LEGACY.tsx` and `CortexEngine.tsx`: multiple continuous
   `useFrame` loops for posture, breathing, camera, pointer attention, arrival,
   thought-wave scheduling, and DOM anchor projection.
-- `PostFX.tsx`: one composer with AgX grading, bloom, vignette, noise and
-  chromatic aberration; high tier enables 4x composer multisampling.
+- `PostFX.tsx`: one composer with AgX grading, bloom, vignette and noise; high
+  tier enables 4x composer multisampling. (Its coloured edges left on 28 December
+  2026: they frayed the nerve and the letters.)
 - `MaterializedTab.tsx` and `AnatomicalConductorOverlay.tsx`: per-surface tube
   geometry for umbilical/conductor paths and live DOM/3D workspace anchoring.
 - `SuperbrainReactiveEffects.jsx`: bounded event-state records feed transient

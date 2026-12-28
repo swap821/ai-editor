@@ -80,7 +80,9 @@ beforeEach(() => {
   wallMs = 10_000;
   media = Object.assign(new EventTarget(), { matches: false });
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  vi.stubGlobal('matchMedia', () => media);
+  // A small window, where the being says its words itself: beside a wide conversation it does not.
+  const size = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal('matchMedia', (query: string) => (query.includes('prefers-reduced-motion') ? media : size));
   vi.spyOn(performance, 'now').mockImplementation(() => wallMs);
   localStorage.removeItem('gagos-pause-motion-v1');
   resetReplyVoice();

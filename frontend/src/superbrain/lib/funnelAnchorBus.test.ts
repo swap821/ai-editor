@@ -13,7 +13,6 @@ const sample: FunnelAnchor = {
   world: [1, -2, 3],
   presence: 0.5,
   intake: 0.8,
-  flow: 0.25,
 };
 
 describe('funnelAnchorBus', () => {
@@ -28,7 +27,6 @@ describe('funnelAnchorBus', () => {
       visible: false,
       world: [0, 0, 0],
       intake: 0,
-      flow: 0,
     });
   });
 

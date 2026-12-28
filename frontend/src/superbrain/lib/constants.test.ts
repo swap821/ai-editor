@@ -57,8 +57,8 @@ describe('POST_FX', () => {
     expect(POST_FX.vignettePoints.darkness).toBeGreaterThan(POST_FX.vignette.darkness);
   });
 
-  it('configures chromatic aberration and noise', () => {
-    expect(POST_FX.chromaticAberration.offset).toEqual([0.00055, 0.00055]);
+  it('configures the noise, and no coloured edges', () => {
+    expect(POST_FX).not.toHaveProperty('chromaticAberration');
     expect(POST_FX.noise.opacity).toBe(0.025);
   });
 });

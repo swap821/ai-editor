@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { __resetTabStoreForTests, openWorkspacePanel } from '../superbrain/lib/tabStore';
@@ -9,6 +10,14 @@ import { readLivingMirrorStylesheet } from '../test/livingMirrorStylesheet';
 // across the top: at rest, and working too (livingMirror.working.css).
 
 const BEING_REST = '(min-width: 768px) and (min-height: 521px)';
+
+/** The two files that lay out the resting face: the being alone, and the conversation beside it. */
+const restSheets = ['livingMirror.being.css', 'livingMirror.words.css'] as const;
+function restSheet(name: typeof restSheets[number]): string {
+  const sheet = readFileSync(`src/livingMirror/${name}`, 'utf8');
+  expect(readLivingMirrorStylesheet(), `${name} is not loaded`).toContain(sheet);
+  return sheet;
+}
 
 afterEach(() => {
   __resetTabStoreForTests();
@@ -47,8 +56,8 @@ describe("Expert's workspaces at rest on a wide screen", () => {
   });
 
   it('are placed above Stop, where they also stand while work is open, opening upward, and the band\'s space goes to the being', () => {
-    const css = readLivingMirrorStylesheet();
-    const rest = css.slice(css.lastIndexOf(`@media ${BEING_REST} {`));
+    const rest = restSheet('livingMirror.being.css');
+    expect(rest).toContain(`@media ${BEING_REST} {`);
     expect(rest).toMatch(/\.lm-app\[data-working="false"\]\[data-experience-mode="expert"\] \.lm-navigation,\s*\.lm-app\[data-working="false"\] \.lm-shell\[data-experience-mode="expert"\] \.lm-navigation \{[^}]*position: fixed;[^}]*left: 28px;[^}]*bottom: calc\(var\(--rest-floor\) \+ 56px\);/);
     expect(rest).toMatch(/\.lm-expert-mobile-surfaces__groups \{[^}]*bottom: calc\(100% \+ 8px\);/);
     expect(rest).toContain('.lm-app[data-working="false"]:has(.lm-shell[data-experience-mode="expert"]) .lm-scene { top: 0; }');
@@ -56,13 +65,14 @@ describe("Expert's workspaces at rest on a wide screen", () => {
     expect(rest).toContain('.lm-app[data-working="false"] .gagos-chat[data-transcript="closed"] .gagos-coach { display: none; }');
   });
 
-  it('touches nothing but the face at rest: every rule of the being stylesheet is scoped to it', () => {
-    const css = readLivingMirrorStylesheet();
-    const rest = css.slice(css.lastIndexOf(`@media ${BEING_REST} {`));
-    const body = rest.slice(rest.indexOf('{') + 1, rest.lastIndexOf('}'));
-    // The narrower screens' block re-places the same rules: its condition is
-    // not a selector (LivingWorkspaceShell.beingEveryScreen.test.tsx).
-    const selectors = (body.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+(?=\{)/g) ?? [])
+  it.each(restSheets)('touches nothing but the face at rest: every rule of %s is scoped to it', (name) => {
+    const body = restSheet(name).replace(/\/\*[\s\S]*?\*\//g, '')
+      // What only names a movement or a value draws nothing by itself.
+      .replace(/@keyframes [\w-]+ \{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '').replace(/@property [^{}]*\{[^{}]*\}/g, '');
+    // No rule stands outside a block for wide screens, and a block's condition
+    // is not a selector (LivingWorkspaceShell.beingEveryScreen.test.tsx).
+    expect(body.trim()).toMatch(/^@media \(min-width: 768px\)/);
+    const selectors = (body.match(/[^{}]+(?=\{)/g) ?? [])
       .filter((group) => !group.trim().startsWith('@media'));
     expect(selectors.length).toBeGreaterThan(10);
     for (const group of selectors) {
@@ -71,8 +81,7 @@ describe("Expert's workspaces at rest on a wide screen", () => {
   });
 
   it("leaves Guided's navigation alone: every navigation rule here is Expert's", () => {
-    const css = readLivingMirrorStylesheet();
-    const rest = css.slice(css.lastIndexOf(`@media ${BEING_REST} {`)).replace(/\/\*[\s\S]*?\*\//g, '');
+    const rest = restSheets.map(restSheet).join('').replace(/\/\*[\s\S]*?\*\//g, '');
     const selectors = (rest.match(/[^{}]+(?=\{)/g) ?? []).flatMap((group) => group.split(','))
       .map((selector) => selector.trim()).filter((selector) => selector.includes('.lm-navigation'));
     expect(selectors.length).toBeGreaterThan(0);
