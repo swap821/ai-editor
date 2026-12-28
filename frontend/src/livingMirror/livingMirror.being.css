@@ -474,12 +474,30 @@
     box-sizing: border-box;
     width: min(320px, 60vw);
     max-height: calc(100dvh - 160px);
+    grid-template-columns: minmax(0, 1fr);
     overflow: auto;
     padding: 12px;
     border: 1px solid var(--lm-line);
     border-radius: 12px;
     background: var(--lm-surface);
   }
+  /* Open workspaces one below the other. In a row, eight of them made the list three
+     times as wide as its frame, and no name in it could be read (2026-12-28). */
+  .lm-app[data-working="false"] .lm-expert-mobile-open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding-bottom: 8px;
+  }
+  .lm-app[data-working="false"] .lm-expert-mobile-open h3 {
+    margin: 12px 0;
+    color: var(--lm-muted);
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .lm-app[data-working="false"] .lm-expert-mobile-surfaces__groups button { white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* Narrower screens (768 to 1199 wide, 2026-12-08): the intake keeps its place

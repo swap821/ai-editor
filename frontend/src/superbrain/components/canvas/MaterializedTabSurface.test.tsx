@@ -82,12 +82,12 @@ describe('MaterializedTabSurface', () => {
       <MaterializedTabSurface {...makeProps({ contentPreview, revealedCount: 2 })} />,
     );
     expect(queryByText('alpha')).not.toBeNull();
-    expect(queryByText('beta▌')).not.toBeNull();
+    expect(queryByText('beta|')).not.toBeNull();
     expect(queryByText(/gamma/)).toBeNull();
 
     rerender(<MaterializedTabSurface {...makeProps({ contentPreview, revealedCount: 3 })} />);
     expect(queryByText('gamma')).not.toBeNull();
-    expect(queryByText(/▌/)).toBeNull();
+    expect(queryByText(/\|/)).toBeNull();
   });
 
   it('shows the run output and verdict in place of the live dashboard on a focused tab', () => {

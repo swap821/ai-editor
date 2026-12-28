@@ -32,6 +32,7 @@ import { getOrganismPhase } from '@/lib/organismPhaseBus';
 import { getEffectiveOrganismPhase } from '@/lib/conversationPhaseBus';
 import { FeatureGate } from './Performance/FeatureGate';
 import { useTabStore } from '@/lib/tabStore';
+import type { WorkPane } from '@/lib/organismCameraFrame';
 import { deriveLivingOrchestration } from '@/lib/livingOrchestrator';
 
 import {
@@ -91,7 +92,7 @@ export default function CortexEngine({ mode, activity, tier = 'high', sky = 'voy
   const burstRef = useRef<BurstState>({ lastBurst: 0, intensity: 0 });
   const cameraPushRef = useRef<CameraPushState>({ value: 0 });
   const phoneFocusRef = useRef(false); // private viewport policy; no domain state
-  const workPaneRef = useRef(false); // measured body/reader separation only
+  const workPaneRef = useRef<WorkPane>(false); // measured body/reader separation only
   const directivePendingRef = useRef(false);
   const replyGlowRef = useRef(0);
   const metabolismRef = useRef(getTurnMetabolismSnapshot());

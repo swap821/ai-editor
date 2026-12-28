@@ -10,6 +10,7 @@
  */
 import { readBeingMode } from '@/lib/beingMode';
 import type { CognitiveMode } from '@/lib/cognitiveMode';
+import type { WorkPane } from '@/lib/organismCameraFrame';
 import type { CognitionUniforms } from './cognitionUniforms';
 import { type QualityTier, useQualityTier } from '@/components/QualityTierProvider';
 import { bodyHoldForProjection, type PhysicalBodyProjection } from '@/lib/bodyPosture';
@@ -202,7 +203,7 @@ export function BrainModel({
   surface?: BrainSurface;
   physical?: PhysicalBodyProjection;
   /** Private measured body/reader separation; never operational/authority state. */
-  workPaneRef?: MutableRefObject<boolean>;
+  workPaneRef?: MutableRefObject<WorkPane>;
   attentionTargetRef?: MutableRefObject<WorkPlaneAttentionTarget | null>;
   inputAttentionActive?: boolean;
   /** Shared coalescence scalar (1 = arriving, 0 = settled) for the aura shells. */

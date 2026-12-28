@@ -961,7 +961,8 @@ _TURN_PROBE = r"""(() => {
   };
   return true;
 })()"""
-#: The face's named state now: whether it works, the being's phase and task
+#: The face's named state now: whether work is open (in the place of the
+#: conversation, or beside it on a wide window), the being's phase and task
 #: state, a pending decision, the receipts shown by kind, and how long the
 #: composer's draft is (its length only).
 _FACE_STATE = (
@@ -969,7 +970,7 @@ _FACE_STATE = (
         "(() => { const app = document.querySelector(APP);"
         " const kinds = [...document.querySelectorAll(RECEIPT)].map(s =>"
         " ([...s.classList].find(c => c.startsWith('gagos-receipt--')) || '').slice(15) || 'unknown');"
-        " return { working: app ? app.dataset.working ?? null : null,"
+        " return { working: app ? (app.dataset.work ? 'true' : app.dataset.working ?? null) : null,"
         " phase: app ? app.dataset.beingPhase ?? null : null,"
         " taskState: app ? app.dataset.beingTaskState ?? null : null,"
         " approval: Boolean(document.querySelector(APPROVAL)), receipts: kinds,"

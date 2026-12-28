@@ -6,12 +6,13 @@ import { Proofs, WebSources } from './WebSources';
 import { HumanStateHint, LocalWorkRouteStatus, LocalWorkSetupCheck, MicIcon, SendIcon, SpeakerIcon, StopIcon } from './GagosChromeParts';
 import { ReceiptCard } from '../livingMirror/experience/ReceiptCard';
 import { flushSync } from 'react-dom';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useBrainstemIntake } from './brainstemIntake';
 import {
   keepTranscriptChoice, latestFinishedReply, latestQuestions, readTranscriptChoice, transcriptIsShown,
 } from './transcriptOnDemand';
 import { useBeingRestViewport } from '../livingMirror/beingRest';
+import { WorkBesideContext } from '../livingMirror/besideWork';
 import { RestSlot } from '../livingMirror/RestSlot';
 import { useInRestMenu } from '../livingMirror/restSlots';
 import { beginRetractingMaterializedTab, getTabStoreSnapshot, openWorkspacePanel } from '../superbrain/lib/tabStore';
@@ -125,8 +126,9 @@ export function GagosConversation({
   // on a wide screen) and is closed; elsewhere the log alone speaks.
   const beingRest = useBeingRestViewport();
   // GAGOS's morning message alone leaves the line under the being: a conversation begins with you.
-  const atTheWords = beingRest && transcriptShown && messages.some(({ role }) => role === 'user');
-  const wordsBeside = beingRest && transcriptShown && !workspaceFocusId;
+  const workBeside = useContext(WorkBesideContext);
+  const atTheWords = beingRest && transcriptShown && (workBeside || messages.some(({ role }) => role === 'user'));
+  const wordsBeside = beingRest && transcriptShown && (workBeside || !workspaceFocusId);
   useEffect(() => { setWordsBeside(wordsBeside); return () => setWordsBeside(false); }, [wordsBeside]);
   const still = useReducedMotion();
   const nerveRef = useRef(null);

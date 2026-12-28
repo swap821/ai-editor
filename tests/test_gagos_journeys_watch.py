@@ -270,3 +270,9 @@ def test_the_dev_api_base_is_the_faces_own() -> None:
         Path(__file__).resolve().parents[1] / "frontend" / "src" / "config.js"
     ).read_text(encoding="utf-8")
     assert f"import.meta.env.PROD ? '' : '{gj.FACE_DEV_API_BASE}'" in config
+
+
+def test_open_work_beside_the_conversation_counts_as_open_work() -> None:
+    """On a wide window the page itself stays at rest then (28 December 2026)."""
+    asked = "app.dataset.work ? 'true' : app.dataset.working"
+    assert asked in gj._FACE_STATE

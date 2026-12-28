@@ -8,11 +8,11 @@
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { brainDriftX } from './BrainModel';
-import { type MutableRefObject, useEffect, useMemo, useRef } from 'react';
+import { type MutableRefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from '@/lib/reducedMotion';
 import { useTabStore } from '@/lib/tabStore';
 import { getPresenceDestination } from '@/lib/presenceProjection';
-import { deriveOrganismCameraFrame } from '@/lib/organismCameraFrame';
+import { deriveOrganismCameraFrame, type WorkPane } from '@/lib/organismCameraFrame';
 import type { BurstRef, CameraPushRef, IdleControllerRef } from './SuperbrainScene';
 
 /** ±2° pitch sine while idle. */
@@ -84,6 +84,35 @@ export function CameraDrift({
   return null;
 }
 
+/** Seen from its front the being fits between the words and the work; from behind its roots
+ *  would reach into both. So it turns its front to you when work opens there, once, the short
+ *  way round, and then holds still while you read. Whoever turns it by hand keeps it so. */
+const TURN_S = { least: 0.7, halfTurn: 1.6 };
+const HAND_RAD = 0.03; // more than this between two pictures was not us
+
+function frontForWork() {
+  let beside = false;
+  let turn: { from: number; angle: number; passed: number; lasts: number } | null = null;
+  return (camera: THREE.Camera, target: THREE.Vector3, pane: WorkPane | undefined, atOnce: boolean, delta: number) => {
+    const x = camera.position.x - target.x, z = camera.position.z - target.z;
+    const angle = Math.atan2(x, z);
+    if (beside !== (pane === 'beside')) {
+      beside = !beside;
+      turn = beside ? { from: angle, angle, passed: 0, lasts: TURN_S.least + (TURN_S.halfTurn - TURN_S.least) * Math.abs(angle) / Math.PI } : null;
+    }
+    if (!turn) return;
+    const moved = angle - turn.angle;
+    if (Math.abs(Math.atan2(Math.sin(moved), Math.cos(moved))) > HAND_RAD) { turn = null; return; }
+    turn.passed += delta;
+    turn.angle = turn.from * (1 - THREE.MathUtils.smootherstep(atOnce ? 1 : turn.passed / turn.lasts, 0, 1));
+    const away = Math.hypot(x, z);
+    camera.position.x = target.x + Math.sin(turn.angle) * away;
+    camera.position.z = target.z + Math.cos(turn.angle) * away;
+    camera.lookAt(target);
+    if (atOnce || turn.passed >= turn.lasts) turn = null;
+  };
+}
+
 /** Points-mode camera framing (Step-1): damp the camera FOV + the OrbitControls
  *  target height toward the aspect-responsive frame so the organism FILLS portrait
  *  / mobile instead of floating small in a black void. Drives only fov + target.y
@@ -98,7 +127,7 @@ export function OrganismFraming({
 }: {
   controlsRef: MutableRefObject<{ target: THREE.Vector3; enabled?: boolean } | null>;
   phoneFocusRef?: MutableRefObject<boolean>;
-  workPaneRef?: MutableRefObject<boolean>;
+  workPaneRef?: MutableRefObject<WorkPane>;
   motionHeld?: boolean;
 }) {
   const camera = useThree((s) => s.camera);
@@ -111,6 +140,7 @@ export function OrganismFraming({
     [tabs],
   );
   const liveRef = useRef({ fov: 26, targetY: -0.5, aspect: 1.6 });
+  const [turnToFront] = useState(frontForWork);
 
   useEffect(() => {
     if (typeof window === 'undefined' || process.env.NODE_ENV === 'production') return undefined;
@@ -152,6 +182,7 @@ export function OrganismFraming({
       // Keep this owner's damped framing target and camera aim in agreement
       // without advancing retained orbit/damping momentum during input.
       if (suppressMotion || controls.enabled === false) cam.lookAt(controls.target);
+      turnToFront(cam, controls.target, workPaneRef?.current, suppressMotion, delta);
     }
     liveRef.current = {
       fov: Math.round(cam.fov * 1000) / 1000,
