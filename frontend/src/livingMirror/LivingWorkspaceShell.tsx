@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { API_HEADERS } from '../config';
 import { useTabStore, getTabStoreSnapshot, getMaterializedTabLabel, openWorkspacePanel, focusWorkspace, closeWorkspace, clearMaterializedTab, pinWorkspace, reopenMaterializedTab, forgetRecoverableMaterializedTab, finishMaterializedTabRetraction, type WorkspacePanel, type MaterializedTabContent, type MaterializedTabRecord } from '../superbrain/lib/tabStore';
@@ -18,7 +18,7 @@ import { isWorkspacePanelVisible } from './experience/workspaceVisibility';
 import GuidedTaskPanel from './GuidedTaskPanel';
 import { detectSystemReducedMotion } from './motionPreference';
 import { useRendererFallbackPresentation } from './rendererFallbackPresentation';
-import { foldWorkPlane, useWorkPlaneFormation } from './workPlaneMotion';
+import { foldWorkPlane, useKnownRoom, useWorkPlaneFormation } from './workPlaneMotion';
 import { readWorkPlaneContact } from './being/workPlaneContact';
 import './livingMirror.css';
 import './livingMirror.phone.css';
@@ -26,9 +26,11 @@ import './livingMirror.wide.css';
 import './livingMirror.working.css';
 import './livingMirror.being.css';
 import './livingMirror.words.css';
+import './livingMirror.beside.css';
 // Phase B: at rest on a wide screen Expert's workspaces are summoned from the
 // being's base as the Workspaces menu instead of a band across the top.
 import { BEING_REST_QUERY, readBeingRestViewport } from './beingRest';
+import { WorkBesideContext } from './besideWork';
 
 const Council = lazy(() => import('../workbench/CouncilDashboard'));
 const Missions = lazy(() => import('../workbench/MissionControlPanel'));
@@ -300,10 +302,12 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
     conversationButton.current?.focus({ preventScroll: true });
   }, [experienceMode, onReturnToConversation, working]);
   useWorkPlaneFormation(shellRoot, working ? snapshot.focusId : null);
+  useKnownRoom(shellRoot, working ? snapshot.focusId : null);
   const secondaryWork = working ? snapshot.tabs.filter((tab) => tab.kind === 'content' && tab.id !== snapshot.focusId
     && tab.lifecycle === 'live' && typeof tab.seatIndex === 'number') : [];
   const workspaceTitle = focused?.title ?? (artifact ? getMaterializedTabLabel(artifact) : '');
-  const showWorkspaceChooser = narrowViewport && experienceMode === 'beginner' && handles.length > 1;
+  const beside = useContext(WorkBesideContext);
+  const showWorkspaceChooser = (beside || (narrowViewport && experienceMode === 'beginner')) && handles.length > 1;
   // The approved compact working layout spends reclaimed chrome space on
   // the result; do not start its outcome hidden behind the 320px collapse.
   // Eligibility is stable, not the parent's media/portal readiness:

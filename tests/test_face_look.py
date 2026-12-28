@@ -212,13 +212,22 @@ def test_a_gagos_that_left_is_really_gone(gagos: Player) -> None:
 class _Page:
     """Answers the two questions a state asks."""
 
-    def __init__(self, said: str = "", bad: tuple[str, ...] = ()) -> None:
-        self.said, self.bad = said, list(bad)
+    def __init__(
+        self,
+        said: str = "",
+        bad: tuple[str, ...] = (),
+        seen: tuple[str, ...] = (),
+        covered: tuple[str, ...] = (),
+    ) -> None:
+        self.said, self.bad, self.covered = said, list(bad), list(covered)
+        self.seen = dict.fromkeys(seen, [0, 0, 9, 9])
 
     def js(self, expression: str) -> Any:
         if expression == states.NOTICE:
             return self.said
-        return json.dumps({"bad": self.bad, "covered": []})
+        return json.dumps(
+            {"seen": self.seen, "bad": self.bad, "covered": self.covered}
+        )
 
 
 @pytest.mark.parametrize(
@@ -238,14 +247,39 @@ def test_the_face_must_say_the_truth_about_its_connection(state, said, fine) -> 
 
 
 def test_the_open_menu_may_lie_over_what_it_opened_from() -> None:
-    page = _Page(bad=("field x menu", "field x line"))
-    assert states._wrong(page, states.State()) == ["field x line"]
+    page = _Page(
+        bad=("field x menu", "field x line"),
+        covered=("Pin < menu", "Close < menu | gagos-bar"),
+    )
+    wrong = ["field x line", "Close < menu | gagos-bar"]
+    assert states._wrong(page, states.State()) == wrong
+
+
+def test_the_stop_details_may_lie_over_the_words_but_never_over_the_work() -> None:
+    state = states.STATES["work-stopped-details"]
+    page = _Page(
+        bad=("words x stopDetail", "field x menu"),
+        seen=("room",),
+        covered=("Send < stopDetail", "Pin < menu"),
+    )
+    assert states._wrong(page, state) == ["field x menu", "Pin < menu"]
+    page = _Page(bad=("room x stopDetail",), seen=("room",))
+    assert states._wrong(page, state) == ["the stop details lie over the work"]
+
+
+def test_a_room_that_did_not_open_is_not_fine() -> None:
+    """On 2026-12-28 six pictures of open work showed no work, and it said "fine"."""
+    work = states.State(room=True)
+    assert states._wrong(_Page(), work) == ["no room is open"]
+    assert states._wrong(_Page(seen=("room",)), work) == []
+    assert states._wrong(_Page(seen=("room",)), states.State()) == ["a room is open"]
+    assert all(s.room is n.startswith("work") for n, s in states.STATES.items())
 
 
 @pytest.mark.parametrize("name", states.STATES)
 def test_every_state_has_its_answers(name: str) -> None:
     told = book(states.STATES[name].answers)
-    assert told[f"in GET {STOP}"]["json"]["engaged"] is name.startswith("stopped")
+    assert told[f"in GET {STOP}"]["json"]["engaged"] is ("stopped" in name)
     assert bool(told["in GET /api/gagos/jobs"]["json"]["jobs"]) is ("jobs" in name)
 
 

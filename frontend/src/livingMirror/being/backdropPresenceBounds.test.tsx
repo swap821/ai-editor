@@ -146,6 +146,26 @@ it('contains glyph fragments at the current body region, not the full intake sta
   });
 });
 
+it('lets the letters fade towards the words and the work, and not at the edge of the window', async () => {
+  await withField((_field, camera, shader, draw) => {
+    // Between the words and the work: 548 to 936 of 1536.
+    camera.setViewOffset(388, 730, -548, 0, 1536, 730);
+    draw(new THREE.Vector4(0, 0, 1536, 730));
+    const soft = shader.uniforms.uPresenceSoft.value as number;
+    expect(soft * 1536).toBeCloseTo(84, 5);
+    const [left, , right] = shader.uniforms.uPresenceClip.value.toArray();
+    expect([left > 0, right < 1]).toEqual([true, true]);
+    for (const edge of ['uPresenceClip.x > 0.0', 'uPresenceClip.z < 1.0']) {
+      expect(shader.fragmentShader).toContain(`if (${edge}) paneEdge *= smoothstep(0.0, uPresenceSoft,`);
+    }
+    expect(shader.fragmentShader).toContain('* paneEdge);');
+    // Without a pane there is nothing to fade towards.
+    camera.clearViewOffset();
+    draw(new THREE.Vector4(0, 0, 1536, 730));
+    expect(shader.uniforms.uPresenceSoft.value).toBe(0);
+  });
+});
+
 it('retains the standalone field and recovers from disabled or invalid camera views without stale bounds', async () => {
   await withField((_field, camera, shader, draw) => {
     expect(shader.uniforms.uPresenceClip).toBeDefined();

@@ -13,6 +13,9 @@
 // SAFETY: at a wide desktop aspect the frame is the current look exactly
 // (fov 26 / targetY -0.5) — only portrait reframes.
 
+/** 'beside': the being stands between the conversation and open work. */
+export type WorkPane = boolean | 'beside';
+
 export interface CameraFrameInput {
   /** viewport width / height. >1 landscape, <1 portrait. */
   aspect: number;
@@ -21,7 +24,7 @@ export interface CameraFrameInput {
   /** Phone Focus has a measured control-free pane, not a whole-screen zoom. */
   phoneFocus?: boolean;
   /** A measured active body pane, separate from its operational reader. */
-  workPane?: boolean;
+  workPane?: WorkPane;
 }
 
 export interface OrganismCameraFrame {
@@ -45,6 +48,9 @@ const ORCHESTRATE_FOV_GAIN = 5;
 /** Side/rear roots also need width. Preserve at least this horizontal lens in
  * the measured phone Focus pane; a taller pane must not imply a tighter crop. */
 const PHONE_FOCUS_HORIZONTAL_FOV = 30;
+/** Between the words and open work the pane is narrow and high, and nobody turns the being
+ * there. It may fill three quarters of the width; with the lens above it filled less than half. */
+const BESIDE_HORIZONTAL_FOV = 20;
 /** Full-size cord/crown envelope including side/rear poses, not the old
  * shrunken orchestration silhouette. Retain head/root breathing headroom. */
 const WORK_PANE: OrganismCameraFrame = { fov: 24, targetY: -0.75 };
@@ -59,7 +65,8 @@ export function deriveOrganismCameraFrame({ aspect, activeSurfaceCount, phoneFoc
   // Fit both axes, not just vertical height. The authored vertical lens alone
   // clips the fused roots at actual side/rear orbit angles in a tall Focus pane.
   const focusAspect = Number.isFinite(aspect) && aspect > 0 ? aspect : LANDSCAPE_ASPECT;
-  const horizontalFloor = 2 * Math.atan(Math.tan(PHONE_FOCUS_HORIZONTAL_FOV * Math.PI / 360) / focusAspect) * 180 / Math.PI;
+  const across = workPane === 'beside' ? BESIDE_HORIZONTAL_FOV : PHONE_FOCUS_HORIZONTAL_FOV;
+  const horizontalFloor = 2 * Math.atan(Math.tan(across * Math.PI / 360) / focusAspect) * 180 / Math.PI;
   const fovBase = workPane ? Math.max(WORK_PANE.fov, horizontalFloor)
     : phoneFocus ? Math.max(LANDSCAPE.fov, horizontalFloor) : lerp(PORTRAIT.fov, LANDSCAPE.fov, wide);
   // Center the full fused cord as well as the cortex. The old poster target

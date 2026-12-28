@@ -381,7 +381,7 @@ export default function MaterializedTab({
   const inputText = tab.input?.text?.trim() ?? '';
   const approvalText = getApprovalBody(tab.approval);
   const buttonDisabled = !interactive || approvalBusy;
-  const inputDisplay = inputText ? `${inputText}▌` : '▌';
+  const inputDisplay = inputText ? `${inputText}|` : '|';
   const contentPreview = useMemo(
     () => formatMaterializedTextPreview(code, { maxLines: CONTENT_PREVIEW_LINES, maxCharsPerLine: CONTENT_PREVIEW_CHARS }),
     [code],

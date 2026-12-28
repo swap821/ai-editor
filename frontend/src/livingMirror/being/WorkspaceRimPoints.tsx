@@ -6,7 +6,7 @@ const vertexShader=`
   attribute vec2 aData; attribute vec2 aOutward; attribute float aReturnAlpha;
   uniform float uUnfurl; uniform float uOrigin; uniform float uVisible; uniform float uDpr;
   uniform vec2 uViewport;
-  uniform float uReturning; uniform float uReturnTime;
+  uniform float uReturning; uniform float uReturnTime; uniform float uAlongNerve;
   varying float vAlpha; varying float vTint;
   void main() {
     float separation=abs(aData.x-uOrigin);
@@ -18,6 +18,7 @@ const vertexShader=`
     gl_Position=vec4(pixel.x/uViewport.x*2.0-1.0,1.0-pixel.y/uViewport.y*2.0,0.0,1.0);
     gl_PointSize=(2.1+1.9*aData.y)*uDpr;
     vAlpha=uVisible*born*(.38+.46*aData.y+.32*(1.0-settle));
+    if(uAlongNerve>.5) vAlpha*=(1.0-smoothstep(0.0,.46,travel))*(1.0-step(.5,aOutward.x));
     if(uReturning>.5) vAlpha=uVisible*aReturnAlpha*(1.0-step(1.0,uReturnTime));
     vTint=aData.y;
   }

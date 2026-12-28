@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Vector2 } from 'three';
-import { createWorkspaceRimState, sampleWorkspaceRim, writeWorkspaceRimState, writeWorkspaceRimReturn, type WorkspaceRimLayout } from './workspaceRim';
+import { createWorkspaceRimState, rimAlongNerve, sampleWorkspaceRim, writeWorkspaceRimState, writeWorkspaceRimReturn, type WorkspaceRimLayout } from './workspaceRim';
 
 const layout: WorkspaceRimLayout = { canvas: { left:100,top:50,width:1200,height:800 },
   overlay: { left:20,top:10,width:1280,height:900 }, plane: { left:600,top:100,width:600,height:600 },
@@ -9,6 +9,29 @@ const owner = { id:'result-1',kind:'content' as const,lifecycle:'unfurling' as c
 const contact = {x:578,y:268}; // actual left-2 edge, in overlay coordinates
 
 describe('contact-fed readable workspace rim',()=>{
+  it('runs along the nerve of work that has no frame: on the being\'s side of it, bright where its nerve arrives, gone before the ends',()=>{
+    const state=createWorkspaceRimState(),live={...owner,lifecycle:'live' as const};
+    expect(writeWorkspaceRimState(state,live,3000,false,{...layout,rim:rimAlongNerve(layout.plane)},contact,1)).toBe(true);
+    const nerve=layout.plane.left-layout.canvas.left,arrives=contact.y+layout.overlay.top-layout.canvas.top;
+    const seen=Array.from(state.birthAlpha.keys()).filter((i)=>state.birthAlpha[i]>.02);
+    expect(seen.length).toBeGreaterThan(400);
+    expect(Math.max(...seen.map((i)=>state.positions[i*3]))).toBeLessThanOrEqual(nerve+6);
+    expect(Math.min(...seen.map((i)=>state.positions[i*3]))).toBeGreaterThan(nerve-14);
+    const light=(from:number,to:number)=>Array.from(state.birthAlpha).reduce((sum,alpha,i)=>{
+      const away=Math.abs(state.positions[i*3+1]-arrives);return away>=from&&away<to?sum+alpha:sum;},0)/(to-from);
+    expect(light(0,60)).toBeGreaterThan(3*light(150,210));
+    expect(light(280,400)).toBeLessThan(.02*light(0,60));
+  });
+  it('becomes the outline again when the work gets its frame back, and forgets the nerve',()=>{
+    const state=createWorkspaceRimState(),live={...owner,lifecycle:'live' as const};
+    writeWorkspaceRimState(state,live,3000,false,layout,contact,1);
+    const outline=state.positions.slice(),light=state.birthAlpha.slice();
+    writeWorkspaceRimState(state,live,3016,false,{...layout,rim:rimAlongNerve(layout.plane)},contact,1);
+    expect(state.uniforms.uAlongNerve.value).toBe(1);
+    writeWorkspaceRimState(state,live,3032,false,layout,contact,1);
+    expect(state.uniforms.uAlongNerve.value).toBe(0);
+    expect(state.positions).toEqual(outline);expect(state.birthAlpha).toEqual(light);
+  });
   it('refreshes captured live-edge paint when its real contact moves, including the original shader residual loft',()=>{
     const state=createWorkspaceRimState(),live={...owner,lifecycle:'live' as const};
     writeWorkspaceRimState(state,live,3000,false,layout,contact,1);
