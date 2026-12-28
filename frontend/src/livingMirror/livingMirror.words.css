@@ -240,6 +240,11 @@
     left: calc(var(--words-w) + 16px);
     width: min(450px, calc(100vw - var(--words-w) - 72px));
   }
+  /* As long as the line stands under the being, the details end above it and its offers. */
+  .lm-app[data-working="false"]:not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)):has(.gagos-chat[data-transcript="open"]:not([data-line="words"])) .lm-stop__detail {
+    bottom: 112px;
+    max-height: calc(100dvh - 168px);
+  }
 
   /* The line at the foot of the words. */
   .lm-app[data-working="false"]:not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)) .gagos-chat[data-line="words"] .gagos-intake {

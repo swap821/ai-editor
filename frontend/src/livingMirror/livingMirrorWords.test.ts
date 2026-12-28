@@ -34,6 +34,10 @@ describe('the conversation beside the being', () => {
     const detail = rule(`${REST}:has(.gagos-chat[data-transcript="open"]) .lm-stop__detail`);
     expect(detail).toContain('left: calc(var(--words-w) + 16px);');
     expect(detail).toContain('width: min(450px, calc(100vw - var(--words-w) - 72px));');
+    // Nor may they lie on the line you write on, while that still stands under the being.
+    const overTheLine = rule(`${REST}:has(.gagos-chat[data-transcript="open"]:not([data-line="words"])) .lm-stop__detail`);
+    expect(overTheLine).toContain('bottom: 112px;');
+    expect(overTheLine).toContain('max-height: calc(100dvh - 168px);');
   });
 
   it('shows at the foot that more of an answer waits there', () => {
