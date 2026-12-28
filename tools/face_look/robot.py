@@ -31,6 +31,7 @@ NOT_PRESSED = (
 VIEWS = ("Guided", "Expert / Mirror")
 SIZES = ((1280, 640), (1920, 950), (1024, 700), (390, 844))
 
+OPEN_MENU = "the open menu"
 CONTROLS = r"""JSON.stringify([...document.querySelectorAll('button, [role=button], a[href], input, textarea, select, summary, [role=tab]')].map((e) => {
   const r = e.getBoundingClientRect(), s = getComputedStyle(e);
   if (r.width < 4 || r.height < 4 || s.visibility === 'hidden' || Number(s.opacity) < 0.05 || e.closest('[inert]')) return null;
@@ -41,7 +42,7 @@ CONTROLS = r"""JSON.stringify([...document.querySelectorAll('button, [role=butto
   const name = (e.getAttribute('aria-label') || e.innerText || e.placeholder || e.title || e.name || '').trim().replace(/\s+/g, ' ').slice(0, 70);
   return { tag: e.tagName.toLowerCase(), name, x: Math.round(x), y: Math.round(y), w: Math.round(r.width), h: Math.round(r.height), seen,
     off: Boolean(e.disabled || e.getAttribute('aria-disabled') === 'true'), free: Boolean(mine || top?.closest('label')?.contains(e)),
-    by: top && !mine ? (top.className?.baseVal ?? top.className ?? top.tagName).toString().slice(0, 60) : '' };
+    by: !top || mine ? '' : top.closest('.lm-rest-menu__panel') ? 'the open menu' : (top.className?.baseVal ?? top.className ?? top.tagName).toString().slice(0, 60) };
 }).filter(Boolean))"""
 WHERE = """(() => { const d = [...document.querySelectorAll('[role=dialog],[role=alertdialog]')].filter(e => e.getClientRects().length).pop();
   const m = document.querySelector('[data-experience-mode]')?.getAttribute('data-experience-mode') ?? '?';
@@ -140,6 +141,8 @@ class Robot:
                 continue
             elif not c["seen"]:
                 notes.append(f"outside the window: {c['name']!r}")
+            elif c["by"] == OPEN_MENU:
+                continue  # it may lie over what it opened from
             elif not c["free"]:
                 notes.append(f"covered by {c['by']!r}: {c['name']!r}")
             elif min(c["w"], c["h"]) < 24:

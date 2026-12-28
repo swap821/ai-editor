@@ -296,6 +296,19 @@ class _Tab(robot.Page):
         return True
 
 
+def test_what_the_open_menu_lies_over_is_no_finding(tmp_path) -> None:
+    """The robot opens the menu to look at what is in it. At 1024 x 700 it then called
+    the microphone covered (2026-12-28)."""
+    tester = robot.Robot(_Tab(), tmp_path)
+    tester.controls = lambda: [
+        _control("Hold to speak", free=False, by=robot.OPEN_MENU, w=44, h=44),
+        _control("Send", free=False, by="gagos-input", w=44, h=44),
+    ]
+    tester.page.picture = lambda file, clip=None: ""
+    tester.layout("1024x700")
+    assert tester.found["layout, 1024x700"] == ["covered by 'gagos-input': 'Send'"]
+
+
 def test_the_robot_presses_the_control_it_means(tmp_path) -> None:
     """On 2026-12-28 "Sign in" was found in "Sign in to GAGOS", which closed the window
     again: 141 controls pressed, no error, and nobody had been signed in."""
