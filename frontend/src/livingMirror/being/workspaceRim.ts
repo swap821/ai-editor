@@ -8,7 +8,18 @@ import { workspaceConnectionControls, type ConnectionPoint, type ConnectionRect,
 export interface WorkspaceRimLayout {
   canvas: ConnectionRect; plane: ConnectionRect; overlay: ConnectionRect;
   radius: number; occluders: readonly ConnectionRect[]; decision: boolean; targetId: string;
+  /** Where the points gather when that is not the plane's own outline. */
+  rim?: ConnectionRect;
 }
+/** Work beside the conversation has no frame. It hangs on a nerve at its left, and the
+ * points that grew a box around it run along that nerve: bright where the being's nerve
+ * arrives, dissolving up and down, and only on the being's side of it (`alongNerve`). */
+export function rimAlongNerve(plane: ConnectionRect): ConnectionRect {
+  return { left: plane.left, top: plane.top + 19, width: 1.5, height: Math.max(0, plane.height - 19) };
+}
+/** 1 at the contact, 0 well before it has gone around; nothing on the side of the words. */
+function alongNerve(travel: number, outwardX: number) { return outwardX > .5 ? 0 : 1 - smoothRimStep(0, .46, travel); }
+const NERVE_SPREAD = .5;
 export function createWorkspaceRimState() {
   const count=2400, data=new Float32Array(count*2), offset=new Float32Array(count);
   let seed=8917;
@@ -18,7 +29,7 @@ export function createWorkspaceRimState() {
     offset[i]=i%4===0?random()*18:(i%3)*2.7+random()*1.5;
   }
   const palette=deriveOrganMaterialState({kind:'content',focused:true}).palette;
-  return { uniforms: { uVisible:{value:0},uUnfurl:{value:0},uOrigin:{value:0},uReturning:{value:0},uReturnTime:{value:0},
+  return { uniforms: { uVisible:{value:0},uUnfurl:{value:0},uOrigin:{value:0},uReturning:{value:0},uReturnTime:{value:0},uAlongNerve:{value:0},
     uViewport:{value:new Vector2(1,1)},uDpr:{value:1},
     uReachColor:{value:new Color(palette.reach)},uLiveColor:{value:new Color(palette.live)} },
     rect:new Vector4(),radius:0,length:0,revision:0,
@@ -77,12 +88,13 @@ function smoothRimStep(lo:number,hi:number,value:number) {
  * visibility flag. Keep it immutable during retirement; no unborn tissue. */
 function captureBirthPaint(out:WorkspaceRimState) {
   const {uUnfurl,uOrigin}=out.uniforms;
+  const nerve=out.uniforms.uAlongNerve.value===1;
   if(out.coverageUnfurl===uUnfurl.value&&out.coverageOrigin===uOrigin.value&&out.coverageRevision===out.revision)return;
   const spread=1-Math.pow(1-uUnfurl.value,3);out.paintedCount=0;
   for(let i=0;i<out.offset.length;i++) {
     const separation=Math.abs(out.data[i*2]-uOrigin.value),travel=Math.min(separation,1-separation)*2;
     const born=smoothRimStep(travel*.82,travel*.82+.18,spread),settle=smoothRimStep(0,.20,spread-travel*.82);
-    out.birthAlpha[i]=born*(.38+.46*out.data[i*2+1]+.32*(1-settle));out.birthLift[i]=(1-settle)*10;
+    out.birthAlpha[i]=born*(.38+.46*out.data[i*2+1]+.32*(1-settle))*(nerve?alongNerve(travel,out.normals[i*2]):1);out.birthLift[i]=(1-settle)*10;
     if(out.birthAlpha[i]>.002)out.paintedCount++;
   }
   out.coverageUnfurl=uUnfurl.value;out.coverageOrigin=uOrigin.value;out.coverageRevision=out.revision;
@@ -102,7 +114,7 @@ export function writeWorkspaceRimState(out: WorkspaceRimState,
   if(!validOwner||!owner||owner.id!==layout.targetId||layout.decision
     ||!Number.isFinite(now+contact.x+contact.y+dpr)
     ||dpr<=0||!Number.isFinite(layout.radius)) return false;
-  const {canvas,plane,overlay}=layout;
+  const {canvas,overlay}=layout,plane=layout.rim??layout.plane;
   if(!validRect(canvas)||!validRect(plane)||!validRect(overlay)) return false;
   // A permission/Stop overlay may occlude a different part of the rim than
   // the nerve bead. Retire decoration across that boundary, not its controls.
@@ -111,12 +123,14 @@ export function writeWorkspaceRimState(out: WorkspaceRimState,
     &&rect.top<plane.top+plane.height+24&&rect.top+rect.height>plane.top-24) return false;
   const x=plane.left-canvas.left-2,y=plane.top-canvas.top-2,w=plane.width+4,h=plane.height+4;
   const r=Math.max(.1,Math.min(Math.max(0,layout.radius)+2,w/4,h/4));
+  const nerve=layout.rim?1:0,spread=layout.rim?NERVE_SPREAD:1;
   if(out.rect.x!==x||out.rect.y!==y||out.rect.z!==w||out.rect.w!==h||out.radius!==r) {
+    u.uAlongNerve.value=nerve;
     out.rect.set(x,y,w,h);out.radius=r;out.length=2*(w+h-4*r)+Math.PI*2*r;
     for(let i=0;i<out.offset.length;i++) {
       sampleWorkspaceRim(out,out.data[i*2],out.point,out.normal);
-      out.positions[i*3]=out.point.x+out.normal.x*out.offset[i];
-      out.positions[i*3+1]=out.point.y+out.normal.y*out.offset[i];
+      out.positions[i*3]=out.point.x+out.normal.x*out.offset[i]*spread;
+      out.positions[i*3+1]=out.point.y+out.normal.y*out.offset[i]*spread;
       out.positions[i*3+2]=(out.data[i*2+1]-.5)*9;
       out.normals[i*2]=out.normal.x;out.normals[i*2+1]=out.normal.y;
     }
@@ -184,7 +198,7 @@ export function writeWorkspaceRimReturn(out:WorkspaceRimState,owner:WorkspaceRim
         out.positions[i*3+1]=out.basePositions[i*3+1]+out.normals[i*2+1]*out.birthLift[i];
       } else {
         sampleWorkspaceRim(out,u.uOrigin.value+lane*(1-gather),out.point,out.normal);
-        const offset=out.offset[i]+out.birthLift[i];
+        const offset=out.offset[i]*(u.uAlongNerve.value===1?NERVE_SPREAD:1)+out.birthLift[i];
         out.positions[i*3]=out.point.x+out.normal.x*offset*(1-gather);
         out.positions[i*3+1]=out.point.y+out.normal.y*offset*(1-gather);
       }
@@ -210,7 +224,7 @@ export function commitWorkspaceRimPaint(state:WorkspaceRimState) {
   if(state.points) state.points.visible=u.uVisible.value===1;
   if(!gpu) return;
   gpu.uVisible.value=u.uVisible.value;gpu.uUnfurl.value=u.uUnfurl.value;
-  gpu.uOrigin.value=u.uOrigin.value;gpu.uDpr.value=u.uDpr.value;
+  gpu.uAlongNerve.value=u.uAlongNerve.value;gpu.uOrigin.value=u.uOrigin.value;gpu.uDpr.value=u.uDpr.value;
   gpu.uReturning.value=u.uReturning.value;gpu.uReturnTime.value=u.uReturnTime.value;
   gpu.uViewport.value.copy(u.uViewport.value);
 }

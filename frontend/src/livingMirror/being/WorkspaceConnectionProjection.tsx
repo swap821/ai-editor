@@ -16,7 +16,7 @@ import { WorkspaceNerve } from './WorkspaceNerve';
 import { createWorkspaceNerve } from './workspaceNerveState';
 import { publishWorkPlaneContact } from './workPlaneContact';
 import { createNerveProjection, projectNerveWorld, nerveVisibleReach } from './workspaceNerveProjection';
-import { commitWorkspaceRimPaint, createWorkspaceRimState, observeWorkspaceRimGesture, writeWorkspaceRimState, writeWorkspaceRimReturn, resumeWorkspaceRimBirth, type WorkspaceRimLayout } from './workspaceRim';
+import { commitWorkspaceRimPaint, createWorkspaceRimState, observeWorkspaceRimGesture, resumeWorkspaceRimBirth, rimAlongNerve, type WorkspaceRimLayout, writeWorkspaceRimReturn, writeWorkspaceRimState } from './workspaceRim';
 
 type ProjectionLayout=WorkspaceRimLayout & {seat:number};
 const WORKSPACE_SIGNAL_MS=400;
@@ -73,8 +73,7 @@ export function WorkspaceConnectionProjection({ overlayRef, snapshot, attentionT
   },[artifact?.id,artifact?.content?.code,artifact?.content?.streaming,approval?.id,motionHeld,reducedMotion]);
   const scratch = useRef({ origin: new Vector3(), projected: new Vector3(), cortex: new Vector3(), world: new Matrix4(),
     target: { targetId: '', lateral: 0, vertical: 0 } });
-  const bounds = useRef<{ canvas: ConnectionRect; plane: ConnectionRect; overlay: ConnectionRect;
-    occluders: ConnectionRect[]; radius:number; seat: number; decision: boolean; targetId: string } | null>(null);
+  const bounds = useRef<ProjectionLayout | null>(null);
   // One bounded decorative retirement of the last actually painted reader.
   // It never retains DOM focus or creates/advances a tab lifecycle.
   const captured=useRef<{id:string;layout:ProjectionLayout;target:ConnectionPoint;horizontal:boolean;cancelled:boolean;nerveReach:number;rimPainted:boolean;retirementObserved:boolean;lastReturnProgress:number|null;returnBaseProgress:number;lastVisibleReach:number}|null>(null);
@@ -188,7 +187,9 @@ export function WorkspaceConnectionProjection({ overlayRef, snapshot, attentionT
       for (const element of observedOccluders) if (!nextOccluders.includes(element)) observer?.unobserve(element);
       for (const element of nextOccluders) if (!observedOccluders.includes(element)) observer?.observe(element);
       observedOccluders = nextOccluders;
-      bounds.current = { canvas: canvas.getBoundingClientRect(), plane: plane.getBoundingClientRect(), overlay,
+      const place = plane.getBoundingClientRect();
+      bounds.current = { canvas: canvas.getBoundingClientRect(), plane: place, overlay,
+        rim: !decision && root.getAttribute('data-work') === 'beside' ? rimAlongNerve(place) : undefined,
         radius: Number.parseFloat(style?.borderTopLeftRadius??'')||0,
         seat, decision, targetId, occluders: nextOccluders.map(element => element.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0) };
       svg.setAttribute('viewBox', `0 0 ${overlay.width} ${overlay.height}`);

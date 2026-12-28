@@ -1,0 +1,118 @@
+/* Open work beside the conversation (28 December 2026). On a wide window the page stays as
+   it is at rest: your words and your writing line at the left, Emergency stop and the menu
+   in their places. Only the being moves over, and a nerve grows out of its spine to the
+   work at the right. No frame and no box: the work hangs on that nerve, as the words hang
+   on theirs.
+
+   `data-work="beside"` stands on the page while work is open and there is room for it
+   (besideWork.ts); `data-working` stays "false" then, so everything in
+   livingMirror.being.css and livingMirror.words.css goes on holding. Loaded last. */
+@keyframes lm-room-nerve {
+  from { clip-path: inset(var(--lm-contact-y, 40%) -12px calc(100% - var(--lm-contact-y, 40%)) -12px); }
+  to { clip-path: inset(-12px); }
+}
+@keyframes lm-room-words { from { opacity: 0; translate: -8px 0; } }
+@media (min-width: 1024px) and (min-height: 521px) {
+  .lm-app[data-work="beside"] {
+    /* The words keep the width they had: nothing you are reading breaks into new lines. */
+    --words-w: clamp(320px, 100vw - 686px, 500px);
+    --room-w: clamp(416px, 37vw, 720px);
+    --being-left: calc(28px + var(--words-w) + 20px);
+  }
+  .lm-app[data-work="beside"][data-room="wide"] { --room-w: max(416px, 100vw - var(--words-w) - 250px); }
+  /* No words to stand beside: you hid them, chose only the being, or nobody has said
+     anything yet. Then the being has their place too, and the line stays under it. */
+  .lm-app[data-work="beside"][data-being-focus="true"],
+  .lm-app[data-work="beside"]:has(.gagos-chat[data-transcript="closed"]) {
+    --being-left: 206px;
+    --intake-w: min(560px, max(300px, 2 * (var(--intake-x, 50vw) - 226px)));
+  }
+  .lm-app[data-work="beside"] .lm-scene,
+  .lm-app[data-work="beside"][data-being-focus="true"]:has(.lm-shell[data-experience-mode]) .lm-scene {
+    top: 0;
+    right: calc(28px + var(--room-w) + 4px);
+    bottom: 0;
+    left: var(--being-left);
+  }
+
+  .lm-app[data-work="beside"] .lm-surface {
+    position: fixed;
+    inset: 28px 28px 96px auto;
+    width: var(--room-w);
+    padding-left: 28px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+  }
+  .lm-app[data-work="beside"] .lm-surface::before {
+    content: '';
+    position: absolute;
+    top: 19px;
+    bottom: 0;
+    left: 0;
+    width: 1.5px;
+    background: linear-gradient(var(--lm-cyan), color-mix(in srgb, var(--lm-cyan) 45%, transparent) 70%, transparent);
+    box-shadow: 0 0 8px var(--accent-glow);
+    opacity: .7;
+  }
+  /* The first time a room opens, its nerve grows from where the being's nerve arrives, and
+     the words come after it. A room you know is simply there (workPlaneMotion.ts). */
+  .lm-app[data-work="beside"] .lm-shell:not([data-room-known]) .lm-surface::before { animation: lm-room-nerve 480ms var(--ease-out-expo) backwards; }
+  .lm-app[data-work="beside"] .lm-shell:not([data-room-known]) .lm-surface > * { animation: lm-room-words 320ms var(--ease-out-expo) 120ms backwards; }
+  .lm-app[data-work="beside"] .lm-surface__header { position: relative; align-items: baseline; gap: 6px; padding: 0 0 4px; border: 0; }
+  .lm-app[data-work="beside"] .lm-surface__header::before {
+    content: '';
+    position: absolute;
+    top: 14px;
+    left: -31.75px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--lm-cyan);
+    box-shadow: 0 0 12px var(--lm-cyan);
+  }
+  .lm-app[data-work="beside"] .lm-surface__header h2 { font: 300 32px/1.2 var(--font-outfit), sans-serif; letter-spacing: -.01em; }
+  /* The page puts the keyboard on the title when a room opens: its light on the nerve says so. */
+  .lm-app[data-work="beside"] .lm-surface__header h2:focus-visible { outline: none; }
+  .lm-app[data-work="beside"] .lm-surface__header:has(h2:focus-visible)::before { box-shadow: 0 0 0 5px color-mix(in srgb, var(--lm-cyan) 22%, transparent), 0 0 20px var(--lm-cyan); }
+  .lm-app[data-work="beside"] .lm-surface__header .lm-workspace-chooser {
+    field-sizing: content; /* as wide as this title, not as the longest of all rooms */
+    width: auto;
+    max-width: 100%;
+    min-height: 44px;
+    margin: 0 0 0 -4px;
+    padding: 0 4px 0 0;
+    border: 0;
+    background: var(--lm-canvas);
+    color: var(--lm-text);
+    font: inherit;
+    letter-spacing: inherit;
+  }
+  .lm-app[data-work="beside"] .lm-surface__header .lm-workspace-chooser option { font: 400 16px/1.5 var(--font-inter), sans-serif; }
+  .lm-app[data-work="beside"] .lm-surface__header button {
+    min-height: 44px;
+    padding: 0 10px;
+    border: 0;
+    background: none;
+    color: var(--lm-muted);
+    font: 400 15px/1 var(--font-inter), sans-serif;
+  }
+  .lm-app[data-work="beside"] .lm-surface__header button:last-child { margin-right: -10px; }
+  .lm-app[data-work="beside"] .lm-surface__header button:hover { color: var(--lm-text); }
+  .lm-app[data-work="beside"] .lm-surface__body { padding: 10px 0 24px; }
+  /* The other open rooms are in the title; the rail would stand on the work. */
+  .lm-app[data-work="beside"] .lm-workspace-rail { display: none; }
+
+  /* The top right belongs to the work now. What the connection says, and Sign in, stand
+     at the foot of the page instead, beside the button whose dot changes with them. */
+  .lm-app[data-work="beside"] .gagos-status > .gagos-pill--bond { top: auto; right: 88px; bottom: var(--rest-floor); }
+  .lm-app[data-work="beside"] .lm-connection,
+  .lm-app[data-work="beside"][data-being-focus="true"]:has(.lm-shell) .lm-connection { inset: auto 88px var(--rest-floor) auto; }
+  .lm-app[data-work="beside"]:has(.gagos-status > .gagos-pill--bond) .lm-connection { right: 186px; }
+  .lm-app[data-work="beside"] .gagos-account-panel,
+  .lm-app[data-work="beside"] .bond-panel { top: auto; bottom: calc(var(--rest-floor) + 60px); }
+  /* The details of Emergency stop open upward from their button, over the words: neither
+     the being, which shows that it is stopped, nor the work goes behind them. */
+  .lm-app[data-work="beside"] .lm-stop__detail { width: min(450px, var(--words-w)); }
+}

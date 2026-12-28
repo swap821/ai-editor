@@ -22,15 +22,15 @@ ACCOUNT = ".gagos-status > .gagos-pill--bond"
 DETAILS = ".lm-stop > button[aria-controls]"
 
 MEASURE = r"""(() => {
-  const names = {stop:'.lm-stop__engage', stopDetailsButton:'.lm-stop > .lm-stop__details, .lm-stop > button[aria-controls]', field:'.gagos-bar', route:'.gagos-draft-route', jobs:'.gagos-jobs',
+  const names = {room:'.lm-surface:not([hidden])', stop:'.lm-stop__engage', stopDetailsButton:'.lm-stop > .lm-stop__details, .lm-stop > button[aria-controls]', field:'.gagos-bar', route:'.gagos-draft-route', jobs:'.gagos-jobs',
     more:'.lm-rest-menu__button', words:'.gagos-chat__context', signin:'.gagos-status > .gagos-pill--bond', work:'.lm-expert-mobile-surfaces > summary', mode:'.gagos-experience-mode',
     menu:'.lm-rest-menu__panel', line:'.lm-connection', approval:'.approval-panel', stopDetail:'.lm-stop__detail', account:'.gagos-account-panel', signInPanel:'.bond-panel', toast:'.gagos-verify-toast', noGraphics:'.lm-renderer-fallback-notice'};
   const shown = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return e.checkVisibility() && r.width > 2 && r.height > 2 && s.visibility !== 'hidden' && Number(s.opacity) > .05 && !s.clipPath.startsWith('inset(50') ? r : null; };
-  const seen = {}, bad = [], covered = [];
-  for (const [n, s] of Object.entries(names)) { const e = document.querySelector(s), r = e && shown(e); if (r) seen[n] = [r.left, r.top, r.right, r.bottom].map(Math.round); }
+  const seen = {}, bad = [], covered = [], behind = '.lm-rest-menu__panel', inMenu = new Set();
+  for (const [n, s] of Object.entries(names)) { const e = document.querySelector(s), r = e && shown(e); if (r) seen[n] = [r.left, r.top, r.right, r.bottom].map(Math.round); if (r && e.parentElement.closest(behind)) inMenu.add(n); }
   const keys = Object.keys(seen);
   for (const n of keys) { const r = seen[n]; if (r[0] < 0 || r[1] < 0 || r[2] > innerWidth || r[3] > innerHeight) bad.push(n + ' leaves the window ' + r); }
-  for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) { const a = seen[keys[i]], b = seen[keys[j]]; if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) bad.push(keys[i] + ' x ' + keys[j]); }
+  for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) { const a = seen[keys[i]], b = seen[keys[j]]; if (inMenu.has(keys[i]) || inMenu.has(keys[j])) continue; if (a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]) bad.push(keys[i] + ' x ' + keys[j]); }
   for (const e of document.querySelectorAll('button, a[href], input, textarea, select, summary')) {
     if (e.closest('[inert]') || !shown(e)) continue;
     let clip = e.parentElement, out = false; const r = e.getBoundingClientRect();
@@ -41,12 +41,22 @@ MEASURE = r"""(() => {
       if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) { over.add('outside the window'); continue; }
       const top = document.elementFromPoint(x, y), middle = x === r.left + r.width / 2;
       if (top?.tagName === 'CANVAS' && !middle) continue; // the sky beside a round corner
-      if (top && !(e.contains(top) || top.contains(e))) over.add((top.className?.baseVal ?? top.className ?? top.tagName).toString().slice(0, 40) || top.tagName);
+      const panel = top && Object.entries({menu: behind, stopDetail: '.lm-stop__detail', account: '.gagos-account-panel', signInPanel: '.bond-panel'}).find(([, s]) => top.closest(s));
+      if (top && !(e.contains(top) || top.contains(e))) over.add(panel ? panel[0] : (top.className?.baseVal ?? top.className ?? top.tagName).toString().slice(0, 40) || top.tagName);
     }
     if (over.size) covered.push(name + ' < ' + [...over].join(' | '));
   }
   return JSON.stringify({seen, bad, covered});
 })()"""
+
+#: In Expert every room waits behind the button Workspaces, in groups that fold.
+OPEN = """(async (title) => {
+  const find = () => [...document.querySelectorAll('.lm-navigation button')].find((b) => b.innerText.trim() === title && b.checkVisibility());
+  for (let i = 0; !find() && i < 9; i++) {
+    document.querySelector('.lm-navigation details:not([open]) > summary')?.click();
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const room = find(); room?.click(); return Boolean(room); })(%s)"""
 
 #: What the face says about its connection; nothing while all is well.
 NOTICE = """(() => { const line = document.querySelector('.lm-connection:not(.lm-connection--ready)');
@@ -63,10 +73,14 @@ def _menu(page: Page) -> None:
     page.press(MENU)
 
 
+def _view(page: Page, choice: str) -> None:
+    page.press(MENU, 0.2)
+    page.press(f'[data-experience-choice="{choice}"]', 0.9)
+    page.press(MENU, 0.2)
+
+
 def _expert(page: Page) -> None:
-    page.press(MENU, 0.2)
-    page.press('[data-experience-choice="expert"]', 0.9)
-    page.press(MENU, 0.2)
+    _view(page, "expert")
 
 
 def _write(page: Page) -> None:
@@ -91,13 +105,42 @@ def _details(page: Page) -> None:
         page.press(".lm-stop__details", 0.8)
 
 
-def _decision(page: Page) -> None:
-    """A permission waits, and the person is back at the conversation. Only a
-    development build can be asked for one (``window.__injectApproval``)."""
+def _room(title: str) -> Callable[[Page], None]:
+    """A room as a person in Expert opens it. A button nobody can see is no way in."""
+
+    def step(page: Page) -> None:
+        if not page.js(OPEN % json.dumps(title)):
+            raise SystemExit(f"nobody can find the room {title!r}")
+        page.listen(1.4)
+
+    return step
+
+
+def _work(page: Page) -> None:
+    """Work is open, and the person is in Guided. A room has no door there yet: on a
+    fresh page the only way in is through Expert, and back."""
+    _expert(page)
+    _room("Missions")(page)
+    _view(page, "beginner")
+    page.listen(0.6)
+
+
+def _hide_words(page: Page) -> None:
+    page.press(".gagos-transcript-toggle", 1)
+
+
+def _asked(page: Page) -> None:
+    """A permission waits. Only a development build can be asked for one
+    (``window.__injectApproval``)."""
     if not page.js("typeof window.__injectApproval === 'function'"):
         raise SystemExit("a waiting permission needs a development build of the face")
     page.js("window.__injectApproval();1")
     page.listen(1.6)
+
+
+def _decision(page: Page) -> None:
+    """A permission waits, and the person is back at the conversation."""
+    _asked(page)
     page.js(
         "[...document.querySelectorAll('.lm-navigation button, .lm-surface__header button')]"
         ".find(b => /Conversation/.test(b.innerText + b.ariaLabel))?.click();1"
@@ -117,6 +160,9 @@ class State:
     signed_in: bool = True
     before: str = ""
     away: bool = False
+    room: bool = False
+    #: What the person opened over the rest; that is its place.
+    panel: str = "menu"
 
 
 def _both(name: str, *steps: Callable[[Page], None], **more) -> dict[str, State]:
@@ -148,6 +194,29 @@ STATES: dict[str, State] = {
     "lost": State(away=True),
     "lost-out": State(signed_in=False, away=True),
     "lost-decision": State((_decision,), away=True),
+    # Work beside the conversation, and in the narrowest of the sizes in its place.
+    "work": State((_work,), room=True),
+    "work-expert": State((_expert, _room("Missions")), room=True),
+    "work-wide": State((_expert, _room("Project files")), room=True),
+    "work-rooms": State(
+        (_expert, _room("Project files"), _room("Missions")), room=True
+    ),
+    "work-answered": State((_ask, _work), room=True),
+    "work-hidden": State((_ask, _hide_words, _work), room=True),
+    "work-only": State((_work, _only_the_being), room=True),
+    "work-typed": State((_work, _write), room=True),
+    "work-menu": State((_work, _menu), room=True),
+    "work-decision": State((_work, _asked), room=True),
+    "work-stopped": State((_work,), answers="stopped", room=True),
+    "work-stopped-details": State(
+        (_work, _details), answers="stopped", room=True, panel="stopDetail"
+    ),
+    "work-account": State((_work, _account), room=True, panel="account"),
+    "work-out": State((_work,), signed_in=False, room=True),
+    "work-signing-in": State(
+        (_work, _account), signed_in=False, room=True, panel="signInPanel"
+    ),
+    "work-lost": State((_work,), away=True, room=True),
 }
 
 
@@ -192,8 +261,12 @@ def run(
 
 def _wrong(page: Page, state: State) -> list[str]:
     got = json.loads(page.js(MEASURE))
-    # The open menu lies over what it opened from; that is its place.
-    wrong = [b for b in got["bad"] if " x menu" not in b] + got["covered"]
+    wrong = [b for b in got["bad"] if not b.endswith(f" x {state.panel}")]
+    wrong += [c for c in got["covered"] if not c.endswith(f" < {state.panel}")]
+    if state.panel == "stopDetail" and "room x stopDetail" in got["bad"]:
+        wrong.append("the stop details lie over the work")
+    if state.room != ("room" in got["seen"]):
+        wrong.append("no room is open" if state.room else "a room is open")
     said = page.js(NOTICE)
     if state.away:
         right = said not in ("", SIGNED_OUT)

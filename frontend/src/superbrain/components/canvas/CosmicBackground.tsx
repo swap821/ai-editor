@@ -79,6 +79,8 @@ const STAR_COUNTS: Record<QualityTier, number> = {
 // the authored footprint in a normal desktop pane, then scale with available
 // body height so a compact reader cannot turn the backdrop into foreground.
 const PRODUCT_GLYPH_REFERENCE_HEIGHT = 576;
+/** How far before the words and the work the letters begin to fade. */
+const PANE_EDGE_PX = 84;
 
 function Starfield({
   count,
@@ -139,6 +141,7 @@ function Starfield({
     uArrival: { value: 0 },
     uViewportScale: { value: 1 },
     uPresenceClip: { value: new THREE.Vector4(0, 0, 1, 1) },
+    uPresenceSoft: { value: 0 },
     uRasterViewport: { value: new THREE.Vector4(0, 0, 1, 1) },
     uControlRects: { value: Array.from({ length: BACKDROP_CONTROL_LIMIT }, () => new THREE.Vector4()) },
     uControlRectCount: { value: 0 },
@@ -220,6 +223,8 @@ function Starfield({
           THREE.MathUtils.clamp((view.height + view.offsetY) / view.height, 0, 1),
         );
       }
+      // Towards the words and the work the letters fade; at the window's own edge they don't.
+      uniforms.uPresenceSoft.value = PANE_EDGE_PX / (destination?.stageWidth || (view?.enabled && view.width) || Infinity);
       // Give the moving cortex contrast, not a fixed screen-centre hole.
       // Resolve at draw AFTER body/Float callbacks, including paused repaints
       // and alternate composer targets. No DOM reads, scene traversal, new
@@ -256,6 +261,7 @@ function Starfield({
           shader.uniforms.uArrival = uniforms.uArrival;
           shader.uniforms.uViewportScale = uniforms.uViewportScale;
           shader.uniforms.uPresenceClip = uniforms.uPresenceClip;
+          shader.uniforms.uPresenceSoft = uniforms.uPresenceSoft;
           shader.uniforms.uRasterViewport = uniforms.uRasterViewport;
           shader.uniforms.uControlRects = uniforms.uControlRects;
           shader.uniforms.uControlRectCount = uniforms.uControlRectCount;
@@ -346,6 +352,7 @@ function Starfield({
              uniform sampler2D uAtlas;
              uniform float uTime;
              uniform vec4 uPresenceClip;
+             uniform float uPresenceSoft;
              uniform vec4 uRasterViewport;
              uniform vec4 uControlRects[${BACKDROP_CONTROL_LIMIT}];
              uniform int uControlRectCount;
@@ -405,7 +412,13 @@ function Starfield({
                cortexQuiet = mix(0.12, 1.0, smoothstep(0.35, 1.0, cortexDistance));
              }
              
-             diffuseColor = vec4(finalColor, alpha * vAlpha * dissolve * cortexQuiet);
+             float paneEdge = 1.0;
+             if (uPresenceSoft > 0.0) {
+               if (uPresenceClip.x > 0.0) paneEdge *= smoothstep(0.0, uPresenceSoft, presenceUv.x - uPresenceClip.x);
+               if (uPresenceClip.z < 1.0) paneEdge *= smoothstep(0.0, uPresenceSoft, uPresenceClip.z - presenceUv.x);
+             }
+
+             diffuseColor = vec4(finalColor, alpha * vAlpha * dissolve * cortexQuiet * paneEdge);
             `
           );
         }}

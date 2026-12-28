@@ -133,8 +133,10 @@ describe('the transcript is summoned from the intake', () => {
     expect(rest).toContain('.lm-app[data-working="false"] .gagos-chat[data-transcript="closed"] .gagos-chat__context { display: none; }');
     // Exactly one of the log and the reply voice is in the accessibility tree.
     expect(rest).toMatch(/\.gagos-chat\[data-transcript="closed"\] \.gagos-reply-voice \{\s*display: block;[^}]*clip-path: inset\(50%\)/);
-    // Both sheets of the resting face; LivingWorkspaceShell.beingRest.test.tsx keeps them there.
-    const elsewhere = css.replace(rest, '').replace(readFileSync('src/livingMirror/livingMirror.words.css', 'utf8'), '');
+    // The sheets of the resting face, which open work beside the conversation goes on wearing:
+    // LivingWorkspaceShell.beingRest.test.tsx and livingMirrorBeside.test.ts keep them there.
+    const elsewhere = ['words', 'beside'].reduce((left, name) => left
+      .replace(readFileSync(`src/livingMirror/livingMirror.${name}.css`, 'utf8'), ''), css.replace(rest, ''));
     expect(elsewhere).not.toContain('data-transcript');
   });
 });

@@ -2,6 +2,7 @@ import { cleanup, render } from '@testing-library/react';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CameraDrift, OrganismFraming } from './sceneCamera';
+import type { WorkPane } from '@/lib/organismCameraFrame';
 
 type FrameCallback = (state: unknown, delta: number) => void;
 
@@ -122,5 +123,72 @@ describe('OrganismFraming', () => {
     expect(host.__getOrganismCameraFrame?.()).toEqual({ fov: 40, targetY: -1, aspect: 2 });
     view.unmount();
     expect(host.__getOrganismCameraFrame).toBeUndefined();
+  });
+});
+
+describe('the front of the being, for work beside your words', () => {
+  const degrees = THREE.MathUtils.radToDeg, radians = THREE.MathUtils.degToRad;
+  function opened(from: number, { motionHeld = false, pane = 'beside' as WorkPane } = {}) {
+    const camera = new THREE.PerspectiveCamera(26);
+    const stand = (angle: number) => { camera.position.set(Math.sin(angle) * 14, 1.5, Math.cos(angle) * 14); };
+    stand(radians(from));
+    mocks.three = { camera, size: { width: 800, height: 400 } };
+    mocks.derive.mockReturnValue({ fov: 26, targetY: -0.5 });
+    const workPaneRef = { current: false as WorkPane };
+    render(<OrganismFraming controlsRef={{ current: { target: new THREE.Vector3(0, -0.5, 0) } }} workPaneRef={workPaneRef} motionHeld={motionHeld} />);
+    const angle = () => degrees(Math.atan2(camera.position.x, camera.position.z));
+    const watch = (seconds: number) => {
+      const seen = [angle()];
+      for (let left = seconds; left > 1e-6; left -= 0.05) { runFrame({}, 0.05); seen.push(angle()); }
+      return seen;
+    };
+    watch(0.1);
+    expect(angle()).toBeCloseTo(from, 5);
+    workPaneRef.current = pane;
+    return { camera, angle, watch, stand, workPaneRef };
+  }
+
+  it.each([140, -100, 25])('turns to you once, the short way round and without a jump, from %s degrees', (from) => {
+    const { camera, angle, watch } = opened(from);
+    const seen = watch(1.7);
+    expect(angle()).toBeCloseTo(0, 5);
+    const steps = seen.slice(1).map((now, i) => (seen[i]! - now) * Math.sign(from));
+    expect(Math.min(...steps)).toBeGreaterThanOrEqual(-1e-6); // never back, never the long way
+    expect(steps[0]).toBeLessThan(Math.max(...steps) / 4); // it begins softly
+    expect(Math.hypot(camera.position.x, camera.position.z)).toBeCloseTo(14, 5);
+    expect(camera.position.y).toBe(1.5);
+    // And there it stays.
+    expect(new Set(watch(2).map((one) => one.toFixed(4)))).toEqual(new Set([angle().toFixed(4)]));
+  });
+
+  it('leaves it to your hand when you turn it yourself, on the way and afterwards', () => {
+    const { angle, watch, stand } = opened(140);
+    watch(0.4);
+    stand(radians(60));
+    watch(2);
+    expect(angle()).toBeCloseTo(60, 5);
+  });
+
+  it('is there at once when motion is paused', () => {
+    const { angle, watch } = opened(140, { motionHeld: true });
+    watch(0.05);
+    expect(angle()).toBeCloseTo(0, 5);
+  });
+
+  it('turns only for work beside your words, and again the next time you open some', () => {
+    const elsewhere = opened(140, { pane: true });
+    elsewhere.watch(2);
+    expect(elsewhere.angle()).toBeCloseTo(140, 5);
+    cleanup();
+    const { angle, watch, stand, workPaneRef } = opened(80);
+    watch(1.7);
+    workPaneRef.current = true;
+    watch(0.1);
+    stand(radians(-70));
+    watch(0.1);
+    expect(angle()).toBeCloseTo(-70, 5);
+    workPaneRef.current = 'beside';
+    watch(1.7);
+    expect(angle()).toBeCloseTo(0, 5);
   });
 });

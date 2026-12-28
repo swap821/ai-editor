@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, type RefObject } from 'react';
 import { readWorkPlaneContact } from './being/workPlaneContact';
 
 // Frontend plan Phase M, "born in 3D, read in a plane": the readable work
@@ -12,6 +12,8 @@ import { readWorkPlaneContact } from './being/workPlaneContact';
 export const WORK_PLANE_FORM_MS = 400;
 /** The fold's length, before Close takes effect. */
 export const WORK_PLANE_FOLD_MS = 240;
+/** Beside the conversation the work has no plane that could fold: it goes back along its nerve. */
+export const WORK_BESIDE_LEAVE_MS = 160;
 
 type Point = { x: number; y: number };
 type Size = { width: number; height: number };
@@ -40,10 +42,28 @@ export function foldWorkPlane(plane: HTMLElement | null, contact: Point | null, 
   if (reduced || !plane || typeof plane.animate !== 'function') return null;
   const rect = plane.getBoundingClientRect();
   if (!(rect.width > 0 && rect.height > 0)) return null;
+  if (plane.closest('[data-work="beside"]')) {
+    return plane.animate([{ opacity: 1, translate: '0px 0px' }, { opacity: 0, translate: '-8px 0px' }],
+      { duration: WORK_BESIDE_LEAVE_MS, easing: 'ease-in', fill: 'forwards' });
+  }
   const light = window.getComputedStyle(plane).getPropertyValue('--lm-cyan').trim();
   return plane.animate(foldKeyframes(contact, rect, light), {
     duration: WORK_PLANE_FOLD_MS, easing: 'cubic-bezier(.4, 0, .7, .2)', fill: 'forwards',
   });
+}
+
+const opened = new Set<string>();
+
+/** The first time, work unfolds from its nerve. A room you opened before is simply there:
+ *  `data-room-known` on the shell (livingMirror.beside.css). */
+export function useKnownRoom(shell: RefObject<HTMLElement | null>, workspaceId: string | null): void {
+  useLayoutEffect(() => {
+    const element = shell.current;
+    if (!element || !workspaceId) return undefined;
+    element.toggleAttribute('data-room-known', opened.has(workspaceId));
+    opened.add(workspaceId);
+    return () => element.removeAttribute('data-room-known');
+  }, [shell, workspaceId]);
 }
 
 /** While a plane reads `workspaceId`, give its formation the tether's contact:

@@ -25,9 +25,10 @@ describe('readLivingMirrorStylesheet', () => {
         + '/* src/livingMirror/livingMirror.wide.css */'
         + '/* src/livingMirror/livingMirror.working.css */'
         + '/* src/livingMirror/livingMirror.being.css */'
-        + '/* src/livingMirror/livingMirror.words.css */',
+        + '/* src/livingMirror/livingMirror.words.css */'
+        + '/* src/livingMirror/livingMirror.beside.css */',
     );
-    expect(readFileSyncMock).toHaveBeenCalledTimes(6);
+    expect(readFileSyncMock).toHaveBeenCalledTimes(7);
   });
 
   it('reads a src-relative path as utf8 text', () => {
