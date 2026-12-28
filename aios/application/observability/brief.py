@@ -142,6 +142,18 @@ class Brief:
         }
 
 
+def goal_question(goal: Mapping[str, Any]) -> dict[str, Any]:
+    """How GAGOS asks for its operator's word on an escalated *goal*, in its first
+    message of a day and in the room Jobs."""
+    name = PurePosixPath(str(goal.get("rel") or "")).name
+    return {
+        "kind": "goal",
+        "id": goal["task_id"],
+        "text": f"May I work on {name}? {_first_sentence(goal.get('text'))}".strip(),
+        "detail": str(goal.get("text") or ""),
+    }
+
+
 def _capped(lines: Sequence[str]) -> tuple[str, ...]:
     if len(lines) <= MAX_LINES:
         return tuple(lines)
@@ -392,16 +404,7 @@ def compose(facts: Facts) -> Brief:
     questions: list[Mapping[str, Any]] = (
         [facts.was_it_useful] if facts.was_it_useful else []
     )
-    questions += [
-        {
-            "kind": "goal",
-            "id": goal["task_id"],
-            "text": f"May I work on {PurePosixPath(str(goal.get('rel') or '')).name}? "
-            f"{_first_sentence(goal.get('text'))}".strip(),
-            "detail": str(goal.get("text") or ""),
-        }
-        for goal in facts.escalated
-    ]
+    questions += [goal_question(goal) for goal in facts.escalated]
     if facts.sentences_waiting:
         n = facts.sentences_waiting
         questions.append(

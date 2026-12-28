@@ -1,5 +1,8 @@
 import type { Camera, Matrix4, Vector3 } from 'three';
 
+/** A room says on the window that its `data-nerve-dock`, what the being's nerve leads to, may stand elsewhere now. */
+export const NERVE_DOCK_MOVED = 'gagos:nerve-dock';
+
 export interface ConnectionRect { left: number; top: number; width: number; height: number }
 export interface ConnectionPoint { x: number; y: number }
 export interface WorkspaceConnectionGeometry {
@@ -20,6 +23,8 @@ export interface WorkspaceConnectionInput {
   overlay: ConnectionRect;
   occluders?: readonly ConnectionRect[];
   straight?: boolean;
+  /** What in the work the nerve leads to, as a height on the screen. Without it: the nearest point. */
+  dock?: number;
 }
 
 /** The reader and its returning points must travel the same curve. A small,
@@ -55,7 +60,7 @@ export function retargetWorkspaceConnection(current:WorkspaceConnectionGeometry,
 
 /** Geometry only: a focused workspace is not evidence of backend activity. */
 export function projectWorkspaceConnection(input: WorkspaceConnectionInput, scratch = input.origin.clone()): WorkspaceConnectionGeometry | null {
-  const { origin, bodyWorld, dockScale, camera, canvas, plane, overlay, occluders = [], straight=false } = input;
+  const { origin, bodyWorld, dockScale, camera, canvas, plane, overlay, occluders = [], straight=false, dock = NaN } = input;
   if (![canvas, plane, overlay].every((rect) =>
     [rect.left, rect.top, rect.width, rect.height].every(Number.isFinite) && rect.width > 0 && rect.height > 0)
     || !Number.isFinite(dockScale) || dockScale <= 0
@@ -75,7 +80,7 @@ export function projectWorkspaceConnection(input: WorkspaceConnectionInput, scra
   let horizontal = false;
   if (x < plane.left) {
     endX = plane.left - 2;
-    endY = clamp(y, plane.top + inset, bottom - inset);
+    endY = clamp(Number.isFinite(dock) ? dock : y, plane.top + inset, bottom - inset);
     horizontal = true;
   } else if (x > right) {
     endX = right + 2;

@@ -22,7 +22,7 @@ ACCOUNT = ".gagos-status > .gagos-pill--bond"
 DETAILS = ".lm-stop > button[aria-controls]"
 
 MEASURE = r"""(() => {
-  const names = {room:'.lm-surface:not([hidden])', stop:'.lm-stop__engage', stopDetailsButton:'.lm-stop > .lm-stop__details, .lm-stop > button[aria-controls]', field:'.gagos-bar', route:'.gagos-draft-route', jobs:'.gagos-jobs',
+  const names = {room:'.lm-surface:not([hidden])', doors:'.lm-doors', stop:'.lm-stop__engage', stopDetailsButton:'.lm-stop > .lm-stop__details, .lm-stop > button[aria-controls]', field:'.gagos-bar', route:'.gagos-draft-route', jobs:'.gagos-jobs',
     more:'.lm-rest-menu__button', words:'.gagos-chat__context', signin:'.gagos-status > .gagos-pill--bond', work:'.lm-expert-mobile-surfaces > summary', mode:'.gagos-experience-mode',
     menu:'.lm-rest-menu__panel', line:'.lm-connection', approval:'.approval-panel', stopDetail:'.lm-stop__detail', account:'.gagos-account-panel', signInPanel:'.bond-panel', toast:'.gagos-verify-toast', noGraphics:'.lm-renderer-fallback-notice'};
   const shown = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return e.checkVisibility() && r.width > 2 && r.height > 2 && s.visibility !== 'hidden' && Number(s.opacity) > .05 && !s.clipPath.startsWith('inset(50') ? r : null; };
@@ -116,8 +116,21 @@ def _room(title: str) -> Callable[[Page], None]:
     return step
 
 
+def _door(name: str) -> Callable[[Page], None]:
+    """A room as a person opens it at the right of the resting page."""
+
+    def step(page: Page) -> None:
+        found = "[...document.querySelectorAll('.lm-door')].find((d) => d.checkVisibility() && d.innerText.startsWith(%s))"
+        if not page.js(f"Boolean({found % json.dumps(name)})"):
+            raise SystemExit(f"nobody can find the door to {name!r}")
+        page.js(f"{found % json.dumps(name)}.click();1")
+        page.listen(1.4)
+
+    return step
+
+
 def _work(page: Page) -> None:
-    """Work is open, and the person is in Guided. A room has no door there yet: on a
+    """Work is open, and the person is in Guided. This room has no door there: on a
     fresh page the only way in is through Expert, and back."""
     _expert(page)
     _room("Missions")(page)
@@ -194,6 +207,14 @@ STATES: dict[str, State] = {
     "lost": State(away=True),
     "lost-out": State(signed_in=False, away=True),
     "lost-decision": State((_decision,), away=True),
+    # The doors at the right, and the room Jobs behind the first of them.
+    **_both("door-jobs", answers="asks"),
+    "door-jobs-only": State((_only_the_being,), answers="asks"),
+    "work-jobs": State((_door("Jobs"),), answers="asks", room=True),
+    "work-idle": State((_door("Jobs"),), room=True),
+    "work-idle-out": State((_door("Jobs"),), signed_in=False, room=True),
+    "work-jobs-answered": State((_ask, _door("Jobs")), answers="asks", room=True),
+    "work-files": State((_door("Files"),), room=True),
     # Work beside the conversation, and in the narrowest of the sizes in its place.
     "work": State((_work,), room=True),
     "work-expert": State((_expert, _room("Missions")), room=True),

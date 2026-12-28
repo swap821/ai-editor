@@ -175,7 +175,10 @@ def let_task(
     refused = ledger.let_goal(task_id, said_by=_SAID_BY)
     if refused:
         raise HTTPException(status_code=409, detail=refused)
-    return {"task": ledger.task(task_id)}
+    return {
+        "task": ledger.task(task_id),
+        "says": operator_jobs.begins(thirty_days.BEGIN),
+    }
 
 
 @router.post("/api/gagos/tasks/{task_id}/cancel")
@@ -481,10 +484,21 @@ def list_jobs(
     principal: Principal = Depends(require_operator_session),
     ledger: DailyLedger = Depends(get_gagos_task_ledger),
 ) -> dict:
-    """How far each job of the operator's is."""
+    """What waits for the operator's word, and how far each job of theirs is."""
     since = datetime.now(timezone.utc) - JOBS_TOLD
     works = operator_jobs.hour_works()
-    return {"jobs": operator_jobs.jobs(ledger, since=since, works=works)}
+    pulls = gagos_brief.open_pulls(get_open_pulls_path()).get("pulls", ())
+    unmerged = {pull["number"] for pull in pulls}
+    asks = [gagos_brief.goal_question(goal) for goal in ledger.escalated_waiting()]
+    jobs = operator_jobs.jobs(
+        ledger,
+        since=since,
+        works=works,
+        open_pulls=unmerged,
+        running=operator_jobs.merges_in(config.PROJECT_ROOT),
+        begin=thirty_days.BEGIN,
+    )
+    return {"jobs": jobs, "questions": asks}
 
 
 @router.get("/api/gagos/brief")

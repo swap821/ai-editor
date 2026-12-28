@@ -14,17 +14,24 @@ from __future__ import annotations
 import re
 import subprocess
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import date, datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from aios import config
 from aios.core.model_availability import is_usage_limit_error, needs_sign_in
 from aios.maintenance import goal_intake
-from aios.maintenance.frontend_static import editable_frontend_files
-from aios.maintenance.python_static import editable_python_files
+from aios.maintenance.frontend_static import (
+    StaticCheckUnavailable,
+    editable_frontend_files,
+)
+from aios.maintenance.python_static import (
+    editable_python_files,
+    main_line,
+)
 from aios.operations.council_origination import mission_kind
 
 #: Who a job of theirs is from, in the ledger's ``said_by``.
@@ -37,7 +44,7 @@ HOUR, _LOCK, _LOCK_S = r"\GAGOS\daily", "job.lock", 3 * 3600
 STARTED = "started"
 WAITING, COUNCIL, WRITER, TESTS = "waiting", "council", "writer", "tests"
 REVIEW, DELIVERY, READY = "review", "delivery", "ready"
-FAILED, WITHDRAWN = "failed", "withdrawn"
+MERGED, FAILED, WITHDRAWN = "merged", "failed", "withdrawn"
 #: What GAGOS says at each station.
 _SAYS = {
     WAITING: "It waits for its turn.",
@@ -46,12 +53,17 @@ _SAYS = {
     TESTS: "The tests run on the change.",
     REVIEW: "The change is being reviewed.",
     DELIVERY: "The change is accepted. I put it on GitHub.",
+    MERGED: "It is part of me now.",
     WITHDRAWN: "You withdrew it.",
 }
+_SOON = (
+    "I do it in one of my next working hours, and you see it before it becomes part "
+    "of me."
+)
 #: How a goal's reason begins while its writer is asked once more.
 AGAIN = "written once more"
 _REPAIRS = "The first try did not hold. A writer repairs it."
-_OVER = frozenset({READY, FAILED, WITHDRAWN})
+_OVER = frozenset({READY, MERGED, FAILED, WITHDRAWN})
 #: The mission states in which nothing more happens to a job by itself.
 _ENDED = frozenset({"blocked", "failed", "run_failed", "run_refused"})
 #: How a run says where it was lost, and the same in plain words.
@@ -63,6 +75,7 @@ _IN_PLAIN_WORDS = (
     ("SwarmLegTimedOut:", "the writer took too long:"),
 )
 _PR_NUMBER = re.compile(r"/pull/(\d+)$")
+_MERGE = re.compile(r"Merge pull request #(\d+) ")
 
 
 @dataclass(frozen=True)
@@ -181,6 +194,17 @@ def hour_works(data_dir: Path | None = None) -> bool:
         return False
 
 
+@lru_cache(maxsize=1)
+def merges_in(root: Path) -> frozenset[int]:
+    """The pull requests that are in the code of *root*, by its own history. GAGOS starts
+    anew with each merge of its operator's, so one look for each start is enough."""
+    try:
+        lines = main_line(root)
+    except (OSError, subprocess.SubprocessError, StaticCheckUnavailable):
+        return frozenset()  # the ledger hears of the merges in GAGOS's next hour
+    return frozenset(int(found[1]) for found in map(_MERGE.match, lines) if found)
+
+
 def ended(mission: Mapping[str, Any]) -> bool:
     """Whether a job's mission is over without a change. One a plan's limit stopped is
     not: the limit lifts by itself, and the job goes on."""
@@ -261,19 +285,58 @@ def _stand(
     return Stand(station, _SAYS[station])
 
 
-def jobs(ledger: Any, *, since: datetime, works: bool) -> list[dict[str, Any]]:
-    """The operator's jobs, the newest first: every one that is not over, and those put
-    since *since*. *works*: whether GAGOS's hour works at this moment."""
-    missions = ledger.originations()
+def begins(begin: date, today: date | None = None) -> str:
+    """When GAGOS begins on a goal it asked about, now that the operator said yes: until
+    *begin* it does only what they ask for themselves (``CODING_RESTS_UNTIL`` in
+    ``tools/gagos_daily_parts/goals.py``). Until 2026-12-28 it always promised one of its
+    next working hours, also while it rested."""
+    if (today or date.today()) < begin:
+        return f"I begin on {begin.day} {begin:%B}: until then my own work rests."
+    return _SOON
+
+
+def jobs(
+    ledger: Any,
+    *,
+    since: datetime,
+    works: bool,
+    open_pulls: Collection[int] = (),
+    running: Collection[int] = (),
+    begin: date | None = None,
+    today: date | None = None,
+) -> list[dict[str, Any]]:
+    """What GAGOS does on the operator's word, the newest first: their own jobs, and the
+    goals it asked them about once they said yes (``asked``: "you" or "me"). Every one
+    that is not over, every change that still waits for their merge (*open_pulls*: the
+    numbers of the open pull requests; *running*: of those in the code that runs), and
+    what began since *since*. *works*: whether GAGOS's hour works at this moment;
+    *begin*: the day its own work begins again."""
+    missions, lets, merged = (
+        ledger.originations(),
+        ledger.operator_lets(),
+        ledger.merged_prs(),
+    )
+    now = today or date.today()
+    resting = begins(begin, now) if begin and now < begin else ""
     told = []
     for task in ledger.task_progress():
-        if task["said_by"] != JOB_BY:
-            continue
         tid = task["task_id"]
+        let = lets.get(tid)
+        if task["said_by"] != JOB_BY and not let:
+            continue
         mission = missions.get(tid) or {}
         stand = _stand(task, mission, works, lambda: bool(ledger.set_aside_for(tid)))
-        if stand.over and datetime.fromisoformat(task["created_at"]) < since:
+        if let and resting and stand.station == WAITING:
+            stand = Stand(WAITING, resting)
+        found = _PR_NUMBER.search(stand.pr_url or "")
+        number = int(found[1]) if found else 0
+        if stand.station == READY and (stand.pr_url in merged or number in running):
+            stand = Stand(MERGED, _SAYS[MERGED], stand.pr_url)
+        unmerged = stand.station == READY and number in open_pulls
+        began = datetime.fromisoformat(let["said_at"] if let else task["created_at"])
+        if stand.over and not unmerged and began < since:
             continue
-        said = {"id": task["task_id"], "job": task["text"], "files": task["files"]}
+        said = {"id": tid, "job": task["text"], "files": task["files"]}
+        said["asked"] = "me" if let else "you"
         told.append({**said, "over": stand.over, **asdict(stand)})
     return told[::-1]

@@ -3,6 +3,7 @@ import { PerspectiveCamera, type Matrix4 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TabSnapshot } from '../../superbrain/lib/tabStore';
 import type { WorkPlaneAttentionTarget } from '../../superbrain/lib/brainAttentionPosture';
+import { NERVE_DOCK_MOVED } from './workspaceConnection';
 import { WorkspaceConnectionProjection } from './WorkspaceConnectionProjection';
 
 const scene = vi.hoisted(() => ({
@@ -41,9 +42,10 @@ const snapshot = {
   panels: [{ id: 'history', open: true, seatIndex: 2 }],
 } as unknown as TabSnapshot;
 
-function mount(surfaceId: string, shown = snapshot, page = '') {
+let dockTop = 0;
+function mount(surfaceId: string, shown = snapshot, page = '', work = '') {
   document.body.innerHTML = `<div class="lm-app" ${page}><canvas></canvas>
-    <section class="lm-surface" data-workspace-id="${surfaceId}"></section>
+    <section class="lm-surface" data-workspace-id="${surfaceId}">${work}</section>
     <svg style="visibility: hidden"><path></path><circle></circle></svg><div id="host"></div></div>`;
   const svg = document.querySelector('svg') as SVGSVGElement;
   const attention: { current: WorkPlaneAttentionTarget | null } = { current: null };
@@ -64,6 +66,7 @@ beforeEach(() => {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     const box = this.matches('canvas') ? { x: 100, y: 50, width: 400, height: 400 }
       : this.matches('.lm-surface') ? { x: 600, y: 100, width: 600, height: 600 }
+      : this.matches('[data-nerve-dock]') ? { x: 600, y: dockTop, width: 1, height: 20 }
         : { x: 20, y: 10, width: 1200, height: 800 };
     return { ...box, left: box.x, top: box.y, right: box.x + box.width, bottom: box.y + box.height, toJSON: () => box };
   });
@@ -99,6 +102,20 @@ describe('WorkspaceConnectionProjection', () => {
     expect(contact.getAttribute('cx')).not.toBeNull();
     // The cortex projects to the canvas centre (300, 250); the panel centre is (900, 400).
     expect(attention.current).toEqual({ targetId: 'history', lateral: 1, vertical: 0.75 });
+  });
+
+  it('leads to the job the room points out, also when the room changes or is scrolled', () => {
+    dockTop = 340;
+    const { contact } = mount('history', snapshot, '', '<div><i data-nerve-dock></i></div>');
+    const led = () => { step(); return Number(contact.getAttribute('cy')); };
+    expect(led()).toBe(350 - 10);
+    dockTop = 440;
+    expect(led()).toBe(340);
+    window.dispatchEvent(new Event(NERVE_DOCK_MOVED));
+    expect(led()).toBe(440);
+    dockTop = 240;
+    document.querySelector('.lm-surface > div')!.dispatchEvent(new Event('scroll'));
+    expect(led()).toBe(240);
   });
 
   it('paints nothing when the readable surface belongs to another workspace', () => {

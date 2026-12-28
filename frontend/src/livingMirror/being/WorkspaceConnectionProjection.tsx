@@ -10,7 +10,7 @@ import { MATERIALIZATION_REACH_MS } from '../../superbrain/lib/materializationTi
 import { POINTS_SLAB_RETRACT_MS } from '../../superbrain/lib/reabsorptionTiming';
 import { useReducedMotion } from '../../superbrain/lib/reducedMotion';
 import { deriveOrganMaterialState } from '../../superbrain/lib/organMaterialState';
-import { projectWorkspaceConnection, projectWorkspaceReturnConnection, retargetWorkspaceConnection, type ConnectionRect, type ConnectionPoint } from './workspaceConnection';
+import { NERVE_DOCK_MOVED, projectWorkspaceConnection, projectWorkspaceReturnConnection, retargetWorkspaceConnection, type ConnectionRect, type ConnectionPoint } from './workspaceConnection';
 import { WorkspaceRimPoints } from './WorkspaceRimPoints';
 import { WorkspaceNerve } from './WorkspaceNerve';
 import { createWorkspaceNerve } from './workspaceNerveState';
@@ -18,7 +18,7 @@ import { publishWorkPlaneContact } from './workPlaneContact';
 import { createNerveProjection, projectNerveWorld, nerveVisibleReach } from './workspaceNerveProjection';
 import { commitWorkspaceRimPaint, createWorkspaceRimState, observeWorkspaceRimGesture, resumeWorkspaceRimBirth, rimAlongNerve, type WorkspaceRimLayout, writeWorkspaceRimReturn, writeWorkspaceRimState } from './workspaceRim';
 
-type ProjectionLayout=WorkspaceRimLayout & {seat:number};
+type ProjectionLayout=WorkspaceRimLayout & {seat:number;dock?:number};
 const WORKSPACE_SIGNAL_MS=400;
 const REOPEN_REVERSAL_MS=260;
 const WORK_NERVE_COLOR = new Color(deriveOrganMaterialState({ kind: 'content', focused: true }).palette.reach);
@@ -188,7 +188,9 @@ export function WorkspaceConnectionProjection({ overlayRef, snapshot, attentionT
       for (const element of nextOccluders) if (!observedOccluders.includes(element)) observer?.observe(element);
       observedOccluders = nextOccluders;
       const place = plane.getBoundingClientRect();
+      const docked = decision ? undefined : plane.querySelector('[data-nerve-dock]')?.getBoundingClientRect();
       bounds.current = { canvas: canvas.getBoundingClientRect(), plane: place, overlay,
+        dock: docked && docked.height > 0 ? docked.top + docked.height / 2 : undefined,
         rim: !decision && root.getAttribute('data-work') === 'beside' ? rimAlongNerve(place) : undefined,
         radius: Number.parseFloat(style?.borderTopLeftRadius??'')||0,
         seat, decision, targetId, occluders: nextOccluders.map(element => element.getBoundingClientRect()).filter(rect => rect.width > 0 && rect.height > 0) };
@@ -200,11 +202,17 @@ export function WorkspaceConnectionProjection({ overlayRef, snapshot, attentionT
     watchMutations();
     measure();
     [svg, canvas].forEach((element) => observer?.observe(element));
+    // What the nerve leads to moves with the room it is in: with its list and with what changes there.
+    const follow = () => { if (plane?.querySelector('[data-nerve-dock]')) measure(); };
+    root.addEventListener('scroll', follow, { capture: true, passive: true });
+    window.addEventListener(NERVE_DOCK_MOVED, measure);
     window.addEventListener('resize', measure);
     window.visualViewport?.addEventListener('resize', measure);
     window.visualViewport?.addEventListener('scroll', measure);
     return () => {
       observer?.disconnect(); attributes.disconnect();
+      root.removeEventListener('scroll', follow, { capture: true });
+      window.removeEventListener(NERVE_DOCK_MOVED, measure);
       window.removeEventListener('resize', measure);
       window.visualViewport?.removeEventListener('resize', measure);
       window.visualViewport?.removeEventListener('scroll', measure);

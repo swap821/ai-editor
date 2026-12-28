@@ -10,6 +10,7 @@ import pytest
 from aios import config
 from aios.api.main import app
 from aios.api.routes import gagos_tasks
+from aios.application.observability.thirty_days import BEGIN
 from aios.application.turns import one_conversation
 from aios.core.llm import LLMError
 from aios.domain.capabilities.envelope import EnvelopeTerms
@@ -228,3 +229,37 @@ def test_the_scout_asks_through_the_gateway_with_the_operator_named(
     assert built["client"] == "the operator's plan"
     with pytest.raises(LLMError, match="no Claude plan is set up"):
         gagos_tasks.get_job_scout(who, plan=None)("5 lines", "")
+
+
+def test_the_page_says_of_no_change_that_runs_that_it_waits(door, monkeypatch) -> None:
+    how = {}
+    monkeypatch.setattr(operator_jobs, "merges_in", lambda root: {77, root})
+    monkeypatch.setattr(operator_jobs, "jobs", lambda ledger, **h: how.update(h) or [])
+    assert door.client.get(DOOR).status_code == 200
+    assert how["running"] == {77, config.PROJECT_ROOT}
+    assert how["begin"] == BEGIN
+
+
+def test_the_jobs_come_with_the_questions_that_wait_for_a_word(door) -> None:
+    """The room Jobs begins with what waits for the operator (2026-12-28). Until then a
+    question stood only in the message of one morning."""
+    asked = door.ledger.add_task(
+        BELL, "Ring once. Not five times.", said_by="GAGOS (x)", council=True
+    )
+    door.ledger.record_intake(asked, {"state": "escalated", "clerk": {}, "reason": ""})
+    told = door.client.get(DOOR).json()
+    assert told["jobs"] == []
+    assert told["questions"] == [
+        {
+            "kind": "goal",
+            "id": asked,
+            "text": "May I work on health_watch.py? Ring once.",
+            "detail": "Ring once. Not five times.",
+        }
+    ]
+    said = door.client.post(f"/api/gagos/tasks/{asked}/let", json={})
+    assert said.status_code == 200, said.text
+    assert said.json()["says"] == operator_jobs.begins(BEGIN)
+    told = door.client.get(DOOR).json()
+    assert told["questions"] == []
+    assert [(j["id"], j["asked"]) for j in told["jobs"]] == [(asked, "me")]

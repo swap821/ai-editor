@@ -36,6 +36,12 @@ it('lists open workspaces one below the other, however many there are', () => {
   }
 });
 
+it('lets the work fade out over its lower margin, where a line was cut in half', () => {
+  const [, foot, fade] = /surface__body \{\s*padding: 10px 0 (\d+)px;\s*mask-image: linear-gradient\(#000 calc\(100% - (\d+)px\), transparent\)/.exec(body!) ?? [];
+  expect(Number(fade)).toBeGreaterThan(0);
+  expect(foot).toBe(fade); // scrolled to its end, nothing of the work stands in the fade
+});
+
 it('gives the top right to the work: notices and Sign in stand at the foot, beside the menu', () => {
   for (const one of ['.gagos-status > .gagos-pill--bond', '.lm-connection', '.gagos-account-panel', '.bond-panel']) {
     const at = body!.indexOf(one);

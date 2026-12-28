@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import os
 import subprocess
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -219,6 +219,109 @@ def test_a_job_that_is_over_is_told_for_a_while_and_others_goals_never(
     assert [j["id"] for j in operator_jobs.jobs(led, since=soon, works=True)] == [new]
 
 
+def _asked_by_gagos(led) -> str:
+    """A goal of GAGOS's own that its clerk will not let run without the operator."""
+    tid = led.add_task(
+        REL, "Read longer files.", said_by="GAGOS (its self-critic)", council=True
+    )
+    led.record_intake(tid, {"state": "escalated", "clerk": {}, "reason": ""})
+    return tid
+
+
+def test_a_goal_they_said_yes_to_is_a_job_from_then_on(led) -> None:
+    tid = _asked_by_gagos(led)
+    rests, begin = date(2026, 12, 28), date(2027, 1, 8)
+
+    def told(today):
+        return operator_jobs.jobs(
+            led, since=LONG_AGO, works=True, begin=begin, today=today
+        )
+
+    assert told(rests) == [], "it waits for their word: a question, no job yet"
+    assert led.let_goal(tid, said_by="the operator") is None
+    (job,) = told(rests)
+    assert (job["id"], job["job"], job["asked"]) == (tid, "Read longer files.", "me")
+    assert (job["station"], job["over"]) == ("waiting", False)
+    assert job["text"] == "I begin on 8 January: until then my own work rests."
+    (job,) = told(begin)
+    assert job["text"] == "It waits for its turn."
+
+
+def test_a_yes_is_told_when_the_work_really_begins() -> None:
+    """The operator said yes on 2026-12-27 and was promised one of the next working
+    hours. GAGOS's own work rested until 8 January."""
+    begin = date(2027, 1, 8)
+    said = operator_jobs.begins(begin, date(2027, 1, 7))
+    assert said == "I begin on 8 January: until then my own work rests."
+    assert "next working hours" in operator_jobs.begins(begin, begin)
+
+
+def test_a_finished_job_is_told_until_its_change_is_merged(led, tmp_path) -> None:
+    tid = put(led, FOUND, project_root=tmp_path)
+    led.record_origination(tid, {"state": "awaiting_approval"})
+    pid = _change(led, tid)
+    url = "https://github.com/x/y/pull/77"
+    led.record_delivery(pid, branch="b", commit_sha="c" * 40, pr_url=url, outcome="ok")
+    later = datetime.now(timezone.utc) + timedelta(days=2)
+
+    def told(**more):
+        jobs = operator_jobs.jobs(led, since=later, works=False, **more)
+        return [(j["station"], j["asked"], j["pr_url"]) for j in jobs]
+
+    assert told() == [], "nobody knows that it still waits"
+    assert told(open_pulls={77}) == [("ready", "you", url)]
+    assert told(open_pulls={78}) == [], "closed without a merge"
+    led.record_merged(url)
+    (job,) = operator_jobs.jobs(led, since=LONG_AGO, works=False, open_pulls={77})
+    assert (job["station"], job["over"]) == ("merged", True)
+    assert job["text"] == "It is part of me now."
+
+
+def test_a_merged_change_is_part_of_it_from_its_next_start(led, tmp_path) -> None:
+    """The ledger hears of a merge only in GAGOS's next hour. Till then the room would
+    say "waits for your merge", up to an hour after GAGOS told that the merge is live."""
+    tid = put(led, FOUND, project_root=tmp_path)
+    led.record_origination(tid, {"state": "awaiting_approval"})
+    url = "https://github.com/x/y/pull/77"
+    led.record_delivery(
+        _change(led, tid), branch="b", commit_sha="c" * 40, pr_url=url, outcome="ok"
+    )
+
+    def told(running):
+        (job,) = operator_jobs.jobs(led, since=LONG_AGO, works=False, running=running)
+        return job["station"], job["text"]
+
+    assert told({76})[0] == "ready"
+    assert told({77}) == ("merged", "It is part of me now.")
+
+
+def test_the_running_code_says_which_pull_requests_are_in_it(
+    tmp_path, monkeypatch
+) -> None:
+    def git(*args: str) -> None:
+        subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+            cwd=tmp_path,
+            check=True,
+            capture_output=True,
+        )
+
+    git("init", "-q", "-b", "master")
+    git("commit", "-q", "--allow-empty", "-m", "one")
+    git("switch", "-qc", "work")
+    git("commit", "-q", "--allow-empty", "-m", "Merge pull request #5 says a commit")
+    git("switch", "-q", "master")
+    git("merge", "-q", "--no-ff", "-m", "Merge pull request #7 from a/b", "work")
+    assert operator_jobs.merges_in(tmp_path) == {7}
+    assert operator_jobs.merges_in(tmp_path / "nowhere") == set()
+
+    def gone(root):
+        raise operator_jobs.StaticCheckUnavailable("git is not installed")
+
+    monkeypatch.setattr(operator_jobs, "main_line", gone)
+    assert operator_jobs.merges_in(tmp_path / "without-git") == set()
+
+
 def test_the_page_may_ask_every_five_seconds(led, tmp_path, monkeypatch) -> None:
     """On 2026-12-28 one question took 2.4 seconds on the operator's laptop: for each of
     177 tasks it read the table of all changes, which holds their whole texts."""
@@ -232,10 +335,11 @@ def test_the_page_may_ask_every_five_seconds(led, tmp_path, monkeypatch) -> None
 
     for n in range(12):
         led.add_task(REL, f"Goal {n}.", said_by="GAGOS (its self-critic)")
-        put(led, Found(f"Job {n}.", (REL,)), project_root=tmp_path)
+        assert led.let_goal(_asked_by_gagos(led), said_by="the operator") is None
+    put(led, FOUND, project_root=tmp_path)
     monkeypatch.setattr(led, "_db", watched)
     told = operator_jobs.jobs(led, since=LONG_AGO, works=True)
-    assert len(told) == 12
+    assert len(told) == 13
     changes = [r for r in reads if "FROM proposals" in r and "group_id" in r]
     assert len(changes) == 1, changes
 
