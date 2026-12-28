@@ -5,6 +5,7 @@ const panel = (kind: string): WorkspaceVisibilityPanel => ({ kind });
 
 describe('workspace visibility by experience mode', () => {
   it('keeps Guided to human-facing workspaces', () => {
+    expect(isWorkspacePanelVisible(panel('jobs'), 'beginner')).toBe(true);
     expect(isWorkspacePanelVisible(panel('missions'), 'beginner')).toBe(true);
     expect(isWorkspacePanelVisible(panel('files'), 'beginner')).toBe(true);
     expect(isWorkspacePanelVisible(panel('file'), 'beginner')).toBe(true);

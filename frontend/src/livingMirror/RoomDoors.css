@@ -1,0 +1,79 @@
+/* The doors to the rooms, at the right of the resting page (28 December 2026). The same
+   grammar as the words and the work: one nerve, a point for each thing on it. A point is
+   empty while nothing is there for you; its colour says whose turn it is. */
+.lm-doors {
+  position: fixed;
+  top: 50%;
+  right: 28px;
+  display: grid;
+  gap: 4px;
+  width: 172px;
+  padding: 12px 0;
+  translate: 0 -50%;
+  /* The space of letters goes on behind the names, and stays out of them. */
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--lm-canvas) 88%, transparent) 55%, transparent);
+  pointer-events: auto;
+}
+.lm-doors::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--lm-cyan) 42%, transparent) 18% 82%, transparent);
+}
+.lm-doors .lm-door {
+  --tone: var(--lm-cyan);
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  min-height: 52px;
+  padding: 4px 0 4px 22px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--lm-text);
+  text-align: left;
+}
+.lm-door[data-tone="yours"] { --tone: var(--lm-orange); }
+.lm-door[data-tone="done"] { --tone: var(--lm-green); }
+.lm-door[data-tone="later"] { --tone: var(--lm-muted); }
+.lm-door::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -3px;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  margin-top: -3.5px;
+  border: 1px solid color-mix(in srgb, var(--tone) 62%, transparent);
+  border-radius: 50%;
+  background: var(--lm-canvas);
+  box-shadow: 0 0 0 4px var(--lm-canvas);
+  transition: background-color var(--dur-fast) var(--ease-out-expo), box-shadow var(--dur-fast) var(--ease-out-expo);
+}
+/* Something waits for you, runs, or is done: the point is lit. */
+.lm-door:is([data-tone="yours"], [data-tone="done"], [data-tone="works"])::before {
+  left: -4px;
+  width: 9px;
+  height: 9px;
+  margin-top: -4.5px;
+  background: var(--tone);
+  box-shadow: 0 0 0 4px var(--lm-canvas), 0 0 14px 3px color-mix(in srgb, var(--tone) 60%, transparent);
+}
+.lm-door:is(:hover, :focus-visible)::before { background: var(--tone); box-shadow: 0 0 0 4px var(--lm-canvas), 0 0 16px 4px color-mix(in srgb, var(--tone) 75%, transparent); }
+.lm-door__name { font: 300 19px/1.3 var(--font-outfit), sans-serif; opacity: .82; transition: opacity var(--dur-fast) var(--ease-out-expo); }
+.lm-door:is([data-tone], :hover, :focus-visible) .lm-door__name { opacity: 1; }
+.lm-door__says { font: 500 13px/1.4 var(--font-inter), sans-serif; color: var(--tone); white-space: nowrap; }
+
+/* You chose only the being, or something you opened takes the right side. */
+.lm-app[data-being-focus="true"] .lm-doors,
+.lm-app:has(.gagos-account-panel, .bond-panel, .lm-stop__detail, .lm-workspace-list) .lm-doors { display: none; }
+/* Expert has the list of open rooms there: the doors stand below it. */
+.lm-shell[data-experience-mode="expert"]:has(.lm-workspace-rail > button) .lm-doors { top: auto; bottom: 104px; translate: none; }
+/* The door and the room Jobs tell what the card above the line tells: one place at a time. */
+.lm-app:not([data-being-focus="true"]):has(.lm-doors) .gagos-jobs,
+.lm-app[data-work="beside"]:has(.lm-surface[data-workspace-id="jobs"]) .gagos-jobs { display: none; }

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { sendGuardedCommand } from '../livingMirror/commands';
 import { WaitingSentences } from './WaitingSentences';
+import { answerGoal, whyNot } from './jobs';
+import { lookAtJobs, useJobs } from './jobsNow';
 import './GagosQuestions.css';
 
 const JUDGED = {
@@ -8,30 +10,25 @@ const JUDGED = {
   no: 'Thank you for saying so. What was missing? Write it to me here.',
 };
 
-const SAID = {
-  let: 'Yes. I do it in one of my next working hours, and you see it before it becomes part of me.',
-  cancel: 'No. I leave it.',
-};
-
-function whyNot({ httpStatus, message }) {
-  if (httpStatus === 404 || httpStatus === 409) return 'This was already answered.';
-  if (httpStatus === 401) return 'You are signed out. Sign in, then answer again.';
-  if (httpStatus === 403) return 'This needs your key. In Sovereign Bond, enter it and choose Rotate session, then answer again.';
-  return message;
-}
-
 function Goal({ question }) {
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState('');
   const [notice, setNotice] = useState('');
+  // The room Jobs asks the same. Once it was answered there, this stops asking; but a
+  // question the page has not heard of yet is not an answered one.
+  const waits = useJobs().questions.some(({ id }) => id === question.id);
+  const [waited, setWaited] = useState(waits);
+  if (waits && !waited) setWaited(true);
+  const words = said || (waited && !waits ? 'You have answered this.' : '');
 
   const answer = async (choice) => {
     setBusy(true);
     setNotice('');
-    const result = await sendGuardedCommand(`/api/gagos/tasks/${encodeURIComponent(question.id)}/${choice}`, {});
-    if (result.status === 'accepted') setSaid(SAID[choice]);
-    else setNotice(whyNot(result));
+    const { said: words = '', refused = '' } = await answerGoal(question.id, choice);
+    setSaid(words);
+    setNotice(refused);
     setBusy(false);
+    void lookAtJobs(); // the room Jobs shows the same question
   };
 
   return (
@@ -43,7 +40,7 @@ function Goal({ question }) {
           <p>{question.detail}</p>
         </details>
       ) : null}
-      {said ? <span role="status">{said}</span> : (
+      {words ? <span role="status">{words}</span> : (
         <span className="gagos-next">
           <button type="button" className="gagos-retry" disabled={busy} aria-label={`Yes: ${question.text}`} onClick={() => answer('let')}>Yes</button>
           <button type="button" className="gagos-retry" disabled={busy} aria-label={`No: ${question.text}`} onClick={() => answer('cancel')}>No</button>

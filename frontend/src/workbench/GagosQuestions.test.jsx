@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GagosQuestions } from './GagosQuestions';
+import { lookAtJobs } from './jobsNow';
+
+vi.unmock('./jobs');
 
 const mocks = vi.hoisted(() => ({ send: vi.fn() }));
 vi.mock('../livingMirror/commands', () => ({ sendGuardedCommand: mocks.send }));
@@ -12,13 +15,19 @@ const GOAL = {
   detail: 'Say it once.\nThen test it.',
 };
 
+/** What GAGOS answers when the page asks what waits. */
+const waits = (...questions) => vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => ({ jobs: [], questions }) }));
+
 beforeEach(() => {
-  mocks.send.mockReset().mockResolvedValue({ status: 'accepted', message: '', data: {}, httpStatus: 200 });
+  waits(GOAL);
+  // GAGOS says when it begins. Until 28 December 2026 this page promised it by itself.
+  const data = { says: 'I begin on 8 January: until then my own work rests.' };
+  mocks.send.mockReset().mockResolvedValue({ status: 'accepted', message: '', data, httpStatus: 200 });
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('GagosQuestions', () => {
-  it.each([['Yes', 'let', /next working hours/], ['No', 'cancel', /I leave it/]])(
+  it.each([['Yes', 'let', 'You said yes. I begin on 8 January: until then my own work rests.'], ['No', 'cancel', 'You said no. I leave it.']])(
     '"%s" answers that goal and says what follows',
     async (button, route, said) => {
       render(<GagosQuestions questions={[GOAL]} />);
@@ -36,6 +45,23 @@ describe('GagosQuestions', () => {
     render(<GagosQuestions questions={[GOAL]} />);
     fireEvent.click(screen.getByRole('button', { name: /^Yes/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent(said);
+    expect(screen.getByRole('button', { name: /^Yes/ })).toBeEnabled();
+  });
+
+  it('asks no more once the question was answered in the room Jobs', async () => {
+    render(<GagosQuestions questions={[GOAL]} />);
+    await act(async () => {});
+    expect(screen.getByRole('button', { name: /^Yes/ })).toBeEnabled();
+    waits();
+    await act(async () => { await lookAtJobs(); });
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByRole('listitem')).toHaveTextContent('You have answered this.');
+  });
+
+  it('goes on asking while the page has not heard of the question yet', async () => {
+    waits();
+    render(<GagosQuestions questions={[GOAL]} />);
+    await act(async () => { await lookAtJobs(); });
     expect(screen.getByRole('button', { name: /^Yes/ })).toBeEnabled();
   });
 

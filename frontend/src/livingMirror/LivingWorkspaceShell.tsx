@@ -31,8 +31,10 @@ import './livingMirror.beside.css';
 // being's base as the Workspaces menu instead of a band across the top.
 import { BEING_REST_QUERY, readBeingRestViewport } from './beingRest';
 import { WorkBesideContext } from './besideWork';
+import { RoomDoors } from './RoomDoors';
 
 const Council = lazy(() => import('../workbench/CouncilDashboard'));
+const Jobs = lazy(() => import('../workbench/JobsRoom'));
 const Missions = lazy(() => import('../workbench/MissionControlPanel'));
 const Skills = lazy(() => import('../workbench/SkillLibraryPanel'));
 const Files = lazy(() => import('../workbench/FileTree'));
@@ -54,7 +56,7 @@ const expertSurfaceGroups = [
   {
     id: 'task',
     label: 'Task',
-    surfaces: [['missions', 'Missions'], ['files', 'Project files'], ['skills', 'Experience'], ['history', 'Recent observations']],
+    surfaces: [['jobs', 'Jobs'], ['missions', 'Missions'], ['files', 'Project files'], ['skills', 'Experience'], ['history', 'Recent observations']],
   },
   {
     id: 'intelligence',
@@ -79,6 +81,7 @@ const expertSurfaceGroups = [
 ] as const;
 
 const guidedSurfaces = [
+  ['jobs', 'Jobs'],
   ['missions', 'Tasks'],
   ['files', 'Project files'],
   ['history', 'Recent activity'],
@@ -207,6 +210,7 @@ export function FileWorkspace({ panel }: { panel: WorkspacePanel }) {
 function PanelContent({ panel, experienceMode }: { panel: WorkspacePanel; experienceMode: ExperienceMode }) {
   const onClose = () => closeWorkspace(panel.id);
   switch (panel.kind) {
+    case 'jobs': return <Jobs />;
     case 'missions': return experienceMode === 'beginner' ? <GuidedTaskPanel /> : <Missions />;
     case 'governance': return <Council />;
     case 'skills': return <Skills />;
@@ -537,6 +541,7 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
       {handles.length > 0 && <button type="button" aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)}>All {handles.length} workspaces</button>}
       {listOpen && <div className="lm-workspace-list">{handles.map((handle) => <button key={handle.id} type="button" onClick={(event) => { focusFromControl(handle.id, event.currentTarget); setListOpen(false); }}>{handle.title} · Anchor {handle.seat ?? 'unassigned'}</button>)}</div>}
     </aside>}
+    {!working && <RoomDoors onOpen={open} />}
     <section ref={surface} className="lm-surface" data-workspace-id={working ? snapshot.focusId ?? undefined : undefined} data-workspace-collapsed={workspaceCollapsed ? 'true' : undefined} hidden={!working} aria-label="Selected workspace" onKeyDown={(event) => {
       if (event.key === 'Escape' && !event.defaultPrevented && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && !(event.target as HTMLElement).closest('.monaco-editor, .lm-workspace-chooser')) { event.stopPropagation(); dismiss(); }
     }}>

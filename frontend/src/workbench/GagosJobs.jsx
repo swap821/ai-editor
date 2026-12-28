@@ -1,43 +1,25 @@
-import { useEffect, useRef, useState } from 'react';
-import { SIGNED_OUT, fetchJobs, takeBack } from './jobs';
+import { useEffect, useRef } from 'react';
+import { takeBack } from './jobs';
+import { lookAtJobs, useJobs } from './jobsNow';
 import './GagosJobs.css';
 
-const WHILE_ONE_RUNS_MS = 5_000;
-const OTHERWISE_MS = 60_000;
 /** A writer has not taken it yet. */
 const CAN_BE_TAKEN_BACK = ['waiting', 'council'];
 
 /**
  * The operator's jobs for GAGOS itself, and how far each one is. They run in GAGOS's
- * hour, not in this page: close it and open it again, and they still stand here.
+ * hour, not in this page: close it and open it again, and they still stand here. On a wide
+ * window the door at the right and the room Jobs tell it instead (RoomDoors.css).
  *
  * @param {{ asked: number }} props `asked` changes when there may be news.
  */
 export function GagosJobs({ asked }) {
-  const [jobs, setJobs] = useState([]);
-  const [signedOut, setSignedOut] = useState(false);
-  const [looks, setLooks] = useState(0);
-  const running = useRef(false);
-
+  const { jobs, signedOut } = useJobs();
+  const before = useRef(asked);
   useEffect(() => {
-    let timer = null;
-    let gone = false;
-    const look = async () => {
-      const told = await fetchJobs();
-      if (gone) return;
-      if (told) setSignedOut(told === SIGNED_OUT);
-      if (Array.isArray(told)) {
-        running.current = told.some((job) => !job.over);
-        setJobs(told);
-      }
-      timer = setTimeout(look, running.current ? WHILE_ONE_RUNS_MS : OTHERWISE_MS);
-    };
-    void look();
-    return () => {
-      gone = true;
-      clearTimeout(timer);
-    };
-  }, [asked, looks]);
+    if (before.current !== asked) void lookAtJobs();
+    before.current = asked;
+  }, [asked]);
 
   if (jobs.length === 0) return null;
   return (
@@ -51,7 +33,7 @@ export function GagosJobs({ asked }) {
           ) : null}
           {CAN_BE_TAKEN_BACK.includes(job.station) ? (
             <button type="button" className="gagos-retry" aria-label={`Take it back: ${job.job}`}
-              onClick={async () => { await takeBack(job.id); setLooks((n) => n + 1); }}>Take it back</button>
+              onClick={async () => { await takeBack(job.id); void lookAtJobs(); }}>Take it back</button>
           ) : null}
         </li>
       ))}

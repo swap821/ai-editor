@@ -183,7 +183,7 @@ it.each([
   [{ status: 'outcome_unknown', httpStatus: 503, data: { detail: 'Your Claude plan has reached its limit.' } }, 'Your Claude plan has reached its limit.', { retryWork: true }],
   [{ status: 'rejected', httpStatus: 401, data: null }, 'You are signed out, so I did not begin.', { retryWork: true, operatorSessionRequired: true }],
   [{ status: 'rejected', httpStatus: 403, data: null }, 'This needs your key first, so I did not begin.', { retryWork: true, reauthenticationRequired: true }],
-  [{ status: 'outcome_unknown', httpStatus: null, data: null }, 'I could not find out whether your job began. If it did, it stands above the line you write in.', { retryWork: true }],
+  [{ status: 'outcome_unknown', httpStatus: null, data: null }, 'I could not find out whether your job began. If it did, it stands among your jobs.', { retryWork: true }],
 ])('says plainly why nothing began', async (result, text, extra) => {
   sendGuardedCommand.mockResolvedValue({ message: 'Request rejected.', ...result });
   const turn = face();
