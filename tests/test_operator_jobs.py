@@ -219,6 +219,27 @@ def test_a_job_that_is_over_is_told_for_a_while_and_others_goals_never(
     assert [j["id"] for j in operator_jobs.jobs(led, since=soon, works=True)] == [new]
 
 
+def test_the_page_may_ask_every_five_seconds(led, tmp_path, monkeypatch) -> None:
+    """On 2026-12-28 one question took 2.4 seconds on the operator's laptop: for each of
+    177 tasks it read the table of all changes, which holds their whole texts."""
+    reads: list[str] = []
+    really = led._db
+
+    def watched():
+        db = really()
+        db.__enter__().set_trace_callback(reads.append)
+        return db
+
+    for n in range(12):
+        led.add_task(REL, f"Goal {n}.", said_by="GAGOS (its self-critic)")
+        put(led, Found(f"Job {n}.", (REL,)), project_root=tmp_path)
+    monkeypatch.setattr(led, "_db", watched)
+    told = operator_jobs.jobs(led, since=LONG_AGO, works=True)
+    assert len(told) == 12
+    changes = [r for r in reads if "FROM proposals" in r and "group_id" in r]
+    assert len(changes) == 1, changes
+
+
 def test_the_scouts_briefing_stands_in_for_the_clerks(led, tmp_path) -> None:
     tid = put(led, FOUND, project_root=tmp_path)
     seen = led.intakes()[tid]
