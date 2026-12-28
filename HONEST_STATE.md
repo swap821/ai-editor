@@ -21,7 +21,7 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 ### Waiting for you
 - Your first use of "Make it a job" and "write it", and a yes or no to GAGOS's questions. 11 of the plan's 20 steps are proven by your own use.
 - One command draws the line under the old signed record; from then on GAGOS signs its work.
-- One command gives the disk space back to Windows. Then the laptop wants a restart, the first since 11 December.
+- The laptop wants a restart, the first since 11 December: 27 of its 31 GB of memory are taken. One command gives Docker's disk space back too, when you like.
 - One appointment of 15 minutes: about 13 small decisions, each with a recommendation.
 - Your look at the new face: the being, the conversation beside it, the buttons.
 - On 8 January: your signature under the permission for missions.
@@ -36,6 +36,16 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - From January GAGOS sets its own goals. Its first question: what does my operator need?
 - The README stays as it is.
 
+## 2026-12-28 UTC, early morning: the quick opening is live; the weekly package updates in one request (branch `chore/package-updates-1228`)
+
+- **Merged by the operator:** #1006 at 00:25, with #1005 in it. GAGOS took it over by itself at 00:35. All of master's checks at `60059362` are green, and all of GAGOS's hours of the night ended well.
+- **The weekly updates of packages, #1003 (ten for Python) and #1007 (seven for the face), are joined here,** so that the operator merges once and waits for the checks once. #1007 is the new version of #1004, without `three`.
+  - **Tried in a real browser before the merge,** because every test was green once while the page was black: the page built with the new packages opened four times in Chrome, the being was there after 0.9 seconds, with one pause of 0.1 seconds, as with the old packages.
+  - **Not tried to the end:** a robot was to press every button of it. It had pressed the 23 of the signed-out page, signed in and begun with Expert, without a new fault, when Claude Code stopped it because the laptop was short of memory.
+  - **After the merge** GAGOS says that something must be installed first. Claude Code does it: two images for the sandbox, the Python packages, the packages of the face.
+- **The laptop's memory is nearly full:** 27 of 31 GB are taken. The largest are Claude Code with its terminal window (3.8 GB), Docker (3.8 GB), GAGOS's backend (1.9 GB) and Chrome (1.8 GB). Until a restart Claude Code runs nothing heavy here.
+- **Found for the next repair:** not only the change between Guided and Expert stands still for 0.3 to 0.4 seconds, also opening, pinning and closing a workspace. The cause is not measured yet.
+
 ## 2026-12-27 UTC, late night: the page opens without standing still, and the being comes even when a file is late (branch `fix/slow-opening`)
 
 - **Merged by the operator:** #1002 at 20:47. GAGOS took it over by itself at 21:05; its list answers "is everything done?" now. All of master's checks at `e8071fda` are green.
@@ -49,7 +59,7 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
   - When the model of the brain failed to arrive once, for example because the page was opened while GAGOS replaced its face, the being never came, and the page was busy 99 percent of the time, for ever. The model is asked for again after 1, 2, 4 and at the most 30 seconds, and the page stays quiet. Whether this was one of the operator's "crashes" cannot be told any more.
 - **Reviewed before the merge** by two reviewers and one skeptic. One remark came: when the model never arrives, the page asks for ever and offers no way out. It did not before either; the skeptic refuted it as a fault of this change. It stays in mind for the wording of that state.
 - **The weekly updates of packages:** #1003 (Python) passes every check. When it is merged, GAGOS says that something must be installed first, and Claude Code does it. #1004 (the face) cannot pass: `three` 0.188 is newer than the library of the being's glow accepts. #1005 holds `three` back, then the other seven updates come alone.
-- **The new disk watch rang for the first time, and it was right.** Between 22:44 and 23:14 the free space fell from 13.8 to 6.0 GB. Claude Code had run the repository's guards, tests of the face and a browser at the same time; memory reached its limit, and Windows made its paging file 7.6 GB larger. It gives that back at the next restart of the laptop. Nothing was lost; such runs go one after another from now on.
+- **The new disk watch rang for the first time, and it was right.** Between 22:44 and 23:14 the free space fell from 13.8 to 6.0 GB. Claude Code had run the repository's guards, tests of the face and a browser at the same time; memory reached its limit, and Windows made its paging file 7.6 GB larger. It gave that back by itself within three hours; that only a restart does it, as this line said first, was wrong. Nothing was lost; such runs go one after another from now on.
 - **Seen in GAGOS's start log:** since #996 every start ends with "exit 1". It means that none of the 13 reflexes is ready, which is so since work outside GAGOS has a folder of its own; the backend itself is healthy.
 
 ## 2026-12-27 UTC, night: "is everything we decided done?" held against the code; what had been lost without a word; GAGOS understands the question now (branch `fix/everything-done`)
