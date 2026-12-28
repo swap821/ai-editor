@@ -178,7 +178,11 @@ describe('GagosConversation', () => {
     fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
     expect(props.submit).not.toHaveBeenCalled();
 
-    fireEvent.keyDown(input, { key: 'Enter' });
+    // Shift and Enter begin a new row: the browser does it, and nothing is sent.
+    expect(fireEvent.keyDown(input, { key: 'Enter', shiftKey: true })).toBe(true);
+    expect(props.submit).not.toHaveBeenCalled();
+
+    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(props.submit.mock.calls).toEqual([['build it'], ['build it']]);
   });
@@ -341,5 +345,7 @@ describe('GagosConversation', () => {
     const proof = screen.getByText('How I know').closest('details');
     expect(proof).not.toHaveAttribute('open');
     expect(proof).toHaveTextContent('Hours that ran: 2 gd-1');
+    // It floats: without a break it would slip in front of a short last line.
+    expect(proof.previousElementSibling.tagName).toBe('BR');
   });
 });

@@ -172,7 +172,16 @@
 .gagos-input {
   flex: 1;
   min-width: 0;
+  /* One row, and long text runs on sideways. Where there is room the field grows with
+     what you write instead (livingMirror.being.css). */
+  display: block;
+  box-sizing: border-box;
+  height: 44px;
   min-height: 44px;
+  padding: calc((44px - 1lh) / 2) 2px;
+  resize: none;
+  white-space: pre;
+  overflow: hidden;
   background: transparent;
   border: none;
   outline: none;

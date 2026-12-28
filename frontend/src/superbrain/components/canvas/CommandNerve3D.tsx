@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { getFunnelAnchor } from '@/lib/funnelAnchorBus';
 import { getWeather, installWeather, phaseHueOf } from '@/lib/phaseWeather';
 import { LIGHT_SIZE, MAX_IMPULSES, nerveLight, readNerve } from '@/lib/nerveImpulse';
-import { ITS_LIGHT, YOUR_LIGHT, addNerveGlow, nerveGlowUniforms } from '@/lib/nerveGlow';
+import { ITS_LIGHT, YOUR_LIGHT, addBallOfLight, addNerveGlow, nerveGlowUniforms } from '@/lib/nerveGlow';
 
 /**
  * CommandNerve3D — the operator's command nerve as a REAL 3D tube in the scene
@@ -71,7 +71,7 @@ export default function CommandNerve3D({ reducedMotion }: CommandNerve3DProps) {
   const beadRefs = useRef<(THREE.Mesh | null)[]>([]);
   const driveRef = useRef(0); // damped channel liveliness (0..1)
   const light = useMemo(nerveLight, []);
-  const glow = useMemo(() => nerveGlowUniforms(light.lights), [light]);
+  const glow = useMemo(() => nerveGlowUniforms(light.lights, TUBE_RADIUS), [light]);
   const lightTheTube = useCallback<THREE.Material['onBeforeCompile']>((shader) => addNerveGlow(shader, glow), [glow]);
   // Geometry belongs to this renderer. A replacement at identical endpoints
   // must build its own tube, not inherit another root's rebuild cache.
@@ -276,6 +276,7 @@ export default function CommandNerve3D({ reducedMotion }: CommandNerve3DProps) {
           metalness={0.2}
           transparent
           opacity={0.4}
+          depthWrite={false}
           toneMapped={false}
           onBeforeCompile={lightTheTube}
           customProgramCacheKey={nerveProgram}
@@ -283,36 +284,36 @@ export default function CommandNerve3D({ reducedMotion }: CommandNerve3DProps) {
       </mesh>
 
       {/* SYNAPSE — where the nerve roots into the -> button (crisp core + soft halo) */}
-      <group ref={btnNodeRef} frustumCulled={false}>
+      <group ref={btnNodeRef} name="nerve-words" frustumCulled={false}>
         <mesh renderOrder={12}>
-          <sphereGeometry args={[0.026, 18, 18]} />
-          <meshBasicMaterial color="#f3e9ff" transparent opacity={0.96} depthWrite={false} toneMapped={false} />
+          <sphereGeometry args={[0.024, 18, 18]} />
+          <meshBasicMaterial onBeforeCompile={round} customProgramCacheKey={roundProgram} color="#f3e9ff" transparent opacity={0.96} depthWrite={false} toneMapped={false} />
         </mesh>
         <mesh renderOrder={10}>
-          <sphereGeometry args={[0.075, 18, 18]} />
-          <meshBasicMaterial color="#b06eff" transparent opacity={0.4} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+          <sphereGeometry args={[0.09, 18, 18]} />
+          <meshBasicMaterial onBeforeCompile={glowing} customProgramCacheKey={glowingProgram} color="#b06eff" transparent opacity={0.6} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </mesh>
       </group>
 
       {/* SOCKET — where the nerve merges into the conus (bottom end of the cord). A
           stronger, brighter junction so it owns the convergence amid the willow dots. */}
-      <group ref={cordNodeRef} frustumCulled={false}>
+      <group ref={cordNodeRef} name="nerve-root" frustumCulled={false}>
         <mesh renderOrder={12}>
-          <sphereGeometry args={[0.034, 20, 20]} />
-          <meshBasicMaterial color="#f6efff" transparent opacity={0.98} depthWrite={false} toneMapped={false} />
+          <sphereGeometry args={[0.026, 20, 20]} />
+          <meshBasicMaterial onBeforeCompile={round} customProgramCacheKey={roundProgram} color="#f6efff" transparent opacity={0.98} depthWrite={false} toneMapped={false} />
         </mesh>
         <mesh renderOrder={11}>
-          <sphereGeometry args={[0.058, 20, 20]} />
-          <meshBasicMaterial color="#d8b8ff" transparent opacity={0.55} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+          <sphereGeometry args={[0.072, 20, 20]} />
+          <meshBasicMaterial onBeforeCompile={glowing} customProgramCacheKey={glowingProgram} color="#d8b8ff" transparent opacity={0.75} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </mesh>
         <mesh renderOrder={10}>
-          <sphereGeometry args={[0.13, 20, 20]} />
-          <meshBasicMaterial color="#b06eff" transparent opacity={0.32} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+          <sphereGeometry args={[0.17, 20, 20]} />
+          <meshBasicMaterial onBeforeCompile={glowing} customProgramCacheKey={glowingProgram} color="#b06eff" transparent opacity={0.6} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </mesh>
       </group>
 
       {/* THE LIGHTS' CORES — your words on their way in, GAGOS's on their way out */}
-      <group ref={beadGroupRef} frustumCulled={false} renderOrder={11}>
+      <group ref={beadGroupRef} name="nerve-lights" frustumCulled={false} renderOrder={11}>
         {Array.from({ length: MAX_IMPULSES }).map((_, i) => (
           <mesh
             key={i}
@@ -321,7 +322,7 @@ export default function CommandNerve3D({ reducedMotion }: CommandNerve3DProps) {
             }}
           >
             <sphereGeometry args={[0.02, 12, 12]} />
-            <meshBasicMaterial color={YOUR_LIGHT} transparent opacity={0} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+            <meshBasicMaterial onBeforeCompile={glowing} customProgramCacheKey={glowingProgram} color={YOUR_LIGHT} transparent opacity={0} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
           </mesh>
         ))}
       </group>
@@ -330,7 +331,12 @@ export default function CommandNerve3D({ reducedMotion }: CommandNerve3DProps) {
 }
 
 /** One program for every nerve, apart from the unlit standard material's. */
-const nerveProgram = () => 'nerve_glow_v1';
+const nerveProgram = () => 'nerve_glow_v2';
+/** The balls of light at its ends and on it: a glow without an outline, and a round core. */
+const glowing: THREE.Material['onBeforeCompile'] = (shader) => addBallOfLight(shader, 2.4);
+const glowingProgram = () => 'nerve_ball_glow_v1';
+const round: THREE.Material['onBeforeCompile'] = (shader) => addBallOfLight(shader, 0.7);
+const roundProgram = () => 'nerve_ball_round_v1';
 
 /** Fade a junction group's layered spheres together (preserves each layer's own ratio). */
 const BASE_OPACITY = new WeakMap<THREE.Material, number>();

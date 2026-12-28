@@ -106,7 +106,7 @@ describe('intake attachment through the rendered engine', () => {
       let tube!: THREE.Mesh<THREE.TubeGeometry>;
       scene.traverse(object => {
         if (object instanceof THREE.Mesh && object.geometry instanceof THREE.SphereGeometry
-          && object.geometry.parameters.radius === 0.026) junction = object.parent as THREE.Group;
+          && object.parent?.name === 'nerve-words') junction = object.parent as THREE.Group;
         if (object instanceof THREE.Mesh && object.geometry instanceof THREE.TubeGeometry) tube = object as THREE.Mesh<THREE.TubeGeometry>;
       });
       const endpoint = junction.position.clone().project(activeCamera);
@@ -184,8 +184,8 @@ describe('intake attachment through the rendered engine', () => {
         let input!: THREE.Group;
         scene.traverse((object) => {
           if (!(object instanceof THREE.Mesh) || !(object.geometry instanceof THREE.SphereGeometry)) return;
-          if (object.geometry.parameters.radius === 0.034) socket = object.parent as THREE.Group;
-          if (object.geometry.parameters.radius === 0.026) input = object.parent as THREE.Group;
+          if (object.parent?.name === 'nerve-root') socket = object.parent as THREE.Group;
+          if (object.parent?.name === 'nerve-words') input = object.parent as THREE.Group;
         });
         const inputNdc = input.position.clone().project(renderedCamera);
         const inputScreen = new THREE.Vector2(80 + (inputNdc.x + 1) * 250, 164 + (1 - inputNdc.y) * 250);
@@ -230,7 +230,7 @@ describe('intake attachment through the rendered engine', () => {
       let beads!: THREE.Group;
       store.getState().scene.traverse((object) => {
         if (object instanceof THREE.Mesh && object.geometry instanceof THREE.SphereGeometry
-          && object.geometry.parameters.radius === 0.02) beads = object.parent as THREE.Group;
+          && object.parent?.name === 'nerve-lights') beads = object.parent as THREE.Group;
       });
       // Nothing runs on the nerve without a cause, however attentive the being is.
       expect(beads.visible).toBe(false);

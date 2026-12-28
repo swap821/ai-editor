@@ -239,12 +239,13 @@ export function GagosConversation({
                           ) : null}
                         </span>
                       ) : null}
-                      {m.proofs?.length > 0 ? (
+                      {m.proofs?.length > 0 ? (<>
+                        <br />{/* or it would slip in front of a short last line */}
                         <details className="gagos-questions__detail">
                           <summary>How I know</summary>
                           <Proofs lines={m.proofs} />
                         </details>
-                      ) : null}
+                      </>) : null}
                       {m.questions?.length > 0 ? <GagosQuestions questions={m.questions} /> : null}
                       {m.asksAboutJob && depth === 0 ? (
                         <span className="gagos-next">
@@ -383,10 +384,11 @@ export function GagosConversation({
           {intentHint === 'swarm' && '◫'}
           {intentHint === 'command' && '$'}
         </span>
-        <input
+        <textarea
           ref={inputRef}
           className={`gagos-input${transcriptPending ? ' has-transcript' : ''}`}
-          type="text"
+          rows={1}
+          enterKeyHint="send"
           value={draft}
           placeholder={listening ? 'listening…' : showHint ? EXAMPLE_DIRECTIVE : 'Talk to GAGOS'}
           onFocus={() => setFocused(true)}
@@ -397,7 +399,7 @@ export function GagosConversation({
           onKeyDown={(e) => {
             // Enter and Escape belong to the active input method until it finishes.
             if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
-            if (e.key === 'Enter') { e.preventDefault(); setTranscriptPending(false); void submit(draft); }
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); setTranscriptPending(false); void submit(draft); }
             else if (e.key === 'Escape') {
               if (listening) { stopMic(); }
               else if (busy && !stopStatus) { e.preventDefault(); stopTurn(); }

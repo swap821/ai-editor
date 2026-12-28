@@ -9,7 +9,7 @@ import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainSce
 import type { PhysicalBodyProjection } from '../../superbrain/lib/bodyPosture';
 import { __resetConversationPhaseForTests, setConversationPhase } from '../../superbrain/lib/conversationPhaseBus';
 import { __resetFunnelAnchorForTests } from '../../superbrain/lib/funnelAnchorBus';
-import { clearImpulses, IMPULSES, sendImpulse, SPINE_MS } from '../../superbrain/lib/nerveImpulse';
+import { clearImpulses, IMPULSES, MAX_IMPULSES, sendImpulse, SPINE_MS } from '../../superbrain/lib/nerveImpulse';
 import { __resetSpineFusionForTests, setBodyGroupWorldMatrix } from '../../superbrain/lib/spineFusionBus';
 import { __resetTabStoreForTests, showContentSurface } from '../../superbrain/lib/tabStore';
 
@@ -56,18 +56,17 @@ async function being(reduced = false) {
     <CommandNerve3D reducedMotion={reduced} />
   </>); });
   await show(RESTING);
-  const meshes: THREE.Mesh[] = [];
   const step = (ms: number) => { clock += ms; act(() => advance(clock / 1000, false, store.getState())); };
   step(16);
-  store.getState().scene.traverse((object) => { if (object instanceof THREE.Mesh) meshes.push(object); });
-  const sphere = (radius: number) => meshes.filter(({ geometry }) => geometry instanceof THREE.SphereGeometry && geometry.parameters.radius === radius);
+  const named = (name: string) => store.getState().scene.getObjectByName(name)!;
   const body = store.getState().scene.getObjectByProperty('type', 'Points') as THREE.Points;
   return {
     show, step, u: (body.material as THREE.ShaderMaterial).uniforms,
     /** For [ms, ...] of real time in pictures of 16 ms. */
     run: (ms: number) => { for (let left = ms; left > 0; left -= 16) step(Math.min(16, left)); },
-    lights: () => sphere(0.02).filter((core) => core.visible),
-    words: sphere(0.026)[0].parent!, root: sphere(0.034)[0].parent!,
+    lights: () => (named('nerve-lights').children as THREE.Mesh[]).filter((core) => core.visible),
+    words: named('nerve-words'), root: named('nerve-root'),
+    balls: ['nerve-words', 'nerve-root', 'nerve-lights'].flatMap((name) => named(name).children as THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>[]),
     end: async () => { await act(async () => { root.unmount(); }); source.geometry.dispose(); (source.material as THREE.Material).dispose(); },
   };
 }
@@ -142,6 +141,20 @@ it('sends what it says down the spine, through the nerve, to the words', async (
     step(IMPULSES.voice.travelMs * 0.6);
     expect(light.position.distanceTo(words.position)).toBeLessThan(light.position.distanceTo(root.position));
     expect(u.uBodyOpacity.value).toBeGreaterThan(0.99);
+  } finally { await end(); }
+});
+
+it('has no ball of light with a hard outline', async () => {
+  const { balls, end } = await being();
+  try {
+    expect(balls).toHaveLength(5 + MAX_IMPULSES);
+    for (const { material } of balls) {
+      const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader };
+      material.onBeforeCompile(shader as THREE.WebGLProgramParametersWithUniforms, null!);
+      expect(shader.fragmentShader).toContain('diffuseColor.a *= pow(');
+      // Two looks, two programs: with one key the second would be drawn like the first.
+      expect(material.customProgramCacheKey()).toBe(shader.fragmentShader.includes(', 0.7)') ? 'nerve_ball_round_v1' : 'nerve_ball_glow_v1');
+    }
   } finally { await end(); }
 });
 

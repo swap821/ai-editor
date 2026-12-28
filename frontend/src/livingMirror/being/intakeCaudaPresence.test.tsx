@@ -52,9 +52,9 @@ it.each([[false, false], [false, true], [true, false], [true, true]] as const)(
           if (!(object instanceof THREE.Mesh)) return;
           if (object.material instanceof THREE.MeshStandardMaterial) tube = object;
           if (!(object.geometry instanceof THREE.SphereGeometry)) return;
-          if (object.geometry.parameters.radius === 0.034) socket = object.parent as THREE.Group;
-          if (object.geometry.parameters.radius === 0.026) input = object.parent as THREE.Group;
-          if (object.geometry.parameters.radius === 0.02) beads = object.parent as THREE.Group;
+          if (object.parent?.name === 'nerve-root') socket = object.parent as THREE.Group;
+          if (object.parent?.name === 'nerve-words') input = object.parent as THREE.Group;
+          if (object.parent?.name === 'nerve-lights') beads = object.parent as THREE.Group;
         });
       },
     } as unknown as RootState['gl'];

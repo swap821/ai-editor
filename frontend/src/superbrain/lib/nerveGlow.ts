@@ -7,8 +7,11 @@ import { MAX_IMPULSES } from './nerveImpulse';
  * The nerve keeps its tube, its standard material and its purple. This adds three things
  * to that material: a band of light where an impulse is, a small swelling and a small
  * bend of the tube at the same place (an impulse runs through a cord, it does not slide
- * over it), and a glow at the end that was reached. With no light on it the nerve looks
- * exactly as it did.
+ * over it), and a glow at the end that was reached.
+ *
+ * The nerve and the balls of light at its ends fade out towards their outlines by
+ * themselves. A picture that saves on smooth edges (a hot graphics card) drew the nerve as
+ * a staircase and its root as a flat disc.
  */
 
 /** Yours is the pale violet the nerve's beads always had, GAGOS's is its cyan. */
@@ -20,7 +23,9 @@ export interface NerveGlowUniforms {
   uLightCount: { value: number };
   /** The glow at the words' end and at the being's end. */
   uEnds: { value: THREE.Vector2 };
-  /** How far the tube swells, and which way it bends, in the scene's units. */
+  /** The tube's radius, and how far its soft edge reaches beyond it, in the scene's units. */
+  uTube: { value: THREE.Vector2 };
+  /** How far the tube swells, and which way it bends. */
   uSwell: { value: number };
   uBend: { value: THREE.Vector3 };
   uYours: { value: THREE.Color };
@@ -44,7 +49,7 @@ vAlong = uv.x;
 float passing = 0.0;
 for (int i = 0; i < uLightCount; i++) passing += lightAt(uLights[i], uv.x);
 passing = min(passing, 1.4);
-transformed += normal * uSwell * passing + uBend * passing;
+transformed += normal * (uTube.y + uSwell * passing) + uBend * passing;
 `;
 
 const FRAGMENT_BODY = /* glsl */ `
@@ -58,6 +63,10 @@ for (int i = 0; i < uLightCount; i++) {
 float ends = uEnds.x * (1.0 - smoothstep(0.0, 0.16, vAlong)) + uEnds.y * smoothstep(0.84, 1.0, vAlong);
 totalEmissiveRadiance += running * 2.4 + emissive * ends * 1.5;
 diffuseColor.a = min(1.0, diffuseColor.a + lit + ends * 0.5);
+// 0 in the middle of the cord, 1 at its outline.
+float facing = abs(dot(normal, normalize(vViewPosition)));
+float aside = sqrt(max(0.0, 1.0 - facing * facing));
+diffuseColor.a *= 1.0 - smoothstep(0.55 * uTube.x / (uTube.x + uTube.y), 1.0, aside);
 `;
 
 const after = (source: string, chunk: string, code: string) => {
@@ -66,11 +75,12 @@ const after = (source: string, chunk: string, code: string) => {
   return source.replace(include, `${include}\n${code}`);
 };
 
-export function nerveGlowUniforms(lights: Float32Array): NerveGlowUniforms {
+export function nerveGlowUniforms(lights: Float32Array, radius = 0): NerveGlowUniforms {
   return {
     uLights: { value: lights },
     uLightCount: { value: 0 },
     uEnds: { value: new THREE.Vector2() },
+    uTube: { value: new THREE.Vector2(radius, radius * 0.9) },
     uSwell: { value: 0 },
     uBend: { value: new THREE.Vector3() },
     uYours: { value: new THREE.Color(YOUR_LIGHT) },
@@ -82,11 +92,25 @@ export function nerveGlowUniforms(lights: Float32Array): NerveGlowUniforms {
 export function addNerveGlow(shader: PatchedShader, uniforms: NerveGlowUniforms): void {
   Object.assign(shader.uniforms, uniforms);
   shader.vertexShader = after(
-    after(shader.vertexShader, 'common', `${HERE}uniform float uSwell;\nuniform vec3 uBend;\n`),
+    after(shader.vertexShader, 'common', `${HERE}uniform vec2 uTube;\nuniform float uSwell;\nuniform vec3 uBend;\n`),
     'begin_vertex', VERTEX_BODY,
   );
   shader.fragmentShader = after(
-    after(shader.fragmentShader, 'common', `${HERE}uniform vec2 uEnds;\nuniform vec3 uYours;\nuniform vec3 uIts;\n`),
+    after(shader.fragmentShader, 'common', `${HERE}uniform vec2 uTube;\nuniform vec2 uEnds;\nuniform vec3 uYours;\nuniform vec3 uIts;\n`),
     'emissivemap_fragment', FRAGMENT_BODY,
+  );
+}
+
+/** For `onBeforeCompile` of a MeshBasicMaterial on a ball around its own centre: densest in
+ *  the middle and without an outline. *depth* 1 is a ball with a soft edge, more is a glow. */
+export function addBallOfLight(shader: PatchedShader, depth: number): void {
+  const varyings = 'varying vec3 vOut;\nvarying vec3 vToEye;';
+  shader.vertexShader = after(
+    after(shader.vertexShader, 'common', varyings),
+    'project_vertex', 'vOut = normalMatrix * position;\nvToEye = -mvPosition.xyz;',
+  );
+  shader.fragmentShader = after(
+    after(shader.fragmentShader, 'common', varyings),
+    'color_fragment', `diffuseColor.a *= pow(max(0.0, dot(normalize(vOut), normalize(vToEye))), ${depth.toFixed(1)});`,
   );
 }

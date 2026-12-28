@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { addNerveGlow, nerveGlowUniforms } from './nerveGlow';
+import { addBallOfLight, addNerveGlow, nerveGlowUniforms } from './nerveGlow';
 import { MAX_IMPULSES, nerveLight } from './nerveImpulse';
 
 const standard = () => ({
@@ -18,6 +18,25 @@ describe('the light drawn inside the nerve', () => {
       .toBeGreaterThan(shader.fragmentShader.indexOf('#include <emissivemap_fragment>'));
     // Before the picture is put together, or the light would never be seen.
     expect(shader.fragmentShader.indexOf('diffuseColor.a = min')).toBeLessThan(shader.fragmentShader.indexOf('#include <opaque_fragment>'));
+  });
+
+  it('ends softly at its outline, whatever the picture saves on edges', () => {
+    const shader = standard();
+    const uniforms = nerveGlowUniforms(nerveLight().lights, 0.013);
+    addNerveGlow(shader, uniforms);
+    // Wider than the cord, or the soft edge would eat it.
+    expect(uniforms.uTube.value.y).toBeGreaterThan(0.5 * uniforms.uTube.value.x);
+    expect(shader.vertexShader).toContain('normal * (uTube.y');
+    const fades = shader.fragmentShader.indexOf('diffuseColor.a *= 1.0 - smoothstep(');
+    expect(fades, 'after the lights, or their outline would be hard').toBeGreaterThan(shader.fragmentShader.indexOf('diffuseColor.a = min'));
+    expect(fades).toBeGreaterThan(shader.fragmentShader.indexOf('#include <normal_fragment_begin>'));
+  });
+
+  it('has balls of light at its ends, without an outline', () => {
+    const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader };
+    addBallOfLight(shader, 2.4);
+    expect(shader.vertexShader.indexOf('vToEye = -mvPosition')).toBeGreaterThan(shader.vertexShader.indexOf('#include <project_vertex>'));
+    expect(shader.fragmentShader).toContain('vToEye))), 2.4);');
   });
 
   it('says so when a place is gone, instead of drawing a dark nerve', () => {

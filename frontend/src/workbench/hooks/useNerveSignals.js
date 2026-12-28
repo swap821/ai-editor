@@ -27,25 +27,37 @@ function measure(nerve) {
 }
 
 let pen;
-/** Where you are writing, from the line's left end. */
+/** Where you are writing, from the line's left end: in the row the caret stands in. */
 function caretAt(input, box) {
   const style = getComputedStyle(input);
   pen ??= document.createElement('canvas').getContext('2d');
   pen.font = style.font;
   pen.letterSpacing = style.letterSpacing;
-  const written = pen.measureText(input.value.slice(0, input.selectionEnd ?? undefined)).width;
-  const inside = Math.min(input.clientWidth, Math.max(0, (parseFloat(style.paddingLeft) || 0) + written - input.scrollLeft));
+  const wide = (text) => pen.measureText(text).width;
+  const edge = parseFloat(style.paddingLeft) || 0;
+  const room = input.clientWidth - 2 * edge;
+  const row = input.value.slice(0, input.selectionEnd ?? undefined).split('\n').pop();
+  let written = wide(row);
+  if (written > room && style.whiteSpace === 'pre-wrap') {
+    written = 0;
+    for (const word of row.match(/\S+\s*|\s+/gu) ?? []) {
+      if (written + wide(word.trimEnd()) > room) written = 0;
+      written += wide(word);
+    }
+  }
+  const inside = Math.min(input.clientWidth, Math.max(0, edge + written - input.scrollLeft));
   return input.getBoundingClientRect().left - box.left + inside;
 }
 
-/** One light on the page's part of the nerve. It is gone when it has arrived. */
+/** One light on the page's part of the nerve: dark until it is its turn, gone when it has arrived. */
 function shine(nerve, kind, steps, timing, way) {
   const light = document.createElement('i');
   light.className = `gagos-nerve__light gagos-nerve__light--${kind}`;
   if (way) light.style.offsetPath = `path("${way}")`;
   nerve.append(light);
   const gone = () => light.remove();
-  light.animate(steps, { fill: 'both', ...timing }).finished.then(gone, gone);
+  const [from, to] = steps;
+  light.animate([{ ...from, opacity: 0 }, { opacity: 1, offset: 0.06 }, { ...to, opacity: 1 }], { fill: 'both', ...timing }).finished.then(gone, gone);
 }
 
 /**
@@ -55,7 +67,7 @@ function shine(nerve, kind, steps, timing, way) {
  * its words. Every light has such a cause: none is played, none is repeated.
  *
  * @param {{
- *   nerveRef: {current: HTMLElement | null}, inputRef: {current: HTMLInputElement | null},
+ *   nerveRef: {current: HTMLElement | null}, inputRef: {current: HTMLTextAreaElement | null},
  *   draft: string, messages: ReadonlyArray<{id: unknown, role: string, text?: string, streaming?: boolean}>,
  *   atTheWords: boolean, still: boolean, stopped: boolean,
  * }} conversation `still`: motion is paused, so only the ends of the nerve light up

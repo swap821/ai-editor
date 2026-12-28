@@ -66,7 +66,7 @@ it.each([false, true])('welcomes eligible input without losing retained work; re
         if (object instanceof THREE.InstancedMesh) nodes = object;
         if (!(object instanceof THREE.Mesh)) return;
         if (object.geometry instanceof THREE.TubeGeometry) tube = object;
-        if (object.geometry instanceof THREE.SphereGeometry && object.geometry.parameters.radius === 0.034) socket = object.parent as THREE.Group;
+        if (object.geometry instanceof THREE.SphereGeometry && object.parent?.name === 'nerve-root') socket = object.parent as THREE.Group;
       });
     },
   } as unknown as RootState['gl'];

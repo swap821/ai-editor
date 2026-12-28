@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); clearImpulses(); delete Element.prototype.animate; vi.restoreAllMocks(); });
 
-function Conversation({ draft = '', messages = [], atTheWords = false, still = false, stopped = false }) {
+function Conversation({ draft = '', messages = [], atTheWords = false, still = false, stopped = false, grows = false }) {
   const nerveRef = useRef(null);
   const inputRef = useRef(null);
   const intakeRef = useRef(null);
@@ -42,7 +42,7 @@ function Conversation({ draft = '', messages = [], atTheWords = false, still = f
       {messages.filter(({ role }) => role === 'gagos').map(({ id }) => (
         <div key={id} className="gagos-msg gagos-msg--gagos"><span className="gagos-msg__node" /></div>))}
       <div className="gagos-intake" ref={intakeRef}>
-        <input className="gagos-input" ref={inputRef} value={draft} readOnly />
+        <textarea className="gagos-input" ref={inputRef} value={draft} readOnly style={{ padding: 0, whiteSpace: grows ? 'pre-wrap' : 'pre' }} />
         <button type="button" className="gagos-send" />
         <span className="gagos-nerve" ref={nerveRef} />
       </div>
@@ -65,7 +65,9 @@ describe('your words', () => {
     rerender(<Conversation draft="hello " />);
     const [word] = lights('word');
     // From the caret (6 letters of 10 px) to the middle of Send.
-    expect(word.steps).toEqual([{ translate: '60px' }, { translate: '538px' }]);
+    // Dark until it is its turn: a second word must not wait beside the first, already lit.
+    expect(word.steps).toEqual([{ translate: '60px', opacity: 0 }, { opacity: 1, offset: 0.06 }, { translate: '538px', opacity: 1 }]);
+    expect(word.fill).toBe('both');
     expect(onTheNerve(word.duration - 5)).toHaveLength(0);
     expect(onTheNerve(word.duration + 20)[0].place).toBeLessThan(0.1);
     expect(onTheNerve(word.duration + IMPULSES.word.travelMs - 20)[0].place).toBeGreaterThan(0.9);
@@ -101,13 +103,23 @@ describe('your words', () => {
   });
 });
 
+it('leaves from the row you are writing in, when the line has grown', () => {
+  // 480 px hold 48 letters of 10 px: "sentence" no longer fits behind the first 45.
+  const first = 'A sentence that is too long for only one row ';
+  const { rerender } = render(<Conversation grows draft={`${first}sentence`} />);
+  rerender(<Conversation grows draft={`${first}sentence `} />);
+  expect(lights('word')[0].steps[0].translate).toBe('90px');
+  rerender(<Conversation grows draft={`${first}sentence \nand`} />);
+  expect(lights('word')[1].steps[0].translate).toBe('30px');
+});
+
 describe('what you send', () => {
   it('sweeps the whole line once, and never for a conversation that was already there', () => {
     const { rerender } = render(<Conversation messages={[user(1), says(2, 'That.', false)]} />);
     expect(moves).toHaveLength(0);
     rerender(<Conversation messages={[user(1), says(2, 'That.', false), user(3)]} />);
     const [send] = lights('send');
-    expect(send.steps[1]).toEqual({ translate: '538px' });
+    expect(send.steps[2]).toEqual({ translate: '538px', opacity: 1 });
     expect(onTheNerve(send.duration - 5)).toHaveLength(0);
     expect(onTheNerve(send.duration + 100)).toEqual([expect.objectContaining({ gagos: false })]);
     rerender(<Conversation messages={[user(1), says(2, 'That.', false), user(3), says(4, 'So')]} />);

@@ -218,7 +218,7 @@ describe('paused installed renderer scheduling', () => {
         let junction!: THREE.Group;
         state.scene.traverse((object) => {
           if (object instanceof THREE.Mesh && object.geometry instanceof THREE.SphereGeometry
-            && object.geometry.parameters.radius === 0.026) junction = object.parent as THREE.Group;
+            && object.parent?.name === 'nerve-words') junction = object.parent as THREE.Group;
         });
         expect(junction.visible).toBe(true);
         const ndc = junction.position.clone().project(state.camera);

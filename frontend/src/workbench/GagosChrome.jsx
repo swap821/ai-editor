@@ -82,7 +82,7 @@ import { useSpokenBrief } from './hooks/useSpokenBrief';
  * @param {{ integrated?: boolean, experienceMode?: string,
  *   onExperienceModeChange?: (mode: import('../livingMirror/experienceMode').ExperienceMode) => void,
  *   onInputAttentionChange?: (active: boolean) => void,
- *   conversationInputRef?: import('react').RefObject<HTMLInputElement | null>,
+ *   conversationInputRef?: import('react').RefObject<HTMLTextAreaElement | null>,
  *   beingFocused?: boolean,
  *   onBeingFocusChange?: (focused: boolean) => void,
  *   compactWorkingChrome?: boolean,

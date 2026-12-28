@@ -57,9 +57,9 @@ it.each([false, true])('keeps the complete receiving nerve in its canvas; reduce
         if (!(object instanceof THREE.Mesh)) return;
         if (object.geometry instanceof THREE.TubeGeometry) tube = object as THREE.Mesh<THREE.TubeGeometry>;
         if (!(object.geometry instanceof THREE.SphereGeometry)) return;
-        if (object.geometry.parameters.radius === 0.034) bodyNode = object.parent as THREE.Group;
-        if (object.geometry.parameters.radius === 0.026) inputNode = object.parent as THREE.Group;
-        if (object.geometry.parameters.radius === 0.02) beads = object.parent as THREE.Group;
+        if (object.parent?.name === 'nerve-root') bodyNode = object.parent as THREE.Group;
+        if (object.parent?.name === 'nerve-words') inputNode = object.parent as THREE.Group;
+        if (object.parent?.name === 'nerve-lights') beads = object.parent as THREE.Group;
       });
       expect(tube.visible && bodyNode.visible && inputNode.visible).toBe(true);
       originalTube ??= tube; expect(tube).toBe(originalTube);

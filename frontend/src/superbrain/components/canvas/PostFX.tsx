@@ -4,7 +4,7 @@
 // PostFX.tsx — Post-Processing Pipeline
 // ============================================================================
 // Cinematic chain — JSX ORDER = PASS ORDER:
-//   Bloom -> ChromaticAberration -> GradePre -> ToneMapping(AgX) -> GradePost
+//   Bloom -> GradePre -> ToneMapping(AgX) -> GradePost
 //   -> Vignette -> Noise
 //
 // Why ToneMapping lives here: @react-three/postprocessing forces
@@ -29,7 +29,6 @@
 import {
   EffectComposer,
   Bloom,
-  ChromaticAberration,
   ToneMapping,
   Vignette,
   Noise,
@@ -38,8 +37,8 @@ import {
 import { BlendFunction, Effect, type EffectComposer as ComposerImpl, ToneMappingMode } from 'postprocessing';
 import { paceDrawing } from '../../lib/pacedDrawing';
 import { POST_FX } from '@/lib/constants';
-import { Uniform, Vector2, Vector3 } from 'three';
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { Uniform, Vector3 } from 'three';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useThree } from '@react-three/fiber';
 import { useQualityTier } from '@/components/QualityTierProvider';
 import { readBeingMode } from '@/lib/beingMode';
@@ -187,11 +186,6 @@ function PostFXPipeline() {
     return paceDrawing(composer.current, () => get().frameloop === 'always');
   });
 
-  const aberrationOffset = useMemo(
-    () => new Vector2(POST_FX.chromaticAberration.offset[0], POST_FX.chromaticAberration.offset[1]),
-    []
-  );
-
   return (
     // 4x MSAA on the composer's input buffer (high tier only — a lift,
     // never a degrade): with the composer mounted, geometry never touches
@@ -208,16 +202,6 @@ function PostFXPipeline() {
           luminanceThreshold={bloom.luminanceThreshold}
           luminanceSmoothing={bloom.luminanceSmoothing}
           mipmapBlur={tier === 'high'}
-        />
-      )}</>
-
-      {/* Chromatic Aberration: subtle RGB split at screen edges */}
-      <>{tier === 'high' && (
-        <ChromaticAberration
-          blendFunction={BlendFunction.NORMAL}
-          offset={aberrationOffset}
-          radialModulation={true}
-          modulationOffset={0.2}
         />
       )}</>
 
