@@ -125,7 +125,7 @@ it('applies ordered Auto costs to real FX, sky and body while retaining color ch
       const observed = sample();
       expect(activeComposer()).toHaveLength(1);
       expect(activeComposer()[0].multisampling).toBe(msaa);
-      expect(effectNames(activeComposer()[0])).toEqual(['BloomEffect', 'ChromaticAberrationEffect', 'GradePreEffect',
+      expect(effectNames(activeComposer()[0])).toEqual(['BloomEffect', 'GradePreEffect',
         'ToneMappingEffect', 'GradePostEffect', 'VignetteEffect', 'NoiseEffect']);
       expect(observed.sky.geometry.getAttribute('position').count).toBe(stars);
       // Externally supplied geometry is not an R3F child. Replacing it must

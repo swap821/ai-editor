@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef } from 'react';
 
-/** Room above the question when it stands at the upper edge. */
+/** Room above the question when it stands at the upper edge. Where the upper edge
+ *  dissolves, the style sheet asks for more (`scroll-padding-top`). */
 const ABOVE = 12;
 /** A reader who came down this near the end, about three lines, is at the end. */
 const NEAR_THE_END = 64;
@@ -18,7 +19,8 @@ const fromTheTopOfThePage = (node) => {
 function topOfTheQuestion(scroller) {
   const question = [...scroller.querySelectorAll('.gagos-msg--user')].at(-1);
   if (!question?.offsetHeight) return Infinity; // not laid out: a closed conversation
-  return fromTheTopOfThePage(question) - fromTheTopOfThePage(scroller) - ABOVE;
+  const above = parseFloat(getComputedStyle(scroller).scrollPaddingTop) || ABOVE;
+  return fromTheTopOfThePage(question) - fromTheTopOfThePage(scroller) - above;
 }
 
 /**

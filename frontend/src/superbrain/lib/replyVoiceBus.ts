@@ -37,3 +37,9 @@ if (typeof window !== 'undefined') {
 
 export function __ingestVoiceForTests(e: Parameters<typeof ingest>[0]): void { ingest(e); }
 export function __resetReplyVoiceForTests(): void { state = { phase: 'idle', text: '', since: 0 }; listeners.clear(); }
+
+/** Whether the conversation stands beside the being. Then its words are there, large, and
+ *  the body does not say them a second time, small, in space (BodySpeech). */
+let wordsBeside = false;
+export const setWordsBeside = (shown: boolean): void => { wordsBeside = shown; };
+export const areWordsBeside = (): boolean => wordsBeside;

@@ -8,6 +8,7 @@ import { publishCognition } from '../superbrain/lib/cognitionBus';
 import { __resetReplyVoiceForTests, getReplyVoice } from '../superbrain/lib/replyVoiceBus';
 import { useMirrorStore } from '../superbrain/lib/mirrorStore';
 import { setEmergencyStopPresentation } from '../livingMirror/emergencyStopPresentation';
+import { REST_SLOTS, RestSlotsContext, type RestSlots } from '../livingMirror/restSlots';
 const LOCAL_TEST_VOICE: SpeechSynthesisVoice = {
   name: 'Local English', lang: 'en-US', localService: true, default: true, voiceURI: 'test-local',
 };
@@ -464,6 +465,22 @@ describe('GagosChrome voice UX', () => {  beforeEach(() => {
     expect(screen.getByText('Say it, type it, or choose an example. I explain first and ask before I act.')).toBeInTheDocument();
     expect(screen.getByText('Voice is for conversation; actions still need your approval.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /hold to speak/i })).toBeInTheDocument();
+  });
+
+  it('says what voice may do beside the words while it listens; at rest that waits in the menu', async () => {
+    const { default: GagosChrome } = await import('./GagosChrome');
+    const slots = {} as RestSlots;
+    for (const name of REST_SLOTS) slots[name] = document.body.appendChild(document.createElement('div'));
+    const { unmount } = render(<RestSlotsContext.Provider value={slots}><GagosChrome experienceMode="beginner" /></RestSlotsContext.Provider>);
+    const inTheMenu = () => slots.talk.contains(screen.getByText('Voice is for conversation; actions still need your approval.'));
+    expect(inTheMenu()).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: /use browser recognition/i }));
+    await act(async () => { fireEvent.pointerDown(screen.getByRole('button', { name: /hold to speak/i })); });
+    expect(inTheMenu()).toBe(false);
+    act(() => { recognitionProbe.current!.onend?.(); });
+    expect(inTheMenu()).toBe(true);
+    unmount();
+    for (const slot of Object.values(slots)) slot.remove();
   });
 
   it('keeps browser voice consent explicit without making it compete with the first-run paths', async () => {

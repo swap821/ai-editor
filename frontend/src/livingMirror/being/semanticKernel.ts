@@ -88,7 +88,7 @@ export interface WorkerPresentationRecord {
 export type MirrorTransport = 'disconnected' | 'connecting' | 'connected';
 export type MirrorProjection = 'unknown' | 'synchronizing' | 'snapshot' | 'fresh' | 'stale' | 'unavailable';
 export type MirrorStatus = 'offline' | 'online' | 'stale';
-export type TaskActivity = 'idle' | 'awaiting-replay' | 'streaming' | 'checking' | 'complete' | 'failed' | 'refused' | 'restored' | 'stopped';
+export type TaskActivity = 'idle' | 'thinking' | 'awaiting-replay' | 'streaming' | 'checking' | 'complete' | 'failed' | 'refused' | 'restored' | 'stopped';
 export type VerificationState = 'unknown' | 'pending' | 'pass' | 'fail' | 'unavailable';
 export type RouteClass = 'unknown' | 'local' | 'cloud';
 export type StopState = 'unknown' | 'clear' | 'engaged';
@@ -213,6 +213,8 @@ function deriveTaskState(facts: BeingFacts, coherence: BeingCoherence): HumanTas
   if (facts.taskActivity === 'awaiting-replay') return 'waiting-response';
   if (facts.taskActivity === 'complete') return facts.verification === 'pass' ? 'done-verified' : 'done-unverified';
   if (facts.taskActivity === 'checking' || facts.verification === 'pending') return 'checking';
+  // You asked, and it is thinking about that. It comes before what workers do meanwhile.
+  if (facts.taskActivity === 'thinking') return facts.hasPlan ? 'preparing' : 'understood';
   if (facts.taskActivity === 'streaming' || hasWorker(facts.workers ?? [], 'active', 'awaiting-capability')) return 'working';
   if (facts.hasPlan) return 'preparing';
   if (facts.hasUnderstanding || facts.hasInput) return 'understood';
@@ -237,6 +239,7 @@ function derivePhase(facts: BeingFacts, coherence: BeingCoherence, taskState: Hu
   if (facts.reflexUsed && taskState !== 'done-verified' && taskState !== 'done-unverified') return 'reflex';
   if (taskState === 'working') return 'acting';
   if (facts.hasPlan) return 'planning';
+  if (facts.taskActivity === 'thinking') return 'understanding';
   if (facts.inputActive) return 'listening';
   if (facts.hasUnderstanding || facts.hasInput) return 'understanding';
   return 'resting';

@@ -325,7 +325,7 @@ it.each([false, true])('keeps explicit Conversation through admitted permission/
   expect(document.querySelector('.lm-app')).toHaveAttribute('data-being-task-state', 'needs-permission');
   expect(getTabStoreSnapshot().focusId).toBeNull();
   expect(getPendingApproval()).toBe(heldApproval);
-  expect(screen.getByText('Holding for your approval before I build that.')).toBeVisible();
+  expect(screen.getByText('I need your yes before I build that.')).toBeVisible();
   expect(screen.queryByRole('region', { name: 'Selected workspace' })).not.toBeInTheDocument();
   expect(intake).toHaveValue('Keep this next draft unsent.');
   expect([intake.selectionStart, intake.selectionEnd]).toEqual([5, 14]);

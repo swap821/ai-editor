@@ -41,7 +41,6 @@ vi.mock('@/lib/constants', () => ({
     bloomPoints: { intensity: 1.1, luminanceThreshold: 1, luminanceSmoothing: 0.5 },
     vignette: { offset: 0.3, darkness: 0.62 },
     vignettePoints: { offset: 0.4, darkness: 0.5 },
-    chromaticAberration: { offset: [0.001, 0.002] },
     noise: { opacity: 0.05 },
     grade: {
       contrast: 1.1,
@@ -76,7 +75,6 @@ vi.mock('@react-three/postprocessing', () => ({
   Bloom: ({ intensity, mipmapBlur }: { intensity: number; mipmapBlur: boolean }) => (
     <i data-testid="bloom" data-intensity={intensity} data-mipmap={String(mipmapBlur)} />
   ),
-  ChromaticAberration: () => <i data-testid="chromatic" />,
   ToneMapping: ({ mode }: { mode: string }) => <i data-testid="tonemapping" data-mode={mode} />,
   Vignette: ({ darkness }: { darkness: number }) => <i data-testid="vignette" data-darkness={darkness} />,
   Noise: () => <i data-testid="noise" />,
@@ -99,7 +97,6 @@ describe('PostFX', () => {
     render(<PostFX />);
     expect(chainOrder()).toEqual([
       'bloom',
-      'chromatic',
       'GradePreEffect',
       'tonemapping',
       'GradePostEffect',
@@ -111,7 +108,7 @@ describe('PostFX', () => {
     expect(screen.getByTestId('tonemapping')).toHaveAttribute('data-mode', 'agx');
   });
 
-  it('drops bloom, aberration, noise and MSAA on the low tier but keeps grade and tonemap', () => {
+  it('drops bloom, noise and MSAA on the low tier but keeps grade and tonemap', () => {
     h.state.quality.perfTier = 'low';
     render(<PostFX />);
     expect(chainOrder()).toEqual(['GradePreEffect', 'tonemapping', 'GradePostEffect', 'vignette']);
@@ -123,7 +120,6 @@ describe('PostFX', () => {
     render(<PostFX />);
     expect(screen.getByTestId('composer')).toHaveAttribute('data-multisampling', '2');
     expect(screen.getByTestId('bloom')).toHaveAttribute('data-mipmap', 'false');
-    expect(screen.queryByTestId('chromatic')).toBeNull();
     expect(screen.queryByTestId('noise')).toBeNull();
   });
 

@@ -87,7 +87,7 @@ describe('GagosChrome — a turn that fails says so, and why', () => {
     });
 
     await waitFor(() => expect(failureReceipt()).not.toBeNull());
-    expect(failureReceipt()?.textContent).toContain('the stream ended before any code or reply arrived');
+    expect(failureReceipt()?.textContent).toContain('The work broke off before there was any code or answer.');
   });
 
   it('clears the failure receipt when the next turn is admitted', async () => {

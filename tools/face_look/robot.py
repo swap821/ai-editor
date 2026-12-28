@@ -34,12 +34,12 @@ SIZES = ((1280, 640), (1920, 950), (1024, 700), (390, 844))
 OPEN_MENU = "the open menu"
 CONTROLS = r"""JSON.stringify([...document.querySelectorAll('button, [role=button], a[href], input, textarea, select, summary, [role=tab]')].map((e) => {
   const r = e.getBoundingClientRect(), s = getComputedStyle(e);
-  if (r.width < 4 || r.height < 4 || s.visibility === 'hidden' || Number(s.opacity) < 0.05 || e.closest('[inert]')) return null;
+  if (!e.checkVisibility() || r.width < 4 || r.height < 4 || s.visibility === 'hidden' || Number(s.opacity) < 0.05 || e.closest('[inert]')) return null;
   const x = r.x + r.width / 2, y = r.y + r.height / 2;
   const seen = x >= 0 && y >= 0 && x < innerWidth && y < innerHeight;
   const top = seen ? document.elementFromPoint(x, y) : null;
   const mine = top && (e.contains(top) || top.contains(e));
-  const name = (e.getAttribute('aria-label') || e.innerText || e.placeholder || e.title || e.name || '').trim().replace(/\s+/g, ' ').slice(0, 70);
+  const name = (e.getAttribute('aria-label') || e.innerText || e.placeholder || e.title || [...(e.labels ?? [])].map((l) => l.innerText).join(' ') || e.name || '').trim().replace(/\s+/g, ' ').slice(0, 70);
   return { tag: e.tagName.toLowerCase(), name, x: Math.round(x), y: Math.round(y), w: Math.round(r.width), h: Math.round(r.height), seen,
     off: Boolean(e.disabled || e.getAttribute('aria-disabled') === 'true'), free: Boolean(mine || top?.closest('label')?.contains(e)),
     by: !top || mine ? '' : top.closest('.lm-rest-menu__panel') ? 'the open menu' : (top.className?.baseVal ?? top.className ?? top.tagName).toString().slice(0, 60) };

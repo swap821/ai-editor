@@ -539,7 +539,7 @@ it('attributes each completed Local-only reply to its own terminal model', async
     revised.frame('done', { model_produced_output: true, served_model_id: 'ollama.qwen2.5:3b' });
     revised.end();
   });
-  const secondReply = (await screen.findByText(/I've materialized src\/revised.py/)).closest('.gagos-msg') as HTMLElement;
+  const secondReply = (await screen.findByText(/Here is src\/revised.py, open beside me/)).closest('.gagos-msg') as HTMLElement;
   expect(within(secondReply).getByText('Local model used · qwen2.5:3b')).toBeInTheDocument();
   expect(within(firstReply).getByText('Local model used · qwen2.5-coder:7b')).toBeInTheDocument();
 });

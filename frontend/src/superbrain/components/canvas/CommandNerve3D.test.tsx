@@ -48,7 +48,6 @@ describe('CommandNerve3D', () => {
     mocks.funnel.mockReturnValue({
       visible: false,
       intake: 1,
-      flow: 1,
       world: [0, 0, 0],
     });
     mocks.phaseHue.mockReturnValue(undefined);
@@ -77,14 +76,13 @@ describe('CommandNerve3D', () => {
     const button = document.createElement('button');
     button.className = 'gagos-send';
     document.body.appendChild(button);
-    (window as { __NERVE_DRIVE?: { drive: number; flow: number } }).__NERVE_DRIVE = { drive: 1, flow: 1 };
+    (window as { __NERVE_DRIVE?: { drive: number } }).__NERVE_DRIVE = { drive: 1 };
 
     for (const presence of [0, Number.NaN]) {
       mocks.funnel.mockReturnValue({
         visible: true,
         intake: 1,
-        flow: 1,
-        presence,
+          presence,
         world: [0, 0, 0],
       });
       const { mesh, groups, runFrame } = mountNerve();

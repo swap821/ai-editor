@@ -145,6 +145,7 @@ it.each([
           const last = inputLine.geometry.getAttribute('instanceEnd');
           const end = new THREE.Vector3().fromBufferAttribute(last, last.count - 1).applyMatrix4(inputLine.matrixWorld);
           expect.soft(end.distanceTo(target), `input endpoint scale=${scale} dock=${dockScale}`).toBeLessThan(1e-3);
+          expect.soft(inputLine.visible, 'no still rod over the live nerve, whatever a picture does').toBe(false);
         } else {
           expect(currents).toHaveLength(3);
           // The middle fan has zero lateral offset. Its rendered bearing must
@@ -184,7 +185,7 @@ it.each([
       act(() => { expect(beginRetractingMaterializedTab(retained.id)).toBe(true); });
       time += 10; step(time);
       expect((field.material as THREE.ShaderMaterial).uniforms.uSprayHide.value).toBeLessThan(0.001);
-      expect(inputLine.visible).toBe(true); expect(pulse.visible).toBe(true);
+      expect(inputLine.visible).toBe(false); expect(pulse.visible).toBe(true);
       expect(field.geometry).toBe(originalGeometry);
 
       // The original input bead must return along the current anatomy, not

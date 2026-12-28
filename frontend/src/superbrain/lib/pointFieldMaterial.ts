@@ -39,6 +39,8 @@ const VERTEX = /* glsl */ `
   uniform float uTension;    // emotional weather (B2): 0 = calm (byte-identical prior look),
                              // 1 = maximally unsure — the per-point shimmer sharpens
                              // (amplitude + rate). Motion only; hue untouched (sacred palette).
+  uniform vec3 uGround;      // the root's place on the ground (x, z) and how far its rings reach
+  uniform vec4 uDrops;       // words that fell into the root: place 0 root .. 1 outer ring, and light; twice
   attribute float aSize;
   attribute float aCortex;   // 1 sampled head, 0 fused cord; separate light allocation
   attribute vec3 aColor;
@@ -54,6 +56,7 @@ const VERTEX = /* glsl */ `
   varying float vSeed;
   varying float vAlpha;
   varying float vAxis;       // raw normalized body axis (0 roots -> 1 cortex) for ignite weighting
+  varying float vDrop;       // the light of a word on the ground
   void main() {
     vColor = aColor;
     vCortex = aCortex;
@@ -87,6 +90,11 @@ const VERTEX = /* glsl */ `
     float tr = clamp((uReabsorb - (1.0 - aBirth) * 0.4) / 0.6, 0.0, 1.0);
     p = mix(p, exitP, pow(tr, 2.0));
     vAlpha = 1.0 - tr;
+    // A WORD FALLS INTO THE ROOT like a drop into water: a ring of light runs outwards
+    // over the ground, through the root ends and the rings around them, and lifts them.
+    vec2 drop = (length(position.xz - uGround.xy) / uGround.z - uDrops.xz) / 0.11;
+    vDrop = (1.0 - smoothstep(0.02, 0.2, aBand)) * dot(exp(-drop * drop), uDrops.yw);
+    p.y += vDrop * 0.05 * uGround.z;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     vViewZ = -mv.z;
     // Weak, reference-normalized depth scaling: atten ~ 1 at the brain so points
@@ -99,7 +107,7 @@ const VERTEX = /* glsl */ `
     // shrinks to nothing as uSprayHide -> 1. (Operator call 2026-06-23.)
     float tailMask = smoothstep(uSprayBand * 0.25, uSprayBand, aBand);
     float sprayFactor = mix(1.0, tailMask, clamp(uSprayHide, 0.0, 1.0));
-    gl_PointSize = min(uSize * uViewportScale * aSize * uPixelRatio * atten * (1.0 + band * 0.2) * vAlpha * sprayFactor, 64.0);
+    gl_PointSize = min(uSize * uViewportScale * aSize * uPixelRatio * atten * (1.0 + band * 0.2 + vDrop * 0.6) * vAlpha * sprayFactor, 64.0);
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -114,6 +122,7 @@ const FRAGMENT = /* glsl */ `
   varying float vBand;
   varying float vSeed;
   varying float vAxis;
+  varying float vDrop;
   uniform vec3 uPostureColor;
   uniform float uPostureTint;
   uniform float uGlowMul;
@@ -130,7 +139,8 @@ const FRAGMENT = /* glsl */ `
   uniform float uReabsorbRise; // reabsorption: 0..1 climb of the TRAVELLING energy band up the spine (vAxis), decelerating into the cortex
   uniform float uWakeWave;     // summon/wake: 0..1 climb of a luminance pulse that RUSHES up the body when the being notices you (hands into the cortex heat)
   uniform float uFlinch;       // dismiss/settle beats: transient whole-body luminance throb — error WINCE (agitated) / approval-RELEASE burst (luminance only; hue rides the posture tint)
-  uniform float uReplyRise;   // conversation: 0 idle .. 1 reply active — a luminance bead-band climbs the spine (vAxis 0->1) into the cortex as the being speaks back
+  uniform float uReplyRise;   // conversation: 0 idle .. 1 it may speak — the gate of the phrases below
+  uniform float uVoiceAt;     // a phrase on its way: 1 in the head .. 0 at the root, below 0 none
   uniform float uVertebrae;   // orchestration: 0 smooth cord .. 1 reveal distinct vertebral segments down the spine (poster phase 5 "spine reveals vertebrae")
   uniform float uArrival;      // 0 = scattered/arriving (dark), 1 = condensed (full) — the dark->light ignition ramp
   uniform float uArrivalDark;  // floor brightness at uArrival=0 (the "born from darkness" beat); dialable, never 0 by accident
@@ -193,14 +203,13 @@ const FRAGMENT = /* glsl */ `
     float wakeWave = exp(-pow((vAxis - wCenter) / 0.18, 2.0))
                    * smoothstep(0.01, 0.08, wCenter)
                    * (1.0 - smoothstep(0.85, 1.0, wCenter)) * 1.15;
-    // REPLY RISE (poster phase 2/3): "response flows back UP the spine". While the
-    // being speaks, a gaussian bead-band climbs the body axis roots(0)->cortex(1),
-    // gated by uReplyRise so it fades in/out with the reply. Luminance only (hue
-    // preserved, sacred palette) — the climb hands off into the uAwaken cortex heat.
-    float riseActive = clamp(uReplyRise, 0.0, 1.0);
-    float riseCenter = fract(uTime * 0.6);
-    float riseBand = exp(-pow((vAxis - riseCenter) / 0.14, 2.0));
-    float replyRise = riseActive * riseBand * 0.9;
+    // A PHRASE LEAVES THE BODY: each phrase GAGOS says is one band of light from inside the
+    // head down the spine to the root, and there it enters the nerve to your words. (Until
+    // 28 December 2026 a band climbed in a loop for as long as an answer ran.) uReplyRise
+    // is the gate: a stop or a waiting decision silences it. Luminance only.
+    float phraseOff = (vAxis - uVoiceAt * 0.62) / 0.085;
+    float phrase = clamp(uReplyRise, 0.0, 1.0) * step(0.0, uVoiceAt) * exp(-phraseOff * phraseOff)
+                 * (1.0 - smoothstep(0.85, 1.0, uVoiceAt)) * 1.5;
     // VERTEBRAE REVEAL (poster phase 5): while orchestrating, the cord shows distinct
     // vertebral SEGMENTS — periodic bright bands down the spine (~12, matching the 12
     // SEGMENT_ANCHORS the tabs seat on), so "the spine extends and reveals vertebrae /
@@ -208,7 +217,7 @@ const FRAGMENT = /* glsl */ `
     // (spineMask), luminance-only (hue preserved, sacred palette); uVertebrae 0 at rest.
     float vertSeg = 0.5 + 0.5 * sin(vAxis * 140.0);
     float vertebrae = clamp(uVertebrae, 0.0, 1.0) * spineMask * smoothstep(0.62, 0.98, vertSeg) * 0.7;
-    vec3 emissive = c * intensity * uBodyOpacity * (1.0 + ignite * 2.5 + awaken + statePulse * 0.8 + reabsorbGlow + replyRise + vertebrae + wakeWave + clamp(uFlinch, 0.0, 1.0));
+    vec3 emissive = c * intensity * uBodyOpacity * (1.0 + ignite * 2.5 + awaken + statePulse * 0.8 + reabsorbGlow + phrase + vDrop * 3.5 + vertebrae + wakeWave + clamp(uFlinch, 0.0, 1.0));
     // P2.6 ARRIVAL dark->light ignition (poster phase 1): the field LIGHTS UP from
     // darkness as it condenses (uArrival 0=scattered/dark -> 1=condensed/full), so the
     // being is "born from the data it travels through" rather than appearing fully lit.
@@ -271,7 +280,10 @@ export function createPointFieldMaterial(overrides: PointFieldUniformOverrides =
       uReabsorbRise: { value: 0 }, // reabsorption travelling-band climb (roots→cortex)
       uWakeWave: { value: 1 }, // summon/wake luminance pulse climb (1 = dissolved/idle, so no wave at rest)
       uFlinch: { value: 0 }, // error-wince / approval-release transient luminance throb (0 = idle)
-      uReplyRise: { value: 0 },    // conversation reply rise-band (spine->cortex luminance, no hue change)
+      uReplyRise: { value: 0 },    // conversation: the gate of the phrases (luminance, no hue change)
+      uVoiceAt: { value: -1 },     // where a phrase is on its way down; below 0 none
+      uGround: { value: new THREE.Vector3(0, 0, 1) },
+      uDrops: { value: new THREE.Vector4() },
       uVertebrae: { value: 0 },    // orchestration: reveal vertebral segments down the spine (luminance, no hue change). Dial: window.__POINTFIELD.uVertebrae
       uSprayHide: { value: 0 },    // orchestration: retract the cauda-equina tail (low aBand) so the bottom clears for the active surface
       uSprayBand: { value: 0.17 }, // body-axis cutoff below which a point is "tail". Dial: window.__POINTFIELD.uSprayBand
@@ -297,6 +309,6 @@ export function createPointFieldMaterial(overrides: PointFieldUniformOverrides =
     toneMapped: false,
     blending: THREE.AdditiveBlending,
   });
-  material.customProgramCacheKey = () => 'pointfield_v22';
+  material.customProgramCacheKey = () => 'pointfield_v23';
   return material;
 }

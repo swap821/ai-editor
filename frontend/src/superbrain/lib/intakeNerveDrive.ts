@@ -10,39 +10,36 @@ import type { OrganismLifecyclePhase } from './organismLifecycle';
  * calm-but-present idle at rest. (Operator: "think how this adjusts in every phase.")
  */
 
-export interface IntakeNerveDrive {
-  /** 0..1 channel liveliness → nerve/node opacity + glow + pulse depth. */
-  drive: number;
-  /** 0..1 command-bead flow toward the socket (your words entering). */
-  flow: number;
-}
-
-const DRIVE: Record<OrganismLifecyclePhase, IntakeNerveDrive> = {
+/** 0..1 channel liveliness → nerve/node opacity + glow + pulse depth. */
+const DRIVE: Record<OrganismLifecyclePhase, number> = {
   // not yet a being — no channel
-  booting: { drive: 0, flow: 0 },
-  arrival: { drive: 0, flow: 0 },
+  booting: 0,
+  arrival: 0,
   // idle: present + calm, a quietly breathing mouth
-  rest: { drive: 0.4, flow: 0 },
-  // it noticed you — the channel warms, first beads stir
-  attentive: { drive: 0.72, flow: 0.32 },
+  rest: 0.4,
+  // it noticed you — the channel warms
+  attentive: 0.72,
   // PEAK — your words pour down the nerve into the socket
-  intake: { drive: 1.0, flow: 1.0 },
+  intake: 1.0,
   // panel forming → tail retracting → the channel starts to quiet
-  materializing: { drive: 0.34, flow: 0 },
+  materializing: 0.34,
   // work surface present → tail retracted → nerve nearly tucked away
-  working: { drive: 0.12, flow: 0 },
+  working: 0.12,
   // deep multi-surface orchestration → most receded
-  conducting: { drive: 0.08, flow: 0 },
+  conducting: 0.08,
   // waiting on YOUR approval → present + expectant (you may speak again)
-  approval_hold: { drive: 0.46, flow: 0 },
+  approval_hold: 0.46,
   // repairing a scar → subdued, holding
-  error_repair: { drive: 0.3, flow: 0 },
+  error_repair: 0.3,
   // settling → a soft glow as the tail returns
-  completion_settle: { drive: 0.5, flow: 0 },
+  completion_settle: 0.5,
   // inhaling home → easing back toward the idle channel
-  reabsorbing: { drive: 0.22, flow: 0 },
+  reabsorbing: 0.22,
 };
 
-export function intakeNerveDrive(phase: OrganismLifecyclePhase): IntakeNerveDrive {
-  return DRIVE[phase] ?? DRIVE.rest;
+/** @param talking you are at the line, or GAGOS answers you: then the nerve carries words
+ *  and is awake, whatever else the body does. Before the being is there it stays dark. */
+export function intakeNerveDrive(phase: OrganismLifecyclePhase, talking = false): number {
+  const drive = DRIVE[phase] ?? DRIVE.rest;
+  return talking && drive > 0 ? Math.max(drive, DRIVE.attentive) : drive;
 }

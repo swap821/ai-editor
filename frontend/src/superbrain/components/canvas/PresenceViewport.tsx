@@ -28,6 +28,7 @@ export default function PresenceViewport({ phoneFocusRef, workPaneRef, motionHel
     if (!(camera instanceof PerspectiveCamera) || !pane || !canvas) return;
     const previousView = camera.view ? { ...camera.view } : null;
     const previousAspect = camera.aspect;
+    const previousManual = camera.manual;
     let frame: PresenceFrame | null = null;
     let destination: PresenceFrame | null = null;
     let travel: { from: PresenceFrame; started: number } | null = null;
@@ -60,6 +61,9 @@ export default function PresenceViewport({ phoneFocusRef, workPaneRef, motionHel
         }
       }
       if (!frame) return;
+      // From here on the camera's shape is ours. Otherwise R3F gives it the canvas's own
+      // whenever the picture quality steps, and draws one picture of a squeezed being.
+      camera.manual = true;
       const view = camera.view;
       // R3F/Drei can update aspect on resize. Restore the pane projection before
       // Framing, body anchors and the compositor, without taking render ownership.
@@ -242,6 +246,7 @@ export default function PresenceViewport({ phoneFocusRef, workPaneRef, motionHel
       if (previousView?.enabled) camera.setViewOffset(previousView.fullWidth, previousView.fullHeight,
         previousView.offsetX, previousView.offsetY, previousView.width, previousView.height);
       else camera.clearViewOffset();
+      camera.manual = previousManual;
       camera.aspect = previousAspect; camera.updateProjectionMatrix();
     };
     // Renderer-size changes are observer measurements, not owner replacement.

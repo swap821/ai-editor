@@ -213,6 +213,10 @@
      explanation and transport evidence are available from its disclosure. */
   .lm-app[data-experience-mode="expert"] .gagos-chat { bottom: calc(90px + var(--lm-safe-area-bottom)); }
   .lm-app .gagos-bar { flex-wrap: wrap; gap: 6px; }
+  /* Where your words go is said on a row of its own. Beside the offers it had 17 px,
+     broke into letters, and pushed the line you write on behind the card below. */
+  .lm-app .gagos-draft-route:not([hidden]) { flex-wrap: wrap; gap: 2px 8px; }
+  .lm-app .gagos-draft-route > p { flex: 1 0 100%; }
   /* Give the request field its own first line; voice, language and send
      controls then wrap in their existing DOM/focus order. */
   .lm-app .gagos-bar .gagos-input { flex: 1 1 calc(100% - 40px); }

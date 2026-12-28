@@ -19,7 +19,7 @@ vi.mock('@react-three/fiber', () => ({
 }));
 
 const emptyStem = { x: 0, y: 0, visible: false };
-const emptyFunnel = { x: 0, y: 0, visible: false, world: [0, 0, 0] as [number, number, number], intake: 0, flow: 0 };
+const emptyFunnel = { x: 0, y: 0, visible: false, world: [0, 0, 0] as [number, number, number], intake: 0 };
 
 function runFrame(width: number, height: number) {
   if (!frame.callback) throw new Error('useFrame callback was not registered');
@@ -38,25 +38,24 @@ describe('BodyIntakeAnchors', () => {
   });
 
   it('renders nothing and registers a per-frame callback', () => {
-    const { container } = render(<BodyIntakeAnchors reducedMotion={false} />);
+    const { container } = render(<BodyIntakeAnchors />);
     expect(container).toBeEmptyDOMElement();
     expect(frame.callback).toBeTypeOf('function');
   });
 
   it('reports hidden, idle anchors when the viewport has no size', () => {
-    render(<BodyIntakeAnchors reducedMotion={false} />);
+    render(<BodyIntakeAnchors />);
     runFrame(0, 0);
 
     expect(getStemAnchor().visible).toBe(false);
     const funnel = getFunnelAnchor();
     expect(funnel.visible).toBe(false);
     expect(funnel.intake).toBe(0);
-    expect(funnel.flow).toBe(0);
     expect(funnel.presence).toBe(0);
   });
 
   it('clears the anchors it published when unmounted', () => {
-    const { unmount } = render(<BodyIntakeAnchors reducedMotion={true} />);
+    const { unmount } = render(<BodyIntakeAnchors />);
     runFrame(0, 0);
 
     const stem = getStemAnchor();
@@ -75,11 +74,11 @@ describe('BodyIntakeAnchors', () => {
   });
 
   it('does not erase anchors published by a replacement renderer', () => {
-    const { unmount } = render(<BodyIntakeAnchors reducedMotion={false} />);
+    const { unmount } = render(<BodyIntakeAnchors />);
     runFrame(0, 0);
 
     const replacementStem = { x: 11, y: 12, visible: true };
-    const replacementFunnel = { x: 3, y: 4, visible: true, world: [1, 2, 3] as [number, number, number], intake: 1, flow: 1 };
+    const replacementFunnel = { x: 3, y: 4, visible: true, world: [1, 2, 3] as [number, number, number], intake: 1 };
     setStemAnchor(replacementStem);
     setFunnelAnchor(replacementFunnel);
 

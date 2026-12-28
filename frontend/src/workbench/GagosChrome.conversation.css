@@ -172,7 +172,16 @@
 .gagos-input {
   flex: 1;
   min-width: 0;
+  /* One row, and long text runs on sideways. Where there is room the field grows with
+     what you write instead (livingMirror.being.css). */
+  display: block;
+  box-sizing: border-box;
+  height: 44px;
   min-height: 44px;
+  padding: calc((44px - 1lh) / 2) 2px;
+  resize: none;
+  white-space: pre;
+  overflow: hidden;
   background: transparent;
   border: none;
   outline: none;
@@ -424,6 +433,8 @@
    composer. It is layout-neutral unless a face places it at the being's
    intake (livingMirror.css, wide screens at rest). */
 .gagos-intake { display: contents; }
+/* Where the nerve is drawn on the page: only at rest (livingMirror.words.css). */
+.gagos-nerve { display: none; }
 /* The transcript toggle and the reply voice exist only where the transcript
    can close: at rest on a wide screen (livingMirror.being.css). */
 .gagos-transcript-toggle, .gagos-reply-voice { display: none; }

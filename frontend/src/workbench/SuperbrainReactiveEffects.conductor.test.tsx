@@ -52,7 +52,8 @@ vi.mock('@react-three/drei', () => ({
     renderOrder,
     color,
     points,
-  }: { 'data-testid'?: string; 'data-held'?: string; 'data-stopped'?: string; 'data-opacity'?: number; 'data-line-width'?: number; 'data-depth-test'?: boolean; 'data-render-order'?: number; opacity?: number; lineWidth?: number; depthTest?: boolean; renderOrder?: number; color?: string; points?: unknown[] }) => (
+    visible,
+  }: { visible?: boolean; 'data-testid'?: string; 'data-held'?: string; 'data-stopped'?: string; 'data-opacity'?: number; 'data-line-width'?: number; 'data-depth-test'?: boolean; 'data-render-order'?: number; opacity?: number; lineWidth?: number; depthTest?: boolean; renderOrder?: number; color?: string; points?: unknown[] }) => (
     <div
       data-testid={testId ?? 'line'}
       data-held={held}
@@ -60,6 +61,7 @@ vi.mock('@react-three/drei', () => ({
       data-opacity={opacity}
       data-line-width={lineWidth}
       data-depth-test={depthTest}
+      data-drawn={visible !== false}
       data-render-order={renderOrder}
       data-color={color}
       data-points={points?.length}
@@ -179,6 +181,8 @@ describe('SuperbrainReactiveEffects point conductor', () => {
     expect(Number(current?.getAttribute('data-line-width'))).toBeGreaterThan(2.5);
     expect(current?.getAttribute('data-depth-test')).toBe('false');
     expect(Number(current?.getAttribute('data-render-order'))).toBeGreaterThan(0);
+    // The live nerve and its lights show that you are at the line; no rod is drawn over them.
+    expect(current?.getAttribute('data-drawn')).toBe('false');
     const returningPulse = view.container.querySelector('mesh[name="cortex-attention-pulse"]') as (Element & { visible?: boolean }) | null;
     expect(returningPulse?.visible).toBe(true);
     view.rerender(<SuperbrainReactiveEffects />);
@@ -188,6 +192,7 @@ describe('SuperbrainReactiveEffects point conductor', () => {
     const returnedCurrents = view.container.querySelectorAll('[data-testid="cortex-current"]');
     expect(returnedCurrents).toHaveLength(3);
     expect([...returnedCurrents].every((line) => Number(line.getAttribute('data-opacity')) < 0.32)).toBe(true);
+    expect([...returnedCurrents].every((line) => line.getAttribute('data-drawn') === 'true')).toBe(true);
     const physical = derivePhysicalSnapshot(mockBeing.current);
     const expected = deriveCortexAttentionPaths({
       origin: getCortexAnchor().map((value) => value * getBrainDockScale()) as [number, number, number],

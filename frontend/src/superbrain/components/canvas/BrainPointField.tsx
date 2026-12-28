@@ -12,6 +12,9 @@ import { lifecycleTargets } from '@/lib/pointFieldLifecycle';
 import { bodyHoldForProjection, deriveBodyPosture, lifecyclePhaseForPhysicalProjection, type PhysicalBodyProjection } from '@/lib/bodyPosture';
 import { getOrganismPhase } from '@/lib/organismPhaseBus';
 import { getConversationPhase, conversationToOrganismPhase } from '@/lib/conversationPhaseBus';
+import { bodyLight, readBody, sendArrivesAt } from '@/lib/nerveImpulse';
+import { INTAKE_RING_OUTER } from '@/lib/spinePointField';
+import { CORD_Z } from '@/lib/spineAnatomyData';
 import { setSpineFusion, setCortexAnchor, getCortexAnchor, getBrainDockScale, setCortexShape, clearCortexShape } from '@/lib/spineFusionBus';
 import { getTabStoreSnapshot } from '@/lib/tabStore';
 import { easeOutBack, easeOutExpo, easeOutQuint, flashBell, clamp01 } from '@/lib/motionEasing';
@@ -99,6 +102,7 @@ export default function BrainPointField({
   const errorWasOnRef = useRef(false); // rising-edge detector for error
   const approvalReleaseRef = useRef(-1); // clock (s) the operator last RELEASED an approval hold (burst)
   const approvalWasHeldRef = useRef(false); // falling-edge detector for approval_hold
+  const light = useMemo(bodyLight, []); // your words and its phrases, in the body
   const gl = useThree((s) => s.gl);
   const getRootState = useThree((s) => s.get);
 
@@ -151,6 +155,13 @@ export default function BrainPointField({
     },
     [uniforms, baseSize],
   );
+
+  // Where the root stands, for the rings of light around it. Not part of the material's
+  // making: new points must not make the being arrive a second time.
+  useEffect(() => {
+    const [x, , z] = being.weld ?? [0, 0, 0];
+    material.uniforms.uGround.value.set(x, CORD_Z * spineScale + z, INTAKE_RING_OUTER * spineScale);
+  }, [material, being, spineScale]);
 
   // Keep the on-screen point size DPR-correct: write the renderer's pixel ratio
   // into uPixelRatio (the vertex multiplies by it). Re-applied on resize/DPR change.
@@ -267,10 +278,15 @@ export default function BrainPointField({
     const replyStreaming = convPhase === 'streaming' && bodyAttentionAllowed
       && (!physical || phase === 'working');
     // Orchestrating/working: the brain cloud fades so the inner memory-node lattice
-    // shows through (operator's reveal-while-working idea). Gate this on the REAL
-    // lifecycle phase only — NEVER on a conversation reply. Previously a chat reply
-    // mapped 'streaming'->'working' and wrongly dimmed the being mid-speech, the
-    // opposite of the poster law (the cortex BRIGHTENS as it speaks, it never fades).
+    // shows through (operator's reveal-while-working idea), but only while work is open
+    // beside it: at rest and in a conversation the being is what there is to look at.
+    const workOpen = getTabStoreSnapshot().tabs.some(
+      (tb) => tb.kind !== 'input' && tb.lifecycle !== 'retracting',
+    );
+    // Gate this on the REAL lifecycle phase only — NEVER on a conversation reply.
+    // Previously a chat reply mapped 'streaming'->'working' and wrongly dimmed the being
+    // mid-speech, the opposite of the poster law (the cortex BRIGHTENS as it speaks, it
+    // never fades).
     const realWork = physical
       ? physical.cortex.posture === 'conduct' && !replyStreaming
       : organismPhase === 'working' || organismPhase === 'conducting' || organismPhase === 'materializing';
@@ -283,7 +299,7 @@ export default function BrainPointField({
     workWasOffRef.current = !realWork;
     const sinceWork = workOnsetRef.current >= 0 ? state.clock.elapsedTime - workOnsetRef.current : 999;
     const bodyDimReady = reduce || sinceWork > 0.25;
-    const bodyTarget = kind === 'brain' && realWork && !replyStreaming && bodyDimReady ? 0.28 : 1.0;
+    const bodyTarget = kind === 'brain' && realWork && workOpen && bodyDimReady ? 0.28 : 1.0;
     // ARRIVAL bridge (poster phase 1): the scene's cinematic uArrival is INVERTED
     // from the point material's (scene: 1=mid-arrival/scattered, 0=settled; point
     // material: 0=scattered inrush origin, 1=condensed). Bridge them so the cloud
@@ -349,7 +365,12 @@ export default function BrainPointField({
       // "pop to awareness" instead of a characterless damp swell — then it holds /
       // damps at the target. The pointer floor (attn.brighten) always shows through.
       const noticing = phaseAwaken > 0.5;
-      if (noticing && noticeWasOffRef.current) noticeOnsetRef.current = state.clock.elapsedTime;
+      if (noticing && noticeWasOffRef.current) {
+        // What you sent is still on the nerve: the body answers when it arrives.
+        const arrives = reduce ? null : sendArrivesAt();
+        const wait = arrives === null ? 0 : Math.max(0, arrives - performance.now()) / 1000;
+        noticeOnsetRef.current = state.clock.elapsedTime + wait;
+      }
       noticeWasOffRef.current = !noticing;
       const sinceNotice = state.clock.elapsedTime - noticeOnsetRef.current;
       if (!reduce && noticing && noticeOnsetRef.current >= 0 && sinceNotice < 0.34) {
@@ -376,15 +397,19 @@ export default function BrainPointField({
       }
     }
 
-    // REPLY RISE (poster phase 2/3): while the being speaks back, a luminance
-    // bead-band climbs the spine into the cortex ("response flows back UP the
-    // spine"). Reduced motion: no travelling band (the uAwaken cortex-heat above
-    // still conveys "speaking"), avoiding vestibular travel.
+    // WORDS IN THE BODY (nerveImpulse): yours fall into the root, its phrases leave
+    // through the spine. uReplyRise is the gate: it opens fast for the first phrase, and
+    // a stop or a waiting decision closes it. Reduced motion: nothing travels (the
+    // uAwaken cortex-heat above still conveys "speaking").
+    readBody(performance.now(), light);
+    u.uVoiceAt.value = reduce ? -1 : light.voiceAt;
+    if (reduce) u.uDrops.value.set(0, 0, 0, 0);
+    else u.uDrops.value.fromArray(light.drops);
     if (u.uReplyRise) {
       const riseTarget = replyStreaming ? 1 : 0;
       u.uReplyRise.value = reduce
         ? 0
-        : THREE.MathUtils.damp(u.uReplyRise.value, riseTarget, 3, delta);
+        : THREE.MathUtils.damp(u.uReplyRise.value, riseTarget, riseTarget ? 9 : 3, delta);
     }
     // ORCHESTRATION (poster phase 5): the spine/roots pulse with metabolic state
     // while the being works/conducts/materializes ("nerves carry the state").
@@ -425,10 +450,7 @@ export default function BrainPointField({
     // the SAME material envelope; blur restores the work posture. Never infer
     // engagement from retained draft text, or alter phase/verification/flow.
     if (u.uSprayHide) {
-      const orchestrating = getTabStoreSnapshot().tabs.some(
-        (tb) => tb.kind !== 'input' && tb.lifecycle !== 'retracting',
-      );
-      const sprayTarget = orchestrating && !intakeAttentionActive ? 1 : 0;
+      const sprayTarget = workOpen && !intakeAttentionActive ? 1 : 0;
       u.uSprayHide.value = reduce
         ? sprayTarget
         : THREE.MathUtils.damp(u.uSprayHide.value, sprayTarget, 2.6, delta);

@@ -102,10 +102,10 @@ export const LOOK_IT_UP = `${ASK_CLAUDE}+web`;
  * are his plans, chosen outright. Gemini left the cycle: no Gemini key is held.
  */
 export const CHAT_MODELS = [
-  { id: undefined, label: 'LOCAL', name: 'Local (Ollama)' },
-  { id: 'auto', label: 'AUTO', name: 'Auto (your routing rules)' },
-  { id: ASK_CLAUDE, label: 'SONNET', name: 'Claude Sonnet (your plan)' },
-  { id: 'plan.gpt-6.1-sol', label: 'GPT', name: 'GPT-6.1 sol (your plan)' },
+  { id: undefined, label: 'LOCAL', name: 'Local (Ollama)', goes: 'Stays on this laptop.' },
+  { id: 'auto', label: 'AUTO', name: 'Auto (your routing rules)', goes: 'Goes where your routing rules send it.' },
+  { id: ASK_CLAUDE, label: 'SONNET', name: 'Claude Sonnet (your plan)', goes: 'Goes to Claude Sonnet, on your plan.' },
+  { id: 'plan.gpt-6.1-sol', label: 'GPT', name: 'GPT-6.1 sol (your plan)', goes: 'Goes to GPT-6.1 sol, on your plan.' },
 ];
 
 export function chatModelEntry(id) {

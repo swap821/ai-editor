@@ -25,6 +25,7 @@ import './livingMirror.phone.css';
 import './livingMirror.wide.css';
 import './livingMirror.working.css';
 import './livingMirror.being.css';
+import './livingMirror.words.css';
 // Phase B: at rest on a wide screen Expert's workspaces are summoned from the
 // being's base as the Workspaces menu instead of a band across the top.
 import { BEING_REST_QUERY, readBeingRestViewport } from './beingRest';

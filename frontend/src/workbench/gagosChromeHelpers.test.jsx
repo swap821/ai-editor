@@ -58,11 +58,13 @@ describe('chatModelEntry', () => {
       id: 'auto',
       label: 'AUTO',
       name: 'Auto (your routing rules)',
+      goes: 'Goes where your routing rules send it.',
     });
     expect(chatModelEntry('unknown')).toEqual({
       id: undefined,
       label: 'LOCAL',
       name: 'Local (Ollama)',
+      goes: 'Stays on this laptop.',
     });
   });
 });
