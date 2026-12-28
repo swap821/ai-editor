@@ -48,11 +48,15 @@ def _shape(value: Any) -> Any:
         return {name: _shape(inner) for name, inner in value.items()}
     if isinstance(value, list):
         return "a list"
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return "a number"  # an average is 0 until there is something to count
     return "nothing" if value is None else type(value).__name__
 
 
 def _differs(told: Any, really: Any, where: str = "") -> list[str]:
     if isinstance(told, dict) and isinstance(really, dict):
+        if not told:  # counted by name, and nothing had been counted yet
+            return []
         found = [f"{where}.{name} is only in one" for name in told.keys() ^ really]
         for name in told.keys() & really:
             found += _differs(told[name], really[name], f"{where}.{name}")
@@ -95,6 +99,26 @@ def test_a_difference_is_noticed() -> None:
     assert _differs(told, _shape({"jobs": [1], "since": "today", "ok": False})) == []
     assert _differs(told, _shape({"jobs": {}, "since": None, "ok": True}))
     assert _differs(told, _shape({"jobs": [], "ok": True}))
+
+
+def test_a_gagos_that_has_worked_answers_alike(tmp_path) -> None:
+    """Its results are counted by name, and the recording is of an empty one. On
+    Linux other tests had left finished jobs behind, and this looked like a change."""
+    from aios.api.main import app, get_development_tracker
+    from aios.memory.development import DevelopmentTracker
+
+    worked = DevelopmentTracker(tmp_path / "development.db")
+    worked.record("a job that went well", "verified_success", tool_calls=1)
+    worked.record("a job that waits", "paused", tool_calls=2)
+    app.dependency_overrides[get_development_tracker] = lambda: worked
+    try:
+        really = _client("in").get("/api/v1/development/metrics").json()
+    finally:
+        app.dependency_overrides.pop(get_development_tracker)
+    assert really["outcomes"] == {"verified_success": 1, "paused": 1}
+    told = RECORDED["in GET /api/v1/development/metrics"]["json"]
+    assert _differs(_shape(told), _shape(really)) == []
+    assert _differs(_shape(really), _shape(told))  # recorded names must stay
 
 
 def test_nobody_real_is_in_the_answers() -> None:
