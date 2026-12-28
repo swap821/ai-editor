@@ -65,4 +65,14 @@ describe('deriveOrganismCameraFrame', () => {
       expect(frame.targetY).toBe(-0.5);
     }
   });
+
+  it('holds the being closer between the words and open work, and nowhere else', () => {
+    const narrow = { aspect: 388 / 730, activeSurfaceCount: 0 };
+    const across = (fov: number) => 2 * Math.atan(Math.tan(fov * Math.PI / 360) * narrow.aspect) * 180 / Math.PI;
+    expect(across(deriveOrganismCameraFrame({ ...narrow, workPane: 'beside' }).fov)).toBeCloseTo(20, 2);
+    expect(across(deriveOrganismCameraFrame({ ...narrow, workPane: true }).fov)).toBeCloseTo(30, 2);
+    // Where the pane is wide enough, its height decides, as everywhere.
+    expect(deriveOrganismCameraFrame({ aspect: 1.6, activeSurfaceCount: 0, workPane: 'beside' }))
+      .toEqual(deriveOrganismCameraFrame({ aspect: 1.6, activeSurfaceCount: 0, workPane: true }));
+  });
 });

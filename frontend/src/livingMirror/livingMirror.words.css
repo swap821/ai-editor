@@ -7,7 +7,8 @@
    `data-line="words"` stands on the conversation once you have asked something and it is
    shown (workbench/hooks/useLineAtTheWords.js). Before that, with only the being on the
    page, and while a decision waits for you, the line keeps its place under the being
-   (livingMirror.being.css). Phones, small windows and open work have their own rules. */
+   (livingMirror.being.css). Phones and small windows have their own rules; open work
+   stands beside all of this (livingMirror.beside.css). */
 @property --caret { syntax: '<length>'; inherits: true; initial-value: 24px; }
 @property --more { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes gagos-waits { from { opacity: .35; scale: .8; } to { opacity: 1; scale: 1.15; } }
@@ -234,14 +235,15 @@
   .lm-app[data-working="false"] .gagos-msg__text > .gagos-questions__detail[open] > summary::after { transform: translateY(1px) rotate(225deg); }
   .lm-app[data-working="false"] .gagos-msg__model { margin-top: 6px; color: var(--lm-muted); font: 400 13px/1.45 var(--font-inter), sans-serif; }
 
-  /* What Emergency stop tells in detail opens beside the words, not over them. */
-  .lm-app[data-working="false"]:not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)):has(.gagos-chat[data-transcript="open"]) .lm-stop__detail {
+  /* What Emergency stop tells in detail opens beside the words, not over them.
+     Beside open work there is no place left for that (livingMirror.beside.css). */
+  .lm-app[data-working="false"]:not([data-work]):not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)):has(.gagos-chat[data-transcript="open"]) .lm-stop__detail {
     bottom: 0;
     left: calc(var(--words-w) + 16px);
     width: min(450px, calc(100vw - var(--words-w) - 72px));
   }
   /* As long as the line stands under the being, the details end above it and its offers. */
-  .lm-app[data-working="false"]:not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)):has(.gagos-chat[data-transcript="open"]:not([data-line="words"])) .lm-stop__detail {
+  .lm-app[data-working="false"]:not([data-work]):not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)):has(.gagos-chat[data-transcript="open"]:not([data-line="words"])) .lm-stop__detail {
     bottom: 112px;
     max-height: calc(100dvh - 168px);
   }

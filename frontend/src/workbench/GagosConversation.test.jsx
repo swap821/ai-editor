@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { areWordsBeside } from '../superbrain/lib/replyVoiceBus';
+import { WorkBesideContext } from '../livingMirror/besideWork';
 import { GagosConversation } from './GagosConversation';
 
 const mocks = vi.hoisted(() => ({
@@ -86,10 +87,10 @@ afterEach(() => {
 describe('the line at the foot of the words', () => {
   const morning = { id: 'm1', role: 'gagos', text: 'Good morning.' };
   const asked = { id: 'm2', role: 'user', text: 'What did you learn?' };
-  const page = (wide, props) => {
+  const page = (wide, props, workBeside = false) => {
     vi.stubGlobal('matchMedia', (query) => ({ media: query, matches: wide && query.includes('min-width: 768px'),
       addEventListener() {}, removeEventListener() {} }));
-    const { container } = render(<GagosConversation {...makeProps(props)} />);
+    const { container } = render(<WorkBesideContext.Provider value={workBeside}><GagosConversation {...makeProps(props)} /></WorkBesideContext.Provider>);
     return container.querySelector('.gagos-chat').dataset.line;
   };
 
@@ -105,6 +106,16 @@ describe('the line at the foot of the words', () => {
     expect(page(true, { messages: [morning, asked] })).toBe('words');
     fireEvent.click(screen.getByRole('button', { name: 'Transcript', expanded: true }));
     expect(document.querySelector('.gagos-chat').dataset.line).toBeUndefined();
+  });
+
+  it('stands there too while work is open beside the being, as long as words are shown', () => {
+    expect(page(true, { messages: [morning], workspaceFocusId: 'files' }, true)).toBe('words');
+    expect(areWordsBeside()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Transcript', expanded: true }));
+    expect(document.querySelector('.gagos-chat').dataset.line).toBeUndefined();
+    expect(areWordsBeside()).toBe(false);
+    cleanup();
+    expect(page(true, { messages: [], workspaceFocusId: 'files' }, true)).toBeUndefined();
   });
 
   it('tells the being whether its words stand beside it', () => {

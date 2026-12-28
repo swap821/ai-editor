@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, type MutableRefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { PerspectiveCamera } from 'three';
 import { useReducedMotion } from '@/lib/reducedMotion';
+import type { WorkPane } from '@/lib/organismCameraFrame';
 import { clearPresenceDestination, setPresenceDestination, type PresenceFrame } from '@/lib/presenceProjection';
 
 /** One camera, two rectangles: the body keeps its authored presence pane;
@@ -10,7 +11,7 @@ import { clearPresenceDestination, setPresenceDestination, type PresenceFrame } 
  * Layout observers update a private camera adapter, not semantic body state. */
 export default function PresenceViewport({ phoneFocusRef, workPaneRef, motionHeld = false }: {
   phoneFocusRef?: MutableRefObject<boolean>;
-  workPaneRef?: MutableRefObject<boolean>;
+  workPaneRef?: MutableRefObject<WorkPane>;
   motionHeld?: boolean;
 }) {
   const camera = useThree(state => state.camera);
@@ -201,10 +202,11 @@ export default function PresenceViewport({ phoneFocusRef, workPaneRef, motionHel
       // composition: retained results must not shrink/lift the being again.
       // Standalone canvas choreography stays unchanged. A product rest pane
       // already owns anatomy space, independent of how many results remain.
-      if (workPaneRef) workPaneRef.current = host!.getAttribute('data-working') === 'true' || narrowRest || desktopRest;
+      if (workPaneRef) workPaneRef.current = host!.getAttribute('data-work') === 'beside' ? 'beside'
+        : host!.getAttribute('data-working') === 'true' || narrowRest || desktopRest;
       const next = { width, height, x: stage.left - left,
         y: stage.top - top, stageWidth: stage.width, stageHeight: stage.height };
-      const working = host!.getAttribute('data-working');
+      const working = `${host!.getAttribute('data-working')} ${host!.getAttribute('data-work')}`;
       const changed = !destination || Object.keys(next).some(key => next[key as keyof PresenceFrame] !== destination![key as keyof PresenceFrame]);
       const sameStage = frame?.stageWidth === next.stageWidth && frame.stageHeight === next.stageHeight;
       if (changed || immediate || suppressMotionRef.current) {

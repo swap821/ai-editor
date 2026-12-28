@@ -1,11 +1,11 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { __resetTabStoreForTests, getTabStoreSnapshot, openWorkspacePanel } from '../superbrain/lib/tabStore';
 import { clearWorkPlaneContact, publishWorkPlaneContact, readWorkPlaneContact } from './being/workPlaneContact';
 import { LivingWorkspaceShell } from './LivingWorkspaceShell';
 import { readLivingMirrorStylesheet } from '../test/livingMirrorStylesheet';
-import { WORK_PLANE_FOLD_MS, WORK_PLANE_FORM_MS, foldKeyframes, foldWorkPlane, useWorkPlaneFormation } from './workPlaneMotion';
+import { WORK_BESIDE_LEAVE_MS, WORK_PLANE_FOLD_MS, WORK_PLANE_FORM_MS, foldKeyframes, foldWorkPlane, useKnownRoom, useWorkPlaneFormation } from './workPlaneMotion';
 
 // Frontend plan Phase M, "born in 3D, read in a plane": the readable plane
 // forms out of the point where the work nerve touches it and folds back into
@@ -30,6 +30,35 @@ function sized(element: HTMLElement, width = 900, height = 480) {
     x: 0, y: 0, left: 0, top: 0, width, height, right: width, bottom: height, toJSON: () => ({}),
   } as DOMRect);
 }
+
+describe('work beside the conversation', () => {
+  it('goes back towards its nerve: there is no plane that could fold', () => {
+    const page = document.createElement('div');
+    page.dataset.work = 'beside';
+    const room = page.appendChild(document.createElement('section'));
+    const animate = vi.fn((_frames: Keyframe[], _timing: KeyframeAnimationOptions) => fakeAnimation().animation);
+    room.animate = animate as unknown as typeof room.animate;
+    sized(room);
+    expect(foldWorkPlane(room, { x: 0, y: 100 }, false)).not.toBeNull();
+    const [frames, timing] = animate.mock.calls[0]!;
+    expect(timing.duration).toBe(WORK_BESIDE_LEAVE_MS);
+    expect(JSON.stringify(frames)).not.toContain('clipPath');
+    expect(frames[1]).toMatchObject({ opacity: 0 });
+  });
+
+  it('unfolds the first time; a room you opened before is simply there', () => {
+    const shell = { current: document.createElement('div') };
+    const known = () => shell.current.hasAttribute('data-room-known');
+    const { rerender } = renderHook(({ id }: { id: string | null }) => useKnownRoom(shell, id), { initialProps: { id: 'first' as string | null } });
+    expect(known()).toBe(false);
+    rerender({ id: 'second' });
+    expect(known()).toBe(false);
+    rerender({ id: 'first' });
+    expect(known()).toBe(true);
+    rerender({ id: null });
+    expect(known()).toBe(false);
+  });
+});
 
 describe('the contact the tether publishes', () => {
   it('is read back only for the plane that published it, rounded, and ignores non-finite points', () => {

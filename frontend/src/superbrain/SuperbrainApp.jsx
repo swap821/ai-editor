@@ -13,7 +13,8 @@ import { derivePhysicalSnapshot } from '../livingMirror/being/physicalSnapshot';
 import { WorkspaceConnectionOverlay } from '../livingMirror/being/WorkspaceConnectionOverlay';
 import { createContextRecoveryTracker } from '../livingMirror/observability/contextRecovery';
 import { createMirrorReconnectTracker, recordFrontendMetric, startRafIntervalSampler } from '../livingMirror/observability/frontendMetrics';
-import { useBeingRestViewport } from '../livingMirror/beingRest';
+import { useBeingRestViewport, useBesideViewport } from '../livingMirror/beingRest';
+import { WorkBesideContext, roomWidth } from '../livingMirror/besideWork';
 import { RestMenu } from '../livingMirror/RestMenu';
 import { RestSlotsContext } from '../livingMirror/restSlots';
 import { RendererFallbackNotice } from '../livingMirror/RendererFallbackNotice';
@@ -78,7 +79,11 @@ function SuperbrainAppContent({ isolatedFixture }) {
     || snapshot.tabs.some((t) => t.id === snapshot.focusId && t.kind === 'content' && t.lifecycle !== 'retracting');
   const compactWorking = compactViewport && working;
   // At rest the bottom is one line; its other controls wait in one menu (RestMenu).
-  const restingFace = useBeingRestViewport() && !working;
+  // Beside the conversation there is room for work on a wide window: the page stays as it
+  // is at rest, and only the being moves over (livingMirror.beside.css).
+  const beside = useBesideViewport() && working;
+  const inItsPlace = working && !beside;
+  const restingFace = useBeingRestViewport() && !inItsPlace;
   const [restSlots, setRestSlots] = useState(null);
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return undefined;
@@ -302,11 +307,13 @@ function SuperbrainAppContent({ isolatedFixture }) {
       stopMirrorClient();
     };
   }, [isolatedFixture]);
-  return <RestSlotsContext.Provider value={restSlots}><div
+  return <WorkBesideContext.Provider value={beside}><RestSlotsContext.Provider value={restSlots}><div
     ref={appRootRef}
     className={`lm-app${compactWorking ? ' lm-compact-working-chrome' : ''}`}
     style={compactWorking ? { '--lm-active-presence-top': 'calc(64px + var(--lm-safe-area-top))' } : undefined}
-    data-working={working ? 'true' : 'false'}
+    data-working={inItsPlace ? 'true' : 'false'}
+    data-work={beside ? 'beside' : undefined}
+    data-room={beside ? roomWidth(snapshot.panels?.find((p) => p.id === snapshot.focusId)?.kind) : undefined}
     data-experience-mode={experienceMode}
     data-being-phase={being.phase}
     data-being-task-state={being.taskState}
@@ -346,5 +353,5 @@ function SuperbrainAppContent({ isolatedFixture }) {
       onPhoneAccountHost={compactViewport ? setAccountControlsHost : undefined}
       compactControlsHost={compactWorking ? compactControlsHost : null} />
     {restingFace ? <RestMenu onSlots={setRestSlots} /> : null}
-  </div></RestSlotsContext.Provider>;
+  </div></RestSlotsContext.Provider></WorkBesideContext.Provider>;
 }

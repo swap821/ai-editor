@@ -557,7 +557,7 @@ export function MaterializedTabSurface({
                   >
                     {(line || ' ') +
                       (index === shown.length - 1 && revealedCount < contentPreview.lines.length
-                        ? '▌'
+                        ? '|'
                         : '')}
                   </Text>
                 ))}

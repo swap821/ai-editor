@@ -8,6 +8,7 @@ import { WorkspaceConnectionProjection } from './WorkspaceConnectionProjection';
 const scene = vi.hoisted(() => ({
   frame: undefined as undefined | ((state: unknown) => void),
   bodyAvailable: true,
+  rim: undefined as undefined | { rect: { z: number } },
 }));
 
 // The renderer, GPU objects and live body publication are outside this test.
@@ -16,7 +17,7 @@ vi.mock('@react-three/fiber', () => ({
   useThree: (selector: (state: unknown) => unknown) =>
     selector({ gl: { domElement: document.querySelector('canvas') } }),
 }));
-vi.mock('./WorkspaceRimPoints', () => ({ WorkspaceRimPoints: () => null }));
+vi.mock('./WorkspaceRimPoints', () => ({ WorkspaceRimPoints: ({ state }: { state: { rect: { z: number } } }) => { scene.rim = state; return null; } }));
 vi.mock('./WorkspaceNerve', () => ({ WorkspaceNerve: () => null }));
 vi.mock('./workspaceNerveState', () => ({
   createWorkspaceNerve: () => ({ mesh: null, points: null, material: null, dustMaterial: null }),
@@ -40,14 +41,14 @@ const snapshot = {
   panels: [{ id: 'history', open: true, seatIndex: 2 }],
 } as unknown as TabSnapshot;
 
-function mount(surfaceId: string) {
-  document.body.innerHTML = `<div class="lm-app"><canvas></canvas>
+function mount(surfaceId: string, shown = snapshot, page = '') {
+  document.body.innerHTML = `<div class="lm-app" ${page}><canvas></canvas>
     <section class="lm-surface" data-workspace-id="${surfaceId}"></section>
     <svg style="visibility: hidden"><path></path><circle></circle></svg><div id="host"></div></div>`;
   const svg = document.querySelector('svg') as SVGSVGElement;
   const attention: { current: WorkPlaneAttentionTarget | null } = { current: null };
   const view = render(
-    <WorkspaceConnectionProjection overlayRef={{ current: svg }} snapshot={snapshot} attentionTargetRef={attention} />,
+    <WorkspaceConnectionProjection overlayRef={{ current: svg }} snapshot={shown} attentionTargetRef={attention} />,
     { container: document.getElementById('host')! },
   );
   return { svg, path: svg.querySelector('path')!, contact: svg.querySelector('circle')!, attention, view };
@@ -72,6 +73,17 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   document.body.innerHTML = '';
+});
+
+it('draws the points of a result as an outline, and along the nerve when work stands beside the conversation', () => {
+  const result = { focusId: 'result-1', panels: [], tabs: [{ id: 'result-1', kind: 'content', lifecycle: 'live', phaseStartedAt: 0, seatIndex: 2 }] } as unknown as TabSnapshot;
+  mount('result-1', result);
+  step();
+  expect(scene.rim!.rect.z).toBe(604);
+  cleanup();
+  mount('result-1', result, 'data-work="beside"');
+  step();
+  expect(scene.rim!.rect.z).toBeLessThan(8);
 });
 
 describe('WorkspaceConnectionProjection', () => {

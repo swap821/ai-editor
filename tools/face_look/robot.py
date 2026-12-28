@@ -32,7 +32,8 @@ VIEWS = ("Guided", "Expert / Mirror")
 SIZES = ((1280, 640), (1920, 950), (1024, 700), (390, 844))
 
 OPEN_MENU = "the open menu"
-CONTROLS = r"""JSON.stringify([...document.querySelectorAll('button, [role=button], a[href], input, textarea, select, summary, [role=tab]')].map((e) => {
+CONTROL = "button, [role=button], a[href], input, textarea, select, summary, [role=tab]"
+CONTROLS = r"""JSON.stringify([...document.querySelectorAll('CONTROL')].map((e, i) => {
   const r = e.getBoundingClientRect(), s = getComputedStyle(e);
   if (!e.checkVisibility() || r.width < 4 || r.height < 4 || s.visibility === 'hidden' || Number(s.opacity) < 0.05 || e.closest('[inert]')) return null;
   const x = r.x + r.width / 2, y = r.y + r.height / 2;
@@ -40,14 +41,23 @@ CONTROLS = r"""JSON.stringify([...document.querySelectorAll('button, [role=butto
   const top = seen ? document.elementFromPoint(x, y) : null;
   const mine = top && (e.contains(top) || top.contains(e));
   const name = (e.getAttribute('aria-label') || e.innerText || e.placeholder || e.title || [...(e.labels ?? [])].map((l) => l.innerText).join(' ') || e.name || '').trim().replace(/\s+/g, ' ').slice(0, 70);
-  return { tag: e.tagName.toLowerCase(), name, x: Math.round(x), y: Math.round(y), w: Math.round(r.width), h: Math.round(r.height), seen,
+  return { i, tag: e.tagName.toLowerCase(), name, room: Boolean(e.closest('.lm-surface')), x: Math.round(x), y: Math.round(y), w: Math.round(r.width), h: Math.round(r.height), seen,
     off: Boolean(e.disabled || e.getAttribute('aria-disabled') === 'true'), free: Boolean(mine || top?.closest('label')?.contains(e)),
     by: !top || mine ? '' : top.closest('.lm-rest-menu__panel') ? 'the open menu' : (top.className?.baseVal ?? top.className ?? top.tagName).toString().slice(0, 60) };
-}).filter(Boolean))"""
+}).filter(Boolean))""".replace("CONTROL", CONTROL)
+#: Scroll to a control that a list or a room hides below its edge, as a person does.
+REACH = """((e) => { e?.scrollIntoView({ block: 'nearest' }); const r = e?.getBoundingClientRect(); if (!r) return '{}';
+  const x = r.x + r.width / 2, y = r.y + r.height / 2, top = document.elementFromPoint(x, y);
+  return JSON.stringify({ x: Math.round(x), y: Math.round(y), seen: Boolean(top), free: Boolean(top && (e.contains(top) || top.contains(e))) }); })(document.querySelectorAll('CONTROL')[%d])""".replace(
+    "CONTROL", CONTROL
+)
 WHERE = """(() => { const d = [...document.querySelectorAll('[role=dialog],[role=alertdialog]')].filter(e => e.getClientRects().length).pop();
   const m = document.querySelector('[data-experience-mode]')?.getAttribute('data-experience-mode') ?? '?';
-  const w = document.querySelector('.lm-navigation [aria-current=page]')?.innerText ?? '';
+  const w = document.querySelector('.lm-surface:not([hidden])')?.dataset.workspaceId ?? 'Conversation';
   return [m, w, d ? (d.getAttribute('aria-label') || d.querySelector('h1,h2,h3,header')?.innerText || 'a dialog').trim().slice(0, 40) : ''].join(' / '); })()"""
+#: In Expert the rooms wait in a list that folds, in groups that fold.
+UNFOLD = """(() => { const folded = [...document.querySelectorAll('.lm-navigation details:not([open]) > summary')].find((s) => s.checkVisibility());
+  folded?.click(); return Boolean(folded); })()"""
 LOSE_THE_PICTURE = """(() => { const g = document.querySelector('canvas')?.getContext('webgl2');
   const e = g?.getExtension('WEBGL_lose_context'); e?.loseContext(); return e ? 'lost' : 'no picture to lose'; })()"""
 
@@ -171,25 +181,48 @@ class Robot:
         return False
 
     def crawl(self, name: str, most: int, seconds: float) -> None:
-        """Every control once in each place it stands in."""
-        done, menus, until = set(), 0, time.monotonic() + seconds
-        first = len(self.pressed)
+        """Every control once in each place it stands in. What stands beside an open
+        room is one place for all rooms; each room is a place of its own."""
+        done, beyond, folds, looks = set(), set(), 0, 0
+        first, until = len(self.pressed), time.monotonic() + seconds
         while len(self.pressed) - first < most and time.monotonic() < until:
             where = self.page.js(WHERE) or "?"
             dialog = where.split(" / ")[-1].strip(" /")
-            if not dialog and menus < most and self.menu(True):
-                menus += 1  # what waits in the menu is a control like any other
-            fresh = [
-                c
+            view, room = [*where.split(" / "), "", ""][:2]
+            beside = f"{room == 'Conversation'} / {dialog}"
+            named = [
+                (key, c)
                 for c in self.controls()
-                if may_press(c) and (where, c["name"]) not in done
+                for key in [(view, room if c.get("room") else beside, c["name"])]
+                if key not in done and may_press(c | {"seen": True, "free": True})
             ]
+            # What is in the room before the ways out of it, and closing it last.
+            named.sort(
+                key=lambda n: (n[1]["name"].startswith("Close"), not n[1].get("room"))
+            )
+            fresh = [(key, c) for key, c in named if may_press(c)]
             if not fresh and dialog and self._leave(where, name):
                 continue
+            if not fresh and folds < most and self.page.js(UNFOLD):
+                folds += 1
+                self.page.listen(0.3)
+                continue
+            for key, c in [] if fresh else named:
+                c |= json.loads(self.page.js(REACH % c["i"]) or "{}")
+                if may_press(c):
+                    fresh = [(key, c)]
+                    break
+                beyond.add(key)
             if not fresh:
+                # What waits in the menu is a control like any other. The menu lies
+                # over a part of the room, so it comes last, and is closed again.
+                if not dialog and looks < 2 and (self.menu(True) or self.menu(False)):
+                    looks += 1
+                    continue
                 break
-            c = fresh[0]
-            done.add((where, c["name"]))
+            looks = 0
+            key, c = fresh[0]
+            done.add(key)
             self.pressed.append(f"{where}: {c['name']}")
             self.during(
                 f"press {c['name']!r} in {where}",
@@ -204,7 +237,13 @@ class Robot:
                 )
                 self.page.picture(self.out / f"gone-after-{len(self.pressed)}.png")
                 self.load("after a loss")
-        self.say(f"{name}: {len(self.pressed) - first} controls pressed")
+        pressed = self.pressed[first:]
+        rooms = {p.split(" / ")[1] for p in pressed if p.count(" / ") > 1}
+        rooms -= {"Conversation"}
+        self.say(f"{name}: {len(pressed)} controls pressed, in {len(rooms)} rooms")
+        if beyond - done:
+            out = sorted({key[2] for key in beyond - done})
+            self.found[f"out of reach, {name}"].extend(out)
 
     def _leave(self, where: str, name: str) -> bool:
         """Out of a dialog, with Escape as a person would."""
@@ -295,7 +334,7 @@ def run(face: Path, out: Path, parts: tuple[str, ...]) -> None:
                 robot.view(VIEWS[1])
                 robot.layout("signed in, Expert")
                 robot.sweep("signed in, Expert")
-                robot.crawl("signed in, Expert", 150, 420)
+                robot.crawl("signed in, Expert", 300, 480)
                 robot.load("after all of that")
             if "sizes" in parts:
                 for width, height in SIZES:
