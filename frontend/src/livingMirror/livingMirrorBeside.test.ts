@@ -30,8 +30,9 @@ it('leaves your words, your writing line, Emergency stop and the menu where they
 
 it('gives the top right to the work: notices and Sign in stand at the foot, beside the menu', () => {
   for (const one of ['.gagos-status > .gagos-pill--bond', '.lm-connection', '.gagos-account-panel', '.bond-panel']) {
-    const rule = new RegExp(`${one.replace(/[.]/g, '\\.')}[^{}]*\\{([^}]*)\\}`).exec(body!);
-    expect(rule?.[1], one).toMatch(/top: auto|inset: auto/);
-    expect(rule?.[1], one).toContain('var(--rest-floor)');
+    const at = body!.indexOf(one);
+    const rule = at < 0 ? '' : body!.slice(body!.indexOf('{', at), body!.indexOf('}', at));
+    expect(rule, one).toMatch(/top: auto|inset: auto/);
+    expect(rule, one).toContain('var(--rest-floor)');
   }
 });

@@ -350,11 +350,14 @@ def test_the_robot_presses_the_control_it_means(tmp_path) -> None:
 
 
 class _Rooms(_Tab):
-    """A face whose rooms wait in a list that folds after each choice."""
+    """A face whose rooms wait in a list that folds after each choice. The last of
+    them stands further down than the list is long."""
+
+    rooms = ("Files", "Skills", "Terminal")
 
     def __init__(self) -> None:
         super().__init__()
-        self.room, self.open = "", False
+        self.room, self.open, self.scrolled = "", False, False
 
     def js(self, expression: str, wait: float = 40) -> Any:
         if expression == robot.WHERE:
@@ -362,12 +365,22 @@ class _Rooms(_Tab):
         if expression == robot.UNFOLD:
             was, self.open = self.open, True
             return not was
+        if expression.startswith(robot.REACH.partition("%")[0]):
+            self.scrolled = True
+            return json.dumps({"seen": True, "free": True})
         if expression == robot.CONTROLS:
             seen = [_control("Send"), _control("Workspaces")]
-            seen += [_control(n) for n in ("Files", "Skills")] if self.open else []
-            seen += [_control("Refresh", room=True)] if self.room else []
+            if self.open:
+                last = {"free": self.scrolled}
+                seen += [
+                    _control(n, **(last if n == "Terminal" else {})) for n in self.rooms
+                ]
+            if self.room:
+                seen += [_control(n, room=True) for n in ("Close workspace", "Refresh")]
             self.names = tuple(c["name"] for c in seen)
-            return json.dumps([c | {"x": i, "y": 0} for i, c in enumerate(seen)])
+            return json.dumps(
+                [c | {"i": i, "x": i, "y": 0} for i, c in enumerate(seen)]
+            )
         return True if "querySelector(" in expression else super().js(expression)
 
     def press(self, selector: str, wait: float = 0.5) -> bool:
@@ -377,17 +390,20 @@ class _Rooms(_Tab):
         super().click(x, y)
         if self.clicked[-1] == "Workspaces":
             self.open = not self.open
-        elif self.clicked[-1] in ("Files", "Skills"):
-            self.room, self.open = self.clicked[-1], False
+        elif self.clicked[-1] in self.rooms:
+            self.room, self.open, self.scrolled = self.clicked[-1], False, False
+        elif self.clicked[-1] == "Close workspace":
+            self.room = ""
 
 
 def test_the_robot_goes_into_every_room(tmp_path) -> None:
     """On 2026-12-28 it folded the list of rooms with its second press, saw one room of
-    sixteen, and reported "80 controls pressed"."""
+    seventeen, and reported "80 controls pressed". Then it saw nine, and pressed nothing
+    in them: the list came first, and its last rooms stand below its edge."""
     tester = robot.Robot(_Rooms(), tmp_path)
     tester.crawl("signed in, Expert", 60, 60)
     inside = [p for p in tester.pressed if p.endswith(": Refresh")]
-    assert inside == ["expert / Files / : Refresh", "expert / Skills / : Refresh"]
+    assert inside == [f"expert / {room} / : Refresh" for room in _Rooms.rooms]
     # What stands beside every room is pressed once with a room open, not in each.
     assert len([p for p in tester.pressed if p.endswith(": Send")]) == 2
 
