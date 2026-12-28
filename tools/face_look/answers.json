@@ -1,0 +1,399 @@
+{
+ "any GET /health": {
+  "status": 200,
+  "json": {
+   "status": "ok",
+   "version": "0.1.0"
+  }
+ },
+ "out POST /api/v1/auth/login": {
+  "status": 200,
+  "json": {
+   "authenticated": true,
+   "cookieBased": true,
+   "operatorId": "operator:of-the-test",
+   "reauthenticated": false
+  }
+ },
+ "out GET /api/v1/auth/session": {
+  "status": 200,
+  "json": {
+   "authenticated": true,
+   "cookieBased": true,
+   "operatorId": null,
+   "csrfToken": "csrf-of-the-test"
+  }
+ },
+ "out POST /api/v1/auth/session": {
+  "status": 200,
+  "json": {
+   "authenticated": true,
+   "cookieBased": true,
+   "csrfToken": "csrf-of-the-test"
+  }
+ },
+ "out POST /api/v1/intent/preview": {
+  "status": 403,
+  "json": {
+   "detail": "Mutation requires a bearer token or a valid session, exact Origin, and session-bound CSRF proof"
+  }
+ },
+ "in GET /api/gagos/brief": {
+  "status": 200,
+  "json": {
+   "brief": {
+    "since": "2026-12-26T13:02:52.226897+00:00",
+    "now": "2026-12-27T13:02:52.226897+00:00",
+    "did": [],
+    "waiting": [
+     "No mission envelope is live (the operator has not signed an envelope), so GAGOS starts no council missions.",
+     "No skill envelope is live (the operator has not signed a skill envelope), so GAGOS activates no skills."
+    ],
+    "questions": [],
+    "broke": [
+     "There is no backup of your data.",
+     "GAGOS's hourly job has no recorded hour."
+    ],
+    "standing": [
+     "I have not read GitHub, so I cannot say which pull requests are ready."
+    ],
+    "plan": {
+     "as_of": "2026-12-27",
+     "open": [
+      "The second store for your preferences joins the one memory.",
+      "GAGOS writes its diary in its own words, at night; today it counts, and shows its proof.",
+      "From 8 January: the ideas GAGOS reads about become goals of its own.",
+      "A job for something other than GAGOS itself asks for a yes at every step. It gets one yes for the whole job.",
+      "From 8 January: the causes of failed runs, one by one, until 4 of 5 succeed."
+     ],
+     "waiting": [
+      "Your yes or no to each of your 12 sentences: open GAGOS, sign in, press \"Show them\".",
+      "One command draws the line under the old signed record; from then on GAGOS signs its work.",
+      "One appointment of 15 minutes: about 13 small decisions, each with a recommendation.",
+      "Your look at the new face: the being, the conversation beside it, the buttons.",
+      "On 8 January: your signature under the permission for missions."
+     ],
+     "decided": [
+      "One system in small steps. A step is done when your real request takes the new way and the old one is gone.",
+      "GAGOS writes no code of its own until 8 January. Your jobs run at once. Its health watch, backups and learning go on.",
+      "Your 30 days start on 8 January: GAGOS is useful to you on 20 of them, or we find out why not. Each morning after a day you used it, GAGOS asks, and only your yes counts.",
+      "The chat stays on the laptop. \"Ask Claude\" sends one question, \"write it\" the last two exchanges, without secrets.",
+      "GAGOS may read the internet freely to understand and improve itself. To act there it needs your yes each time.",
+      "The security queen may stop a job alone, the others warn. When queens disagree, you decide.",
+      "From January GAGOS sets its own goals. Its first question: what does my operator need?",
+      "The README stays as it is."
+     ]
+    },
+    "quiet": false,
+    "yesterday": [
+     {
+      "text": "Nothing broke that I know of.",
+      "proof": [
+       "My health watch rang for no trouble."
+      ]
+     },
+     {
+      "text": "None of my hours ran.",
+      "proof": [
+       "Hours that ran: 0"
+      ]
+     },
+     {
+      "text": "You did not talk to me.",
+      "proof": [
+       "No question or job of yours in my journal."
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "in GET /api/gagos/jobs": {
+  "status": 200,
+  "json": {
+   "jobs": []
+  }
+ },
+ "in GET /api/v1/audit/verify": {
+  "status": 200,
+  "json": {
+   "valid": true,
+   "total_entries": 0,
+   "broken_at": null,
+   "reason": null,
+   "head_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+   "signature_valid": true,
+   "invalid_signatures": [],
+   "unsigned_entries": 0,
+   "tip_anchor_valid": null,
+   "trust_anchored": false
+  }
+ },
+ "in DELETE /api/v1/auth/session": {
+  "status": 200,
+  "json": {
+   "authenticated": false
+  }
+ },
+ "in GET /api/v1/auth/session": {
+  "status": 200,
+  "json": {
+   "authenticated": true,
+   "cookieBased": true,
+   "operatorId": "operator:of-the-test",
+   "csrfToken": "csrf-of-the-test"
+  }
+ },
+ "in POST /api/v1/chat/warm": {
+  "status": 200,
+  "json": {
+   "model": "the local model"
+  }
+ },
+ "in GET /api/v1/council/missions": {
+  "status": 200,
+  "json": {
+   "missions": [],
+   "count": 0
+  }
+ },
+ "in GET /api/v1/development/autonomy": {
+  "status": 200,
+  "json": {
+   "enabled": false,
+   "min_successes": 5,
+   "entries": [],
+   "summary": {
+    "earned": 0,
+    "probation": 0,
+    "revoked": 0
+   }
+  }
+ },
+ "in GET /api/v1/development/metrics": {
+  "status": 200,
+  "json": {
+   "tasks": 0,
+   "outcomes": {},
+   "verified_success_rate": null,
+   "verification_coverage": 0.0,
+   "human_intervention_rate": 0.0,
+   "average_tool_calls": 0.0,
+   "blocked_actions": 0,
+   "lessons": 0,
+   "repeated_mistakes": 0
+  }
+ },
+ "in GET /api/v1/development/trails": {
+  "status": 200,
+  "json": {
+   "trails": [],
+   "superseded_fragments": [],
+   "summary": {
+    "verified": 0,
+    "candidate": 0,
+    "quarantined": 0,
+    "superseded": 0,
+    "review_ready": 0
+   },
+   "constants": {
+    "lambda_decay_per_hour": 0.005,
+    "reuse_boost_max": 0.15,
+    "reuse_penalty_max": 0.6,
+    "reuse_success_k": 3.0,
+    "reuse_failure_k": 1.5,
+    "reuse_factor_floor": 0.25,
+    "min_successes": 3,
+    "min_success_rate": 0.8
+   },
+   "store": "institutional_skills",
+   "migration_pending": null
+  }
+ },
+ "in POST /api/v1/files/read": {
+  "status": 200,
+  "json": {
+   "content": ""
+  }
+ },
+ "in GET /api/v1/files/tree": {
+  "status": 200,
+  "json": [
+   {
+    "name": "notes",
+    "path": "/work/notes",
+    "type": "directory",
+    "status": "normal",
+    "children": []
+   },
+   {
+    "name": "README.md",
+    "path": "/work/README.md",
+    "type": "file",
+    "status": "normal"
+   }
+  ]
+ },
+ "in GET /api/v1/local-workforce": {
+  "status": 200,
+  "json": []
+ },
+ "in GET /api/v1/maintenance/findings": {
+  "status": 200,
+  "json": {
+   "items": [],
+   "status": "empty",
+   "source": "durable_repository"
+  }
+ },
+ "in GET /api/v1/maintenance/scans": {
+  "status": 200,
+  "json": {
+   "items": [],
+   "status": "empty",
+   "source": "durable_repository"
+  }
+ },
+ "in GET /api/v1/memory/facts/graph?start=project&depth=2": {
+  "status": 200,
+  "json": {
+   "start": "project",
+   "depth": 2,
+   "edges": []
+  }
+ },
+ "in GET /api/v1/memory/facts/pending": {
+  "status": 200,
+  "json": {
+   "proposals": []
+  }
+ },
+ "in GET /api/v1/mirror/snapshot": {
+  "status": 200,
+  "json": {
+   "status": "online",
+   "state": "measured",
+   "snapshot_required": false,
+   "pending_events": 0,
+   "phase": "idle",
+   "active_castes": [],
+   "active_workers": [],
+   "active_missions": [],
+   "last_event_id": 0,
+   "metrics": {
+    "active_turns": {
+     "value": 0,
+     "status": "measured",
+     "measured_at": "2026-12-27T13:04:22.315227+00:00",
+     "source": "system_portrait_projection",
+     "freshness": 0
+    },
+    "active_missions": {
+     "value": 0,
+     "status": "measured",
+     "measured_at": "2026-12-27T13:04:22.315227+00:00",
+     "source": "system_portrait_projection",
+     "freshness": 0
+    },
+    "active_workers": {
+     "value": 0,
+     "status": "measured",
+     "measured_at": "2026-12-27T13:04:22.315227+00:00",
+     "source": "system_portrait_projection",
+     "freshness": 0
+    },
+    "active_models": {
+     "value": 0,
+     "status": "measured",
+     "measured_at": "2026-12-27T13:04:22.315227+00:00",
+     "source": "system_portrait_projection",
+     "freshness": 0
+    },
+    "pending_events": {
+     "value": 0,
+     "status": "measured",
+     "measured_at": "2026-12-27T13:04:22.315227+00:00",
+     "source": "cortex_events.pending_count",
+     "freshness": 0
+    },
+    "verified_success_rate": {
+     "value": null,
+     "status": "unavailable",
+     "measured_at": "2026-12-27T13:04:22.332175+00:00",
+     "source": "development_tracker.unavailable",
+     "freshness": null
+    },
+    "average_tool_calls": {
+     "value": 0.0,
+     "status": "measured",
+     "measured_at": "2026-12-27T13:04:22.332175+00:00",
+     "source": "development_tracker",
+     "freshness": 0
+    }
+   },
+   "knowledge": [],
+   "boot_facts": {
+    "version": "0.1.0",
+    "verified_success_rate": null,
+    "average_tool_calls": 0.0,
+    "trails_total": 0,
+    "trails_verified": 0,
+    "nodes_count": null,
+    "models_engaged": 0,
+    "models_total": null,
+    "memory_gb": null
+   }
+  }
+ },
+ "in GET /api/v1/onboarding/state": {
+  "status": 200,
+  "json": {
+   "firstDirective": true,
+   "firstApproval": true,
+   "firstVerify": true,
+   "firstCloudRoute": true,
+   "firstAutonomy": true
+  }
+ },
+ "in GET /api/v1/system/bootstrap": {
+  "status": 200,
+  "json": {
+   "ok": true,
+   "summary": "GAGOS v0.1.0 bootstrap ok; 2/2 checks passed",
+   "checks": [
+    {
+     "name": "python_version",
+     "passed": true,
+     "required": true,
+     "message": "Python 3.12.10 >= 3.11"
+    },
+    {
+     "name": "ollama_reachable",
+     "passed": true,
+     "required": false,
+     "message": "Ollama TCP 127.0.0.1:11434 reachable"
+    }
+   ]
+  }
+ },
+ "in GET /api/v1/voice/models": {
+  "status": 200,
+  "json": {
+   "stt": {
+    "enabled": false,
+    "model": "base",
+    "loaded": false,
+    "available_sizes": [
+     "tiny",
+     "base"
+    ]
+   },
+   "tts": {
+    "enabled": false,
+    "model": "en_US-lessac-medium",
+    "loaded": false,
+    "available_voices": []
+   }
+  }
+ }
+}
