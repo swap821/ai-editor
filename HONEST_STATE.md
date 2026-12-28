@@ -6,7 +6,7 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 ## In short, 2026-12-28
 
 ### Open
-- The being and the face, up to 9.9 of 10: eleven steps, the face comes first until 8 January. Step 1 is live, step 2 is done, step 3 was a trial, and you like the body.
+- The being and the face, up to 9.9 of 10: eleven steps, first until 8 January. Steps 1 to 3 are done, and you like the trial body. Step 4, the conversation, is live and waits for your number.
 - The local model writes about a third slower while the face is open, today's face too. The face is to draw less while it writes.
 - GAGOS watches Claude Code, at first only watching: agreed on 23 December for this week, then left out of the plan. Not begun.
 - Only the security queen may stop a job alone, and you decide when queens disagree: decided, not built. The memory queen can still stop one.
@@ -39,6 +39,20 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - GAGOS shows each moment with its posture. It raises a hand when it needs your yes; a gap at the neck means that the connection is lost.
 - The writing line goes to the foot of the conversation with your first question, and returns when you hide the conversation.
 - The README stays as it is.
+
+## 2026-12-28 UTC, until 14:06: a chat turn that would not end is repaired; the conversation beside the being is live (branch `docs/state-1228-evening`)
+
+- **Found in the operator's own use, at 11:01:** a short message to GPT. The first word came after 34 seconds. After the last one the page blocked the next message for another 87. The day before, GPT's first word took 11 and 17 seconds, and nothing blocked.
+  - **The block:** GAGOS filed the talk in its memory before it said "done", and the model that files it was not loaded yet.
+  - **The slow first word, probably:** in the same minute the page loaded the laptop's 9B model, which took 56 seconds, although GPT was chosen.
+- **Repaired, and merged by the operator:** #1013 at 12:39. GAGOS brought it live by itself at 13:05. "done" goes out with the last word and the filing comes after it. The laptop's model is loaded only when it may be the one that answers. Tried with a real server and a filing that takes 4 seconds: "done" after 1.8 seconds instead of 5.8. Whether it holds in real use, the operator's next talk has to show.
+- **Step 4 of the face is live.** The operator merged #1014 at 13:46, and GAGOS brought it live by itself at 14:06. Their number for it is still missing. The writing line goes to the foot of the conversation. The nerve carries a light for each word, for Send and for each phrase of an answer. Thinking no longer darkens the being. One thing differs from the picture the operator approved: their own words have no bubble, they hang at a violet point.
+  - All 3,324 tests of the face pass. There are 87 pictures of 29 states, and a film of a whole conversation.
+  - Reviewers found four faults, all repaired.
+  - The robot pressed 164 controls and nothing broke. In a fresh browser the writing line is there after 0.8 seconds, with today's face after 0.9.
+  - The comparison pictures showed one that is older than this step: when the picture quality stepped down, one picture was drawn with the being at 70% of its width. Repaired, with a test that catches it.
+  - Not measured: how fast the being answers a key, and how fast the local model writes beside the new face. The graphics card was at 88 degrees and slowed down by other programs.
+- **A correction of Claude Code's own words:** the entry of this morning counts 27 controls without a name in Expert and 2 in Guided. The robot had counted what stands in a closed menu, where no one can see or press it. Of the controls a person can reach, none is without a name.
 
 ## 2026-12-28 UTC, until 09:00: the calm bottom line is live; the plan for the being and the whole face approved; a trial body wears the painted folds (branch `docs/state-1228-face`)
 
