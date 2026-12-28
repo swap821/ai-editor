@@ -6,7 +6,7 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 ## In short, 2026-12-28
 
 ### Open
-- The being and the face, up to 9.9 of 10: eleven steps, first until 8 January. Steps 1 to 3 are done, and you like the trial body. Step 4, the conversation, is live and waits for your number.
+- The being and the face, up to 9.9 of 10, first until 8 January. Steps 1 to 3 of 11 are done. Step 4, the conversation, is live and waits for your number. Step 5, work beside it, waits for your merge.
 - The local model writes about a third slower while the face is open, today's face too. The face is to draw less while it writes.
 - GAGOS watches Claude Code, at first only watching: agreed on 23 December for this week, then left out of the plan. Not begun.
 - Only the security queen may stop a job alone, and you decide when queens disagree: decided, not built. The memory queen can still stop one.
@@ -20,7 +20,7 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - From 8 January: the causes of failed runs, one by one, until 4 of 5 succeed.
 
 ### Waiting for you
-- Your first use of "Make it a job" and "write it", and a yes or no to GAGOS's questions. 11 of the plan's 20 steps are proven by your own use.
+- Your first use of "Make it a job" and "write it". 11 of the plan's 20 steps are proven by your own use.
 - One command draws the line under the old signed record; from then on GAGOS signs its work.
 - One command gives Docker's disk space back to Windows, when you like.
 - One appointment of 15 minutes: about 13 small decisions, each with a recommendation.
@@ -39,6 +39,24 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - GAGOS shows each moment with its posture. It raises a hand when it needs your yes; a gap at the neck means that the connection is lost.
 - The writing line goes to the foot of the conversation with your first question, and returns when you hide the conversation.
 - The README stays as it is.
+
+## 2026-12-28 UTC, until 17:50: work stands beside the conversation, ready to be looked at; a question that cost 2.4 seconds costs 0.04 (branch `docs/state-1228-night`)
+
+- **Merged by the operator:** #1015, the entry below, at 14:28.
+- **Ready, waits for the operator's merge:** #1016, the first half of step 5 of the face. On a wide window open work no longer takes the conversation's place. The words stay at the left, the being goes to the middle, the work hangs on a nerve at the right.
+  - A half sentence, the caret, the keyboard's place and the reading place are kept when work opens and closes. Measured in real Chrome at two window sizes.
+  - While the operator reads, the being moves at most 1.6 pixels. The goal of the plan is 2.
+  - All 3,350 tests of the face pass. Forty looks at sixteen moments with open work: nothing lies over anything else.
+  - The robot pressed 256 controls, entered all 17 rooms, and nothing broke. **Its first number, 80 controls, was worth little:** it had been in one room. It folded the list of rooms again, never scrolled, let the menu cover half of each room, and waited for ever at the browser's own question window. All of that is repaired, with tests. What earlier runs said about the rooms (#1010, #1014) holds only for what stands beside them.
+  - **An old fault it then found:** every file opened in the finished program threw an error, because the editor's helper was packed as text and the page's own rules refuse to run text. Repaired in the same request.
+  - **A new fault it found in this very change:** with eight rooms open, no name in the list of rooms could be read. Repaired in the same request.
+  - Windows narrower than 1024 pixels keep the old layout and its known overlaps. They come in step 10.
+- **Built and looked at on the real page, not yet in a request:** the second half of step 5, the room *Jobs* and two doors to the rooms. It follows when #1016 is merged. In the normal view there has been no way into any room from a fresh page. The operator has two pictures.
+- **Found while building it:** the page asks GAGOS how far the jobs are, once a minute and every five seconds while one runs. Each answer took 2.4 seconds of work on the operator's laptop, because it read the table of all changes once for each of 177 tasks. #1017 reads it once: 0.04 seconds, and the same answer. It waits for the operator's merge too.
+- **GAGOS had promised something untrue.** On 27 December at 12:23 the operator said yes to two of its goals, and the page answered "I do it in one of my next working hours". GAGOS's own coding rests until 8 January, by the operator's word. The room *Jobs* is to say that. **A mistake of Claude Code's own:** the short list went on asking for these two answers for a day. They were there.
+- **Two wrong numbers of Claude Code's own today:** "80 controls pressed, nothing broke" (above), and "26 of 28 changes noticed" when each change was taken out once as a proof. It was 25 changes: 23 noticed at once, one by a test of the style sheet, one not needed and gone.
+- **Known and left:** while twelve rooms are open, a thirteenth is refused without a word. More than twenty buttons in the expert rooms open the browser's own question window, which stops the whole page. Both belong to the step with the rooms.
+- **The 3-hourly look, 17:10 UTC:** every hour of GAGOS today ended cleanly, health is fine, no check failed on GitHub, no pull request of GAGOS's own is open.
 
 ## 2026-12-28 UTC, until 14:06: a chat turn that would not end is repaired; the conversation beside the being is live (branch `docs/state-1228-evening`)
 
