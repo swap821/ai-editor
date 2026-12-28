@@ -6,7 +6,7 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 ## In short, 2026-12-28
 
 ### Open
-- The being and the face, up to 9.9 of 10, first until 8 January. Steps 1 to 3 of 11 are done. Step 4, the conversation, is live and waits for your number. Step 5, work beside it, waits for your merge.
+- The being and the face, up to 9.9 of 10, first until 8 January. Steps 1 to 3 of 11 are done; 4 and the first half of 5 are live and wait for your number. The room *Jobs* waits for your merge.
 - The local model writes about a third slower while the face is open, today's face too. The face is to draw less while it writes.
 - GAGOS watches Claude Code, at first only watching: agreed on 23 December for this week, then left out of the plan. Not begun.
 - Only the security queen may stop a job alone, and you decide when queens disagree: decided, not built. The memory queen can still stop one.
@@ -39,6 +39,22 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - GAGOS shows each moment with its posture. It raises a hand when it needs your yes; a gap at the neck means that the connection is lost.
 - The writing line goes to the foot of the conversation with your first question, and returns when you hide the conversation.
 - The README stays as it is.
+
+## 2026-12-28 UTC, until 19:45: work beside the conversation is live; the room *Jobs* waits for a merge (branch `docs/state-1228-jobs`)
+
+- **Merged by the operator:** #1016 at 17:59, #1017 at 18:27, #1018 (the entry below) at 18:28. GAGOS brought them live by itself, #1016 at 18:22 and the other two at 19:20.
+- **Ready, waits for the operator's merge:** #1019, the second half of step 5 of the face. Two doors stand at the right of the being, *Jobs* and *Files*. Until now the normal view had no way into any room from a fresh page.
+  - *Jobs* begins with what waits for the operator, then the job at work with its way in words, then what is done. A question has two buttons of the same weight. The line under the door says what happened since the operator last looked.
+  - The whole way was tried in real Chrome at two window sizes: half a sentence, open *Jobs*, say yes, read the answer, take the job back, close the room, go on writing. The sentence, the caret, the reading place and the keyboard were kept.
+  - The robot pressed 282 controls in all 18 rooms and in an opened file, and nothing broke. It went in through the new doors too, signed in and signed out.
+  - All 452 test files of the face pass on GitHub, and every other required check.
+  - Windows narrower than 1024 pixels keep today's card above the writing line. They come in step 10.
+- **What two reviewers found in it, and the author's own proofs had not:** after a yes the buttons were open again until the page's next look. A quick second press could have sent a no, and GAGOS would have believed it. One answer counts now, and the same question in the morning message stops asking.
+- **What the repository's guards found:** the file that starts the operator's jobs lies behind GAGOS's own fence, and it took the date of 8 January from a file GAGOS may change. The page hands that date over now. The fence is as it was.
+- **GAGOS learns of a merge sooner, once #1019 is in:** a job says "It is part of me now" as soon as the running program contains it. Until then up to an hour passed, in which the room would have said "waits for your merge" about a change that was already live.
+- **Left on purpose:** while the account panel or the details of the stop are open, the doors are not shown, and so the jobs are not told either. They are back when the panel closes.
+- **The limit of Claude Code's plan:** 93% of the week is used. Building rests until it renews on 2 January at 16:00. GAGOS's own jobs for the operator use the same limit, so the rest is kept for them and for the watch.
+- **The look over GAGOS, 19:43 UTC:** every hour of GAGOS today ended cleanly, health is fine, no check failed on GitHub, no pull request of GAGOS's own is open. 14.9 GB of the disk are free.
 
 ## 2026-12-28 UTC, until 17:50: work stands beside the conversation, ready to be looked at; a question that cost 2.4 seconds costs 0.04 (branch `docs/state-1228-night`)
 
