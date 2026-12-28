@@ -117,6 +117,19 @@ def test_stream_conversation_emits_a_human_state_frame_before_route() -> None:
     assert events.index("turn.started") < events.index("human_state")
 
 
+def test_the_exchange_is_filed_when_the_turn_is_over() -> None:
+    """Filing can load an encoder for a minute; the face waits for "done"."""
+    later: list = []
+    runtime = _make_runtime(extra_overrides={"after_the_answer": later.append})
+    frames = [e.split(":", 1)[0] for e in stream_conversation(_make_context(), runtime)]
+    assert frames[-1] == "done"
+    filed = runtime.extra["_principals"]
+    assert ("index", None) not in filed
+    for work in later:
+        work()
+    assert filed.count(("index", None)) == 1
+
+
 def test_stream_conversation_human_state_reflects_the_real_classifier() -> None:
     context = _make_context()
     runtime = _make_runtime(
