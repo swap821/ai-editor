@@ -17,36 +17,43 @@
 import { useEffect } from 'react';
 import { getFunnelAnchor } from '../superbrain/lib/funnelAnchorBus';
 
-/** Space kept between the intake and the screen's edges, in CSS px. */
-export const INTAKE_MARGIN_PX = 16;
-/** How far below the conus the intake's top edge sits, as a share of the
+/** Space kept between the line and the screen's edges, in CSS px. At the
+ *  bottom it puts the line level with the stop and the menu's button, which
+ *  stand 28 px from the edge: the line has 8 px of padding of its own. */
+export const INTAKE_MARGIN_PX = 20;
+/** How far below the conus the line's top edge sits, as a share of the
  *  viewport's height (the being scales with it): the cauda fans out and its
- *  rings glow just under the conus, so the intake sits beneath them and the
- *  rings stay visible ("you speak here"). Measured at 1440x900: conus 745 px,
- *  rings to ~800 px, intake top 817 px. */
+ *  rings glow just under the conus, so the line sits beneath them and the
+ *  rings stay visible ("you speak here"). */
 export const INTAKE_GAP_VH = 0.08;
+/** In a window at least this much wider than tall the roots end just above
+ *  the corners, so the line stands level with them. It then keeps still while
+ *  the body sways and changes its posture: you are writing on it. */
+export const LEVEL_ASPECT = 1.5;
 
 /**
- * Where the intake's centre-top goes for this frame, or not anchored.
- * Pure, so the placement is tested without a scene.
+ * Where the line goes for this frame, its centre and its LOWER edge, or not
+ * anchored. What waits above it (jobs, offers) grows upward, so the words you
+ * write never move because of it. Pure, so it is tested without a scene.
  *
  * @param {{x:number,y:number,visible:boolean}} anchor the conus on screen
  * @param {{width:number,height:number}} viewport the window, CSS px
- * @param {{width:number,height:number}} intake the intake's own size, CSS px
+ * @param {{width:number,height:number}} line the line's own size, CSS px
  * @returns {{anchored:false} | {anchored:true,x:number,y:number}}
  */
-export function intakePlacement(anchor, viewport, intake) {
+export function intakePlacement(anchor, viewport, line) {
   if (!anchor || !anchor.visible) return { anchored: false };
   const { x, y } = anchor;
   if (!Number.isFinite(x) || !Number.isFinite(y)) return { anchored: false };
   if (x < 0 || x > viewport.width || y < 0 || y > viewport.height) return { anchored: false };
-  const half = intake.width / 2;
+  const half = line.width / 2;
   const minX = INTAKE_MARGIN_PX + half;
   const maxX = viewport.width - INTAKE_MARGIN_PX - half;
   const cx = minX > maxX ? viewport.width / 2 : Math.min(Math.max(x, minX), maxX);
-  const lowest = viewport.height - INTAKE_MARGIN_PX - intake.height;
-  const top = Math.max(INTAKE_MARGIN_PX, Math.min(y + INTAKE_GAP_VH * viewport.height, lowest));
-  return { anchored: true, x: Math.round(cx), y: Math.round(top) };
+  const floor = viewport.height - INTAKE_MARGIN_PX;
+  const level = viewport.width >= LEVEL_ASPECT * viewport.height;
+  const bottom = level ? floor : Math.min(y + INTAKE_GAP_VH * viewport.height + line.height, floor);
+  return { anchored: true, x: Math.round(cx), y: Math.round(bottom) };
 }
 
 /** The face's own rule for the intake, `.lm-app { }`, in a style element of
@@ -102,7 +109,7 @@ export function useBrainstemIntake(ref) {
         : intakePlacement(
           getFunnelAnchor(),
           { width: window.innerWidth, height: window.innerHeight },
-          { width: element.offsetWidth, height: element.offsetHeight },
+          { width: element.offsetWidth, height: (element.querySelector('.gagos-bar') ?? element).offsetHeight },
         );
       const key = placed.anchored ? `${placed.x}|${placed.y}` : 'free';
       if (key === last) return;

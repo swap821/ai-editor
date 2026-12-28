@@ -7,6 +7,8 @@ import { EmergencyControl } from './EmergencyControl';
 import { MirrorConnectionNotice } from './MirrorConnectionNotice';
 import { RestMenu } from './RestMenu';
 import { RestSlotsContext, type RestSlots } from './restSlots';
+import { publishCognition } from '../superbrain/lib/cognitionBus';
+import { interruptSpeech, setVoiceSpeakMuted } from '../workbench/voiceSpeak';
 
 // 28 December, the operator's yes to the picture: at rest the bottom is one line. The
 // stop is always there; everything that stood around it as a box waits behind one
@@ -123,6 +125,34 @@ describe('what a person must see is never put away', () => {
     act(() => useMirrorStore.setState({ approvalRequired: false, projection: 'unavailable', connection: 'disconnected', status: 'offline' }));
     expect(line).toHaveAttribute('data-quiet', 'false');
     expect(within(line as HTMLElement).getByRole('button', { name: 'Try again' })).toBeVisible();
+  });
+});
+
+describe('the button that interrupts GAGOS', () => {
+  it('comes out of the menu while it speaks and goes back after, and the keyboard follows it', async () => {
+    const voice = { localService: true, lang: 'en-IN', name: 'test' };
+    vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} });
+    vi.stubGlobal('speechSynthesis', {
+      speak: (utterance: { onstart?: () => void }) => utterance.onstart?.(),
+      cancel: () => {}, getVoices: () => [voice], pause: () => {}, resume: () => {},
+      addEventListener: () => {}, removeEventListener: () => {},
+    });
+    await show();
+    act(() => setVoiceSpeakMuted(false));
+    fireEvent.click(more());
+    const inMenu = within(panel()).getByRole('button', { name: 'Mute GAGOS voice' });
+    act(() => inMenu.focus());
+    await act(async () => {
+      publishCognition({ type: 'voice-speaking', source: 'gagos', data: { phase: 'reply', reply: 'Your day is free.' } });
+      publishCognition({ type: 'voice-speaking', source: 'gagos', data: { phase: 'reply-complete' } });
+    });
+    const onLine = await screen.findByRole('button', { name: 'Interrupt speech' });
+    expect(panel().contains(onLine)).toBe(false);
+    expect(onLine).toHaveFocus();
+    // Back in the closed menu nothing can hold the focus: it goes to the field.
+    await act(async () => { interruptSpeech(); });
+    expect(screen.queryByRole('button', { name: 'Interrupt speech' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Talk to GAGOS' })).toHaveFocus();
   });
 });
 

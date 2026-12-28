@@ -20,20 +20,24 @@
    stood around the intake as seven boxes. What a person has to see stays out:
    Sign in, a connection that is lost, an engaged stop's details.
 
-   Until it is anchored (no WebGL, the conus off-screen) the row waits at
-   bottom-centre. */
+   Until it is anchored (no WebGL, the conus off-screen) the line waits at
+   bottom-centre, level with the corners. */
 @media (min-width: 768px) and (min-height: 521px) {
   .lm-app[data-working="false"] {
     --intake-w: min(560px, 42vw);
-    --intake-h: 68px;
+    /* Where the corners stand: 28 px above the window's edge, also when a
+       waiting decision makes the face taller than a small window. Then the
+       face, not the window, holds what is fixed (livingMirror.wide.css). */
+    --rest-floor: calc(100% - 100dvh + 28px);
   }
   /* "Brainstem intake at the base. You speak here." The composer sits under
-     the conus, below the cauda rings. */
+     the conus, below the cauda rings: --intake-y is its lower edge, so what
+     waits above the line grows upward and never moves it. */
   .lm-app[data-working="false"] .gagos-intake {
     position: fixed;
     z-index: 2;
     left: var(--intake-x, 50%);
-    bottom: 28px;
+    bottom: calc(100% - var(--intake-y, calc(100dvh - 20px)));
     transform: translateX(-50%);
     display: flex;
     flex-direction: column;
@@ -41,10 +45,23 @@
     width: var(--intake-w);
     pointer-events: none;
   }
-  .lm-app[data-working="false"][data-intake-anchored="true"] .gagos-intake {
-    top: var(--intake-y);
-    bottom: auto;
+  /* What GAGOS can do with the words you are writing: quiet pills above the
+     line, beside the note of where the words go. In less than 440 px the note
+     asks for more than the row has, so it takes a row of its own. */
+  .lm-app[data-working="false"] .gagos-intake .gagos-draft-route:not([hidden]) { flex-wrap: wrap; justify-content: flex-start; padding-inline: var(--space-1); }
+  .lm-app[data-working="false"] .gagos-intake .gagos-draft-route > p {
+    flex: 1 1 max(10rem, (440px - 100%) * 99);
+    color: var(--lm-muted);
+    overflow-wrap: normal;
+    text-shadow: 0 0 3px var(--lm-canvas), 0 0 8px var(--lm-canvas);
   }
+  .lm-app[data-working="false"] .gagos-intake .gagos-local-work {
+    border-color: var(--lm-line);
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--lm-surface) 82%, transparent);
+  }
+  .lm-app[data-working="false"] .gagos-intake .gagos-local-work:hover,
+  .lm-app[data-working="false"] .gagos-intake .gagos-local-work[aria-pressed="true"] { border-color: var(--lm-cyan); }
   /* The nerve you write on: no box, one luminous line out of the roots, from
      the cortex's cyan to the spine's purple. It brightens while you write. */
   .lm-app[data-working="false"] .gagos-intake .gagos-bar {
@@ -81,6 +98,7 @@
   .lm-app[data-working="false"] .gagos-intake .gagos-input::placeholder { color: var(--lm-muted); opacity: 1; }
   /* The line itself shows the focus; a second frame inside it would be a box again. */
   .lm-app[data-working="false"] .gagos-intake .gagos-input:focus-visible { outline-color: transparent; }
+  .lm-app[data-working="false"] .gagos-intake .gagos-voice-note { margin-inline: var(--space-3) var(--space-2); }
   .lm-app[data-working="false"] .gagos-intake .gagos-mic:not(.is-listening) { background: none; }
   .lm-app[data-working="false"] .gagos-intake .gagos-mic,
   .lm-app[data-working="false"] .gagos-intake .gagos-send { flex: 0 0 44px; border-radius: var(--radius-pill); }
@@ -108,12 +126,12 @@
 
   /* "Stop, always": in the left corner, where it also stands while work is
      open, so it never moves; its inspection opens upward from it. Escape still
-     stops a running turn from anywhere. */
+     stops a running turn from anywhere; an open menu closes first. */
   .lm-app[data-working="false"] .lm-stop {
     position: fixed;
     z-index: 3;
     left: 28px;
-    bottom: 28px;
+    bottom: var(--rest-floor);
   }
   .lm-app[data-working="false"] .lm-stop > .lm-stop__engage {
     display: flex;
@@ -144,12 +162,13 @@
     max-height: calc(100dvh - 120px);
   }
 
-  /* Signed out, Sign in is the one thing to do: it waits above the menu's button. */
+  /* Signed out, Sign in is the one thing to do: it stands at the top right,
+     beside the line that says so, and its panel opens under it. */
   .lm-app[data-working="false"] .gagos-status > .gagos-pill--bond {
     position: fixed;
     z-index: 2;
+    top: 28px;
     right: 28px;
-    bottom: 84px;
   }
 
   /* A good connection is the dot on the menu's button, and this line for the
@@ -158,9 +177,10 @@
   .lm-app[data-working="false"][data-being-focus="true"] .lm-connection {
     position: fixed;
     z-index: 2;
-    inset: 16px 16px auto auto;
+    inset: 28px 28px auto auto;
     width: auto;
-    max-width: min(300px, 36vw);
+    max-width: min(420px, 46vw);
+    min-height: 44px;
     height: auto;
     max-height: none;
     padding: 0;
@@ -168,10 +188,14 @@
     background: none;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     overflow: visible;
   }
+  .lm-app[data-working="false"] .lm-connection__message { flex: 0 1 auto; }
+  .lm-app[data-working="false"]:has(.gagos-status > .gagos-pill--bond) .lm-connection { right: 126px; }
   .lm-app[data-working="false"] .lm-connection[data-quiet="true"] {
     width: 1px;
+    min-height: 0;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
@@ -193,15 +217,21 @@
     pointer-events: none;
   }
 
-  /* The menu: one round button in the right corner; its panel opens upward. */
+  /* Without 3D graphics the explanation waits under that row, and the sign-in
+     panel opens over it. */
+  .lm-app[data-working="false"] .lm-renderer-fallback-notice { top: 84px; right: 28px; z-index: 3; }
+
+  /* The menu: one round button in the right corner; its panel opens upward,
+     over everything that was there before it. */
   .lm-app[data-working="false"] .lm-rest-menu {
     position: fixed;
     z-index: 4;
     right: 28px;
-    bottom: 28px;
+    bottom: var(--rest-floor);
     color: var(--lm-text);
     font: 400 15px/1.4 var(--font-inter), sans-serif;
   }
+  .lm-app[data-working="false"] .lm-rest-menu:has(> .lm-rest-menu__panel:not([hidden])) { z-index: 55; }
   .lm-app[data-working="false"] .lm-rest-menu__button {
     position: relative;
     display: grid;
@@ -366,7 +396,7 @@
     left: 28px;
     right: auto;
     top: auto;
-    bottom: 84px;
+    bottom: calc(var(--rest-floor) + 56px);
     box-sizing: border-box;
     width: auto;
     height: auto;
@@ -405,7 +435,7 @@
 }
 
 /* Narrower screens (768 to 1199 wide, 2026-12-08): the intake keeps its place
-   under the conus, as wide as fits between it and the menu's button. */
+   under the conus, as wide as fits between the menu's button and the stop. */
 @media (min-width: 768px) and (max-width: 1199px) and (min-height: 521px) {
-  .lm-app[data-working="false"] { --intake-w: min(560px, max(300px, calc(2 * (100vw - 96px - var(--intake-x, 50vw))))); }
+  .lm-app[data-working="false"] { --intake-w: min(560px, max(300px, min(2 * (100vw - 96px - var(--intake-x, 50vw)), 2 * (var(--intake-x, 50vw) - 240px)))); }
 }

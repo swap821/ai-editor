@@ -273,16 +273,6 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
   const folding = useRef<Animation | null>(null);
   const workspaceToggle = useRef<HTMLButtonElement>(null);
   const conversationButton = useRef<HTMLButtonElement>(null);
-  const focusConversation = useCallback(() => {
-    // Guided navigation is CSS-hidden. Its real app-owned intake remains
-    // mounted, so return there without selecting or clearing the draft.
-    // So is Expert's Conversation button at rest: there it is where you are.
-    if ((experienceMode === 'beginner' || readBeingRestViewport()) && onReturnToConversation) {
-      onReturnToConversation();
-      return;
-    }
-    conversationButton.current?.focus({ preventScroll: true });
-  }, [experienceMode, onReturnToConversation]);
   const navigation = useRef<HTMLElement>(null);
   const workspaceRail = useRef<HTMLElement>(null);
   const mobileMenu = useRef<HTMLDetailsElement>(null);
@@ -298,6 +288,16 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
     ...snapshot.tabs.filter((t) => t.kind !== 'input' && t.lifecycle !== 'retracting').map((t) => ({ id: t.id, title: getMaterializedTabLabel(t), seat: t.seatIndex, pinned: t.pinned })),
   ];
   const working = !!focused || !!artifact;
+  const focusConversation = useCallback(() => {
+    // Guided navigation is CSS-hidden. Its real app-owned intake remains
+    // mounted, so return there without selecting or clearing the draft.
+    // So is Expert's Conversation button at rest: there it is where you are.
+    if ((experienceMode === 'beginner' || (!working && readBeingRestViewport())) && onReturnToConversation) {
+      onReturnToConversation();
+      return;
+    }
+    conversationButton.current?.focus({ preventScroll: true });
+  }, [experienceMode, onReturnToConversation, working]);
   useWorkPlaneFormation(shellRoot, working ? snapshot.focusId : null);
   const secondaryWork = working ? snapshot.tabs.filter((tab) => tab.kind === 'content' && tab.id !== snapshot.focusId
     && tab.lifecycle === 'live' && typeof tab.seatIndex === 'number') : [];
@@ -313,10 +313,11 @@ export function LivingWorkspaceShell({ experienceMode = 'beginner', onReturnToCo
     // Desktop can scroll its long toolbar. Do not carry that offset into the
     // phone's two-control layout; workspace content owns its own scroll state.
     if (navigation.current) navigation.current.scrollLeft = 0;
-    if (focusNavigationAfterResize.current) {
-      focusConversation();
-      focusNavigationAfterResize.current = false;
-    }
+  }, [narrowViewport]);
+  useLayoutEffect(() => {
+    if (!focusNavigationAfterResize.current) return;
+    focusNavigationAfterResize.current = false;
+    focusConversation();
   }, [narrowViewport, focusConversation]);
   const wasWorking = useRef(working);
   // GagosChrome measures the session at startup; the connection notice words

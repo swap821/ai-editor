@@ -6,7 +6,7 @@ import { Proofs, WebSources } from './WebSources';
 import { HumanStateHint, LocalWorkRouteStatus, LocalWorkSetupCheck, MicIcon, SendIcon, SpeakerIcon, StopIcon } from './GagosChromeParts';
 import { ReceiptCard } from '../livingMirror/experience/ReceiptCard';
 import { flushSync } from 'react-dom';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useBrainstemIntake } from './brainstemIntake';
 import {
   keepTranscriptChoice, latestFinishedReply, latestQuestions, readTranscriptChoice, transcriptIsShown,
@@ -98,6 +98,16 @@ export function GagosConversation({
   const warmModel = useWarmModel({ enabled: !emergencyStopped });
   const intakeRef = useRef(null);
   useBrainstemIntake(intakeRef);
+  // The button that interrupts GAGOS is on the line while it speaks and in the
+  // menu otherwise: another element each time, so the focus is handed over.
+  const speakerRef = useRef(null);
+  const speakerFocused = useRef(false);
+  useLayoutEffect(() => {
+    if (!speakerFocused.current) return;
+    speakerFocused.current = false;
+    const speaker = speakerRef.current;
+    (speaker?.closest('[hidden]') ? inputRef.current : speaker)?.focus({ preventScroll: true });
+  }, [voice.speaking, inputRef]);
   // Phase B, poster phase 3: the conversation is the being speaking (BodySpeech
   // near the cortex). At rest on a wide screen the transcript opens beside it with
   // the first words, and its toggle at the intake is remembered. Elsewhere it is
@@ -444,7 +454,10 @@ export function GagosConversation({
         {voice.supported ? (
           // While GAGOS speaks, the button that interrupts it stays at hand.
           <RestSlot name="talk" label="GAGOS speaks aloud" when={!voice.speaking}><button
+            ref={speakerRef}
             type="button"
+            onFocus={() => { speakerFocused.current = true; }}
+            onBlur={() => { speakerFocused.current = false; }}
             className={`gagos-btn gagos-speaker ${voice.muted ? 'is-muted' : ''} ${voice.speaking ? 'is-speaking' : ''}`}
             onClick={() => {
               if (voice.speaking) interruptSpeech();

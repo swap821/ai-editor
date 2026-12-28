@@ -38,10 +38,11 @@ describe('the being is the whole face on every laptop and tablet', () => {
     expect(selectors).toEqual(['.lm-app[data-working="false"]']);
   });
 
-  it('keeps the intake under the conus, never under the menu\'s button', () => {
-    // 96px: the button, its distance from the edge, and air.
-    expect(narrowRule('.lm-app[data-working="false"]'))
-      .toContain('--intake-w: min(560px, max(300px, calc(2 * (100vw - 96px - var(--intake-x, 50vw)))));');
+  it('keeps the intake under the conus, never under the menu\'s button nor the stop', () => {
+    // 96px: the button, its distance from the edge, and air. 240px: the same for an
+    // engaged stop with its details, which the line ran under when only the being shows.
+    expect(narrowRule('.lm-app[data-working="false"]')).toContain('--intake-w: min(560px, max(300px, '
+      + 'min(2 * (100vw - 96px - var(--intake-x, 50vw)), 2 * (var(--intake-x, 50vw) - 240px))));');
   });
 });
 
@@ -59,7 +60,9 @@ function restRule(selector: string): string {
 
 describe('what is not the line waits in one menu at the right corner', () => {
   it('has one button in the corner, and a panel that opens upward and never leaves the window', () => {
-    expect(restRule('.lm-app[data-working="false"] .lm-rest-menu')).toMatch(/position: fixed;[^}]*right: 28px;[^}]*bottom: 28px;/);
+    expect(restRule('.lm-app[data-working="false"] .lm-rest-menu')).toMatch(/position: fixed;[^}]*right: 28px;[^}]*bottom: var\(--rest-floor\);/);
+    // Typed words bring offers above the line; they lay over the open menu's last row.
+    expect(restRule('.lm-app[data-working="false"] .lm-rest-menu:has(> .lm-rest-menu__panel:not([hidden]))')).toContain('z-index: 55;');
     const panel = restRule('.lm-app[data-working="false"] .lm-rest-menu__panel:not([hidden])');
     expect(panel).toMatch(/right: 0;[^}]*bottom: calc\(100% \+ var\(--space-4\)\);/);
     expect(panel).toMatch(/width: min\(340px, calc\(100vw - 56px\)\);[^}]*max-height: calc\(100dvh - 120px\);[^}]*overflow-y: auto;/);

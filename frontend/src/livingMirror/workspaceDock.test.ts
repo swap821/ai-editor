@@ -41,6 +41,35 @@ describe('workspace dock clearance', () => {
     expect(root.dataset.workspaceHeight).toBeUndefined();
   });
 
+  it('watches the mode switch that is there, also after it moved into or out of the resting menu', () => {
+    const root = document.createElement('div');
+    const place = () => {
+      const element = document.createElement('div');
+      element.className = 'gagos-experience-switch';
+      root.replaceChildren(element);
+      return element;
+    };
+    const first = place();
+    let frame: FrameRequestCallback | undefined;
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frame = callback; return 1; });
+    const watched = new Set<Element>();
+    let resize: ResizeObserverCallback | undefined;
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) { resize = callback; }
+      observe(element: Element) { watched.add(element); }
+      unobserve(element: Element) { watched.delete(element); }
+      disconnect() { watched.clear(); }
+    });
+    disposers.push(installWorkspaceDockTracking(root));
+    frame?.(0);
+    expect(watched.has(first)).toBe(true);
+    const second = place();
+    resize?.([], {} as ResizeObserver);
+    frame?.(0);
+    expect(watched.has(first)).toBe(false);
+    expect(watched.has(second)).toBe(true);
+  });
+
   it('tracks the available app height, not the window height, through inset resize and disposal', () => {
     const root = document.createElement('div');
     let height = 699.4;

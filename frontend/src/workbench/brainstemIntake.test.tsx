@@ -11,13 +11,21 @@ import { readLivingMirrorStylesheet } from '../test/livingMirrorStylesheet';
 // speak here." The composer follows the being's conus at rest on wide screens.
 
 const VIEWPORT = { width: 1440, height: 900 };
+const TALL = { width: 900, height: 1100 };
 const INTAKE = { width: 560, height: 60 };
 const HIDDEN = { x: 0, y: 0, visible: false, world: [0, 0, 0] as [number, number, number], intake: 0, flow: 0 };
 
 describe('intakePlacement', () => {
-  it('sits centred under the conus, below its rings', () => {
-    expect(intakePlacement({ x: 940, y: 745, visible: true }, VIEWPORT, INTAKE))
-      .toEqual({ anchored: true, x: 940, y: Math.round(745 + INTAKE_GAP_VH * 900) });
+  it('sits centred under the conus, below its rings, where the window is tall', () => {
+    expect(intakePlacement({ x: 480, y: 700, visible: true }, TALL, INTAKE))
+      .toEqual({ anchored: true, x: 480, y: Math.round(700 + INTAKE_GAP_VH * 1100) + INTAKE.height });
+  });
+
+  it('stands level with the corners in a window wider than tall, and keeps still while the body sways', () => {
+    // The stop and the menu's button stand 28px from the edge; the line has 8px of padding.
+    for (const y of [690, 698, 745]) {
+      expect(intakePlacement({ x: 940, y, visible: true }, VIEWPORT, INTAKE)).toEqual({ anchored: true, x: 940, y: 900 - 28 + 8 });
+    }
   });
 
   it('is not anchored when the conus is hidden, non-finite or off-screen', () => {
@@ -29,8 +37,8 @@ describe('intakePlacement', () => {
   });
 
   it('never leaves the screen: clamped to the margins, low conus or edge conus', () => {
-    const low = intakePlacement({ x: 940, y: 880, visible: true }, VIEWPORT, INTAKE);
-    expect(low).toEqual({ anchored: true, x: 940, y: 900 - INTAKE_MARGIN_PX - INTAKE.height });
+    const low = intakePlacement({ x: 480, y: 1090, visible: true }, TALL, INTAKE);
+    expect(low).toEqual({ anchored: true, x: 480, y: 1100 - INTAKE_MARGIN_PX });
     const left = intakePlacement({ x: 30, y: 500, visible: true }, VIEWPORT, INTAKE);
     expect(left).toMatchObject({ anchored: true, x: INTAKE_MARGIN_PX + INTAKE.width / 2 });
     const right = intakePlacement({ x: 1430, y: 500, visible: true }, VIEWPORT, INTAKE);
@@ -78,13 +86,35 @@ describe('useBrainstemIntake', () => {
     const intake = screen.getByTestId('intake');
     expect(intake.dataset.intakeAnchored).toBe('true');
     expect(intake.style.getPropertyValue('--intake-x')).toBe('940px');
-    expect(intake.style.getPropertyValue('--intake-y')).toBe(`${Math.round(745 + INTAKE_GAP_VH * 900)}px`);
+    expect(intake.style.getPropertyValue('--intake-y')).toBe(`${900 - INTAKE_MARGIN_PX}px`);
 
     setFunnelAnchor(HIDDEN);
     tick();
     expect(intake.dataset.intakeAnchored).toBeUndefined();
     expect(intake.style.getPropertyValue('--intake-x')).toBe('');
     expect(intake.style.getPropertyValue('--intake-y')).toBe('');
+  });
+
+  it('measures the line itself, so what waits above it never moves the words you write', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 900 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1100 });
+    let rows = 0;
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+      .mockImplementation(function measured(this: HTMLElement) { return this.className === 'gagos-bar' ? 60 : 60 + rows; });
+    function Line() {
+      const ref = useRef<HTMLDivElement>(null);
+      useBrainstemIntake(ref);
+      return <div ref={ref} data-testid="intake"><div className="gagos-bar" /></div>;
+    }
+    setFunnelAnchor({ ...HIDDEN, x: 480, y: 700, visible: true });
+    render(<Line />);
+    tick();
+    const before = screen.getByTestId('intake').style.getPropertyValue('--intake-y');
+    rows = 52;
+    tick();
+    expect(before).toBe(`${Math.round(700 + INTAKE_GAP_VH * 1100) + 60}px`);
+    expect(screen.getByTestId('intake').style.getPropertyValue('--intake-y')).toBe(before);
+    height.mockRestore();
   });
 
   it('stops following the body when the face unmounts', () => {
@@ -165,8 +195,9 @@ describe('the composer is the brainstem intake', () => {
     const placed = restRule(css, '.lm-app[data-working="false"] .gagos-intake');
     expect(placed).toMatch(/position:\s*fixed/);
     expect(placed).toMatch(/left:\s*var\(--intake-x, 50%\)/);
-    expect(restRule(css, '.lm-app[data-working="false"][data-intake-anchored="true"] .gagos-intake'))
-      .toMatch(/top:\s*var\(--intake-y\)/);
+    // Its lower edge: the offers and the jobs above the line grow upward.
+    expect(placed).toContain('bottom: calc(100% - var(--intake-y, calc(100dvh - 20px)));');
+    expect(placed).not.toMatch(/\btop:/);
     // Working keeps the column composer until Phase M: no working-state rule moves it.
     const intakeSelectors = css.match(/[^{}]*\.gagos-intake[^{]*\{/g) ?? [];
     for (const selector of intakeSelectors) expect(selector).toContain('[data-working="false"]');
@@ -200,7 +231,10 @@ describe('status is read off the body, at rest on a wide screen', () => {
   it('keeps Stop in the left corner, where it also stands while work is open, opening upward', () => {
     const stop = restRule(css, '.lm-app[data-working="false"] .lm-stop');
     expect(stop).toMatch(/position:\s*fixed/);
-    expect(stop).toMatch(/left:\s*28px;\s*bottom:\s*28px/);
+    expect(stop).toMatch(/left:\s*28px;\s*bottom:\s*var\(--rest-floor\)/);
+    // 28px above the WINDOW's edge: a waiting decision can make the face taller
+    // than a small window, and Stop slid out of sight with its lower edge.
+    expect(restRule(css, '.lm-app[data-working="false"]')).toContain('--rest-floor: calc(100% - 100dvh + 28px);');
     const inspection = restRule(css, '.lm-app[data-working="false"] .lm-stop__detail');
     expect(inspection).toMatch(/bottom:\s*calc\(100% \+ 10px\)/);
     expect(inspection).toMatch(/top:\s*auto/);
@@ -216,16 +250,17 @@ describe('status is read off the body, at rest on a wide screen', () => {
     expect(box).toMatch(/pointer-events:\s*none;/);
   });
 
-  it('keeps Sign in in sight, above the menu\'s button', () => {
+  it('keeps Sign in in sight, beside the line that says you are not signed in', () => {
     const account = restRule(css, '.lm-app[data-working="false"] .gagos-status > .gagos-pill--bond');
     expect(account).toMatch(/position:\s*fixed/);
-    expect(account).toMatch(/right:\s*28px;\s*bottom:\s*84px/);
+    expect(account).toMatch(/top:\s*28px;\s*right:\s*28px/);
+    expect(restRule(css, '.lm-app[data-working="false"]:has(.gagos-status > .gagos-pill--bond) .lm-connection')).toMatch(/right:\s*126px/);
   });
 
   it('says a good connection quietly, and any other at the top right, without a panel', () => {
     const line = restRule(css, '.lm-app[data-working="false"][data-being-focus="true"] .lm-connection');
     expect(line).toMatch(/position:\s*fixed/);
-    expect(line).toMatch(/inset:\s*16px 16px auto auto/);
+    expect(line).toMatch(/inset:\s*28px 28px auto auto/);
     expect(line).toMatch(/background:\s*none/);
     expect(line).toMatch(/border:\s*0/);
     const quiet = restRule(css, '.lm-app[data-working="false"] .lm-connection[data-quiet="true"]');
