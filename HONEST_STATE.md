@@ -6,7 +6,7 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 ## In short, 2026-12-28
 
 ### Open
-- The face comes first until 8 January: nothing stands still, every button does what it says, and a robot tries it before each change.
+- The face comes first until 8 January: its architecture, its experience and its appearance. Every button does what it says, and a robot tries it before each change.
 - GAGOS watches Claude Code, at first only watching: agreed on 23 December for this week, then left out of the plan. Not begun.
 - Only the security queen may stop a job alone, and you decide when queens disagree: decided, not built. The memory queen can still stop one.
 - More sentences about you: 13 of the 50 to 80 planned are in. Then the test: 20 questions about you, at least 18 right.
@@ -21,7 +21,7 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 ### Waiting for you
 - Your first use of "Make it a job" and "write it", and a yes or no to GAGOS's questions. 11 of the plan's 20 steps are proven by your own use.
 - One command draws the line under the old signed record; from then on GAGOS signs its work.
-- The laptop wants a restart, the first since 11 December: 27 of its 31 GB of memory are taken. One command gives Docker's disk space back too, when you like.
+- One command gives Docker's disk space back to Windows, when you like.
 - One appointment of 15 minutes: about 13 small decisions, each with a recommendation.
 - Your look at the new face: the being, the conversation beside it, the buttons.
 - On 8 January: your signature under the permission for missions.
@@ -35,6 +35,17 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - The security queen may stop a job alone, the others warn. When queens disagree, you decide. (Not built yet.)
 - From January GAGOS sets its own goals. Its first question: what does my operator need?
 - The README stays as it is.
+
+## 2026-12-28 UTC, morning: the package updates are live, the laptop is restarted, and the freeze of the face is measured (branch `docs/state-1228-morning`)
+
+- **Merged by the operator:** #1003, #1007 and #1008 at 03:03 and 03:04. All of master's checks at `c2680392` are green.
+- **Installed by Claude Code** at 03:30, as announced: two images for the sandbox, the Python packages, the packages of the face. GAGOS was away for 110 seconds. Backend, executor and face answer, and the being is there.
+- **The operator restarted the laptop** at 03:38. Memory in use went from 25 to 17 GB, 17 GB of disk are free, and GAGOS came back by itself. Its hours since then ended well.
+- **The robot has now tried the face with the new packages to the end,** which the entry below could not say: 232 controls pressed, signed out, in Guided and in Expert, then three minutes of rest. It found no new fault. Left from before: 27 controls without a name in Expert and 2 in Guided, 3 covered ones in Guided, and a graphics card at 87 degrees while the page rests.
+- **The freeze at switching views and at opening, pinning and closing a workspace is not what the entry below says.** Measured four times over, each time with proof that the view had really changed: only the first time counts. Opening a workspace costs 0.26 seconds once, closing it 0.15 once; after that nothing stands still. Signing in cost 0.2 seconds, measured once.
+  - Part of the cause of the first opening: the graphics card's programs for it are made at that moment. The cause at closing and signing in is not known.
+  - The higher numbers of the morning probably came from the full memory. That is not proven, because the packages changed too.
+  - The operator feels no freeze. It is closed, unless they meet one.
 
 ## 2026-12-28 UTC, early morning: the quick opening is live; the weekly package updates in one request (branch `chore/package-updates-1228`)
 
