@@ -156,6 +156,9 @@ export function CortexAttentionCurrent({ points, color, lineWidth, opacity, redu
       data-testid="cortex-current"
       points={initialPoints}
       color={color}
+      // While you are at the line, the live nerve says so, and what you both say runs
+      // through the spine as light (nerveImpulse). A still rod over it hid just that.
+      visible={!inputAttention}
       lineWidth={inputAttention ? Math.max(2, lineWidth) : lineWidth}
       frustumCulled={false}
       depthTest={!inputAttention}

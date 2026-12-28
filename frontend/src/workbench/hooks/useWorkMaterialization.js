@@ -521,7 +521,7 @@ export function useWorkMaterialization({
           }
           setWorkResultOutcome({ tabId: writingTab.id, completion: 'awaiting-approval' });
           claimWorkMaterialization(600000);
-          pushMessage('gagos', 'Holding for your approval before I build that.');
+          pushMessage('gagos', 'I need your yes before I build that.');
         } else {
           // Only this request's returned snapshot can establish its artifact.
           // A concurrent/cancelled stream may change the legacy global cache.
@@ -573,7 +573,7 @@ export function useWorkMaterialization({
             if (targetId !== writingTab.id) claimSurface(targetId, token);
             updateMaterializedTab(targetId, { content: { code, language, filepath, streaming: false } });
             activeWorkRef.current = null;
-            pushMessage('gagos', `↳ I've materialized ${filepath} on the spine.`,
+            pushMessage('gagos', `Here is ${filepath}, open beside me.`,
               result.localModel ? { localModel: result.localModel } : undefined);
           } else {
             if (hasCode) {
@@ -593,9 +593,9 @@ export function useWorkMaterialization({
                 localOnly ? { localRequestToEdit: text, localModel: result.localModel } : undefined);
             } else {
               const failure = localFailure || result?.routeError || (localOnly
-                ? 'Local-only Work ended without a reply.'
+                ? 'The job on this laptop ended without an answer.'
                 : result?.failureText ? `GAGOS could not finish: ${result.failureText}`
-                : 'COGNITION FAULT: the stream ended before any code or reply arrived.');
+                : 'The work broke off before there was any code or answer.');
               const cut = localFailure || result?.failureText || 'response interrupted before completion';
               const message = replyText ? `${replyText}\n\n[${cut}]` : failure;
               // Local-only failures keep their own editable recovery in the log.
@@ -660,8 +660,8 @@ export function useWorkMaterialization({
         if (turnTokenRef.current !== token) return;
         retireChatReply(token);
         if (!reply.trim()) {
-          pushMessage('gagos', 'COGNITION FAULT: the stream ended before any reply arrived.');
-          onTurnFailed?.('The stream ended before any reply arrived.');
+          pushMessage('gagos', 'My answer broke off before the first word.', { retry: text, retryLocalOnly: localOnly, retryModelId: askedOf });
+          onTurnFailed?.('The answer broke off before the first word.');
           setConversationPhase('error');
           publishCognition({ type: 'voice-speaking', source: 'gagos', intensity: 0.4, data: { phase: 'error' } });
           return;
@@ -686,7 +686,7 @@ export function useWorkMaterialization({
       const isAbort = error instanceof Error && error.name === 'AbortError';
       if (isAbort) {
         setConversationPhase('error');
-        pushMessage('gagos', 'Generation interrupted. No completed outcome is established.',
+        pushMessage('gagos', 'Stopped here. What I had begun is not finished.',
           localOnly ? { localRequestToEdit: text } : undefined);
         return;
       }
@@ -695,8 +695,8 @@ export function useWorkMaterialization({
       const offline = error instanceof TypeError || /failed to fetch|networkerror|load failed|abort/i.test(detail);
       if (offline) setOnline(false);
       const msg = offline
-        ? "I can't reach my backend right now. It may be offline; your words are safe, retry when it's back."
-        : `That turn was interrupted (${detail}).`;
+        ? "I can't reach the part of me that thinks. Your words are safe: try again when it is back."
+        : `My answer broke off (${detail}).`;
       if (gagosId !== null) {
         updateMessage(gagosId, partialReply ? partialReply + '\n\n' + msg : msg, { retry: text, retryLocalOnly: localOnly, retryModelId: askedOf, retryWork: work, streaming: false });
       } else {

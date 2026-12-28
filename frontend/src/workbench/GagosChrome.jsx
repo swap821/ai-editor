@@ -18,6 +18,7 @@
  * voice-speaking) so the 3D being still reacts (posture, glow).
  */
 import { RestSlot } from '../livingMirror/RestSlot';
+import { VoiceState } from './VoiceState';
 import { useInRestMenu } from '../livingMirror/restSlots';
 import './GagosChrome.css';
 import './GagosChrome.conversation.css';
@@ -435,7 +436,7 @@ export default function GagosChrome({
   // Enter asks the chat. Only a job brought back with "Edit request" is one at once.
   const jobDraft = canSend && draftRequiresLocalWork;
   const localDraft = jobDraft || (canSend && localWork);
-  const draftRoute = canSend && !localDraft ? `Chat uses ${chatModel.name}.` : '';
+  const draftRoute = canSend && !localDraft ? chatModel.goes : '';
   const showDraftRoute = canSend;
   const waitingForWork = stopStatus
     ? (stopStatus === 'stopping' ? 'Stopping Local-only Work…' : 'Requesting stop…')
@@ -504,12 +505,9 @@ export default function GagosChrome({
   const voiceNeedsAttention = listening || voiceStatusNeedsAttention({ state: voiceState, error: voiceError });
   const showWelcomeBeforeVoiceStatus = guided && messages.length === 0 && !busy && !voiceNeedsAttention;
   const voiceStatusNode = (
-    <div className="gagos-voice-state" role="status">
-      {voicePresentation.status}{voicePresentation.error ? ` · ${voicePresentation.error}` : ''}
-      {voice.localVoiceUnavailable ? <div>Speech needs a local voice. The reply is still readable.</div> : null}
-    </div>
+    <VoiceState status={voicePresentation.status} error={voicePresentation.error} needsYou={voiceNeedsAttention} noLocalVoice={voice.localVoiceUnavailable} />
   );
-  const voiceDetailsNode = !backendVoice.stt && browserVoiceAvailable ? (
+  const voiceDetailsNode = <RestSlot name="talk">{!backendVoice.stt && browserVoiceAvailable ? (
     <details className="gagos-voice-options">
       <summary>{experienceMode === 'beginner' ? 'Voice options (optional)' : 'Voice route'}</summary>
       <label className="gagos-voice-route"><input type="checkbox" checked={browserVoiceAllowed} onChange={(event) => { stopMic(); setBrowserVoiceAllowed(event.target.checked); }} />
@@ -521,7 +519,7 @@ export default function GagosChrome({
     </details>
   ) : experienceMode === 'beginner' ? (
     <p className="gagos-voice-note">Voice is for conversation; actions still need your approval.</p>
-  ) : null;
+  ) : null}</RestSlot>;
   // Streaming is already a reply in flight, not model-thought. Keep the
   // visible progress cue aligned with the same distinction used by the live
   // status announcement and the presentation kernel.

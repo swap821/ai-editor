@@ -251,7 +251,7 @@ describe('intake attachment through the rendered engine', () => {
   });
 
   it('glows while GAGOS answers, by the name its answers really carry', async () => {
-    const root = createRoot(document.createElement('canvas')), store = _roots.get([..._roots.keys()].at(-1)!)!.store;
+    const root = createRoot(document.createElement('canvas')), store = _roots.get([..._roots.keys()].pop()!)!.store;
     await root.configure({ gl: { render() {}, setSize() {}, setPixelRatio() {} } as unknown as RootState['gl'],
       scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(26, 1, 0.1, 100), frameloop: 'never',
       size: { width: 500, height: 500, left: 0, top: 0 } });

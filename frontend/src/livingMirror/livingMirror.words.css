@@ -1,0 +1,327 @@
+/* The conversation beside the being (28 December 2026). GAGOS's words stand large and
+   bright on its nerve, yours at the right in the spine's purple. The nerve comes out of
+   the being's root as a live 3D line, turns into the line you write on, bends at the
+   left corner and runs up to its words: being, line and words are one nerve
+   (workbench/hooks/useNerveSignals.js sends the lights along it).
+
+   `data-line="words"` stands on the conversation once you have asked something and it is
+   shown (workbench/hooks/useLineAtTheWords.js). Before that, with only the being on the
+   page, and while a decision waits for you, the line keeps its place under the being
+   (livingMirror.being.css). Phones, small windows and open work have their own rules. */
+@property --caret { syntax: '<length>'; inherits: true; initial-value: 24px; }
+@media (min-width: 768px) and (min-height: 521px) {
+  .lm-app[data-working="false"] {
+    --words-w: clamp(340px, 42vw, 500px);
+    --words-size: 19px;
+    /* The foot of the line: over Emergency stop, and in Expert over the Workspaces menu. */
+    --words-foot: calc(100% - 100dvh + 84px);
+    /* The line and the room above it. The words end there also while the line is away,
+       so its coming never moves them. */
+    --words-line: 82px;
+  }
+  .lm-app[data-working="false"][data-experience-mode="expert"],
+  .lm-app[data-working="false"]:has(.lm-shell[data-experience-mode="expert"]) { --words-foot: calc(100% - 100dvh + 140px); }
+  .lm-app[data-working="false"]:not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)) .gagos-chat {
+    position: fixed;
+    top: 28px;
+    bottom: calc(var(--words-foot) + var(--words-line));
+    left: 28px;
+    width: var(--words-w);
+    gap: 0;
+    overflow: visible;
+  }
+  .lm-app[data-working="false"]:not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)) .gagos-chat[data-line="words"] { bottom: var(--words-foot); }
+
+  /* What was said last stands directly above the line; older words rise and dissolve.
+     The room at the sides is for the light around the nerve, and for a scroll bar that
+     shows itself only under the mouse. */
+  .lm-app[data-working="false"] .gagos-chat__context {
+    display: flex;
+    flex-direction: column;
+    margin-inline: -16px;
+    padding-inline: 16px;
+    scroll-padding-top: 52px;
+    scrollbar-gutter: stable;
+    scrollbar-color: transparent transparent;
+    -webkit-mask-image: linear-gradient(transparent, #000 60px);
+    mask-image: linear-gradient(transparent, #000 60px);
+  }
+  .lm-app[data-working="false"] .gagos-chat__context:hover { scrollbar-color: color-mix(in srgb, var(--lm-text) 20%, transparent) transparent; }
+  .lm-app[data-working="false"] .gagos-chat__context > * { flex: 0 0 auto; }
+  .lm-app[data-working="false"] .gagos-chat__context .gagos-thread {
+    gap: 0;
+    margin-top: auto;
+    padding: 56px 0 0 24px;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .lm-app[data-working="false"] .gagos-chat__context .gagos-thread:empty { display: none; }
+  /* What concerns your next words stands where you write them: a stop, the microphone. */
+  .lm-app[data-working="false"] .gagos-chat__context > .gagos-voice-state,
+  .lm-app[data-working="false"] .gagos-chat__context > .gagos-voice-note,
+  .lm-app[data-working="false"] .gagos-chat__context > button {
+    order: 1;
+    align-self: flex-start;
+    margin: 18px 0 0 24px;
+    color: var(--lm-muted);
+    font: 400 15px/1.5 var(--font-inter), sans-serif;
+  }
+
+  /* The nerve beside the words: quiet along the past, bright from the newest answer on. */
+  .lm-app[data-working="false"] .gagos-thread::before,
+  .lm-app[data-working="false"] .gagos-msg--gagos.is-latest::before,
+  .lm-app[data-working="false"] .gagos-thinking-echo::before,
+  .lm-app[data-working="false"] .gagos-reflex-echo::before {
+    content: '';
+    position: absolute;
+    top: calc(var(--words-size) * .775);
+    bottom: 0;
+    left: 3px;
+    width: 1.5px;
+    background: var(--lm-cyan);
+    box-shadow: 0 0 8px var(--accent-glow);
+    opacity: .8;
+    pointer-events: none;
+  }
+  .lm-app[data-working="false"] .gagos-thread::before {
+    top: calc(56px + var(--words-size) * .775);
+    background: linear-gradient(color-mix(in srgb, var(--lm-cyan) 25%, transparent), var(--lm-cyan));
+    box-shadow: none;
+    opacity: .4;
+  }
+  .lm-app[data-working="false"] .gagos-msg--gagos.is-latest::before { left: -21px; }
+  .lm-app[data-working="false"] .gagos-thinking-echo::before,
+  .lm-app[data-working="false"] .gagos-reflex-echo::before {
+    top: -24px;
+    background: linear-gradient(color-mix(in srgb, var(--lm-cyan) 50%, transparent) calc(24px + var(--words-size) * .775), var(--lm-cyan) 0);
+  }
+
+  .lm-app[data-working="false"] .gagos-msg {
+    margin-bottom: 26px;
+    font: 300 var(--words-size)/1.55 var(--font-outfit), sans-serif;
+    text-shadow: 0 0 3px var(--lm-canvas), 0 0 10px var(--lm-canvas);
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition: color .6s ease;
+  }
+  .lm-app[data-working="false"] .gagos-msg:last-child { margin-bottom: 0; }
+  .lm-app[data-working="false"] .gagos-msg--gagos { color: var(--lm-muted); }
+  .lm-app[data-working="false"] .gagos-msg--gagos.is-latest { color: var(--lm-text); }
+  .lm-app[data-working="false"] .gagos-msg__gap { display: block; height: 11px; overflow: hidden; }
+  .lm-app[data-working="false"] .gagos-msg--gagos .gagos-msg__node {
+    top: calc(var(--words-size) * .775);
+    left: -24.75px;
+    width: 9px;
+    height: 9px;
+    background: var(--lm-cyan);
+    box-shadow: none;
+    opacity: .55;
+    animation: none;
+    transition: opacity .6s ease;
+  }
+  .lm-app[data-working="false"] .gagos-msg--gagos.is-latest .gagos-msg__node { box-shadow: 0 0 10px var(--lm-cyan); opacity: 1; }
+
+  /* Yours: at the other side, on the purple end of the same nerve. */
+  .lm-app[data-working="false"] .gagos-msg--user {
+    align-self: flex-end;
+    width: fit-content;
+    max-width: 80%;
+    margin-bottom: 24px;
+    padding: 1px 24px 1px 0;
+    color: color-mix(in srgb, var(--lm-purple) 38%, var(--lm-text));
+    font: 500 15px/1.5 var(--font-inter), sans-serif;
+  }
+  .lm-app[data-working="false"] .gagos-msg--user::before {
+    content: '';
+    position: absolute;
+    inset: 12px 3px 3px auto;
+    width: 1.5px;
+    border-radius: 1px;
+    background: linear-gradient(var(--lm-purple), color-mix(in srgb, var(--lm-purple) 30%, transparent));
+    box-shadow: 0 0 8px color-mix(in srgb, var(--lm-purple) 60%, transparent);
+    pointer-events: none;
+  }
+  .lm-app[data-working="false"] .gagos-msg--user .gagos-msg__node {
+    top: 12px;
+    right: 0;
+    left: auto;
+    width: 7.5px;
+    height: 7.5px;
+    background: var(--lm-purple);
+    box-shadow: 0 0 9px var(--lm-purple);
+    animation: none;
+  }
+
+  /* While it thinks, the nerve's end waits where the answer will begin. */
+  .lm-app[data-working="false"] .gagos-thinking-echo,
+  .lm-app[data-working="false"] .gagos-reflex-echo {
+    position: relative;
+    align-self: stretch;
+    margin: 24px 0 0;
+    padding: 0 0 0 24px;
+    color: var(--lm-muted);
+    font: 300 var(--words-size)/1.55 var(--font-outfit), sans-serif;
+    letter-spacing: normal;
+    text-transform: none;
+    text-shadow: 0 0 3px var(--lm-canvas), 0 0 10px var(--lm-canvas);
+    opacity: 1;
+  }
+  .lm-app[data-working="false"] .gagos-thinking-echo--replying,
+  .lm-app[data-working="false"] .gagos-thinking-echo .gagos-typing { display: none; }
+  .lm-app[data-working="false"] .gagos-thinking-echo::after {
+    content: '';
+    position: absolute;
+    top: calc(var(--words-size) * .775);
+    left: -.75px;
+    width: 9px;
+    height: 9px;
+    margin-top: -4.5px;
+    border-radius: 50%;
+    background: var(--lm-cyan);
+    box-shadow: 0 0 10px var(--lm-cyan);
+    animation: gagos-waits 1.8s ease-in-out infinite alternate;
+  }
+  @keyframes gagos-waits { from { opacity: .35; scale: .8; } to { opacity: 1; scale: 1.15; } }
+
+  /* What you can do with an answer: quiet words, each as easy to hit as a button. */
+  .lm-app[data-working="false"] .gagos-msg .gagos-next,
+  .lm-app[data-working="false"] .gagos-msg .gagos-retry-actions { display: flex; gap: 0 22px; margin: 0; }
+  .lm-app[data-working="false"] .gagos-msg .gagos-retry,
+  .lm-app[data-working="false"] .gagos-msg__text > .gagos-questions__detail > summary {
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--lm-cyan);
+    font: 500 14px/1.2 var(--font-inter), sans-serif;
+    text-decoration: underline transparent;
+    text-underline-offset: 5px;
+    cursor: pointer;
+    transition: text-decoration-color var(--dur-base) ease;
+  }
+  .lm-app[data-working="false"] .gagos-msg .gagos-retry:hover:not(:disabled),
+  .lm-app[data-working="false"] .gagos-msg__text > .gagos-questions__detail > summary:hover { text-decoration-color: currentColor; }
+  .lm-app[data-working="false"] .gagos-msg:not(.is-latest) .gagos-retry,
+  .lm-app[data-working="false"] .gagos-msg:not(.is-latest) .gagos-msg__text > .gagos-questions__detail > summary { color: color-mix(in srgb, var(--lm-cyan) 65%, var(--lm-canvas)); }
+  /* "How I know" is a control: it says so with a small arrow, and stands in the same row. */
+  .lm-app[data-working="false"] .gagos-msg__text > .gagos-questions__detail:not([open]) { float: left; margin-right: 22px; }
+  .lm-app[data-working="false"] .gagos-msg__text > .gagos-questions__detail > summary { display: inline-flex; align-items: center; gap: 8px; list-style: none; }
+  .lm-app[data-working="false"] .gagos-msg__text > .gagos-questions__detail > summary::-webkit-details-marker { display: none; }
+  .lm-app[data-working="false"] .gagos-msg__text > .gagos-questions__detail > summary::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform var(--dur-base) var(--ease-out-expo);
+  }
+  .lm-app[data-working="false"] .gagos-msg__text > .gagos-questions__detail[open] > summary::after { transform: translateY(1px) rotate(225deg); }
+  .lm-app[data-working="false"] .gagos-msg__model { margin-top: 6px; color: var(--lm-muted); font: 400 13px/1.45 var(--font-inter), sans-serif; }
+
+  /* The line at the foot of the words. */
+  .lm-app[data-working="false"]:not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)) .gagos-chat[data-line="words"] .gagos-intake {
+    position: relative;
+    inset: auto;
+    flex: 0 0 auto;
+    width: 100%;
+    margin-top: 22px;
+    transform: none;
+  }
+  .lm-app[data-working="false"]:not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)) .gagos-chat[data-line="words"] .gagos-intake .gagos-bar { padding-left: 24px; }
+  .lm-app[data-working="false"]:not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)) .gagos-chat[data-line="words"] .gagos-intake .gagos-bar::after { display: none; }
+  /* What GAGOS can do with the words you are writing waits beside Emergency stop, under
+     the line: above it, it would push the conversation up with the first letter. */
+  .lm-app[data-working="false"]:not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)) .gagos-chat[data-line="words"] .gagos-intake .gagos-draft-route:not([hidden]) {
+    position: absolute;
+    top: calc(100% + 12px);
+    left: 178px;
+    flex-wrap: nowrap;
+    gap: 18px;
+    width: max-content;
+    min-height: 44px;
+    padding: 0;
+  }
+  .lm-app[data-working="false"]:not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)) .gagos-chat[data-line="words"] .gagos-intake .gagos-draft-route > p { flex: 0 1 auto; max-width: 44vw; }
+  .lm-app[data-working="false"]:not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)) .gagos-chat[data-line="words"] .gagos-intake .gagos-local-work {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--lm-muted);
+    font: 500 14px/1.2 var(--font-inter), sans-serif;
+  }
+  .lm-app[data-working="false"]:not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)) .gagos-chat[data-line="words"] .gagos-intake .gagos-local-work:hover,
+  .lm-app[data-working="false"]:not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)) .gagos-chat[data-line="words"] .gagos-intake .gagos-local-work[aria-pressed="true"] { color: var(--lm-cyan); }
+
+  /* The page's part of the nerve: where the lights run. Under the being it lies on the
+     line that is drawn there; at the words it draws line, bend and rise itself. */
+  .lm-app[data-working="false"] .gagos-intake .gagos-nerve {
+    display: block;
+    position: absolute;
+    inset: auto 0 0;
+    height: 0;
+    pointer-events: none;
+  }
+  .lm-app[data-working="false"]:not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)) .gagos-chat[data-line="words"] .gagos-intake .gagos-nerve {
+    inset: -22px 0 0 3px;
+    height: auto;
+    overflow: clip;
+    overflow-clip-margin: 9px;
+    filter: drop-shadow(0 0 6px var(--accent-glow));
+  }
+  .lm-app[data-working="false"]:not([data-being-focus="true"]):not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)) .gagos-chat[data-line="words"] .gagos-intake .gagos-nerve::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    --glow: transparent;
+    padding: 0 0 1.5px 1.5px;
+    border-radius: 0 0 0 18px;
+    background:
+      radial-gradient(70px 12px at var(--caret) 100%, var(--glow), transparent),
+      linear-gradient(90deg, var(--lm-cyan) 12%, var(--lm-purple) 96%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    opacity: .8;
+    transition: opacity var(--dur-base) ease, --caret var(--dur-fast) ease-out;
+  }
+  .lm-app[data-working="false"] .gagos-chat[data-line="words"] .gagos-intake:has(.gagos-bar:focus-within) .gagos-nerve::before { --glow: white; opacity: 1; }
+  /* Where the next word will leave from. Under the being the line is drawn by the bar. */
+  .lm-app[data-working="false"] .gagos-intake .gagos-nerve::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    width: 120px;
+    height: 4px;
+    background: radial-gradient(closest-side, var(--lm-text), color-mix(in srgb, var(--lm-cyan) 60%, transparent) 45%, transparent);
+    opacity: 0;
+    translate: calc(var(--caret) - 50%);
+    transition: translate var(--dur-fast) ease-out, opacity var(--dur-base) ease;
+  }
+  .lm-app[data-working="false"] .gagos-chat:not([data-line="words"]) .gagos-intake:has(.gagos-input:focus) .gagos-nerve::after { opacity: .85; }
+  .lm-app[data-working="false"] .gagos-intake .gagos-nerve__light {
+    position: absolute;
+    bottom: -.5px;
+    left: 0;
+    width: 30px;
+    height: 2.5px;
+    margin-left: -30px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--lm-purple) 30%, white));
+    filter: drop-shadow(0 0 5px var(--lm-purple));
+  }
+  .lm-app[data-working="false"] .gagos-intake .gagos-nerve__light--send { bottom: -1px; width: 170px; height: 3.5px; margin-left: -170px; }
+  .lm-app[data-working="false"] .gagos-intake .gagos-nerve__light--voice {
+    top: 0;
+    bottom: auto;
+    width: 38px;
+    margin-left: 0;
+    background: linear-gradient(90deg, transparent, var(--lm-cyan), white);
+    filter: drop-shadow(0 0 6px var(--lm-cyan));
+  }
+}
+@media (min-width: 768px) and (max-width: 1199px) and (min-height: 521px) {
+  .lm-app[data-working="false"] { --words-size: 17px; }
+}

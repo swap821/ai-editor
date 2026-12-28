@@ -7,7 +7,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Text, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
-import { getReplyVoice } from '@/lib/replyVoiceBus';
+import { areWordsBeside, getReplyVoice } from '@/lib/replyVoiceBus';
 import { deriveBodySpeech, decideBodySpeechSync } from '@/lib/bodySpeech';
 import { useReducedMotion } from '@/lib/reducedMotion';
 
@@ -49,8 +49,8 @@ export default function BodySpeech({ color = '#7bf5fb' }: { color?: string }) {
       sinceMs: performance.now() - v.since,
       reducedMotion: reduced,
     });
-    g.visible = o.active;
-    if (!o.active) return;
+    g.visible = o.active && !areWordsBeside();
+    if (!g.visible) return;
 
     const nowMs = performance.now();
     // Forced recovery cannot cancel Troika's previous font/glyph request. A

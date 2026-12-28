@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
     _queuedSyncs: null as unknown[] | null,
   },
   getReplyVoice: vi.fn(),
+  wordsBeside: false,
   deriveBodySpeech: vi.fn(),
   decideBodySpeechSync: vi.fn(),
   useReducedMotion: vi.fn(),
@@ -35,7 +36,7 @@ vi.mock('@react-three/drei', () => ({
   Billboard: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('@/lib/replyVoiceBus', () => ({ getReplyVoice: h.getReplyVoice }));
+vi.mock('@/lib/replyVoiceBus', () => ({ getReplyVoice: h.getReplyVoice, areWordsBeside: () => h.wordsBeside }));
 vi.mock('@/lib/bodySpeech', () => ({
   deriveBodySpeech: h.deriveBodySpeech,
   decideBodySpeechSync: h.decideBodySpeechSync,
@@ -61,6 +62,7 @@ describe('BodySpeech', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(performance, 'now').mockReturnValue(1500);
     h.frame.cb = null;
+    h.wordsBeside = false;
     Object.assign(h.fake, {
       text: '',
       fillOpacity: 0,
@@ -99,6 +101,20 @@ describe('BodySpeech', () => {
     runFrame();
     expect(groupOf(container).visible).toBe(false);
     expect(h.fake.sync).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not say in small letters what stands large beside the being', () => {
+    const { container } = render(<BodySpeech />);
+    h.deriveBodySpeech.mockReturnValue(active('hello'));
+    h.decideBodySpeechSync.mockReturnValue('sync');
+    h.wordsBeside = true;
+    runFrame();
+    expect(groupOf(container).visible).toBe(false);
+    expect(h.fake.sync).not.toHaveBeenCalled();
+
+    h.wordsBeside = false;
+    runFrame();
+    expect(groupOf(container).visible).toBe(true);
   });
 
   it('does not sync when the decision is skip', () => {

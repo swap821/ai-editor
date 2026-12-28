@@ -88,7 +88,7 @@ describe('GagosChrome intent preview', () => {
     fireEvent.change(input, { target: { value: '' } });
     expect(send).not.toHaveAccessibleDescription();
     expect(screen.queryByRole('button', { name: 'Make it a job' })).not.toBeInTheDocument();
-    const message = 'Chat uses Local (Ollama).';
+    const message = 'Stays on this laptop.';
     for (const text of ['  Build a dashboard', 'scaffold a dashboard', 'Explain this dashboard']) {
       fireEvent.change(input, { target: { value: text } });
       expect(screen.getByText(message)).toBeVisible();
@@ -108,7 +108,7 @@ describe('GagosChrome intent preview', () => {
       fireEvent.change(input, { target: { value: 'What did we change?' } });
 
       expect(screen.queryByRole('button', { name: /Chat model/i })).not.toBeInTheDocument();
-      const message = 'Chat uses Claude Sonnet (your plan).';
+      const message = 'Goes to Claude Sonnet, on your plan.';
       expect(screen.getByText(message)).toBeVisible();
       expect(screen.getByRole('button', { name: 'Send' })).toHaveAccessibleDescription(message);
     } finally {
@@ -150,7 +150,7 @@ describe('GagosChrome intent preview', () => {
       fireEvent.change(restored, { target: { value: 'What did we change?' } });
       expect(send).toHaveAccessibleDescription(/Chat and jobs stay on this laptop/);
       fireEvent.click(screen.getByRole('button', { name: 'Local-only Work' }));
-      expect(send).toHaveAccessibleDescription('Chat uses Claude Sonnet (your plan).');
+      expect(send).toHaveAccessibleDescription('Goes to Claude Sonnet, on your plan.');
     } finally {
       localStorage.removeItem('gagos-chat-model');
     }
@@ -169,7 +169,7 @@ describe('GagosChrome intent preview', () => {
       expect(toggle).toHaveAttribute('aria-pressed', 'true');
       fireEvent.click(toggle);
       expect(input).toHaveValue('Explain the checklist');
-      expect(screen.getByRole('button', { name: 'Send' })).toHaveAccessibleDescription('Chat uses Claude Sonnet (your plan).');
+      expect(screen.getByRole('button', { name: 'Send' })).toHaveAccessibleDescription('Goes to Claude Sonnet, on your plan.');
       expect(toggle).toHaveAttribute('aria-pressed', 'false');
       expect(sendLocalDirective).not.toHaveBeenCalled();
     } finally {
@@ -323,7 +323,7 @@ describe('GagosChrome intent preview', () => {
 
   it.each([
     ['Local model unavailable.', 'Local model unavailable.'],
-    [undefined, 'Local-only Work ended without a reply.'],
+    [undefined, 'The job on this laptop ended without an answer.'],
   ])('retries failed Local-only Work locally after the preference changes (%s)', async (routeError, message) => {
     sendLocalDirective.mockResolvedValue({ ok: false, paused: false, answer: '', routeError });
     const { default: GagosChrome } = await import('./GagosChrome');
