@@ -225,9 +225,7 @@ class _Page:
     def js(self, expression: str) -> Any:
         if expression == states.NOTICE:
             return self.said
-        return json.dumps(
-            {"seen": self.seen, "bad": self.bad, "covered": self.covered}
-        )
+        return json.dumps({"seen": self.seen, "bad": self.bad, "covered": self.covered})
 
 
 @pytest.mark.parametrize(
@@ -349,6 +347,49 @@ def test_the_robot_presses_the_control_it_means(tmp_path) -> None:
     tab = _Tab("Sign in to GAGOS", "Sign in")
     assert robot.Robot(tab, tmp_path).press("Sign in")
     assert tab.clicked == ["Sign in"]
+
+
+class _Rooms(_Tab):
+    """A face whose rooms wait in a list that folds after each choice."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.room, self.open = "", False
+
+    def js(self, expression: str, wait: float = 40) -> Any:
+        if expression == robot.WHERE:
+            return f"expert / {self.room or 'Conversation'} / "
+        if expression == robot.UNFOLD:
+            was, self.open = self.open, True
+            return not was
+        if expression == robot.CONTROLS:
+            seen = [_control("Send"), _control("Workspaces")]
+            seen += [_control(n) for n in ("Files", "Skills")] if self.open else []
+            seen += [_control("Refresh", room=True)] if self.room else []
+            self.names = tuple(c["name"] for c in seen)
+            return json.dumps([c | {"x": i, "y": 0} for i, c in enumerate(seen)])
+        return True if "querySelector(" in expression else super().js(expression)
+
+    def press(self, selector: str, wait: float = 0.5) -> bool:
+        return False
+
+    def click(self, x: float, y: float) -> None:
+        super().click(x, y)
+        if self.clicked[-1] == "Workspaces":
+            self.open = not self.open
+        elif self.clicked[-1] in ("Files", "Skills"):
+            self.room, self.open = self.clicked[-1], False
+
+
+def test_the_robot_goes_into_every_room(tmp_path) -> None:
+    """On 2026-12-28 it folded the list of rooms with its second press, saw one room of
+    sixteen, and reported "80 controls pressed"."""
+    tester = robot.Robot(_Rooms(), tmp_path)
+    tester.crawl("signed in, Expert", 60, 60)
+    inside = [p for p in tester.pressed if p.endswith(": Refresh")]
+    assert inside == ["expert / Files / : Refresh", "expert / Skills / : Refresh"]
+    # What stands beside every room is pressed once with a room open, not in each.
+    assert len([p for p in tester.pressed if p.endswith(": Send")]) == 2
 
 
 def test_a_robot_nobody_signed_in_stops(tmp_path, gagos: Player) -> None:

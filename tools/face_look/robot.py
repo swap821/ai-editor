@@ -40,14 +40,17 @@ CONTROLS = r"""JSON.stringify([...document.querySelectorAll('button, [role=butto
   const top = seen ? document.elementFromPoint(x, y) : null;
   const mine = top && (e.contains(top) || top.contains(e));
   const name = (e.getAttribute('aria-label') || e.innerText || e.placeholder || e.title || [...(e.labels ?? [])].map((l) => l.innerText).join(' ') || e.name || '').trim().replace(/\s+/g, ' ').slice(0, 70);
-  return { tag: e.tagName.toLowerCase(), name, x: Math.round(x), y: Math.round(y), w: Math.round(r.width), h: Math.round(r.height), seen,
+  return { tag: e.tagName.toLowerCase(), name, room: Boolean(e.closest('.lm-surface')), x: Math.round(x), y: Math.round(y), w: Math.round(r.width), h: Math.round(r.height), seen,
     off: Boolean(e.disabled || e.getAttribute('aria-disabled') === 'true'), free: Boolean(mine || top?.closest('label')?.contains(e)),
     by: !top || mine ? '' : top.closest('.lm-rest-menu__panel') ? 'the open menu' : (top.className?.baseVal ?? top.className ?? top.tagName).toString().slice(0, 60) };
 }).filter(Boolean))"""
 WHERE = """(() => { const d = [...document.querySelectorAll('[role=dialog],[role=alertdialog]')].filter(e => e.getClientRects().length).pop();
   const m = document.querySelector('[data-experience-mode]')?.getAttribute('data-experience-mode') ?? '?';
-  const w = document.querySelector('.lm-navigation [aria-current=page]')?.innerText ?? '';
+  const w = document.querySelector('.lm-surface:not([hidden])')?.dataset.workspaceId ?? 'Conversation';
   return [m, w, d ? (d.getAttribute('aria-label') || d.querySelector('h1,h2,h3,header')?.innerText || 'a dialog').trim().slice(0, 40) : ''].join(' / '); })()"""
+#: In Expert the rooms wait in a list that folds, in groups that fold.
+UNFOLD = """(() => { const folded = [...document.querySelectorAll('.lm-navigation details:not([open]) > summary')].find((s) => s.checkVisibility());
+  folded?.click(); return Boolean(folded); })()"""
 LOSE_THE_PICTURE = """(() => { const g = document.querySelector('canvas')?.getContext('webgl2');
   const e = g?.getExtension('WEBGL_lose_context'); e?.loseContext(); return e ? 'lost' : 'no picture to lose'; })()"""
 
@@ -171,25 +174,35 @@ class Robot:
         return False
 
     def crawl(self, name: str, most: int, seconds: float) -> None:
-        """Every control once in each place it stands in."""
-        done, menus, until = set(), 0, time.monotonic() + seconds
+        """Every control once in each place it stands in. What stands beside an open
+        room is one place for all rooms; each room is a place of its own."""
+        done, menus, folds, until = set(), 0, 0, time.monotonic() + seconds
         first = len(self.pressed)
         while len(self.pressed) - first < most and time.monotonic() < until:
             where = self.page.js(WHERE) or "?"
             dialog = where.split(" / ")[-1].strip(" /")
             if not dialog and menus < most and self.menu(True):
                 menus += 1  # what waits in the menu is a control like any other
+            view, room, _ = (
+                where.split(" / ", 2) if where.count(" / ") > 1 else [""] * 3
+            )
+            beside = f"{view} / {room == 'Conversation'} / {dialog}"
             fresh = [
-                c
+                (key, c)
                 for c in self.controls()
-                if may_press(c) and (where, c["name"]) not in done
+                for key in [(where if c.get("room") else beside, c["name"])]
+                if may_press(c) and key not in done
             ]
             if not fresh and dialog and self._leave(where, name):
                 continue
+            if not fresh and folds < most and self.page.js(UNFOLD):
+                folds += 1
+                self.page.listen(0.3)
+                continue
             if not fresh:
                 break
-            c = fresh[0]
-            done.add((where, c["name"]))
+            key, c = fresh[0]
+            done.add(key)
             self.pressed.append(f"{where}: {c['name']}")
             self.during(
                 f"press {c['name']!r} in {where}",
@@ -295,7 +308,7 @@ def run(face: Path, out: Path, parts: tuple[str, ...]) -> None:
                 robot.view(VIEWS[1])
                 robot.layout("signed in, Expert")
                 robot.sweep("signed in, Expert")
-                robot.crawl("signed in, Expert", 150, 420)
+                robot.crawl("signed in, Expert", 300, 420)
                 robot.load("after all of that")
             if "sizes" in parts:
                 for width, height in SIZES:
