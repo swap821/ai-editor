@@ -100,7 +100,7 @@ export function GagosConversation({
   workTabIdsRef,
   workspaceFocusId,
 }) {
-  const warmModel = useWarmModel({ enabled: !emergencyStopped });
+  const warmModel = useWarmModel({ enabled: !emergencyStopped, modelId: chatModel.id });
   const intakeRef = useRef(null);
   useBrainstemIntake(intakeRef);
   // The button that interrupts GAGOS is on the line while it speaks and in the

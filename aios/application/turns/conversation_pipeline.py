@@ -10,6 +10,7 @@ import the FastAPI module back into itself.
 from __future__ import annotations
 
 import time
+from functools import partial
 from typing import Any, Iterator
 
 from aios.application.memory.human_representation import classify_human_state
@@ -216,13 +217,22 @@ def stream_conversation(context: TurnContext, runtime: RuntimeDeps) -> Iterator[
             extra["logger"].warning(
                 "The exchange could not be kept for the next message", exc_info=True
             )
-    extra["index_turn"](
+    file_the_exchange = partial(
+        extra["index_turn"],
         runtime.indexer,
         user_text,
         text,
         authority=runtime.memory_authority,
         principal=extra["principal_id"],
     )
+    # The face sends the next message when it has read "done". Filing may first load
+    # the encoder: on 2026-12-28 the operator had his whole answer and waited another
+    # 87 s for that. So a caller that can, files when the turn is over.
+    after_the_answer = extra.get("after_the_answer")
+    if after_the_answer is not None:
+        after_the_answer(file_the_exchange)
+    else:
+        file_the_exchange()
     if extra["facts_auto_extract"]:
         try:
             proposed_count = 0
