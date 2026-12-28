@@ -60,7 +60,7 @@
     "components/canvas/PostFX.test.tsx": "693e6c898e2b8cac2265070b577bd56b7b98c2a1757bb3402f28f06ec326f496",
     "components/canvas/PostFX.tsx": "43b5e53047c572aa5c718805de3a6afa2cea8d4fc22b97efbebff4ca03efeea3",
     "components/canvas/PresenceViewport.test.tsx": "fab7f5c1ddf57813d355ff9a992f59f66654274d1fa428f797ee9ef48358ff11",
-    "components/canvas/PresenceViewport.tsx": "6754094ce09d7c5859017d781e10a157cfc4c5d6d238e5393f84d51de131b593",
+    "components/canvas/PresenceViewport.tsx": "40b8b6fb78cbf5939760564cab5ad3e33e101a10a08ee3f8272029c6369239fa",
     "components/canvas/ReabsorptionParticles.test.tsx": "5b907a30b5ce20c698495f4246d17ad22709289bcc268c394b0d63b075b0a2c7",
     "components/canvas/ReabsorptionParticles.tsx": "2e4951acbdfc57b73db96edc269586da829c008752813bdda0150e95c371700c",
     "components/canvas/RegionPins.test.tsx": "414a7918c0ed125d5d87a46c8bb6e14fdd1f6c37bc038f62d65f3b22d12ae286",
