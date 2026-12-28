@@ -11,27 +11,33 @@
    --intake-x / --intake-y, with data-intake-anchored. Everything that lives
    at the intake reads that one point:
 
-       [Conversation | Workspaces]      (Expert)
-       [account]
-       [ Stop  ]  [ ========= the composer ========= ]  [connection]
+       (words)                      ( being )
+       ( ) Emergency stop    talk to it ______________ mic send    (...)
 
-   Until it is anchored (no WebGL, the conus off-screen) the row waits at
-   bottom-centre. */
+   One line since 2026-12-28, the operator's yes to the picture: the stop in the
+   left corner, the nerve you write on under the being, one button in the right
+   corner. The other controls moved behind that button (RestMenu); before, they
+   stood around the intake as seven boxes. What a person has to see stays out:
+   Sign in, a connection that is lost, an engaged stop's details.
+
+   Until it is anchored (no WebGL, the conus off-screen) the line waits at
+   bottom-centre, level with the corners. */
 @media (min-width: 768px) and (min-height: 521px) {
   .lm-app[data-working="false"] {
     --intake-w: min(560px, 42vw);
-    --intake-h: 68px;
+    /* Where the corners stand: 28 px above the window's edge, also when a
+       waiting decision makes the face taller than a small window. Then the
+       face, not the window, holds what is fixed (livingMirror.wide.css). */
+    --rest-floor: calc(100% - 100dvh + 28px);
   }
-  /* Expert's composer carries the chat model and swarm too. */
-  .lm-app[data-working="false"][data-experience-mode="expert"] { --intake-w: min(680px, 48vw); }
-
   /* "Brainstem intake at the base. You speak here." The composer sits under
-     the conus, below the cauda rings. */
+     the conus, below the cauda rings: --intake-y is its lower edge, so what
+     waits above the line grows upward and never moves it. */
   .lm-app[data-working="false"] .gagos-intake {
     position: fixed;
     z-index: 2;
     left: var(--intake-x, 50%);
-    bottom: 28px;
+    bottom: calc(100% - var(--intake-y, calc(100dvh - 20px)));
     transform: translateX(-50%);
     display: flex;
     flex-direction: column;
@@ -39,21 +45,63 @@
     width: var(--intake-w);
     pointer-events: none;
   }
-  .lm-app[data-working="false"][data-intake-anchored="true"] .gagos-intake {
-    top: var(--intake-y);
-    bottom: auto;
+  /* What GAGOS can do with the words you are writing: quiet pills above the
+     line, beside the note of where the words go. In less than 440 px the note
+     asks for more than the row has, so it takes a row of its own. */
+  .lm-app[data-working="false"] .gagos-intake .gagos-draft-route:not([hidden]) { flex-wrap: wrap; justify-content: flex-start; padding-inline: var(--space-1); }
+  .lm-app[data-working="false"] .gagos-intake .gagos-draft-route > p {
+    flex: 1 1 max(10rem, (440px - 100%) * 99);
+    color: var(--lm-muted);
+    overflow-wrap: normal;
+    text-shadow: 0 0 3px var(--lm-canvas), 0 0 8px var(--lm-canvas);
   }
-  .lm-app[data-working="false"] .gagos-intake .gagos-bar { flex-wrap: nowrap; }
-  .lm-app[data-working="false"] .gagos-intake .gagos-input { flex: 1 1 auto; min-width: 150px; }
-  /* Expert's chat model reads at the size of its swarm neighbour, so Send
-     always stays inside the intake. */
-  .lm-app[data-working="false"] .gagos-intake .gagos-model {
-    flex: 0 0 auto;
-    padding-inline: 8px;
-    font-size: 11px;
-    white-space: nowrap;
+  .lm-app[data-working="false"] .gagos-intake .gagos-local-work {
+    border-color: var(--lm-line);
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--lm-surface) 82%, transparent);
   }
-  .lm-app[data-working="false"] .gagos-intake .gagos-send { flex: 0 0 44px; }
+  .lm-app[data-working="false"] .gagos-intake .gagos-local-work:hover,
+  .lm-app[data-working="false"] .gagos-intake .gagos-local-work[aria-pressed="true"] { border-color: var(--lm-cyan); }
+  /* The nerve you write on: no box, one luminous line out of the roots, from
+     the cortex's cyan to the spine's purple. It brightens while you write. */
+  .lm-app[data-working="false"] .gagos-intake .gagos-bar {
+    flex-wrap: nowrap;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-1);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: radial-gradient(60% 90% at 50% 60%, color-mix(in srgb, var(--lm-canvas) 88%, transparent), color-mix(in srgb, var(--lm-canvas) 60%, transparent) 60%, transparent);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .lm-app[data-working="false"] .gagos-intake .gagos-bar::before { display: none; }
+  .lm-app[data-working="false"] .gagos-intake .gagos-bar::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0 -5%;
+    height: 1.5px;
+    background: linear-gradient(90deg, transparent, var(--lm-cyan) 50%, var(--lm-purple) 96%);
+    box-shadow: 0 0 14px var(--accent-glow);
+    opacity: .75;
+    pointer-events: none;
+    transition: opacity var(--dur-base) ease;
+  }
+  .lm-app[data-working="false"] .gagos-intake .gagos-bar:focus-within::after { height: 2.5px; opacity: 1; }
+  .lm-app[data-working="false"] .gagos-intake .gagos-intent:empty { display: none; }
+  .lm-app[data-working="false"] .gagos-intake .gagos-input {
+    flex: 1 1 auto;
+    min-width: 120px;
+    font: 300 20px/1.3 var(--font-outfit), sans-serif;
+    letter-spacing: .005em;
+  }
+  .lm-app[data-working="false"] .gagos-intake .gagos-input::placeholder { color: var(--lm-muted); opacity: 1; }
+  /* The line itself shows the focus; a second frame inside it would be a box again. */
+  .lm-app[data-working="false"] .gagos-intake .gagos-input:focus-visible { outline-color: transparent; }
+  .lm-app[data-working="false"] .gagos-intake .gagos-voice-note { margin-inline: var(--space-3) var(--space-2); }
+  .lm-app[data-working="false"] .gagos-intake .gagos-mic:not(.is-listening) { background: none; }
+  .lm-app[data-working="false"] .gagos-intake .gagos-mic,
+  .lm-app[data-working="false"] .gagos-intake .gagos-send { flex: 0 0 44px; border-radius: var(--radius-pill); }
 
   /* Status is read off the body: the supervised ring on the spine, the
      degraded and stale postures, the error scar. The screen reader hears the
@@ -76,54 +124,63 @@
     border: 0;
   }
 
-  /* "Stop, always": the emergency stop lives at the brainstem, beside the
-     intake on its left, level with the composer; its inspection opens upward
-     from it. Escape still stops a running turn from anywhere. */
+  /* "Stop, always": in the left corner, where it also stands while work is
+     open, so it never moves; its inspection opens upward from it. Escape still
+     stops a running turn from anywhere; an open menu closes first. */
   .lm-app[data-working="false"] .lm-stop {
     position: fixed;
     z-index: 3;
-    left: calc(var(--intake-x, 50%) - var(--intake-w) / 2 - 12px);
-    bottom: 40px;
-    transform: translateX(-100%);
+    left: 28px;
+    bottom: var(--rest-floor);
   }
-  .lm-app[data-working="false"][data-intake-anchored="true"] .lm-stop {
-    top: calc(var(--intake-y) + 12px);
-    bottom: auto;
+  .lm-app[data-working="false"] .lm-stop > .lm-stop__engage {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 44px;
+    padding: 0 var(--space-2) 0 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: none;
+    font: 500 15px/1.2 var(--font-outfit), sans-serif;
   }
+  .lm-app[data-working="false"] .lm-stop > .lm-stop__engage::before {
+    content: '';
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    background: linear-gradient(currentColor, currentColor) center / 10px 10px no-repeat;
+  }
+  .lm-app[data-working="false"] .lm-stop > .lm-stop__engage:hover:not(:disabled)::before { box-shadow: 0 0 14px currentColor; }
   .lm-app[data-working="false"] .lm-stop__detail {
     top: auto;
     bottom: calc(100% + 10px);
-    right: 0;
-    left: auto;
-    max-height: calc(var(--intake-y, calc(100dvh - 96px)) - 24px);
+    left: 0;
+    right: auto;
+    max-height: calc(100dvh - 120px);
   }
 
-  /* The one status a person acts on, the account (Sign in), waits above
-     Stop, beside the intake on its left. */
+  /* Signed out, Sign in is the one thing to do: it stands at the top right,
+     beside the line that says so, and its panel opens under it. */
   .lm-app[data-working="false"] .gagos-status > .gagos-pill--bond {
     position: fixed;
     z-index: 2;
-    left: calc(var(--intake-x, 50%) - var(--intake-w) / 2 - 12px);
-    bottom: 96px;
-    transform: translateX(-100%);
-  }
-  .lm-app[data-working="false"][data-intake-anchored="true"] .gagos-status > .gagos-pill--bond {
-    top: calc(var(--intake-y) - 40px);
-    bottom: auto;
+    top: 28px;
+    right: 28px;
   }
 
-  /* The connection line (its signal, its words, Try again) waits beside the
-     intake on its right, without a panel; its details stay a disclosure and
-     open upward, away from the screen's edge. */
+  /* A good connection is the dot on the menu's button, and this line for the
+     screen reader. Anything else speaks up at the top right, with its way out. */
   .lm-app[data-working="false"] .lm-connection,
   .lm-app[data-working="false"][data-being-focus="true"] .lm-connection {
     position: fixed;
     z-index: 2;
-    left: calc(var(--intake-x, 50%) + var(--intake-w) / 2 + 14px);
-    right: 16px;
-    top: auto;
-    bottom: 28px;
+    inset: 28px 28px auto auto;
     width: auto;
+    max-width: min(420px, 46vw);
+    min-height: 44px;
     height: auto;
     max-height: none;
     padding: 0;
@@ -131,29 +188,175 @@
     background: none;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     overflow: visible;
   }
-  .lm-app[data-working="false"][data-intake-anchored="true"] .lm-connection {
-    bottom: calc(100dvh - var(--intake-y) - var(--intake-h));
+  .lm-app[data-working="false"] .lm-connection__message { flex: 0 1 auto; }
+  .lm-app[data-working="false"]:has(.gagos-status > .gagos-pill--bond) .lm-connection { right: 126px; }
+  .lm-app[data-working="false"] .lm-connection[data-quiet="true"] {
+    width: 1px;
+    min-height: 0;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
-  /* Here its details are a real disclosure, closed until asked
-     (MirrorConnectionNotice: atRest), so Visual detail stays one step away. */
-  .lm-app[data-working="false"] .lm-connection__message { display: grid; gap: 2px; min-width: 0; }
-  .lm-app[data-working="false"] .lm-connection__details { display: block; min-width: 0; }
-  .lm-app[data-working="false"] .lm-connection__details > summary {
+
+  /* Only the being: the conversation's own box is empty then. PresenceViewport
+     keeps the being above it, so it is the edge under the bottom line,
+     unseen; it was a drawn, empty bar that took a third of the being's room.
+     A decision that waits for the operator keeps its own place. */
+  .lm-app[data-working="false"][data-being-focus="true"]:not(:has(.gagos-chrome[data-approval-pending="true"])):not(:has(.gagos-approval-hold)) .gagos-chat {
+    position: fixed;
+    inset: auto 0 0;
+    width: auto;
+    padding: 28px 0 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    pointer-events: none;
+  }
+
+  /* Without 3D graphics the explanation waits under that row, and the sign-in
+     panel opens over it. */
+  .lm-app[data-working="false"] .lm-renderer-fallback-notice { top: 84px; right: 28px; z-index: 3; }
+
+  /* The menu: one round button in the right corner; its panel opens upward,
+     over everything that was there before it. */
+  .lm-app[data-working="false"] .lm-rest-menu {
+    position: fixed;
+    z-index: 4;
+    right: 28px;
+    bottom: var(--rest-floor);
+    color: var(--lm-text);
+    font: 400 15px/1.4 var(--font-inter), sans-serif;
+  }
+  .lm-app[data-working="false"] .lm-rest-menu:has(> .lm-rest-menu__panel:not([hidden])) { z-index: 55; }
+  .lm-app[data-working="false"] .lm-rest-menu__button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--lm-line);
+    border-radius: var(--radius-pill);
+    background: var(--lm-surface);
+    color: inherit;
+    cursor: pointer;
+  }
+  .lm-app[data-working="false"] .lm-rest-menu__button:hover { border-color: var(--lm-cyan); }
+  .lm-app[data-working="false"] .lm-rest-menu__button[aria-expanded="true"] { background: var(--lm-cyan); color: var(--lm-canvas); }
+  .lm-app[data-working="false"] .lm-rest-menu__signal {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--lm-orange);
+  }
+  .lm-app[data-working="false"]:has(.lm-connection--ready) .lm-rest-menu__signal { background: var(--lm-green); }
+  .lm-app[data-working="false"] .lm-rest-menu__panel:not([hidden]) {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + var(--space-4));
+    box-sizing: border-box;
+    width: min(340px, calc(100vw - 56px));
+    max-height: calc(100dvh - 120px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding: var(--space-2) var(--space-5);
+    border: 1px solid var(--border-accent);
+    border-radius: var(--radius-2xl) var(--radius-2xl) var(--radius-sm) var(--radius-2xl);
+    background: var(--lm-surface);
+    box-shadow: var(--elevation-4);
+  }
+  .lm-app[data-working="false"] .lm-rest-menu__panel > * + *:not(:empty) { border-top: 1px solid var(--hairline); }
+  /* One row: what it is about, and its present value. The whole row is the button. */
+  .lm-app[data-working="false"] .lm-rest-menu__row,
+  .lm-app[data-working="false"] .lm-rest-menu .gagos-experience-switch,
+  .lm-app[data-working="false"] .lm-rest-menu .lm-connection__details > summary {
+    position: relative;
     display: flex;
     align-items: center;
-    min-height: 44px;
-    color: var(--lm-cyan);
-    cursor: pointer;
-    font-size: 12px;
-    list-style-position: inside;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: 48px;
   }
-  .lm-app[data-working="false"] .lm-connection__detail-content {
+  .lm-app[data-working="false"] .lm-rest-menu__row + .lm-rest-menu__row { border-top: 1px solid var(--hairline); }
+  .lm-app[data-working="false"] .lm-rest-menu__row > button,
+  .lm-app[data-working="false"] .lm-rest-menu .gagos-focus-toggle {
+    position: static;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 60%;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    box-shadow: none;
+    color: var(--lm-muted);
+    font: inherit;
+    letter-spacing: normal;
+    text-transform: none;
+    transform: none;
+  }
+  .lm-app[data-working="false"] .lm-rest-menu__row > button::after,
+  .lm-app[data-working="false"] .lm-rest-menu .gagos-focus-toggle::after { content: ''; position: absolute; inset: 0; cursor: pointer; }
+  .lm-app[data-working="false"] .lm-rest-menu__row > button:hover,
+  .lm-app[data-working="false"] .lm-rest-menu .gagos-focus-toggle:hover { color: var(--lm-cyan); }
+  .lm-app[data-working="false"] .lm-rest-menu button:focus-visible,
+  .lm-app[data-working="false"] .lm-rest-menu summary:focus-visible,
+  .lm-app[data-working="false"] .lm-rest-menu select:focus-visible { outline: 2px solid var(--lm-cyan); outline-offset: 2px; box-shadow: none; }
+  .lm-app[data-working="false"] .lm-rest-menu .gagos-dot { display: none; }
+  .lm-app[data-working="false"] .lm-rest-menu .gagos-pill--bond .gagos-pill__main { flex: none; color: inherit; }
+
+  /* How you work, and Focus as a row of its own under it. */
+  .lm-app[data-working="false"] .lm-rest-menu .gagos-experience-switch { inset: auto; flex-wrap: wrap; gap: 0 var(--space-3); width: auto; transform: none; pointer-events: auto; }
+  .lm-app[data-working="false"] .lm-rest-menu .gagos-experience-mode {
+    flex: 1 0 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 54px;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--hairline);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .lm-app[data-working="false"] .lm-rest-menu .gagos-experience-mode__label { display: block; color: inherit; font: inherit; letter-spacing: normal; text-transform: none; }
+  .lm-app[data-working="false"] .lm-rest-menu .gagos-experience-mode__state {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .lm-app[data-working="false"] .lm-rest-menu .gagos-focus-toggle { min-height: 48px; }
+  .lm-app[data-working="false"] .lm-rest-menu .gagos-focus-toggle::after { top: auto; height: 48px; }
+
+  /* The connection's row opens its details in place. */
+  .lm-app[data-working="false"] .lm-rest-menu .lm-connection__details { display: block; }
+  .lm-app[data-working="false"] .lm-rest-menu .lm-connection__details > summary { cursor: pointer; list-style: none; }
+  .lm-app[data-working="false"] .lm-rest-menu .lm-connection__details > summary::-webkit-details-marker { display: none; }
+  .lm-app[data-working="false"] .lm-rest-menu__value { color: var(--lm-orange); text-align: right; }
+  .lm-app[data-working="false"]:has(.lm-connection--ready) .lm-rest-menu__value { color: var(--lm-green); }
+  .lm-app[data-working="false"] .lm-rest-menu .lm-connection__detail-content {
     display: grid;
-    gap: 4px;
-    min-width: 0;
-    line-height: 1.35;
+    gap: var(--space-2);
+    padding-bottom: var(--space-3);
+    color: var(--lm-muted);
+    font-size: 13px;
   }
 
   /* "It listens, thinks, and speaks back as the being": the reply is the
@@ -161,19 +364,6 @@
      the thread, receipts) is summoned from the intake and waits closed; a new
      receipt opens it (GagosConversation). Closed, it leaves the
      accessibility tree and the reply voice speaks each finished reply. */
-  .lm-app[data-working="false"] .gagos-transcript-toggle {
-    display: inline-flex;
-    align-items: center;
-    flex: 0 0 auto;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 4px 8px;
-    border-radius: 12px;
-    background: var(--lm-surface);
-    color: var(--lm-cyan);
-    font-size: 11px;
-  }
-  .lm-app[data-working="false"] .gagos-transcript-toggle[aria-expanded="true"] { color: var(--lm-text); }
   .lm-app[data-working="false"] .gagos-chat[data-transcript="closed"] .gagos-chat__context { display: none; }
   .lm-app[data-working="false"] .gagos-chat[data-transcript="closed"] .gagos-reply-voice {
     display: block;
@@ -191,54 +381,22 @@
   /* Getting started belongs to the transcript: it waits with it. */
   .lm-app[data-working="false"] .gagos-chat[data-transcript="closed"] .gagos-coach { display: none; }
 
-  /* "Guided and Expert remain as visibility levels, not chrome": how you
-     work waits at the intake, just above it on its right, instead of at the
-     top of the screen. Its words (How you work, Guided front door) stay for
-     the screen reader. */
-  .lm-app[data-working="false"] .gagos-experience-switch {
-    position: fixed;
-    top: auto;
-    right: auto;
-    bottom: calc(40px + var(--intake-h));
-    left: calc(var(--intake-x, 50%) + var(--intake-w) / 2);
-    transform: translateX(-100%);
-  }
-  .lm-app[data-working="false"][data-intake-anchored="true"] .gagos-experience-switch {
-    top: calc(var(--intake-y) - 8px);
-    bottom: auto;
-    transform: translate(-100%, -100%);
-  }
-  .lm-app[data-working="false"] .gagos-experience-mode__label,
-  .lm-app[data-working="false"] .gagos-experience-mode__state {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
-  }
-
   /* "Expert detail on demand, grown from the being": no band across the top.
      The being is the brand, and it gets the whole height. Expert's workspaces
      (Council, Missions, Skills, Files, Authority, Memory, Evidence) are the
-     Workspaces menu (LivingWorkspaceShell: summonedNavigation), beside the
-     intake above the account; it opens upward. Guided's own navigation keeps
-     its rest rules (hidden), untouched here. */
+     Workspaces menu (LivingWorkspaceShell: summonedNavigation), above Stop,
+     where it also stands while work is open; it opens upward. Guided's own navigation keeps its rest
+     rules (hidden), untouched here. */
   .lm-app[data-working="false"] .lm-brand { display: none; }
   .lm-app[data-working="false"]:has(.lm-shell[data-experience-mode="expert"]) .lm-scene { top: 0; }
   .lm-app[data-working="false"][data-experience-mode="expert"] .lm-navigation,
   .lm-app[data-working="false"] .lm-shell[data-experience-mode="expert"] .lm-navigation {
     position: fixed;
     z-index: 3;
-    left: calc(var(--intake-x, 50%) - var(--intake-w) / 2 - 12px);
+    left: 28px;
     right: auto;
     top: auto;
-    bottom: 152px;
-    transform: translateX(-100%);
+    bottom: calc(var(--rest-floor) + 56px);
     box-sizing: border-box;
     width: auto;
     height: auto;
@@ -250,10 +408,8 @@
     gap: 6px;
     overflow: visible;
   }
-  .lm-app[data-working="false"][data-experience-mode="expert"][data-intake-anchored="true"] .lm-navigation {
-    top: calc(var(--intake-y) - 96px);
-    bottom: auto;
-  }
+  /* At rest the conversation is where you are: nothing to go back to. */
+  .lm-app[data-working="false"][data-experience-mode="expert"] .lm-navigation > button { display: none; }
   .lm-app[data-working="false"] .lm-expert-mobile-surfaces { display: block; position: relative; }
   .lm-app[data-working="false"] .lm-expert-mobile-surfaces > summary {
     gap: 8px;
@@ -268,8 +424,8 @@
     bottom: calc(100% + 8px);
     left: 0;
     box-sizing: border-box;
-    width: min(320px, 30vw);
-    max-height: calc(var(--intake-y, calc(100dvh - 96px)) - 140px);
+    width: min(320px, 60vw);
+    max-height: calc(100dvh - 160px);
     overflow: auto;
     padding: 12px;
     border: 1px solid var(--lm-line);
@@ -278,67 +434,8 @@
   }
 }
 
-/* Narrower screens (768 to 1199 wide, 2026-12-08): one row cannot hold Stop,
-   the intake and the connection line. The intake keeps its place under the
-   conus, as wide as fits beside it; Stop and Details wait just above it on its
-   left with the account on its right, Expert's Workspaces above them; the
-   connection line waits at the top right. */
+/* Narrower screens (768 to 1199 wide, 2026-12-08): the intake keeps its place
+   under the conus, as wide as fits between the menu's button and the stop. */
 @media (min-width: 768px) and (max-width: 1199px) and (min-height: 521px) {
-  .lm-app[data-working="false"],
-  .lm-app[data-working="false"][data-experience-mode="expert"] {
-    --intake-w: min(560px, calc(2 * (100vw - 16px - var(--intake-x, 50vw))));
-  }
-  .lm-app[data-working="false"] .gagos-intake .gagos-bar { flex-wrap: wrap; }
-
-  .lm-app[data-working="false"] .lm-stop {
-    left: calc(var(--intake-x, 50%) - var(--intake-w) / 2);
-    bottom: calc(40px + var(--intake-h));
-    transform: none;
-  }
-  .lm-app[data-working="false"][data-intake-anchored="true"] .lm-stop {
-    top: calc(var(--intake-y) - 56px);
-    bottom: auto;
-  }
-  .lm-app[data-working="false"] .lm-stop__detail { right: auto; left: 0; }
-
-  .lm-app[data-working="false"] .gagos-status > .gagos-pill--bond {
-    left: calc(var(--intake-x, 50%) + var(--intake-w) / 2);
-    bottom: calc(40px + var(--intake-h));
-    transform: translateX(-100%);
-  }
-  .lm-app[data-working="false"][data-intake-anchored="true"] .gagos-status > .gagos-pill--bond {
-    top: calc(var(--intake-y) - 52px);
-    bottom: auto;
-  }
-
-  .lm-app[data-working="false"][data-experience-mode="expert"] .lm-navigation,
-  .lm-app[data-working="false"] .lm-shell[data-experience-mode="expert"] .lm-navigation {
-    left: calc(var(--intake-x, 50%) - var(--intake-w) / 2);
-    bottom: calc(96px + var(--intake-h));
-    transform: none;
-  }
-  .lm-app[data-working="false"][data-experience-mode="expert"][data-intake-anchored="true"] .lm-navigation {
-    top: calc(var(--intake-y) - 112px);
-    bottom: auto;
-  }
-  .lm-app[data-working="false"] .lm-expert-mobile-surfaces__groups { width: min(320px, 60vw); }
-
-  /* The account holds the right of the row above the intake: how you work
-     waits a row higher, clear of Expert's Workspaces on the left. */
-  .lm-app[data-working="false"] .gagos-experience-switch { bottom: calc(152px + var(--intake-h)); }
-  .lm-app[data-working="false"][data-intake-anchored="true"] .gagos-experience-switch {
-    top: calc(var(--intake-y) - 60px);
-    bottom: auto;
-    transform: translate(-100%, -100%);
-  }
-
-  .lm-app[data-working="false"] .lm-connection,
-  .lm-app[data-working="false"][data-being-focus="true"] .lm-connection,
-  .lm-app[data-working="false"][data-intake-anchored="true"] .lm-connection {
-    left: auto;
-    right: 16px;
-    top: 16px;
-    bottom: auto;
-    max-width: min(300px, 36vw);
-  }
+  .lm-app[data-working="false"] { --intake-w: min(560px, max(300px, min(2 * (100vw - 96px - var(--intake-x, 50vw)), 2 * (var(--intake-x, 50vw) - 240px)))); }
 }

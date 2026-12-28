@@ -19,6 +19,7 @@ export function installWorkspaceDockTracking(root: HTMLElement, host: Window = w
   let animationFrame: number | null = null;
   let disposed = false;
   let permissionChrome: HTMLElement[] = [];
+  let modeSwitch: HTMLElement | null = null;
 
   const update = () => {
     animationFrame = null;
@@ -30,7 +31,15 @@ export function installWorkspaceDockTracking(root: HTMLElement, host: Window = w
       ? Math.floor(rootBounds.height) : null;
     const composerBounds = composer?.getBoundingClientRect();
     const headerBounds = root.querySelector<HTMLElement>('.lm-header')?.getBoundingClientRect();
-    const modeBounds = root.querySelector<HTMLElement>('.gagos-experience-switch')?.getBoundingClientRect();
+    // The mode switch is another element whenever it moves into or out of the
+    // resting face's menu: watch the one that is there.
+    const nextSwitch = root.querySelector<HTMLElement>('.gagos-experience-switch');
+    if (nextSwitch !== modeSwitch) {
+      if (modeSwitch) resizeObserver?.unobserve(modeSwitch);
+      if (nextSwitch) resizeObserver?.observe(nextSwitch);
+      modeSwitch = nextSwitch;
+    }
+    const modeBounds = modeSwitch?.getBoundingClientRect();
     const headerBottom = rootBounds.height > 0 && headerBounds && headerBounds.width > 0 && headerBounds.height > 0
       && Number.isFinite(headerBounds.bottom - rootBounds.top) && headerBounds.bottom > rootBounds.top
       ? Math.ceil(headerBounds.bottom - rootBounds.top)
@@ -99,10 +108,8 @@ export function installWorkspaceDockTracking(root: HTMLElement, host: Window = w
   resizeObserver?.observe(root);
   const composer = root.querySelector<HTMLElement>('.gagos-chat');
   if (composer) resizeObserver?.observe(composer);
-  for (const selector of ['.lm-header', '.gagos-experience-switch']) {
-    const element = root.querySelector(selector);
-    if (element) resizeObserver?.observe(element);
-  }
+  const header = root.querySelector('.lm-header');
+  if (header) resizeObserver?.observe(header);
   // The dialog is admitted/removed as a direct chrome child. Do not observe
   // streaming text, editor mutations or our own CSS-property writes.
   const chrome = root.querySelector('.gagos-chrome');

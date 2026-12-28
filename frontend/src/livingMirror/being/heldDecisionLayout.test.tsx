@@ -33,6 +33,15 @@ it.each(['(min-width: 768px)', '(max-width: 767px)'])(
     // clearance, 117px: the dock is 117px only if the real matching producer
     // derived it from that clearance, since nothing else sets it.
     expect.soft(hostStyle.getPropertyValue('--lm-conversation-dock').trim(), 'the reservation must come from the real matching producer, not this witness').toBe('117px');
+    if (media === '(min-width: 768px)') {
+      // Until 2026-12-28 it kept room for a header and a mode switch that no longer stand
+      // there at rest: the card was cramped, and in a small window the face grew taller
+      // than the window. Only windows under 521px of height still have them.
+      expect.soft(hostStyle.getPropertyValue('--lm-conversation-decision-top').trim(), 'the decision begins at the edge').toBe('28px');
+      const short = [...(sheet.sheet?.cssRules ?? [])].filter((rule): rule is CSSMediaRule => rule.type === CSSRule.MEDIA_RULE
+        && (rule as CSSMediaRule).conditionText === '(min-width: 768px) and (max-height: 520px)').map(rule => rule.cssText).join('\n');
+      expect.soft(short, 'the short layout keeps its room').toMatch(/--lm-conversation-decision-top: max\(118px/);
+    }
     if (media === '(max-width: 767px)') {
       expect.soft(hostStyle.getPropertyValue('--lm-conversation-permission-presence'), 'the narrow maximum must have its body reservation dependency').not.toBe('');
     }

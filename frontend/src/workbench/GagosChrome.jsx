@@ -17,6 +17,8 @@
  * sendVoiceTurn) and publishes the same cognition events (directive /
  * voice-speaking) so the 3D being still reacts (posture, glow).
  */
+import { RestSlot } from '../livingMirror/RestSlot';
+import { useInRestMenu } from '../livingMirror/restSlots';
 import './GagosChrome.css';
 import './GagosChrome.conversation.css';
 import {
@@ -645,6 +647,7 @@ export default function GagosChrome({
   // with the credential field at once.
   // The measured account owner and handlers never move. Only its single DOM
   // trigger uses the existing phone disclosure instead of a hidden header.
+  const inRestMenu = useInRestMenu();
   const accountControl = <button
     ref={bondButtonRef}
     type="button"
@@ -662,17 +665,18 @@ export default function GagosChrome({
     <span className={`gagos-dot ${sovereign.operatorId ? 'gagos-dot--bond-sovereign' : 'gagos-dot--bond-unbound'}`} aria-hidden="true" />
     <span className="gagos-pill__main">
       {sovereign.measured !== 'measured' ? (guided ? 'account…' : 'bond…')
-        : sovereign.operatorId ? (guided ? 'account linked' : 'sovereign')
+        : sovereign.operatorId ? (guided || inRestMenu ? 'Signed in' : 'sovereign')
           : 'Sign in'}
     </span>
-    {sovereign.operatorId && !guided ? <span className="gagos-pill__meta">{sovereign.operatorId}</span> : null}
+    {sovereign.operatorId && !guided && !inRestMenu ? <span className="gagos-pill__meta">{sovereign.operatorId}</span> : null}
   </button>;
-  const experienceControls = <div className="gagos-experience-switch">
+  const experienceControls = <RestSlot name="view"><div className="gagos-experience-switch">
     <ExperienceModeSwitch mode={experienceMode} onChange={onExperienceModeChange} />
+    {inRestMenu ? <span className="lm-rest-menu__label">Only the being</span> : null}
     {integrated ? <button type="button" className="gagos-focus-toggle" aria-pressed={beingFocused}
       aria-label={beingFocused ? 'Return to full workspace controls' : 'Focus on the being; hide conversation history and workspace navigation'}
-      onClick={() => onBeingFocusChange(!beingFocused)}>{beingFocused ? 'Full view' : 'Focus'}</button> : null}
-  </div>;
+      onClick={() => onBeingFocusChange(!beingFocused)}>{inRestMenu ? (beingFocused ? 'On' : 'Off') : beingFocused ? 'Full view' : 'Focus'}</button> : null}
+  </div></RestSlot>;
   return (
     <div
       className="gagos-chrome"
@@ -704,7 +708,8 @@ export default function GagosChrome({
           <span className="gagos-dot gagos-dot--supervised" aria-hidden="true" />
           <span className="gagos-pill__main">{guided ? 'approval protected' : 'supervised'}</span>
         </span>
-        {accountControlsHost ? null : accountControl}
+        {accountControlsHost ? null
+          : <RestSlot name="account" label="Your account" when={!signedOut}>{accountControl}</RestSlot>}
         {!guided && online && brainChip.mode ? (
           <span
             className={`gagos-pill gagos-pill--mode gagos-pill--mode-${brainChip.mode}`}

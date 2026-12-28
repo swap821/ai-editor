@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { __resetTabStoreForTests, openWorkspacePanel } from '../superbrain/lib/tabStore';
+import { BEING_REST_QUERY } from './beingRest';
 import { LivingWorkspaceShell } from './LivingWorkspaceShell';
 
 afterEach(() => {
@@ -12,6 +13,7 @@ function viewport(initialWidth: number) {
   let width = initialWidth;
   const listeners = new Map<string, Set<(event: MediaQueryListEvent) => void>>();
   const matches = (query: string) => query === '(max-width: 767px)' ? width <= 767
+    : query === BEING_REST_QUERY ? width >= 768
     : query === '(max-width: 360px)' ? width <= 360 : false;
   vi.stubGlobal('matchMedia', vi.fn((query: string) => {
     const callbacks = listeners.get(query) ?? new Set();
@@ -47,6 +49,22 @@ describe('LivingWorkspaceShell mobile Expert menu handoff', () => {
     expect(body).toBeInTheDocument();
     expect(body.scrollTop).toBe(80);
   });
+
+  it.each([[true, 'its own button while work is open'], [false, 'the field at rest, where that button is hidden']])(
+    'a wider window gives a keyboard in the navigation the conversation: %s, %s', async (withWork) => {
+      const resize = viewport(700);
+      const toField = vi.fn();
+      await act(async () => { render(<LivingWorkspaceShell experienceMode="expert" onReturnToConversation={toField} />); });
+      if (withWork) act(() => openWorkspacePanel('test', 'Test workspace', 'fixture'));
+      const navigation = screen.getByRole('navigation', { name: 'Workspaces' });
+      act(() => navigation.querySelector<HTMLElement>('summary')!.focus());
+      toField.mockClear();
+
+      act(() => resize(1024));
+      expect(toField).toHaveBeenCalledTimes(withWork ? 0 : 1);
+      if (withWork) expect(within(navigation).getByRole('button', { name: 'Conversation' })).toHaveFocus();
+    },
+  );
 
   it('makes every open view and motion control reachable from one mobile menu, with safe same-workspace focus', async () => {
     viewport(390);
