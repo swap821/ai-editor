@@ -507,7 +507,7 @@ export default function GagosChrome({
   const voiceStatusNode = (
     <VoiceState status={voicePresentation.status} error={voicePresentation.error} needsYou={voiceNeedsAttention} noLocalVoice={voice.localVoiceUnavailable} />
   );
-  const voiceDetailsNode = <RestSlot name="talk">{!backendVoice.stt && browserVoiceAvailable ? (
+  const voiceDetailsNode = <RestSlot name="talk" when={!voiceNeedsAttention}>{!backendVoice.stt && browserVoiceAvailable ? (
     <details className="gagos-voice-options">
       <summary>{experienceMode === 'beginner' ? 'Voice options (optional)' : 'Voice route'}</summary>
       <label className="gagos-voice-route"><input type="checkbox" checked={browserVoiceAllowed} onChange={(event) => { stopMic(); setBrowserVoiceAllowed(event.target.checked); }} />

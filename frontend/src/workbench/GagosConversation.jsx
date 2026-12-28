@@ -403,7 +403,6 @@ export function GagosConversation({
             else if (e.key === 'Escape') {
               if (listening) { stopMic(); }
               else if (busy && !stopStatus) { e.preventDefault(); stopTurn(); }
-              else if (draft) { setDraft(''); setTranscriptPending(false); }
               else { inputRef.current?.blur(); }
             }
           }}

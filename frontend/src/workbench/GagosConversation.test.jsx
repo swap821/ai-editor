@@ -199,6 +199,16 @@ describe('GagosConversation', () => {
     expect(props.submit).not.toHaveBeenCalled();
   });
 
+  it('steps out of the line on Escape and never throws away what you wrote', () => {
+    const props = makeProps({ draft: 'first row\nsecond row', setFocused: vi.fn() });
+    render(<GagosConversation {...props} />);
+    const input = screen.getByRole('textbox');
+    input.focus();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(props.setDraft).not.toHaveBeenCalled();
+    expect(input).not.toHaveFocus();
+  });
+
   it('retries with the local-only flag and blocks editing over an existing draft', () => {
     const props = makeProps({
       draft: 'unsent',
