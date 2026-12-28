@@ -421,6 +421,15 @@ class _LedgerTasks:
         takes the task."""
         out = []
         with self._db() as db:
+            # A task over several files: every file's proposal, in order. Read once: the
+            # table holds whole texts, and reading it for each task took 2.4 seconds.
+            groups: dict[str, list[dict]] = {}
+            for m in db.execute(
+                "SELECT group_id, proposal_id, rel, status, refusal, changed_lines "
+                "FROM proposals WHERE group_id IS NOT NULL ORDER BY created_at"
+            ):
+                member = dict(m)
+                groups.setdefault(member.pop("group_id"), []).append(member)
             for t in db.execute("SELECT * FROM tasks ORDER BY created_at"):
                 task = _dw._task_dict(t)
                 task["proposal"] = None
@@ -463,14 +472,9 @@ class _LedgerTasks:
                             "pr_url": delivered["pr_url"] if delivered else None,
                         }
                         task["proposals"] = [task["proposal"]]
-                # A task over several files: every file's proposal, in order.
-                members = db.execute(
-                    "SELECT proposal_id, rel, status, refusal, changed_lines FROM "
-                    "proposals WHERE group_id = ? ORDER BY created_at",
-                    (task["task_id"],),
-                ).fetchall()
+                members = groups.get(task["task_id"], [])
                 if len(members) > 1:
-                    task["proposals"] = [dict(m) for m in members]
+                    task["proposals"] = members
                 out.append(task)
         return out
 
