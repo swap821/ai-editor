@@ -31,7 +31,9 @@ STAYS_HERE = "operator-private"
 ABOUT_OPERATOR = frozenset({MAY_GO_ALONG, STAYS_HERE})
 #: For all sentences together. The most important come first; one that does not fit
 #: stays away, because the conversation needs the room (8,000 characters in all).
-_CHARS = 2_000
+#: 2,000 until 2026-12-29: with the operator's next twelve, 25 in all, the last three
+#: would have stayed away without a word. More than these need a choice by the question.
+_CHARS = 2_400
 
 
 def _subjects_for(chat_client: Any, provider: str) -> tuple[str, ...]:
