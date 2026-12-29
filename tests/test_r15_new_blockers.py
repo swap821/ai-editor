@@ -357,7 +357,7 @@ class TestBlocker3PromotionCapabilityFailOpen:
 class TestBlocker4CheckpointCreation:
     """Blocker 4: Checkpoint must copy restorable file state."""
 
-    def test_checkpoint_copies_target_file(self, tmp_path):
+    def test_checkpoint_copies_target_file(self, tmp_path, monkeypatch):
         """
         After checkpoint creation, the checkpoint directory must contain
         the actual target file content — not just a manifest.json.
@@ -365,6 +365,7 @@ class TestBlocker4CheckpointCreation:
         from aios.api.deps import get_checkpoint_creator
         from unittest.mock import MagicMock
 
+        monkeypatch.setenv("AIOS_CHECKPOINT_DIR", str(tmp_path / "checkpoints"))
         # Set up a fake project with a target file
         project_root = tmp_path / "project"
         project_root.mkdir()
@@ -387,6 +388,7 @@ class TestBlocker4CheckpointCreation:
 
         chk_id = creator(request)
         chk_dir = _resolve_external_dir(project_root) / chk_id
+        assert chk_dir.is_relative_to(tmp_path)
 
         # The checkpoint must contain more than just manifest.json
         files_in_chk = list(chk_dir.rglob("*"))
@@ -410,14 +412,16 @@ class TestBlocker4CheckpointCreation:
 class TestBlocker5CheckpointRestoration:
     """Blocker 5: Restore must revert a modified file to its checkpointed state."""
 
-    def test_restoration_reverts_modified_file(self, tmp_path):
+    def test_restoration_reverts_modified_file(self, tmp_path, monkeypatch):
         """
         Create a checkpoint, mutate the file, restore — the file must revert.
         Currently the restorer only checks directory/manifest existence.
         """
         from aios.api.deps import get_checkpoint_creator, get_checkpoint_restorer
+        from aios.application.promotion.checkpoint import _resolve_external_dir
         from unittest.mock import MagicMock
 
+        monkeypatch.setenv("AIOS_CHECKPOINT_DIR", str(tmp_path / "checkpoints"))
         project_root = tmp_path / "project"
         project_root.mkdir()
         target_file = project_root / "fix.py"
@@ -437,6 +441,7 @@ class TestBlocker5CheckpointRestoration:
         restorer = get_checkpoint_restorer(promotion_authority=promo_auth)
 
         chk_id = creator(request)
+        assert (_resolve_external_dir(project_root) / chk_id).is_relative_to(tmp_path)
 
         # Now mutate the file
         target_file.write_text("mutated content — should be reverted\n")

@@ -159,18 +159,19 @@ def test_the_spine_hash_is_the_same_from_any_checkout() -> None:
             cwd=REPO_ROOT,
             capture_output=True,
             text=True,
+            check=True,
         ).stdout.split(),
         key=lambda p: p.split("/")[-1],
     )
-    if not files:
-        import pytest
-
-        pytest.skip("not a git checkout")
+    assert files, "no tracked spine files found"
 
     digests = [
         hashlib.sha256(
             subprocess.run(
-                ["git", "show", f"HEAD:{f}"], cwd=REPO_ROOT, capture_output=True
+                ["git", "show", f"HEAD:{f}"],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                check=True,
             ).stdout
         ).hexdigest()
         for f in files
@@ -186,11 +187,18 @@ def test_the_spine_hash_is_the_same_from_any_checkout() -> None:
 
 def test_the_pin_changed_no_frozen_content() -> None:
     """Line endings only. `aios/security/*` is frozen core (SS VIII)."""
+    subprocess.run(
+        ["git", "ls-files", "--error-unmatch", "--", "aios/security/"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        check=True,
+    )
     diff = subprocess.run(
         ["git", "diff", "HEAD", "--stat", "--", "aios/security/"],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
+        check=True,
     ).stdout.strip()
 
     assert diff == "", f"the frozen spine has uncommitted changes:\n{diff}"
@@ -249,3 +257,48 @@ def test_macos_runs_apart_and_nothing_waits_for_it() -> None:
     assert set(macos[True]) == {"workflow_dispatch", "schedule"}, "no push, no PR"
     (job,) = macos["jobs"].values()
     assert job["runs-on"] == "macos-latest"
+
+
+@pytest.mark.parametrize("git_command", ["diff", "ls-files", "show"])
+def test_spine_checks_reject_failed_git(monkeypatch, git_command) -> None:
+    def run(args, *, check=False, **kwargs):
+        code = 128 if args[1] == git_command else 0
+        output = (
+            "aios/security/gateway.py" if args[1] == "ls-files" and not code else ""
+        )
+        result = subprocess.CompletedProcess(
+            args, code, output if kwargs.get("text") else output.encode(), "git failed"
+        )
+        if check:
+            result.check_returncode()
+        return result
+
+    monkeypatch.setattr(subprocess, "run", run)
+    check_spine = (
+        test_the_pin_changed_no_frozen_content
+        if git_command == "diff"
+        else test_the_spine_hash_is_the_same_from_any_checkout
+    )
+    with pytest.raises(subprocess.CalledProcessError, match="128"):
+        check_spine()
+
+
+def test_spine_hash_check_rejects_an_untracked_spine(monkeypatch) -> None:
+    monkeypatch.setattr(
+        subprocess, "run", lambda *a, **k: subprocess.CompletedProcess([], 0, "", "")
+    )
+    with pytest.raises(AssertionError, match="tracked"):
+        test_the_spine_hash_is_the_same_from_any_checkout()
+
+
+def test_pin_check_rejects_an_untracked_spine(monkeypatch) -> None:
+    def run(args, *, check=False, **kwargs):
+        code = 1 if args[1] == "ls-files" else 0
+        result = subprocess.CompletedProcess(args, code, "", "pathspec did not match")
+        if check:
+            result.check_returncode()
+        return result
+
+    monkeypatch.setattr(subprocess, "run", run)
+    with pytest.raises(subprocess.CalledProcessError, match="1"):
+        test_the_pin_changed_no_frozen_content()

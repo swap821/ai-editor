@@ -7,7 +7,6 @@ is tested by running the tools against a live server.
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 from unittest.mock import patch, MagicMock
@@ -70,7 +69,7 @@ class TestExperienceAccumulator:
         assert len(sessions) == 3
 
     def test_reset_files_only_allowed(self, tmp_path):
-        from tools.experience_accumulator import reset_files, ROOT
+        from tools.experience_accumulator import reset_files
 
         safe = "training_ground/test_file.py"
         unsafe = "aios/config.py"
@@ -212,3 +211,39 @@ class TestAllowlistChecking:
 
         ok, why = check_allowlist({"input": {"commands": ["rm -rf /"]}})
         assert not ok
+
+
+@pytest.mark.parametrize("status", [200, 401, 403])
+def test_experience_turn_uses_operator_session(monkeypatch, status):
+    import sys
+
+    import requests
+
+    from aios.probe_session import ProbeSession
+    from tools import experience_accumulator as driver
+
+    paths = []
+    response = requests.Response()
+    response.status_code = status
+    response.encoding = "utf-8"
+    response._content = b"event: done\ndata: {}\n\n"
+    response._content_consumed = True
+
+    def post_stream(self, path, payload, timeout):
+        paths.append(path)
+        return response
+
+    monkeypatch.setattr(ProbeSession, "bootstrap", lambda self, *a, **k: self)
+    monkeypatch.setattr(ProbeSession, "post_stream", post_stream)
+    monkeypatch.setattr(requests, "post", lambda *a, **k: response)
+    monkeypatch.setattr(driver, "log_event", lambda _: None)
+    monkeypatch.setattr(driver, "cmd_run", lambda _: driver.run_prompt("test", "s"))
+    monkeypatch.setattr(sys, "argv", ["experience_accumulator.py", "run"])
+
+    if status == 200:
+        assert driver.main() == 0
+    else:
+        with pytest.raises(SystemExit, match="authenticated operator session"):
+            driver.main()
+
+    assert paths == ["/api/generate"]
