@@ -199,3 +199,16 @@ def test_cites_cannot_escape_the_repository(tmp_path, relative_path):
     violations = validate_na_cites([record], repo_root=root)
     assert len(violations) == 1
     assert "outside the repository" in violations[0]
+
+
+def test_a_text_full_of_escapes_is_read_in_a_moment() -> None:
+    from time import perf_counter
+
+    from aios.application.governance.na_cite_validator import _TS_NONCODE_RE
+
+    # Two ways to read one escape doubled the time with every further one.
+    unclosed = '"' + r"\a" * 26
+    started = perf_counter()
+    assert _TS_NONCODE_RE.sub("", unclosed) == unclosed
+    assert perf_counter() - started < 1
+    assert _TS_NONCODE_RE.sub("", r"""x("a\"b")""") == "x()"
