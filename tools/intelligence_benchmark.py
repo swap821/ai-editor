@@ -584,6 +584,7 @@ def summarise(outcomes: list[Outcome]) -> dict[str, Any]:
             "tasks": len(rows),
             "errors": len(rows) - len(answered),
             "accuracy": round(wins / len(rows), 3) if rows else 0.0,
+            "accuracy_answered": round(wins / len(answered), 3) if answered else 0.0,
             "ci95": [round(low, 3), round(high, 3)],
         }
     seconds = [o.seconds for o in outcomes if o.passed is not None]

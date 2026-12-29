@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -375,19 +376,27 @@ def test_one_interrupted_turn_records_exactly_one_row_under_concurrency(
             return SimpleNamespace(engaged=True)
 
     monkeypatch.setattr(deps, "get_emergency_stop", lambda: _Engaged())
-    monkeypatch.setattr(es, "_RECORDED_TURNS", [])
+
+    class _Slow(list):
+        """The dedupe list, with the gap between look and claim held open: without
+        the lock every thread looks before the first one has claimed."""
+
+        def __contains__(self, key):
+            found = super().__contains__(key)
+            time.sleep(0.02)
+            return found
+
+    monkeypatch.setattr(es, "_RECORDED_TURNS", _Slow())
 
     written: list[str] = []
     lock = threading.Lock()
 
     class _Bus:
-        def publish(self, *args, **kwargs):
+        # The bus's own name. Until the audit (F1508) this stand-in had three other
+        # names: no row was ever written, and "at most one" held with none.
+        def append(self, event):
             with lock:
-                written.append("row")
-            return True
-
-        emit = publish
-        record = publish
+                written.append(event.turn_id)
 
     bus = _Bus()
     barrier = threading.Barrier(8)
@@ -408,7 +417,8 @@ def test_one_interrupted_turn_records_exactly_one_row_under_concurrency(
     for t in threads:
         t.join()
 
-    assert sum(results) <= 1, (
+    assert written == ["the-same-turn"]
+    assert sum(results) == 1, (
         f"{sum(results)} threads each believed they were the sole recorder of "
         "one interrupted turn"
     )

@@ -186,7 +186,7 @@ resume yourself — say so if asked). Don't report a task done without evidence
 - **Run backend:** `.venv\Scripts\python -m aios` (canonical; binds `AIOS_API_HOST`/`AIOS_API_PORT`, default `127.0.0.1:8000`, in lockstep with the token policy; add `--reload` for dev). Equivalent raw form: `.venv\Scripts\python -m uvicorn aios.api.main:app --port 8000` (but raw `--host` can decouple the bind from the policy — prefer `python -m aios`).
 - **Run frontend:** `cd frontend; npm run dev`  (Vite, http://localhost:5173)
 - **Look at a changed face before the operator does:** `python -m tools.face_look states|robot|reaction <built face>` (recorded answers, touches nothing; `tools/face_look/__init__.py`)
-- **Run with observability stack:** `AIOS_API_TOKEN=<32-char-token> docker compose up --build` starts the API + Prometheus + Grafana + Alertmanager. Grafana is on http://localhost:3000 (default admin password `admin` unless overridden with `AIOS_GRAFANA_ADMIN_PASSWORD`). Prometheus is on http://localhost:9090. Alertmanager is on http://localhost:9093. Edit `observability/alertmanager.yml` (or bind a custom file) to route alerts to a real webhook; the default sink is a dummy so the stack starts cleanly on a single-operator laptop.
+- **Run with observability stack:** `AIOS_API_TOKEN=<32-char-token> docker compose up --build` starts the API + Prometheus + Grafana + Alertmanager. Grafana is on http://localhost:3001 (`AIOS_GRAFANA_PORT`); its admin password has no default: compose stops until `AIOS_GRAFANA_ADMIN_PASSWORD` is set. Prometheus is on http://localhost:9090. Alertmanager is on http://localhost:9093. Edit `observability/alertmanager.yml` (or bind a custom file) to route alerts to a real webhook; the default sink is a dummy so the stack starts cleanly on a single-operator laptop.
 - **Tests (must stay green before any commit):** `.venv\Scripts\python -m pytest -q` — trust the LIVE pass/skip/fail count from the run, not a hardcoded number (Windows; `radon`+`coverage` must be installed). The 1 skip = Windows symlink-privilege case.
   - Focused subsets now work without extra flags: `.venv\Scripts\python -m pytest tests/test_foo.py -q`.
   - Full-suite coverage (85% floor) is enforced in CI; run it locally with `.venv\Scripts\python -m pytest -q --cov=aios --cov-report=term-missing --cov-report=xml --cov-fail-under=85`.
@@ -228,8 +228,8 @@ resume yourself — say so if asked). Don't report a task done without evidence
   provider reports and `model_calls.observe` refuses a metered call once the
   month reaches it, so failover moves to the next brain. Each turn emits a
   `route` SSE frame → the UI "active brain" badge.
-- **Gated agent modes (always gated + audited):** `AIOS_EARNED_AUTONOMY` — **enabled by
-  default** (`config.py` `_env_bool("AIOS_EARNED_AUTONOMY", True)`) but grants nothing until
+- **Gated agent modes (always gated + audited):** `AIOS_EARNED_AUTONOMY` — **off by
+  default**; the operator turns it on with `AIOS_EARNED_AUTONOMY=1`, and it grants nothing until
   earned: a YELLOW action class auto-applies only after `AIOS_EARNED_AUTONOMY_MIN_SUCCESSES`
   consecutive verifier-backed successes, revoked on one failure — RED is never earnable. And
   `AIOS_SWARM_MAX_WORKERS` (ephemeral worker swarm: decompose → gated workers → synthesize;
