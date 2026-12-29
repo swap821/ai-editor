@@ -57,6 +57,10 @@ def about_gagos(
         "queen and all others only warn, and the operator decides.",
         "What is marked red is refused, and there is no way around it: no yes, no "
         "command and no job lifts it. Never offer one.",
+        "Merging a pull request is the operator's own act on GitHub. You never merge, "
+        "not even when they ask you to.",
+        "Acting on the internet, such as filling in a form, needs the operator's yes "
+        "each time.",
         "To have something made or changed, the operator presses "
         f'"{MAKE_IT_A_JOB}", beside their message or under your answer. Then you work '
         f"on it, and {asks}.",

@@ -150,4 +150,6 @@ def test_it_says_who_writes_code_and_which_queen_may_stop_a_job(ask) -> None:
     assert "written by Claude on the operator's own plan" in facts
     assert "only the security queen stops a job" in facts
     assert "marked red is refused, and there is no way around it" in facts
+    assert "You never merge, not even when they ask you to." in facts
+    assert "Acting on the internet, such as filling in a form, needs" in facts
     assert "start, pause or stop nothing. Never say that you did." in facts
