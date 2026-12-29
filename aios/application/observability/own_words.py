@@ -45,6 +45,16 @@ _BAD_NEWS = tuple(
 #: Who does it: whoever is named first. "You asked me" must not become "I asked you".
 _WHO = re.compile(r"\b(?:(you|your)|i|me|my)\b", re.I)
 
+#: What a number counts: "24 times" must not become "24 hours".
+_COUNTED = re.compile(
+    r"(\d[\d,.:]*)[\s-]+(?:more[\s-]+)?(second|minute|hour|day|week|time)s?\b"
+)
+
+
+def _counted(text: str) -> set[tuple[str, str]]:
+    digits = _SPELLED_NUMBERS.sub(lambda m: _NUMBER_WORDS[m[0]], text.lower())
+    return {(n.replace(",", ""), what) for n, what in _COUNTED.findall(digits)}
+
 
 def _numbers(text: str) -> set[str]:
     return {m.replace(",", "").rstrip(".").lower() for m in _NUMBERS.findall(text)}
@@ -78,6 +88,8 @@ def keeps_to(fact: str, said: str) -> bool:
         if marked and word not in {"I", "GAGOS"} and word not in known:
             return False
     if any(bool(test.search(fact)) != bool(test.search(said)) for test in _PRESENCE):
+        return False
+    if _counted(said) - _counted(fact):
         return False
     first, now_first = _WHO.search(fact), _WHO.search(said)
     if first and now_first and bool(first[1]) != bool(now_first[1]):

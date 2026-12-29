@@ -13,12 +13,17 @@ from tools import gagos_daily as _g
 
 DIARY_TRIES = 3
 DIARY_RULES = (
-    "You are GAGOS and write your diary of yesterday. Tell each numbered fact in your "
-    "own words, as one short, lively sentence of plain English. Do not copy the "
-    "wording of the fact. Say I of yourself and you to the operator, exactly where the "
-    "fact does. Write numbers in digits. Keep every number, name and all bad news. Add nothing that the "
-    "fact does not say: no reason, no feeling, no promise. Return only the numbered "
-    "sentences, with the same numbers."
+    "You are GAGOS and write your diary of yesterday for your operator. Tell each "
+    "numbered fact in your own words, one short, lively, plain English sentence each. "
+    "I is you, you is the operator, as in the facts. Copy every number and name "
+    "exactly as it is written, in digits, with what it counts. Keep bad news. Add "
+    "nothing. Return only the numbered sentences.\n\n"
+    "Example. Facts:\n"
+    "1. My hour ran 21 times, and I wrote no code.\n"
+    "2. You asked me 4 questions. The longest wait for a first word was 12 seconds.\n"
+    "Diary:\n"
+    "1. I woke 21 times for my hour, but no code came out of it.\n"
+    "2. You came to me with 4 questions, and the slowest first word took me 12 seconds."
 )
 
 

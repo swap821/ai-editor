@@ -502,3 +502,20 @@ def test_who_asked_whom_is_never_turned_around() -> None:
     fact = "You asked me 3 questions."
     assert own_words.keeps_to(fact, "You came to me with 3 questions.")
     assert not own_words.keeps_to(fact, "I asked you 3 questions.")
+
+
+def test_what_a_number_counts_stays_the_same() -> None:
+    from aios.application.observability.own_words import keeps_to
+
+    fact = "My hour ran 24 times, and I wrote no code."
+    assert keeps_to(fact, "I woke 24 times for my hour and wrote no code.")
+    assert not keeps_to(fact, "I ran for 24 hours and wrote no code.")
+    waited = (
+        "You asked me 1 question. The longest wait for a first word was 35 seconds."
+    )
+    assert keeps_to(
+        waited, "You asked me one question and waited 35 seconds for a word."
+    )
+    assert not keeps_to(
+        waited, "You asked me one question and waited 35 minutes for a word."
+    )
