@@ -79,8 +79,14 @@ def test_the_most_important_comes_first_and_all_of_it_has_a_limit() -> None:
     rows = [("operator", f"{n:02}-x", f"Sentence {n}. " + "x" * 90) for n in range(60)]
     said = _known(Memory(*reversed(rows)), Model())
     assert said[0].startswith("Sentence 0.") and said[1].startswith("Sentence 1.")
-    assert 1_800 < len("\n".join(f"- {s}" for s in said)) <= 2_000
-    assert len(as_prompt(said)) < 2_200
+    assert 2_200 < len("\n".join(f"- {s}" for s in said)) <= 2_400
+    assert len(as_prompt(said)) < 2_600
+
+
+def test_the_25_sentences_they_approved_all_have_room() -> None:
+    """On 2026-12-29 they were 84 characters long on average, 25 of them."""
+    rows = [("operator", f"{n:02}-x", f"{n:02} " + "x" * 81) for n in range(25)]
+    assert len(_known(Memory(*rows), Model())) == 25
 
 
 def test_what_he_did_not_word_himself_is_told_as_a_whole_sentence() -> None:

@@ -34,7 +34,9 @@ def _npm_components(path: Path) -> list[dict[str, str]]:
     for package_path, data in sorted((lock.get("packages") or {}).items()):
         if not package_path or package_path == "":
             continue
-        name = package_path.rsplit("/node_modules/", maxsplit=1)[-1]
+        # "node_modules/@types/react" is @types/react, not react: at the top level no
+        # slash stands before "node_modules/" (audit F1339).
+        name = package_path.rsplit("node_modules/", maxsplit=1)[-1]
         if "/" in name and not name.startswith("@"):
             name = name.rsplit("/", maxsplit=1)[-1]
         version = str((data or {}).get("version", ""))
