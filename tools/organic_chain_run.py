@@ -50,9 +50,11 @@ guard to make a ledger go green is the trade this whole effort refuses.
 from __future__ import annotations
 
 import argparse
+import atexit
 import difflib
 import json
 import os
+import shutil
 import sys
 import uuid
 from dataclasses import asdict, dataclass, field
@@ -780,7 +782,9 @@ def _curriculum_cycle(
             [],
         )
 
-    scratch = Path(tempfile.mkdtemp(prefix="aios-curriculum-")) / "curriculum.sqlite"
+    folder = tempfile.mkdtemp(prefix="aios-curriculum-")
+    atexit.register(shutil.rmtree, folder, ignore_errors=True)
+    scratch = Path(folder) / "curriculum.sqlite"
     curriculum = CurriculumManager(db_path=scratch)
     development = DevelopmentTracker(db_path=scratch)
     development.read_only = False

@@ -8,9 +8,12 @@ import argparse
 from datetime import datetime
 from pathlib import Path
 
+from aios import config
 from aios.maintenance.daily_work import DailyLedger
 from aios.maintenance.sandbox_tests import SandboxVerdict
 from aios.operations.operator_jobs import FAILED, JOB_BY, READY, STARTED, ended, jobs
+from aios.runtime.king_report import both_sides
+from aios.runtime.run_ledger import RunLedgerStore
 from tools import gagos_daily as _g
 
 
@@ -24,6 +27,20 @@ def job_pulls(led: DailyLedger) -> set[str]:
     """The pull requests of the operator's jobs."""
     changes = (t["proposal"] for t in led.task_progress() if t["said_by"] == JOB_BY)
     return {change["pr_url"] for change in changes if change and change["pr_url"]}
+
+
+def warned_of(led: DailyLedger, tid: str) -> str:
+    """What the council warned of before it worked on the job, and which queens had
+    nothing against it. The operator asked for the job, so it went on: they read both
+    sides where they decide, in its pull request (2026-12-29)."""
+    mission = (led.originations().get(tid) or {}).get("mission_id")
+    if not mission:
+        return ""
+    try:
+        weighed = RunLedgerStore(config.COUNCIL_RUNTIME_DIR).read(mission)
+    except (OSError, ValueError):
+        return "I cannot read any more what my council said before the work."
+    return both_sides(weighed.council_verdicts)
 
 
 def job_pull(
@@ -41,6 +58,8 @@ def job_pull(
     if noes := led.set_aside_for(tid):
         why = _g.egress_redact(noes[0])
         out += [f"**This is the second try.** The first did not hold: {why}", ""]
+    if warning := warned_of(led, tid):
+        out += [f"**Before the work:** {_g.egress_redact(warning)}", ""]
     changes = [p for p in led.proposals() if p["proposal_id"] in ids]
     out += ["**What changed**", *(f"- `{p['rel']}`" for p in changes), ""]
     out.append("**Who checked it**")

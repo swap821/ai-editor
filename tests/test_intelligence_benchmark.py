@@ -51,6 +51,7 @@ def test_an_errored_call_is_never_scored() -> None:
         "tasks": 2,
         "errors": 1,
         "accuracy": 0.5,
+        "accuracy_answered": 1.0,
         "ci95": list(map(lambda v: round(v, 3), ib.wilson(1, 2))),
     }
     assert summary["all"]["passed"] == 1 and summary["all"]["errors"] == 1

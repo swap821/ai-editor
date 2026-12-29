@@ -131,9 +131,13 @@ def synthesize_signals(signals: Iterable[GanglionSignal]) -> SignalSynthesis:
 
 
 def _polarity_for(verdict: QueenVerdict) -> SignalPolarity:
-    if verdict.verdict in {"deny", "defer"}:
+    if verdict.stops:
         return "block"
-    if verdict.verdict == "allow_with_approval" or verdict.risk == "YELLOW":
+    if (
+        verdict.warns
+        or verdict.verdict == "allow_with_approval"
+        or verdict.risk == "YELLOW"
+    ):
         return "caution"
     return "support"
 
