@@ -159,6 +159,9 @@ def test_http_auth_never_echoes_session_material_and_rotates_cookie(
             assert reauth.json()["reauthenticated"] is True
             assert client.cookies.get("session_id") != old_cookie
 
+            # The old cookie alone: with both in the jar the one sent last counts, and
+            # which one that is depends on the client library.
+            client.cookies.clear()
             client.cookies.set("session_id", old_cookie)
             revoked = client.get("/api/v1/auth/session")
             assert revoked.json()["operatorId"] is None
