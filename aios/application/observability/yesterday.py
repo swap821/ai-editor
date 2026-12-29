@@ -89,6 +89,8 @@ def _trouble(day: Day) -> dict[str, Any]:
     when, what = day.trouble[0]
     more = len(day.trouble) - 1
     first = re.split(r"(?<=[.!?])\s", " ".join(what.split()), maxsplit=1)[0]
+    if first[-1:] not in (".", "!", "?"):
+        first += "."
     return {
         "text": f"At {when:%H:%M} my watch rang: {first}"
         + (f" It rang {_n(more, 'more time')} for trouble." if more else ""),
@@ -222,10 +224,12 @@ def read_day(
     watch_log: Path,
     record_db: Path,
 ) -> Day:
-    """The day before *now*, by the clock *now* carries (the operator's)."""
+    """The day before *now*, using the laptop clock when *now* is naive."""
     zone = now.tzinfo
     end = now.replace(hour=0, minute=0, second=0, microsecond=0)
     start = (end - timedelta(hours=12)).replace(hour=0)  # also where the clock changes
+    if zone is None:
+        start, end = start.astimezone(), end.astimezone()
     # Every store writes UTC in ISO form, so text sorts as time does.
     span = tuple(m.astimezone(timezone.utc).isoformat() for m in (start, end))
 
@@ -285,7 +289,9 @@ def read_day(
                 *span,
             )
         ),
-        requests=read_requests(receipts_db, journal_db, start, end),
+        requests=read_requests(
+            receipts_db, journal_db, start, end, local_clock=zone is None
+        ),
         answered=tuple(
             (r["task_id"], local(r["said_at"]))
             for r in rows(

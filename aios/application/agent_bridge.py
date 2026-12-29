@@ -219,7 +219,9 @@ def authorize(
         )
 
     if name in _READ_TOOLS:
-        target = _first_str(payload, "file_path", "filepath", "path", "pattern")
+        target = _first_str(payload, "file_path", "filepath", "path")
+        if not target and name == "Glob":  # its pattern is a path; Grep's is a text
+            target = _first_str(payload, "pattern")
         if not target:
             return BridgeDecision(True, "Read with no explicit path.", name, "N/A", "")
         resolved = Path(target) if Path(target).is_absolute() else (base / target)

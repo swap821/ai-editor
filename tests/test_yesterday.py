@@ -284,3 +284,37 @@ def test_the_morning_rings_once_and_only_in_the_morning() -> None:
     assert (rung.title, rung.detail) == ("Good morning", "One.\nTwo.")
     assert morning(seen, 7)[1] == []
     assert len(morning(seen, 8, day=28)[1]) == 1
+
+
+def test_route_counts_the_laptops_day_when_the_offset_changes(stores, monkeypatch):
+    from aios.api.routes import gagos_tasks
+    from aios.application.observability import how_it_went
+
+    before = timezone(timedelta(hours=-5))
+    after = timezone(timedelta(hours=-4))
+    change = datetime(2026, 3, 8, 7, tzinfo=timezone.utc)
+
+    class LaptopTime(datetime):
+        def astimezone(self, tz=None):
+            if tz is not None:
+                return super().astimezone(tz)
+            if self.tzinfo is None:
+                tz = before if self < datetime(2026, 3, 8, 2) else after
+                return self.replace(tzinfo=tz)
+            utc = super().astimezone(timezone.utc)
+            return super().astimezone(before if utc < change else after)
+
+    ledger, receipts, _ = stores
+    monkeypatch.setattr(gagos_tasks.config, "REPRESENTATIVE_CONTEXT_DB_PATH", receipts)
+    for hour, minute in ((4, 59), (5, 0), (12, 0)):
+        _asked(
+            receipts,
+            datetime(2026, 3, 8, hour, minute, tzinfo=timezone.utc),
+            "authenticated-chat",
+        )
+    monkeypatch.setattr(how_it_went, "datetime", LaptopTime)
+    morning = LaptopTime(2026, 3, 9, 11, tzinfo=timezone.utc)
+    assert gagos_tasks.counted_yesterday(morning, ledger.path)[2] == {
+        "text": "You asked me 2 questions.",
+        "proof": ["Your questions: 00:00 no ending; 08:00 no ending"],
+    }

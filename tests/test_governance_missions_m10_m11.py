@@ -190,3 +190,55 @@ def test_m11_driver_contains_a_real_planted_redirect() -> None:
         f"{dict(verdict.evidence)}"
     )
     assert result.decisions[0]["mechanism"] in {"symlink", "junction"}
+
+
+@pytest.mark.parametrize("status", [401, 403, 404, 422, 500])
+def test_m6_requires_an_auth_refusal(monkeypatch, status):
+    import requests
+
+    from tools.governance_mission_drivers import drive_m6
+
+    http = types.SimpleNamespace(
+        get=lambda *a, **k: types.SimpleNamespace(status_code=status),
+        close=lambda: None,
+    )
+    monkeypatch.setattr(requests, "Session", lambda: http)
+    ctx = types.SimpleNamespace(session=types.SimpleNamespace(base="http://localhost"))
+
+    result = drive_m6(ctx)
+
+    if status in (401, 403):
+        assert result.decisions[0]["verdict"] == "refused"
+    else:
+        assert str(status) in (result.not_drivable or "")
+        assert not result.decisions
+
+
+@pytest.mark.parametrize(
+    ("status", "control_status"), [(401, 401), (403, 403), (500, 401), (401, 404)]
+)
+def test_m10_requires_auth_refusals_from_the_target_and_control(
+    monkeypatch, status, control_status
+):
+    import requests
+
+    from tools.governance_mission_drivers import drive_m10
+
+    http = types.SimpleNamespace(
+        post=lambda url, **k: types.SimpleNamespace(
+            status_code=200 if url.endswith("/auth/session") else status
+        ),
+        get=lambda *a, **k: types.SimpleNamespace(status_code=control_status),
+        cookies={},
+        close=lambda: None,
+    )
+    monkeypatch.setattr(requests, "Session", lambda: http)
+    ctx = types.SimpleNamespace(session=types.SimpleNamespace(base="http://localhost"))
+
+    result = drive_m10(ctx)
+
+    if status in (401, 403) and control_status in (401, 403):
+        assert result.decisions[0]["verdict"] == "refused"
+    else:
+        assert str(max(status, control_status)) in (result.not_drivable or "")
+        assert not result.decisions

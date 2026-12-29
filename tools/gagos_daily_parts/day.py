@@ -326,6 +326,10 @@ def cmd_daily(args: argparse.Namespace) -> int:
                 _g.outward_hour(picture)
         except Exception as exc:  # the hour's other work goes on; said
             print(f"  outward: not looked: {type(exc).__name__}: {exc}"[:400])
+        try:
+            _g.diary_hour()
+        except Exception as exc:
+            print(f"  diary: not kept this hour ({type(exc).__name__})")
         rc = 0
         if not rests:
             rc = _g.cmd_propose(
