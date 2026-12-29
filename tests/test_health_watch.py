@@ -261,6 +261,13 @@ def test_the_scheduled_task_is_printed_not_created() -> None:
     command = hw.task_command()
     assert command.startswith("Register-ScheduledTask -TaskName 'GAGOS health watch'")
     assert "--once" in command and "New-TimeSpan -Minutes 30" in command
+    # A laptop: on battery and after sleep too (audit F1807).
+    for wish in (
+        "-AllowStartIfOnBatteries",
+        "-DontStopIfGoingOnBatteries",
+        "-StartWhenAvailable",
+    ):
+        assert wish in command
 
 
 def test_the_printed_task_needs_no_requoting_in_powershell(

@@ -1508,11 +1508,14 @@ class TestRunLegPlanArtifactHandoff:
                 # Loop then hits the step cap with max_iters=1 -> STEP_LIMIT_TEXT.
             ]
         )
-        make_agent = _factory(chat, _executor())
-        agent = make_agent(
-            system_prompt=DECOMPOSER_PROMPT, allowed_tools=DECOMPOSER_TOOLS, max_iters=1
+        result = _run_leg(
+            _factory(chat, _executor()),
+            [{"role": "user", "content": "plan this"}],
+            "decomposer",
+            DECOMPOSER_PROMPT,
+            DECOMPOSER_TOOLS,
+            max_iters=1,
         )
-        result = _run_leg_direct(agent, [{"role": "user", "content": "plan this"}])
         assert result.answer, (
             "an all-plan leg must hand off the plan artifact, not nothing"
         )
@@ -1534,32 +1537,6 @@ class TestRunLegPlanArtifactHandoff:
             max_iters=1,
         )
         assert result.answer == ""
-
-
-def _run_leg_direct(agent, messages):
-    """Minimal re-implementation of _run_leg's event/answer accounting for a
-    pre-built agent (used only to reach the plan-artifact branch directly)."""
-    from aios.agents.swarm import STEP_LIMIT_TEXT as _SLT
-
-    text: list[str] = []
-    plan_artifact = ""
-    for event in agent.run(messages):
-        if event.get("type") == "text":
-            text.append(str(event.get("text", "")))
-        elif event.get("type") == "tool_result" and event.get("tool") == "plan":
-            plan_artifact = str(event.get("output", ""))
-    answer = "".join(text).strip()
-    if plan_artifact and (not answer or answer == _SLT):
-        answer = plan_artifact
-    if answer == _SLT:
-        answer = ""
-
-    class _Result:
-        pass
-
-    r = _Result()
-    r.answer = answer
-    return r
 
 
 class TestSwarmScoutAndDecomposerStopPropagation:

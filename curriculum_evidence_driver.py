@@ -5,8 +5,10 @@ small human-reviewed curriculum in ``curriculum_seed.json``. The driver acts
 as the operator's explicitly-delegated approver with a hard allowlist:
 
 * it approves ONLY ``create_file``/``edit_file`` actions whose filepath is a
-  ``.py`` file directly inside ``training_ground/``, and ONLY ``verify``
-  commands of the shape ``python -m pytest "training_ground/<file>.py" -q``;
+  ``.py`` file directly inside ``training_ground/`` or ``lab/``, and ONLY
+  ``verify`` commands that run pytest on such a file, with flags that change
+  what is printed and never what runs (the shared allowlist in
+  ``aios/probe_common.py``);
 * anything else is rejected through ``/api/v1/approval/req`` and the run
   aborts (fail-closed);
 * every approval, rejection, verifier marker, and curriculum-state diff is
