@@ -158,3 +158,35 @@ def test_mutators_are_targeted_by_meaning_not_by_index() -> None:
     remover = _GuardRemover("Empty/invalid command", lines)
     remover.visit(ast.parse("\n".join(lines)))
     assert remover.applied
+
+
+@pytest.mark.parametrize("raises", [False, True])
+def test_probe_fails_when_a_detector_fails_on_clean_code(monkeypatch, capsys, raises):
+    import spine_mutation_probe as probe
+
+    def broken_detector():
+        if raises:
+            raise AttributeError("detector API moved")
+        return True
+
+    monkeypatch.setitem(
+        probe._DETECTORS,
+        "aios/security/gateway.py",
+        lambda _: {"baseline witness": broken_detector},
+    )
+
+    assert probe.main(["--check"]) == 1
+    captured = capsys.readouterr()
+    assert "baseline witness" in captured.err
+    assert "unchanged" in captured.err
+    assert "mutations caught" not in captured.out
+
+
+def test_secret_scanner_mutations_are_detected():
+    results = run([m for m in CATALOGUE if m.module.endswith("/secret_scanner.py")])
+
+    assert 2 <= len(results) <= 3
+    assert all(result.applied and result.caught_by for result in results)
+    assert all(
+        "raised" not in label for result in results for label in result.caught_by
+    )

@@ -53,6 +53,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -359,9 +360,17 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     stamp = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
-    head = subprocess.run(
-        ["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=REPO_ROOT
-    ).stdout.strip()
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=REPO_ROOT
+        )
+    except OSError as exc:
+        print(f"refusing: could not resolve git HEAD ({exc})", file=sys.stderr)
+        return 2
+    head = result.stdout.strip()
+    if result.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}", head):
+        print("refusing: could not resolve git HEAD to a commit", file=sys.stderr)
+        return 2
 
     attested: list[int] = []
     for oid in args.attest:

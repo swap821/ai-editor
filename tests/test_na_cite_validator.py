@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from aios.application.governance.na_cite_validator import (
     _extract_cites_from_blocker,
     na_cite_sources,
@@ -143,3 +145,70 @@ def test_condition_verdict_cites_are_validated_not_just_blockers() -> None:
     assert len(violations) == 1, violations
     assert "condition_verdicts[C4]" in violations[0]
     assert "aios/ghost.py::NotAThing" in violations[0]
+
+
+@pytest.mark.parametrize("symbol", ["Owner.if", "Owner.ghost", "Owner.outside"])
+def test_frontend_cite_requires_a_method_in_the_named_class(tmp_path, symbol):
+    frontend = tmp_path / "frontend"
+    frontend.mkdir()
+    (frontend / "owner.ts").write_text(
+        "class Owner {\n"
+        "  present(x: boolean): void {\n"
+        "    if (x) { ghost(); }\n"
+        "    ghost()\n"
+        "    { }\n"
+        "  }\n"
+        "}\n"
+        "class Other {\n  outside() {}\n}\n",
+        encoding="utf-8",
+    )
+    record = OrganRecord(
+        organ_id=1,
+        name="Test",
+        status="yellow",
+        authority_owner="Owner",
+        known_blockers=(
+            f"C4: N/A-BY-DESIGN frontend/owner.ts::{symbol}",
+            "C4: N/A-BY-DESIGN frontend/owner.ts::Owner.present",
+        ),
+    )
+
+    violations = validate_na_cites([record], repo_root=tmp_path)
+    assert len(violations) == 1, violations
+    assert f"method {symbol!r} not found" in violations[0]
+
+
+@pytest.mark.parametrize("relative_path", ["x.py", "frontend/x.ts"])
+def test_cites_cannot_escape_the_repository(tmp_path, relative_path):
+    outside = tmp_path / relative_path
+    outside.parent.mkdir(parents=True, exist_ok=True)
+    outside.write_text(
+        "def f(): pass\n" if relative_path.endswith(".py") else "function f() {}\n",
+        encoding="utf-8",
+    )
+    root = tmp_path / "checkout" / "nested"
+    root.mkdir(parents=True)
+    record = OrganRecord(
+        organ_id=1,
+        name="Test",
+        status="yellow",
+        authority_owner="NobodyAuthority",
+        known_blockers=(f"C4: N/A-BY-DESIGN ../../{relative_path}::f",),
+    )
+
+    violations = validate_na_cites([record], repo_root=root)
+    assert len(violations) == 1
+    assert "outside the repository" in violations[0]
+
+
+def test_a_text_full_of_escapes_is_read_in_a_moment() -> None:
+    from time import perf_counter
+
+    from aios.application.governance.na_cite_validator import _TS_NONCODE_RE
+
+    # Two ways to read one escape doubled the time with every further one.
+    unclosed = '"' + r"\a" * 26
+    started = perf_counter()
+    assert _TS_NONCODE_RE.sub("", unclosed) == unclosed
+    assert perf_counter() - started < 1
+    assert _TS_NONCODE_RE.sub("", r"""x("a\"b")""") == "x()"

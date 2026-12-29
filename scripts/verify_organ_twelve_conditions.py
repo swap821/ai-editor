@@ -1211,7 +1211,7 @@ def _staleness_failures(record, root: Path) -> list[tuple[str, str]]:
         return [
             (
                 "C12",
-                f"attestation is STALE: {len(drift)} of this FROZEN-SPINE organ's "
+                f"FROZEN-SPINE attestation is STALE: {len(drift)} of this organ's "
                 f"production_entrypoints changed after {sha[:12]} -- {shown}. "
                 "Only the Human Sovereign can clear this: re-run "
                 "scripts/spine_release_attest.py at a current commit. An agent "
@@ -1535,6 +1535,7 @@ def _write_proof(
 
 def main(argv: list[str] | None = None) -> int:
     from aios.application.governance.organ_ledger import (
+        FROZEN_SECURITY_ORGAN_IDS,
         current_commit_sha,
         load_ledger,
         sha_is_ancestor_of_head,
@@ -1668,11 +1669,12 @@ def main(argv: list[str] | None = None) -> int:
         f"{sum(v['passed'] for v in results.values())} passed, {total_failed} failed"
     )
 
-    green_failures: list[str] = []
+    blocking: list[tuple[int, str]] = []
+    spine_stale: list[str] = []
     demoted: list[int] = []
-    # C3/C4/C5 proof inventory, tracked separately from green_failures so the
-    # ratchet below can report the true gap without demoting 45 organs on the
-    # day the check lands. See the budget block after this loop.
+    # C3/C4/C5 proof inventory, tracked apart from the failures so that the ratchet
+    # below can report the true gap without demoting 45 organs on the day the check
+    # lands. See the budget block after this loop.
     proof_gaps: dict[int, list[tuple[str, str]]] = {}
 
     for record in records:
@@ -1732,22 +1734,34 @@ def main(argv: list[str] | None = None) -> int:
             verdict_fails=verdict_fails,
             tip=tip,
         )
-        if mechanical:
-            msg = (
-                f"organ {record.organ_id} ({record.name}) failed mechanical "
-                f"re-read: {mechanical}"
-            )
-            green_failures.append(msg)
-            if args.demote:
-                row = by_id[record.organ_id]
-                row["status"] = "yellow"
-                reasons = [f"{c}: {r}" for c, r in mechanical]
-                row["known_blockers"] = [
-                    "Phase 5 mechanical re-read demotion — " + "; ".join(reasons)
-                ]
-                demoted.append(record.organ_id)
+        frozen = record.organ_id in FROZEN_SECURITY_ORGAN_IDS
+        reasons = []
+        for cond, reason in mechanical:
+            finding = f"organ {record.organ_id} ({record.name}) {cond}: {reason}"
+            if frozen and (
+                (
+                    cond == "C10"
+                    and reason.startswith("FROZEN-SPINE live evidence is STALE:")
+                )
+                or (
+                    cond == "C12"
+                    and reason.startswith("FROZEN-SPINE attestation is STALE:")
+                )
+            ):
+                spine_stale.append(finding)
+            else:
+                blocking.append((record.organ_id, finding))
+                reasons.append(f"{cond}: {reason}")
+        if args.demote and reasons and not frozen:
+            row = by_id[record.organ_id]
+            row["status"] = "yellow"
+            row["known_blockers"] = [
+                "Phase 5 mechanical re-read demotion — " + "; ".join(reasons)
+            ]
+            demoted.append(record.organ_id)
 
     # Index file
+    green_failures = [msg for _, msg in blocking] + spine_stale
     PHASE5_DIR.mkdir(parents=True, exist_ok=True)
     greens = [r for r in records if r.status == "green"]
     yellows = [r for r in records if r.status == "yellow"]
@@ -1883,38 +1897,28 @@ One proof file per organ: `organ-NN.md`. This is not a mass-flip note.
         return 1
 
     # A finding only the Human Sovereign can clear must not block everyone else.
-    #
-    # The frozen spine's attestation covers `status` (see
-    # scripts/spine_release_attest.py), so an agent can neither demote a stale
-    # spine row nor re-sign one. Gating on it would hold CI red until he acts,
-    # blocking work that has nothing to do with the finding -- a blocker aimed at
-    # someone other than the party being blocked.
-    #
-    # The repo already draws this line: release-strict-gate is tag-gated because
-    # exact-tip equality is structurally unsatisfiable on an ordinary push. Same
-    # shape, same treatment -- report it on every run, loudly, and let the merge
-    # proceed. NON-spine staleness still fails, because an agent CAN clear that
-    # by re-verifying at a current commit.
-    spine_stale = [m for m in green_failures if "FROZEN-SPINE" in m]
-    blocking = [m for m in green_failures if "FROZEN-SPINE" not in m]
-
+    # The frozen spine's attestation covers `status`, so an agent can neither demote
+    # a stale spine row nor re-sign one: gating on it would hold CI red until they
+    # act. It is reported on every run instead. Every other finding of the same
+    # organ blocks, and so does NON-spine staleness: an agent CAN clear those.
     if spine_stale:
         print("", file=sys.stderr)
         print(
-            f"OPERATOR ACTION REQUIRED -- {len(spine_stale)} frozen-spine "
-            "organ(s) are STALE. Each line below says whether it is the "
-            "attestation (C12), the live evidence (C10), or both. Clearing it "
-            "means re-gathering the evidence at a current commit AND re-running "
-            "scripts/spine_release_attest.py -- re-running tests does not "
-            "refresh a live proof. Not gated, because no agent can satisfy it.",
+            f"OPERATOR ACTION REQUIRED -- {len(spine_stale)} stale frozen-spine "
+            "finding(s). Each line below says whether it is the attestation (C12) "
+            "or the live evidence (C10). Clearing it means re-gathering the evidence "
+            "at a current commit AND re-running scripts/spine_release_attest.py -- "
+            "re-running tests does not refresh a live proof. Not gated, because no "
+            "agent can satisfy it.",
             file=sys.stderr,
         )
         for msg in spine_stale:
             print(f"  - {msg}", file=sys.stderr)
 
     print(f"green mechanical failures: {len(blocking)}")
-    if blocking and not args.demote:
-        for msg in blocking:
+    undemoted = [msg for oid, msg in blocking if oid not in demoted]
+    if undemoted:
+        for msg in undemoted:
             print(f"  - {msg}", file=sys.stderr)
         return 1
     return 0
