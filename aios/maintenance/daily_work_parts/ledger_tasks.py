@@ -8,6 +8,10 @@ from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 from aios.maintenance import daily_work as _dw
 
+#: The origination state of a goal its council passed with a warning: it waits for the
+#: operator's word (``council_origination.WARNED_STATE``, 2026-12-29).
+WARNED = "warned"
+
 
 class _LedgerTasks:
     """DailyLedger's tasks: the operator's, the intake's, the colony's."""
@@ -78,8 +82,9 @@ class _LedgerTasks:
         """The operator lets a goal the clerk escalated run as a council mission
         (2026-12-08, his choice A: an escalated goal waits for his word). None
         when his word is recorded; otherwise why it is not. Only an open goal
-        for the council alone, escalated by the clerk, takes it: a goal it
-        briefed needs no word, and the writers take every other goal.
+        for the council alone, escalated by the clerk, takes it, and one its
+        council warned of (2026-12-29): a goal the clerk briefed needs no word,
+        and the writers take every other goal.
 
         His word is not a mission: the hour still needs a slot of his signed
         envelope, and the council, the sandbox, the reviewer and his merge
@@ -89,11 +94,13 @@ class _LedgerTasks:
             return "no such task"
         if task["status"] != "open":
             return f"it is {task['status']}, not open"
-        if task_id not in self.held_for_council():
-            return "it is not a goal for the council alone: the writers take it"
-        state = (self.intakes().get(task_id) or {}).get("state")
-        if state != "escalated":
-            return f"the clerk has not escalated it ({state or 'not taken in yet'})"
+        mission = self.originations().get(task_id) or {}
+        if mission.get("state") != WARNED:
+            if task_id not in self.held_for_council():
+                return "it is not a goal for the council alone: the writers take it"
+            state = (self.intakes().get(task_id) or {}).get("state")
+            if state != "escalated":
+                return f"the clerk has not escalated it ({state or 'not taken in yet'})"
         with self._db() as db:
             db.execute(
                 "INSERT OR IGNORE INTO operator_lets (task_id, said_at, said_by) "
@@ -111,22 +118,27 @@ class _LedgerTasks:
             }
 
     def escalated_waiting(self) -> list[dict]:
-        """The open goals for the council alone that the clerk escalated and
-        the operator has not yet let run, oldest first: each task with the
-        clerk's ``severity`` and ``area``."""
+        """The open goals that wait for the operator's word, oldest first: those
+        for the council alone that the clerk escalated, each with the clerk's
+        ``severity`` and ``area``, and those a council passed with a ``warning``
+        (2026-12-29; "" for the others)."""
         lets, intakes = self.operator_lets(), self.intakes()
-        council = self.held_for_council()
+        council, missions = self.held_for_council(), self.originations()
         out = []
         for task in self.tasks(status="open"):
             tid = task["task_id"]
-            seen = intakes.get(tid) or {}
-            if tid in council and seen.get("state") == "escalated" and tid not in lets:
+            if tid in lets:
+                continue
+            seen, mission = intakes.get(tid) or {}, missions.get(tid) or {}
+            warned = mission.get("state") == WARNED
+            if warned or (tid in council and seen.get("state") == "escalated"):
                 triage = (seen.get("clerk") or {}).get("triage") or {}
                 out.append(
                     {
                         **task,
                         "severity": triage.get("severity"),
                         "area": triage.get("area"),
+                        "warning": str(mission.get("reason") or "") if warned else "",
                     }
                 )
         return out

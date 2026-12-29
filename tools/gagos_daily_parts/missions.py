@@ -33,15 +33,14 @@ MAX_LESSON_CHARS = 600
 
 
 def memory_lessons(metadata) -> list[str]:
-    """The lessons the council's Memory queen gave the worker: its advisory
-    verdict's cautions, in the contract's ``council_verdicts``. A deferral or a
-    denial gives none: such a mission never reaches a worker."""
+    """The lessons the council's Memory queen gave the worker: her verdict's
+    cautions, in the contract's ``council_verdicts``. Her no is a warning too
+    (2026-12-29): a mission that reaches a worker in spite of it is one the
+    operator wants, and its writer has the most use for them."""
     for verdict in (metadata or {}).get("council_verdicts") or []:
         if not isinstance(verdict, dict) or verdict.get("queen") != "memory":
             continue
         meta = verdict.get("metadata") or {}
-        if verdict.get("verdict") != "allow_with_approval" or not meta.get("advisory"):
-            return []
         return [
             str(c)[:MAX_LESSON_CHARS]
             for c in (meta.get("cautions") or [])[:MAX_MEMORY_LESSONS]
@@ -734,11 +733,15 @@ def runs_hour(
     open_now = {t["task_id"] for t in led.tasks(status="open")}
     if only is not None:
         open_now &= {only}
+    lets = led.operator_lets()
     waiting = [
         (tid, o)
         for tid, o in led.originations().items()
         if tid in open_now
-        and o.get("state") == "awaiting_approval"
+        and (
+            o.get("state") == "awaiting_approval"
+            or (o.get("state") == "warned" and tid in lets)
+        )
         and o.get("mission_id")
     ][: _g.MISSIONS_PER_HOUR]
     if not waiting:
@@ -795,6 +798,9 @@ def runs_hour(
                 review=work.review,
                 again=work.again,
                 bus=_g.cortex_bus(),
+                operators_word=council_origination.operators_word(
+                    task, lets.get(task["task_id"])
+                ),
             )
 
     states = {

@@ -92,6 +92,20 @@ def _refused(reason: str, **extra: Any) -> dict[str, Any]:
 
 #: The clerk's intake states a mission reads (aios.maintenance.goal_intake).
 BRIEFED_STATE, ESCALATED_STATE = "briefed", "escalated"
+#: The origination state of a goal its council passed with a warning, while the operator
+#: has not said yes to it (2026-12-29; until then the warning stopped it).
+WARNED_STATE = "warned"
+
+
+def operators_word(
+    task: Mapping[str, Any], let: Mapping[str, Any] | None = None
+) -> bool:
+    """Whether the operator asked for this goal themselves, or let it run (*let*: their
+    word in the daily ledger). Such a goal goes on when an advising queen warns: the
+    warning travels with it, and the change still waits for their merge."""
+    from aios.operations.operator_jobs import JOB_BY
+
+    return bool(let) or task.get("said_by") == JOB_BY
 
 
 def admitted(seen: Mapping[str, Any] | None) -> bool:
@@ -130,8 +144,10 @@ def originate_goal(
     """GAGOS originates the council mission for one briefed goal, inside the
     operator's envelope: ``{"state", "reason", "mission_id", ...}`` where state
     is ``refused`` (outside the envelope, or the goal fails the injection
-    check; no council convened), ``blocked`` (the council denied or deferred
-    it) or ``awaiting_approval``. *seen* is the clerk's intake of the goal.
+    check; no council convened), ``blocked`` (the security queen stopped it, or
+    it names no file or no check), ``warned`` (another queen warns, and the
+    operator has not asked for it) or ``awaiting_approval``. *seen* is the
+    clerk's intake of the goal.
 
     *envelope* is organ 9's :class:`EnvelopeAuthority`; *workspace_root* the
     council workspace GAGOS's missions use; *bus* the cortex bus the council's
@@ -288,6 +304,12 @@ def originate_goal(
     report = getattr(run, "report", None)
     status = str(getattr(report, "status", "") or "")
     state = "awaiting_approval" if status == "awaiting_approval" else "blocked"
+    if (
+        state == "awaiting_approval"
+        and any(v.warns for v in getattr(run, "verdicts", None) or ())
+        and not operators_word(task, (seen or {}).get("operator_let"))
+    ):
+        state = WARNED_STATE
     return {
         "state": state,
         "reason": ""
@@ -475,6 +497,7 @@ def run_gagos_mission(
     again: Callable[..., Any] | None = None,
     execute_with: Callable[..., Any] = execute,
     bus: Any | None = None,
+    operators_word: bool = False,
 ) -> dict[str, Any]:
     """Run one GAGOS mission the council deliberated (move A3, 2026-11-13).
 
@@ -484,6 +507,7 @@ def run_gagos_mission(
     GAGOS's writer as the worker (:class:`aios.runtime.gagos_writer
     .GagosWriterBackend`) in a stage of that folder. Promotion writes the
     verified change back into the folder, GAGOS's own, never a checkout.
+    One whose council warns runs only with *operators_word* (2026-12-29).
 
     Returns ``{"state", "reason", "files"}``: state ``refused`` (the envelope
     no longer approves it; nothing ran), ``failed`` or ``completed``; files
@@ -502,6 +526,7 @@ def run_gagos_mission(
         MissionTransitionJournal,
     )
     from aios.runtime.gagos_writer import GagosWriterBackend
+    from aios.runtime.run_ledger import RunLedgerStore
     from aios.runtime.spawner import WorkerSpawner
 
     def refused(reason: str) -> dict[str, Any]:
@@ -515,6 +540,9 @@ def run_gagos_mission(
     record = missions.repository.get(mission_id)
     if record.contract.created_by != GAGOS_ORIGINATOR:
         return refused("not a mission GAGOS originated")
+    weighed = RunLedgerStore(runtime_root).read(mission_id).council_verdicts
+    if not operators_word and any(verdict.warns for verdict in weighed):
+        return refused("its council warns, and the operator has not let it run")
     if record.state is MissionState.AWAITING_APPROVAL:
         try:
             missions.approve_within_envelope(mission_id, envelope=envelope)

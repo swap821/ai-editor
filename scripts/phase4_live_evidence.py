@@ -1215,12 +1215,12 @@ def _run_wave(scratch: Path) -> list[OrganProof]:
         )
         try:
             auth.ratify_amendment(proposal, capability_proof=None, operator_id="op-p4")
-            raise RuntimeError("ratify accepted without capability proof")
         except Exception as exc:  # noqa: BLE001 - fail-closed is success
             return (
                 f"ConstitutionalAmendmentAuthority.ratify_amendment refused "
                 f"without capability: {type(exc).__name__}: {exc}"
             )[:400]
+        raise RuntimeError("ratify accepted without capability proof")
 
     claim(
         45,
@@ -1365,7 +1365,7 @@ def _run_wave(scratch: Path) -> list[OrganProof]:
         return (
             f"/health status=ok version={body.get('version')}; "
             f"authority.health={health}; "
-            "Docker container log durability NOT claimed (daemon absent on host)"
+            "Docker container log durability NOT claimed"
         )
 
     claim(
