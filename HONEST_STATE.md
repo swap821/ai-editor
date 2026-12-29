@@ -3,24 +3,25 @@
 The whole story, from the first commit, is `docs/HISTORY.md`. Each section below keeps the commit it was measured on.
 **Proof script:** `prove_sovereignty.py` (18 assertions, 6 phases, all pass on `6b64b9ca`)
 
-## In short, 2026-12-28
+## In short, 2026-12-29
 
 ### Open
-- The being and the face, up to 9.9 of 10, first until 8 January. Steps 1 to 3 of 11 are done; 4 and the first half of 5 are live and wait for your number. The room *Jobs* waits for your merge.
+- The being and the face, up to 9.9 of 10, first until 8 January. Steps 1 to 5 of 11 are live; 4 and 5 wait for your number. Next, from 2 January: the body with your painted folds.
 - The local model writes about a third slower while the face is open, today's face too. The face is to draw less while it writes.
-- GAGOS watches Claude Code, at first only watching: agreed on 23 December for this week, then left out of the plan. Not begun.
-- Only the security queen may stop a job alone, and you decide when queens disagree: decided, not built. The memory queen can still stop one.
-- More sentences about you: 13 of the 50 to 80 planned are in. Then the test: 20 questions about you, at least 18 right.
-- The faults of the audit: 63 of the 111 that can reach you are repaired. The 390 rare ones are for GAGOS, from 8 January.
+- GAGOS watches Claude Code, at first only watching: your yes came on 29 December. From 2 January.
+- Only the security queen may stop a job alone; the others warn, and you decide: built on 29 December, waits for your merge.
+- More sentences about you: 13 of the 50 to 80 planned are in, 12 more are drafted for you to correct. Then the test: 20 questions about you, at least 18 right.
+- The faults of the audit: 63 of the 111 that can reach you are repaired, 11 more wait for your merge, 12 for your word. The 390 rare ones are for GAGOS, from 8 January.
 - The second store for your preferences joins the one memory.
-- Two whole trial jobs on a separate copy: your yes is there; they wait until the face is repaired.
+- Two whole trial jobs on a separate copy: your yes is there. From 2 January.
 - GAGOS writes its diary in its own words, at night; today it counts, and shows its proof.
 - From 8 January: the ideas GAGOS reads about become goals of its own.
 - A job for something other than GAGOS itself asks for a yes at every step. It gets one yes for the whole job.
 - From 8 January: the causes of failed runs, one by one, until 4 of 5 succeed.
 
 ### Waiting for you
-- Your first use of "Make it a job" and "write it". 11 of the plan's 20 steps are proven by your own use.
+- Your merge of 29 December's requests: #1021 the library with the known warning, #1022 the queens, #1023 eleven small faults.
+- Your first use of "Make it a job" and "write it". 12 of the plan's 20 steps are proven by your own use.
 - One command draws the line under the old signed record; from then on GAGOS signs its work.
 - One command gives Docker's disk space back to Windows, when you like.
 - One appointment of 15 minutes: about 13 small decisions, each with a recommendation.
@@ -33,12 +34,26 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - Your 30 days start on 8 January: GAGOS is useful to you on 20 of them, or we find out why not. Each morning after a day you used it, GAGOS asks, and only your yes counts.
 - The chat stays on the laptop. "Ask Claude" sends one question, "write it" the last two exchanges, without secrets.
 - GAGOS may read the internet freely to understand and improve itself. To act there it needs your yes each time.
-- The security queen may stop a job alone, the others warn. When queens disagree, you decide. (Not built yet.)
+- The security queen may stop a job alone, the others warn. When queens disagree, you decide.
 - From January GAGOS sets its own goals. Its first question: what does my operator need?
 - The brain is closed at rest, with your own painted folds, and opens where it thinks. Clear gestures with you, still while you work. Five rooms in front, one door to the rest.
 - GAGOS shows each moment with its posture. It raises a hand when it needs your yes; a gap at the neck means that the connection is lost.
 - The writing line goes to the foot of the conversation with your first question, and returns when you hide the conversation.
 - The README stays as it is.
+
+## 2026-12-29 UTC, until 05:20: the room *Jobs* is live; the queens' rule is built (branch `docs/state-1229`)
+
+- **Merged by the operator:** #1019 (the room *Jobs* and two doors to the rooms) at 20:12 UTC of 28 December, #1020 (the entry below) at 20:13. GAGOS brought both live by itself at 20:50. The real face was looked at the next morning: the being is there, and so are the doors.
+- **The operator's order of 29 December:** the nine smaller things of the plan are to be completed now, not after the limit renews. This entry says how far they are.
+- **Ready, waits for the operator's merge:**
+  - #1021, one library with a known security warning is updated. Everything it needs was resolved against each other first. After the merge Claude Code installs it by hand, outside GAGOS's hour, and checks that GAGOS still understands sentences. Until then GAGOS does not update itself.
+  - #1022, only the security queen may stop a job alone. The other queens who advise before the work warn. A goal GAGOS set itself then waits for the operator's yes and shows both sides. A job the operator asked for goes on, its writer gets the lesson, and its pull request says the warning. A plan without a file or a check still stops, and so does a test that fails. In all its time GAGOS has had three jobs stopped by a queen alone, each time by the memory queen.
+  - #1023, eleven small faults of the December audit. One of them: the test that a stopped turn is recorded exactly once could not fail, because its stand-in lacked the method that is called. It passed without any record.
+- **What GitHub's checks found in #1021:** the library brings a second web client, and the tests use it as soon as it is there. One test about an old sign-in cookie had relied on the order in which the first client sends two cookies. GAGOS itself was right: it refuses an old cookie for three separate reasons. The test sends only the old one now, and it fails when the old session is really left alive.
+- **Two corrections of Claude Code's own:** 12 of the plan's 20 steps are proven by the operator's use, not 11: the two answers of 27 December were step 11. And of the faults it had called open, fifteen were repaired already; the short list had the right number, its own work list did not.
+- **Where the other things stand:** twelve sentences about the operator are drafted for the operator to correct. All sentences together may use 2,000 characters today, so GAGOS must first learn to choose the fitting ones for a question. Watching Claude Code, the two trial jobs, one place for the preferences, the diary in its own words and its own goals from what it reads are not begun. They come from 2 January, beside the face.
+- **The limit of Claude Code's plan:** 96% of the week is used. From 97% on it only watches, because GAGOS's own jobs for the operator use the same limit. It renews on 2 January at 16:00.
+- **The look over GAGOS, 04:13 UTC:** every hour since the last look ended cleanly, health is fine, no check failed on GitHub, no pull request of GAGOS's own is open. 15.0 GB of the disk are free.
 
 ## 2026-12-28 UTC, until 19:45: work beside the conversation is live; the room *Jobs* waits for a merge (branch `docs/state-1228-jobs`)
 
