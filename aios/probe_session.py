@@ -137,6 +137,12 @@ def _access_ran_out(response: Any) -> bool:
     )
 
 
+PROBE_AUTH_GUIDANCE = (
+    "Provide a valid AIOS_OPERATOR_CREDENTIAL and any configured AIOS_API_TOKEN "
+    "for the authenticated operator session required by the backend."
+)
+
+
 class ProbeAuthError(RuntimeError):
     """Raised when a driver cannot establish an operator session."""
 
@@ -374,4 +380,4 @@ class ProbeSession:
         return response
 
 
-__all__ = ["API_HOST_HEADER", "ProbeAuthError", "ProbeSession"]
+__all__ = ["API_HOST_HEADER", "PROBE_AUTH_GUIDANCE", "ProbeAuthError", "ProbeSession"]

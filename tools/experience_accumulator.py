@@ -39,12 +39,15 @@ try:
 except ImportError:
     sys.exit("requires: pip install requests")
 
+from aios.probe_session import PROBE_AUTH_GUIDANCE, ProbeAuthError, ProbeSession
+
 ROOT = Path(__file__).resolve().parents[1]
 AUDIT_DIR = ROOT / ".aios" / "audit"
 LOG_PATH = AUDIT_DIR / "experience-accumulator.jsonl"
 
 TURN_TIMEOUT_S = 900
 MAX_REPLAYS = 10
+_PROBE_SESSION: ProbeSession | None = None
 
 DOMAINS: dict[str, list[dict[str, Any]]] = {
     "coding": [
@@ -209,6 +212,9 @@ def check_allowlist(payload: dict[str, Any]) -> tuple[bool, str]:
 
 
 def run_prompt(prompt: str, session_id: str, model_id: str = "auto") -> dict[str, Any]:
+    global _PROBE_SESSION
+    if _PROBE_SESSION is None:
+        _PROBE_SESSION = ProbeSession(BASE).bootstrap("Experience Accumulator")
     tokens: list[str] = []
     approvals_granted: list[str] = []
     evidence: list[str] = []
@@ -229,9 +235,7 @@ def run_prompt(prompt: str, session_id: str, model_id: str = "auto") -> dict[str
             "sessionId": session_id,
             "approvalTokens": tokens,
         }
-        resp = requests.post(
-            f"{BASE}/api/generate", json=body, stream=True, timeout=TURN_TIMEOUT_S
-        )
+        resp = _PROBE_SESSION.post_stream("/api/generate", body, TURN_TIMEOUT_S)
         resp.raise_for_status()
         paused: dict[str, Any] | None = None
         finished = False
@@ -430,7 +434,14 @@ def main() -> int:
     if not args.command:
         parser.print_help()
         return 1
-    args.func(args)
+    try:
+        args.func(args)
+    except ProbeAuthError:
+        raise SystemExit(PROBE_AUTH_GUIDANCE) from None
+    except requests.HTTPError as exc:
+        if exc.response is not None and exc.response.status_code in (401, 403):
+            raise SystemExit(PROBE_AUTH_GUIDANCE) from None
+        raise
     return 0
 
 

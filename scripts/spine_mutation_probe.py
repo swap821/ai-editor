@@ -45,6 +45,7 @@ import ast
 import json
 import sys
 from dataclasses import dataclass, field
+from importlib import import_module
 from pathlib import Path
 from typing import Any, Callable
 
@@ -149,6 +150,21 @@ class _GuardRemover(ast.NodeTransformer):
             self.applied = True
             return ast.Pass(lineno=node.lineno, col_offset=node.col_offset)
         return node
+
+
+class _ScannerResultSwap(ast.NodeTransformer):
+    def __init__(self, field: str, replacement: ast.expr) -> None:
+        self.field, self.replacement, self.applied = field, replacement, False
+
+    def visit_Call(self, node: ast.Call) -> ast.AST:
+        if isinstance(node.func, ast.Name) and node.func.id == "ScanResult":
+            for keyword in node.keywords:
+                if keyword.arg == self.field and not isinstance(
+                    keyword.value, (ast.Constant, ast.Tuple)
+                ):
+                    keyword.value = ast.copy_location(self.replacement, keyword.value)
+                    self.applied = True
+        return self.generic_visit(node)
 
 
 @dataclass
@@ -302,6 +318,20 @@ CATALOGUE: list[Mutation] = [
         "C5 fail-closed path refusal",
         lambda _t, lines: _GuardRemover("Empty or invalid path", lines),
     ),
+    Mutation(
+        "secret_scanner: detection flag is false",
+        "aios/security/secret_scanner.py",
+        "Detection flag reports matched secrets",
+        lambda _t, _l: _ScannerResultSwap("detected", ast.Constant(False)),
+    ),
+    Mutation(
+        "secret_scanner: findings are empty",
+        "aios/security/secret_scanner.py",
+        "Findings report matched secrets",
+        lambda _t, _l: _ScannerResultSwap(
+            "findings", ast.Tuple(elts=[], ctx=ast.Load())
+        ),
+    ),
 ]
 
 #: Mutations that provably cannot change behaviour, with the reason. A survivor
@@ -325,6 +355,29 @@ _DETECTORS = {
 
 
 def run(catalogue: list[Mutation] = CATALOGUE) -> list[Result]:
+    baseline_failures: list[str] = []
+    for path, factory in _DETECTORS.items():
+        try:
+            module = import_module(path.removesuffix(".py").replace("/", "."))
+            detectors = factory(module)
+        except Exception as exc:  # noqa: BLE001
+            baseline_failures.append(
+                f"{path}: detector setup raised {type(exc).__name__}: {exc}"
+            )
+            continue
+        for label, detector in detectors.items():
+            try:
+                if detector():
+                    baseline_failures.append(f"{path}: {label} reported a break")
+            except Exception as exc:  # noqa: BLE001
+                baseline_failures.append(
+                    f"{path}: {label} raised {type(exc).__name__}: {exc}"
+                )
+    if baseline_failures:
+        raise ProbeError(
+            "Detector failed on unchanged code:\n" + "\n".join(baseline_failures)
+        )
+
     results: list[Result] = []
     for mutation in catalogue:
         path = REPO_ROOT / mutation.module
@@ -378,7 +431,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", type=Path, help="write an evidence artifact to PATH")
     args = parser.parse_args(argv)
 
-    results = run()
+    try:
+        results = run()
+    except ProbeError as exc:
+        print(exc, file=sys.stderr)
+        return 1
     survivors = [r for r in results if r.survived]
 
     for r in results:

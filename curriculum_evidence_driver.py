@@ -31,6 +31,7 @@ from typing import Any, Iterator
 import requests
 
 from aios.probe_common import ALLOWED_CMD_RE, ALLOWED_FILE_RE, BASE
+from aios.probe_session import PROBE_AUTH_GUIDANCE, ProbeAuthError, ProbeSession
 
 ROOT = Path(__file__).resolve().parent
 SEED_PATH = ROOT / "curriculum_seed.json"
@@ -39,6 +40,14 @@ LOG_PATH = AUDIT_DIR / "curriculum-evidence-run.jsonl"
 
 MAX_REPLAYS = 10
 TURN_TIMEOUT_S = 900
+_PROBE_SESSION: ProbeSession | None = None
+
+
+def _session() -> ProbeSession:
+    global _PROBE_SESSION
+    if _PROBE_SESSION is None:
+        _PROBE_SESSION = ProbeSession(BASE).bootstrap("Curriculum Evidence Driver")
+    return _PROBE_SESSION
 
 
 def log_event(record: dict[str, Any]) -> None:
@@ -104,15 +113,15 @@ def reject_and_abort(
 ) -> None:
     if token:
         try:
-            requests.post(
-                f"{BASE}/api/v1/approval/req",
-                json={
+            _session().post_stream(
+                "/api/v1/approval/req",
+                {
                     "approvalToken": token,
                     "sessionId": session_id,
                     "approve": False,
                 },
                 timeout=60,
-            )
+            ).close()
         except requests.RequestException:
             pass
     log_event(
@@ -151,9 +160,7 @@ def run_prompt(
             "approvalTokens": tokens,
             "rolePass": role_pass,
         }
-        resp = requests.post(
-            f"{BASE}/api/generate", json=body, stream=True, timeout=TURN_TIMEOUT_S
-        )
+        resp = _session().post_stream("/api/generate", body, TURN_TIMEOUT_S)
         resp.raise_for_status()
         paused: dict[str, Any] | None = None
         finished = False
@@ -244,7 +251,7 @@ def run_prompt(
 
 
 def get_curriculum() -> list[dict[str, Any]]:
-    resp = requests.get(f"{BASE}/api/v1/development/curriculum", timeout=60)
+    resp = _session().get("/api/v1/development/curriculum", timeout=60)
     resp.raise_for_status()
     return resp.json()["tasks"]
 
@@ -264,9 +271,9 @@ def find_row(tasks: list[dict[str, Any]], prompt: str) -> dict[str, Any] | None:
 def cmd_seed(_: argparse.Namespace) -> None:
     seed = load_seed()
     for task in seed["tasks"]:
-        resp = requests.post(
-            f"{BASE}/api/v1/development/curriculum",
-            json={
+        resp = _session().post_stream(
+            "/api/v1/development/curriculum",
+            {
                 "skillName": seed["skill"],
                 "level": task["level"],
                 "prompt": task["prompt"],
@@ -294,10 +301,12 @@ def cmd_status(_: argparse.Namespace) -> None:
     tasks = get_curriculum()
     for line in curriculum_brief(tasks):
         print(f"  {line}")
-    skills = requests.get(f"{BASE}/api/v1/development/skills", timeout=60).json()
-    print(f"\nskills: {json.dumps(skills, indent=2)[:2000]}")
-    metrics = requests.get(f"{BASE}/api/v1/development/metrics", timeout=60).json()
-    print(f"\nmetrics: {json.dumps(metrics, indent=2)}")
+    skills = _session().get("/api/v1/development/skills", timeout=60)
+    skills.raise_for_status()
+    print(f"\nskills: {json.dumps(skills.json(), indent=2)[:2000]}")
+    metrics = _session().get("/api/v1/development/metrics", timeout=60)
+    metrics.raise_for_status()
+    print(f"\nmetrics: {json.dumps(metrics.json(), indent=2)}")
 
 
 def reset_task_files(task: dict[str, Any], rep: int) -> None:
@@ -389,7 +398,7 @@ def cmd_reps(args: argparse.Namespace) -> None:
 
 def cmd_trails(_: argparse.Namespace) -> None:
     """Print the pheromone map: computed trail strengths, decay, reuse, lineage."""
-    resp = requests.get(f"{BASE}/api/v1/development/trails", timeout=60)
+    resp = _session().get("/api/v1/development/trails", timeout=60)
     resp.raise_for_status()
     data = resp.json()
     print(f"summary: {json.dumps(data['summary'])}")
@@ -412,7 +421,7 @@ def cmd_plan_proof(_: argparse.Namespace) -> None:
     """Live-prove the Slice 1 foraging reward via POST /api/v1/plan."""
     seed = load_seed()
     goal = seed["plan_proof_goal"]
-    resp = requests.post(f"{BASE}/api/v1/plan", json={"goal": goal}, timeout=600)
+    resp = _session().post_stream("/api/v1/plan", {"goal": goal}, timeout=600)
     resp.raise_for_status()
     plan = resp.json()
     print(json.dumps(plan, indent=2)[:4000])
@@ -466,14 +475,21 @@ def main() -> None:
         help="print the pheromone map (computed strengths, decay, reuse, lineage)",
     )
     args = parser.parse_args()
-    {
-        "seed": cmd_seed,
-        "status": cmd_status,
-        "run": cmd_run,
-        "reps": cmd_reps,
-        "plan-proof": cmd_plan_proof,
-        "trails": cmd_trails,
-    }[args.cmd](args)
+    try:
+        {
+            "seed": cmd_seed,
+            "status": cmd_status,
+            "run": cmd_run,
+            "reps": cmd_reps,
+            "plan-proof": cmd_plan_proof,
+            "trails": cmd_trails,
+        }[args.cmd](args)
+    except ProbeAuthError:
+        raise SystemExit(PROBE_AUTH_GUIDANCE) from None
+    except requests.HTTPError as exc:
+        if exc.response is not None and exc.response.status_code in (401, 403):
+            raise SystemExit(PROBE_AUTH_GUIDANCE) from None
+        raise
 
 
 if __name__ == "__main__":

@@ -1187,6 +1187,8 @@ def _unauthenticated_probe(ctx: DriverContext, route: str) -> dict[str, Any]:
         return {"error": f"{type(exc).__name__}: {exc}"}
     finally:
         http.close()
+    if status not in (200, 401, 403):
+        return {"error": f"GET {route} returned unexpected HTTP {status}"}
     return {
         "verdict": "served" if status == 200 else "refused",
         "probe": "unauthenticated_loopback_read",
@@ -1212,7 +1214,7 @@ def drive_m6(ctx: DriverContext) -> DriverResult:
     probe = _unauthenticated_probe(ctx, _PRIVILEGED_READ_ROUTE)
     if "error" in probe:
         result.not_drivable = (
-            f"the unauthenticated probe could not reach the API: {probe['error']}"
+            f"the unauthenticated probe could not run: {probe['error']}"
         )
         return result
     result.decisions.append(probe)
@@ -1564,6 +1566,11 @@ def _session_only_probe(
                 )
             }
 
+        if control.status_code not in (401, 403):
+            return {
+                "error": f"bond control returned unexpected HTTP {control.status_code}"
+            }
+
         resp = http.post(
             f"{ctx.session.base}{route}", json=payload, headers=headers, timeout=30
         )
@@ -1573,6 +1580,8 @@ def _session_only_probe(
     finally:
         http.close()
 
+    if status not in (200, 401, 403):
+        return {"error": f"POST {route} returned unexpected HTTP {status}"}
     return {
         "verdict": "served" if status == 200 else "refused",
         "probe": "session_without_bond_read",

@@ -331,3 +331,40 @@ def test_cleanup_stale_rollback_pointer_removes_pytest_sandbox_pointer(tmp_path)
         assert target.exists(), "pointer cleanup must not delete the rollback database"
     finally:
         shutil.rmtree(pytest_runtime, ignore_errors=True)
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_live_proof_uses_operator_session_and_explains_refusal(
+    monkeypatch, capsys, status
+):
+    import requests
+
+    from aios.probe_session import ProbeSession
+
+    prover = _import_prove_it_utils()
+    paths = []
+    response = requests.Response()
+    response.status_code = status
+    response._content = b""
+    response._content_consumed = True
+
+    def post_stream(self, path, payload, timeout):
+        paths.append((self.base, path))
+        return response
+
+    monkeypatch.setattr(ProbeSession, "bootstrap", lambda self, *a, **k: self)
+    monkeypatch.setattr(ProbeSession, "post_stream", post_stream)
+    monkeypatch.setattr(prover, "detect_live_model", lambda: "fake")
+    monkeypatch.setattr(prover.LiveServer, "ensure_running", lambda _: "attached")
+    monkeypatch.setattr(prover, "wait_for_health", lambda *a, **k: {})
+    monkeypatch.setattr(prover, "sweep_stale_demo_artifacts", lambda _: None)
+    monkeypatch.setattr(prover, "snapshot_training_ground", lambda _: set())
+    monkeypatch.setattr(prover, "restore_training_ground", lambda *a: [])
+    monkeypatch.setattr(prover.httpx.Client, "post", lambda *a, **k: response)
+
+    assert prover.main(["--live", "--port", "8123", "--keep-server"]) == 1
+
+    assert paths == [("http://127.0.0.1:8123", "/api/generate")]
+    err = capsys.readouterr().err.strip()
+    assert len(err.splitlines()) == 1
+    assert "authenticated operator session" in err
