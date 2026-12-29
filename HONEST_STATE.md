@@ -8,19 +8,18 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 ### Open
 - The being and the face, up to 9.9 of 10, first until 8 January. Steps 1 to 5 of 11 are live; 4 and 5 wait for your number. Next, from 2 January: the body with your painted folds.
 - The local model writes about a third slower while the face is open, today's face too. The face is to draw less while it writes.
-- GAGOS watches Claude Code, at first only watching: your yes came on 29 December. From 2 January.
-- Only the security queen may stop a job alone; the others warn, and you decide: built on 29 December, waits for your merge.
-- More sentences about you: 13 of the 50 to 80 planned are in, 12 more are drafted for you to correct. Then the test: 20 questions about you, at least 18 right.
-- The faults of the audit: 63 of the 111 that can reach you are repaired, 11 more wait for your merge, 12 for your word. The 390 rare ones are for GAGOS, from 8 January.
-- The second store for your preferences joins the one memory.
+- GAGOS watches Claude Code, only watching, and tells its day in its own words: built, waits for your merge.
+- 25 sentences about you are in, all approved by you. The test with 20 questions is not passed yet: 17 right, 18 needed. The causes are repaired in #1029; the next whole run is on 2 January.
+- The audit's faults: of the 111 that can reach you 74 are repaired, 13 wait for your merge, 12 for your word, 9 stay on purpose, 3 are left. The 390 rare ones are for GAGOS, from 8 January.
+- The second store for your preferences, empty until today, joins the one memory. The order is written, nothing is built yet.
 - Two whole trial jobs on a separate copy: your yes is there. From 2 January.
-- GAGOS writes its diary in its own words, at night; today it counts, and shows its proof.
-- From 8 January: the ideas GAGOS reads about become goals of its own.
+- From 8 January: the ideas GAGOS reads about become goals of its own. The order is written, nothing is built yet.
 - A job for something other than GAGOS itself asks for a yes at every step. It gets one yes for the whole job.
 - From 8 January: the causes of failed runs, one by one, until 4 of 5 succeed.
 
 ### Waiting for you
-- Your merge of 29 December's requests: #1021 the library with the known warning, #1022 the queens, #1023 eleven small faults.
+- Your merge: #1028 thirteen faults, #1029 the test with 20 questions, #1030 the diary and what Claude Code did.
+- Your word on twelve faults of the audit; the question is in your chat with Claude.
 - Your first use of "Make it a job" and "write it". 12 of the plan's 20 steps are proven by your own use.
 - One command draws the line under the old signed record; from then on GAGOS signs its work.
 - One command gives Docker's disk space back to Windows, when you like.
@@ -40,6 +39,18 @@ The whole story, from the first commit, is `docs/HISTORY.md`. Each section below
 - GAGOS shows each moment with its posture. It raises a hand when it needs your yes; a gap at the neck means that the connection is lost.
 - The writing line goes to the foot of the conversation with your first question, and returns when you hide the conversation.
 - The README stays as it is.
+
+## 2026-12-29 UTC, until 10:45: the queens' rule, 25 sentences and three package updates are live; the diary waits for a merge (branch `docs/state-1229b`)
+
+Measured on `6c0f7fdc`.
+
+- **Merged by the operator:** #1021 (the library with the known warning) at 05:32 UTC, #1022 (the queens) at 06:17, #1023 (eleven faults) at 06:52, #1024 (the entry below) at 07:12, #1025 (room for 25 sentences) at 07:56, #1026 and #1027 (packages) at 09:04 and 09:05.
+- **Live:** GAGOS brings ordinary merges live by itself. Package updates are installed by hand: #1021 at 06:07 UTC, #1026 and #1027 at 09:59. GAGOS was away for 99 and 104 seconds. After both the being stood on the real page and the backend answered. The memory's language model gives the same values as before. GitHub closed the warning about the library.
+- **Sentences about the operator:** 25 are active, each approved by the operator, none is waiting.
+- **The test with 20 questions (#1029) is not passed yet.** 18 right answers are needed. First run: 17. Second run: 15 clearly right, 2 half right, 2 wrong; a time limit cut off the last question. The description of GAGOS that the chat reads was wrong or silent in six places and is corrected in #1029. The whole test is repeated on 2 January.
+- **The diary (#1030):** once a day GAGOS reads the record Claude Code keeps itself, counts only, and the local model tells each counted sentence in its own words. A sentence that changes a number, what it counts, a name, a "no" or who did what is refused, and the counted one stands. Tried on the real 28 December.
+- **Thirteen faults in gates and tools (#1028).** CodeQL found a pattern in it that needed 19 seconds for 26 escapes; repaired and proven.
+- **Not done:** the goals from GAGOS's own reading and the one place for preferences. Both orders are written; the limit of the builder (Codex) was used up at 10:29 UTC. The two whole trial jobs come from 2 January, when Claude's weekly limit renews; it stands at 99%.
 
 ## 2026-12-29 UTC, until 05:20: the room *Jobs* is live; the queens' rule is built (branch `docs/state-1229`)
 
