@@ -171,12 +171,17 @@ def rows(path: Path, sql: str, *values: Any) -> list[sqlite3.Row]:
 
 
 def read_requests(
-    receipts_db: Path, journal_db: Path, start: datetime, end: datetime
+    receipts_db: Path,
+    journal_db: Path,
+    start: datetime,
+    end: datetime,
+    *,
+    local_clock: bool = False,
 ) -> tuple[Request, ...]:
     """The operator's requests between *start* and *end*, the oldest first, by the
-    clock *start* carries. A receipt outlasts the journal, which keeps its newest
+    clock *start* carries or the laptop clock. A receipt outlasts the journal, which keeps its newest
     lines only; a request refused before it got a receipt is in the journal alone."""
-    zone = start.tzinfo
+    zone = None if local_clock else start.tzinfo
     first, last = (m.astimezone(timezone.utc) for m in (start, end))
     found: dict[str, Request] = {}
     for turn, at, receipt in rows(
