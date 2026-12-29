@@ -546,7 +546,7 @@ def note_plan_call(family: str, error: BaseException | str | None) -> None:
         print(f"  (the plan call was not recorded: {type(exc).__name__}: {exc})")
 
 
-def _governed(provider, desired_outcome: str):
+def _governed(provider, desired_outcome: str, *, target="cloud"):
     """``complete(prompt, system, request_id) -> str``: *provider*'s call
     through organ 32's gateway, bound to the enrolled operator, the active
     constitution and the emergency stop."""
@@ -565,7 +565,7 @@ def _governed(provider, desired_outcome: str):
                 snapshot.ratified_by_operator_id
             ),
             constitution_digest=snapshot.snapshot_digest,
-            target="cloud",
+            target=target,
             desired_outcome=desired_outcome,
             emergency_stop=emergency_stop,
         )

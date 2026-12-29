@@ -41,6 +41,7 @@ from aios.api.deps import (
 )
 from aios.application.observability import brief as gagos_brief
 from aios.application.observability import thirty_days
+from aios.application.observability.own_words import in_own_words
 from aios.application.observability.yesterday import read_day, three
 from aios.application.capabilities.envelope import EnvelopeAuthority, EnvelopeRefused
 from aios.application.capabilities.skill_envelope import (
@@ -80,6 +81,7 @@ from aios.maintenance.daily_work import (
     TaskRefused,
 )
 from aios.operations import job_scout, operator_jobs
+from aios.operations.diary import DIARY, Diary
 from aios.operations.looks_outward import LOOKS, Looks, sentences
 from aios.security.audit_logger import log_action
 
@@ -341,13 +343,11 @@ def where_the_thirty_days_stand(now: datetime) -> thirty_days.ThirtyDays | None:
     )
 
 
-def yesterday(now: datetime, ledger_db: Path) -> list[dict]:
-    """The three sentences about the day before *now*, by the laptop's clock, where
-    the operator's thirty days stand, and what GAGOS read on the internet about its
-    own weakness since then."""
-    told = three(
+def counted_yesterday(now: datetime, ledger_db: Path) -> list[dict]:
+    """The three counted sentences about the day before, by the laptop's clock."""
+    return three(
         read_day(
-            now.astimezone(),
+            now.astimezone().replace(tzinfo=None),
             ledger_db=ledger_db,
             receipts_db=Path(config.REPRESENTATIVE_CONTEXT_DB_PATH),
             journal_db=Path(config.CORTEX_BUS_DB),
@@ -355,6 +355,17 @@ def yesterday(now: datetime, ledger_db: Path) -> list[dict]:
             record_db=Path(config.AUDIT_DB_PATH),
         )
     )
+
+
+def yesterday(now: datetime, ledger_db: Path) -> list[dict]:
+    """Yesterday's diary, the operator's thirty days, and what GAGOS read outward."""
+    told = counted_yesterday(now, ledger_db)
+    day = now.astimezone().date() - timedelta(days=1)
+    entry = Diary.read(ledger_db.parent / DIARY).days.get(day.isoformat(), {})
+    if item := entry.get("claude"):
+        told.append(item)
+    if said := entry.get("said"):
+        told = in_own_words(told, said)
     if stands := where_the_thirty_days_stand(now):
         told.append(thirty_days.line(stands))
     looks = Looks.read(ledger_db.parent / LOOKS).since(now - timedelta(days=1))

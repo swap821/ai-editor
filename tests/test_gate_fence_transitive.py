@@ -155,6 +155,7 @@ NOT_GATES: dict[str, str] = {
     "aios/runtime/king_report.py": "a mission's report, not its verdict",
     "aios/runtime/resource_ecology.py": PLUMBING,
     "tools/gagos_daily_parts/day.py": OPEN_PART,
+    "tools/gagos_daily_parts/diary.py": "keeps the morning diary; it decides no gate",
     "tools/health_watch.py": "rings the operator's bell when a job of theirs is over",
     "tools/gagos_daily_parts/learning.py": OPEN_PART,
     "tools/gagos_daily_parts/propose.py": OPEN_PART,

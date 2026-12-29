@@ -442,6 +442,7 @@ from tools.gagos_daily_parts.outward import (  # noqa: E402
     outward_on,
     outward_path,
 )
+from tools.gagos_daily_parts.diary import DIARY_RULES, DIARY_TRIES, diary_hour  # noqa: E402
 from tools.gagos_daily_parts.job import (  # noqa: E402
     in_the_way,
     job_of,
