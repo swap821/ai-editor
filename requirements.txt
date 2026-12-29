@@ -25,13 +25,16 @@ h11==0.16.0
 hf-xet==1.8.2
 httpcore==1.0.9
 httptools==0.9.0
+httpcore2==2.18.4
 httpx==0.29.0
-huggingface_hub==1.33.0
+httpx2==2.18.4
+huggingface_hub==2.8.0
 idna==3.22
 iniconfig==2.3.1
 Jinja2==3.1.6
 jmespath==1.1.0
 joblib==1.6.0
+kernels==0.19.3
 # Held at 0.7.1: radon 6.0.1 requires `mando<0.8,>=0.6`. Same failure as
 # pydantic_core below -- a transitive pin bumped past what its parent
 # allows, making the file unresolvable.
@@ -106,6 +109,7 @@ threadpoolctl==3.8.0
 # it (see 63404ab0), hence the ignore in .github/dependabot.yml rather than a
 # weekly re-fix. Lift when transformers widens the range.
 tokenizers==0.23.3
+tomlkit==0.15.3
 # Held at 2.14.1, NOT by preference: with torch 2.15.0 (#568) the macOS backend
 # suite dies with a segmentation fault inside a BERT forward pass
 # (transformers' modeling_bert under torch.nn), about 11% in. It crashed in
@@ -115,7 +119,8 @@ tokenizers==0.23.3
 # Lift when a later torch completes the macOS suite without a crash.
 torch==2.14.1
 tqdm==4.70.2
-transformers==5.24.1
+transformers==5.27.1
+truststore==0.10.5
 typer==0.29.5
 typing-inspection==0.4.5
 typing_extensions==4.16.0
