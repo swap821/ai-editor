@@ -140,3 +140,14 @@ def test_what_comes_first_does_not_change_between_turns(ask) -> None:
         "http://127.0.0.1:11434", "How does a binary search work?", "Give an example"
     )
     assert first[0] == second[0]
+
+
+def test_it_says_who_writes_code_and_which_queen_may_stop_a_job(ask) -> None:
+    """Asked on 2026-12-29 it said that the local model writes the code of a job, that
+    the memory queen may stop one, and that it had "paused all background work"."""
+    ((system, _),) = ask("http://127.0.0.1:11434", "hello")
+    facts = system["content"]
+    assert "written by Claude on the operator's own plan" in facts
+    assert "only the security queen stops a job" in facts
+    assert "marked red is refused, and there is no way around it" in facts
+    assert "start, pause or stop nothing. Never say that you did." in facts
