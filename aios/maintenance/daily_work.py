@@ -366,6 +366,7 @@ from aios.maintenance.daily_work_parts.ledger_reads import (  # noqa: E402
     _LedgerReads,
 )
 from aios.maintenance.daily_work_parts.ledger_tasks import (  # noqa: E402
+    WARNED,
     _LedgerTasks,
 )
 from aios.maintenance.daily_work_parts.ledger_playbook import (  # noqa: E402
@@ -448,4 +449,5 @@ __all__ = [
     "unified_diff",
     "unmask",
     "warning_text",
+    "WARNED",
 ]

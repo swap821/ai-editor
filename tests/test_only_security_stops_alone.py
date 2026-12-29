@@ -134,10 +134,11 @@ def council(tmp_path, monkeypatch, repo):  # noqa: F811
     envelope = _envelope(tmp_path)
 
     def goal(*, task=None, seen=None, **others):
+        others.setdefault("memory", MemoryQueen(Retriever(LESSONS, block=True)))
+
         def deliberate(request, *, runtime_root, bus=None):
             return CouncilOrchestrator(
                 runtime_root=runtime_root,
-                memory=MemoryQueen(Retriever(LESSONS, block=True)),
                 emergency_stop=UNGOVERNED_FIXTURE,
                 bus=bus,
                 mission_journal=MissionTransitionJournal(
@@ -211,6 +212,44 @@ def test_with_their_yes_it_is_done_and_the_writer_knows_the_lesson(council) -> N
     assert given == [LESSONS]
     kept = RunLedgerStore(config.COUNCIL_WORKSPACE_ROOT.parent / "runtime")
     assert kept.read(mission).status == "completed"
+
+
+def test_the_operator_reads_the_warning_where_they_decide_on_their_job(
+    council,
+    led,  # noqa: F811
+    monkeypatch,
+) -> None:
+    """Their own job goes on in spite of a warning: its pull request says both sides."""
+    runtime = config.COUNCIL_WORKSPACE_ROOT.parent / "runtime"
+    monkeypatch.setattr(config, "COUNCIL_RUNTIME_DIR", runtime)
+    tid = led.add_task(TEST, WORDS, said_by=operator_jobs.JOB_BY)
+    led.record_intake(tid, {**_briefed(), "reason": "", "mission_request": None})
+    assert "Before the work" not in tool.job_pull(led, tid, [], "the end")[1]
+
+    out = council(task={**_task(), "said_by": operator_jobs.JOB_BY})
+    assert out["state"] == "awaiting_approval"
+    assert council.run(out["mission_id"], operators_word=True)[0]["files"]
+    led.record_origination(tid, out)
+    told = tool.job_pull(led, tid, [], "the end")[1]
+    assert "**Before the work:** My memory queen warns: " in told
+    assert "security" in told and "have nothing against it." in told
+
+    RunLedgerStore(runtime).path_for(out["mission_id"]).unlink()
+    told = tool.job_pull(led, tid, [], "the end")[1]
+    assert "**Before the work:** I cannot read any more what my council said" in told
+
+
+def test_without_a_warning_the_jobs_pull_request_says_nothing_of_it(
+    council,
+    led,  # noqa: F811
+    monkeypatch,
+) -> None:
+    runtime = config.COUNCIL_WORKSPACE_ROOT.parent / "runtime"
+    monkeypatch.setattr(config, "COUNCIL_RUNTIME_DIR", runtime)
+    tid = led.add_task(TEST, WORDS, said_by=operator_jobs.JOB_BY)
+    led.record_intake(tid, {**_briefed(), "reason": "", "mission_request": None})
+    led.record_origination(tid, council(memory=Says("memory", "allow")))
+    assert "Before the work" not in tool.job_pull(led, tid, [], "the end")[1]
 
 
 def test_the_kings_report_does_not_call_a_warning_a_stop(council, monkeypatch) -> None:
