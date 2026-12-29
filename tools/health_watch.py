@@ -1593,9 +1593,15 @@ def task_command() -> str:
         "New-ScheduledTaskTrigger -Once -At (Get-Date) "
         "-RepetitionInterval (New-TimeSpan -Minutes 30)"
     )
+    # Without these Windows never starts it on battery, stops it when the plug is
+    # pulled, and forgets a turn the laptop slept through (audit F1807).
+    settings = (
+        "New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries "
+        "-DontStopIfGoingOnBatteries -StartWhenAvailable"
+    )
     return (
         "Register-ScheduledTask -TaskName 'GAGOS health watch' "
-        f"-Action ({action}) -Trigger ({trigger}) -Force"
+        f"-Action ({action}) -Trigger ({trigger}) -Settings ({settings}) -Force"
     )
 
 

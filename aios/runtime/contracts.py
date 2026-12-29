@@ -93,6 +93,16 @@ class QueenEvidence(RuntimeContract):
     artifacts: list[str] = Field(default_factory=list)
 
 
+#: The queens who advise before the work begins. Their no, or wait, is a warning for the
+#: operator and stops nothing: only the security queen may stop a job on her own (the
+#: operator, 2026-12-23). Left out on purpose: the planner, who holds back a job that
+#: names no file or no check, and the testing and critique queens, who judge what was
+#: done. A queen nobody has placed here stops a job, as every queen did before.
+ADVISING_QUEENS = frozenset(
+    {"memory", "project_understanding", "reflection", "routing"}
+)
+
+
 class QueenVerdict(RuntimeContract):
     queen: str
     verdict: Literal["allow", "allow_with_approval", "deny", "defer"]
@@ -105,6 +115,18 @@ class QueenVerdict(RuntimeContract):
     recommended_worker_strategy: str | None = None
     unresolved_questions: list[str] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @property
+    def warns(self) -> bool:
+        """An advising queen's no, or wait: the operator reads it and decides."""
+        return (
+            self.verdict in {"deny", "defer"} and self.queen.lower() in ADVISING_QUEENS
+        )
+
+    @property
+    def stops(self) -> bool:
+        """Whether this verdict stops the job by itself."""
+        return self.verdict in {"deny", "defer"} and not self.warns
 
 
 class RunLedger(RuntimeContract):

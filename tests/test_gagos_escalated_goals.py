@@ -238,6 +238,7 @@ def test_his_brief_asks_about_each_goal_waiting_for_his_word(led, tmp_path) -> N
             "text": WORDS,
             "severity": "high",
             "area": "backend",
+            "warning": "",
         },
     )
     told = brief.compose(brief.Facts(since=now - timedelta(days=1), now=now, **found))

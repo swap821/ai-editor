@@ -32,7 +32,7 @@ from aios.maintenance.python_static import (
     editable_python_files,
     main_line,
 )
-from aios.operations.council_origination import mission_kind
+from aios.operations.council_origination import WARNED_STATE, mission_kind
 
 #: Who a job of theirs is from, in the ledger's ``said_by``.
 JOB_BY = "the operator (Make it a job)"
@@ -264,6 +264,9 @@ def _stand(
     repaired: Callable[[], bool],
 ) -> Stand:
     state, why = mission.get("state"), mission.get("reason")
+    if state == WARNED_STATE:
+        # Told here only once the operator said yes to it: the warning is answered.
+        state, why = "awaiting_approval", None
     if task["status"] == "cancelled":
         return Stand(WITHDRAWN, _SAYS[WITHDRAWN])
     if ended(mission):
