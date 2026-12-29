@@ -86,7 +86,8 @@ class MemoryQueen:
         base_constraints: list[str],
     ) -> QueenVerdict:
         """Consult the retriever; DEFER on a relevant prior failure, DENY on a
-        strong one. Any retrieval error falls back to a plain allow (fail-open is
+        strong one. Both are warnings: they stop nothing, the operator decides
+        (2026-12-23). Any retrieval error falls back to a plain allow (fail-open is
         unacceptable for *granting*, but retrieval failure must not block work)."""
         assert self._retriever is not None
         try:
@@ -121,7 +122,11 @@ class MemoryQueen:
                 queen=self.name,
                 verdict="deny",
                 risk="YELLOW",
-                reason=f"Blocked: {len(cautions)} prior verified failure(s) match this mission.",
+                reason=(
+                    "1 earlier failure looks very much like this job."
+                    if len(cautions) == 1
+                    else f"{len(cautions)} earlier failures look very much like this job."
+                ),
                 constraints=[*cautions, *hints],
                 confidence=0.9,
                 metadata=metadata,
@@ -133,7 +138,8 @@ class MemoryQueen:
             # lessons now go to the worker (the contract's council verdicts,
             # which GAGOS's writers read as notes) and the mission goes on to
             # approval, where the envelope, the sandbox, both reviewers and
-            # promotion judge it as any other. A strong match still denies.
+            # promotion judge it as any other. A strong match still warns the
+            # operator first, unless the job is theirs or they let it run.
             return QueenVerdict(
                 queen=self.name,
                 verdict="allow_with_approval",

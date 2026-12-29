@@ -87,10 +87,11 @@ def test_inside_the_envelope_lessons_advise_and_do_not_block() -> None:
     assert not has_blocking_verdict([verdict])
 
 
-def test_a_strong_match_still_denies_inside_the_envelope() -> None:
+def test_a_strong_match_says_no_and_that_is_a_warning() -> None:
+    """It stopped the mission by itself until 2026-12-29."""
     verdict = MemoryQueen(Retriever(LESSONS, block=True)).review(_contract())
-    assert verdict.verdict == "deny"
-    assert has_blocking_verdict([verdict])
+    assert verdict.verdict == "deny" and verdict.warns
+    assert not has_blocking_verdict([verdict])
 
 
 @pytest.mark.parametrize(
@@ -104,8 +105,8 @@ def test_a_strong_match_still_denies_inside_the_envelope() -> None:
 )
 def test_outside_the_envelope_a_deferral_stays_one(contract) -> None:
     verdict = MemoryQueen(Retriever(LESSONS)).review(contract)
-    assert verdict.verdict == "defer"
-    assert has_blocking_verdict([verdict])
+    assert verdict.verdict == "defer" and verdict.warns
+    assert not has_blocking_verdict([verdict])
 
 
 def test_no_lesson_no_advice() -> None:
@@ -177,13 +178,10 @@ def test_the_lessons_the_worker_is_given() -> None:
     long = ["x" * 5000]
     (one,) = tool.memory_lessons(_verdicts("allow_with_approval", long))
     assert len(one) == mission_part.MAX_LESSON_CHARS == 600
-    # A deferral, a denial, or an advice not marked as one gives nothing.
-    assert tool.memory_lessons(_verdicts("defer", LESSONS)) == []
-    assert tool.memory_lessons(_verdicts("deny", LESSONS)) == []
-    assert (
-        tool.memory_lessons(_verdicts("allow_with_approval", LESSONS, advisory=False))
-        == []
-    )
+    # Her no reaches a worker only when the operator wants the job all the same.
+    assert tool.memory_lessons(_verdicts("defer", LESSONS)) == LESSONS
+    assert tool.memory_lessons(_verdicts("deny", LESSONS, advisory=False)) == LESSONS
+    assert tool.memory_lessons(_verdicts("allow", [])) == []
     assert tool.memory_lessons({}) == [] and tool.memory_lessons(None) == []
 
 

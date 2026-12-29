@@ -23,9 +23,10 @@ def highest_risk(risks: Iterable[RiskLevel | str]) -> RiskLevel:
 
 
 def has_blocking_verdict(verdicts: Iterable[QueenVerdict]) -> bool:
-    """Whether any queen verdict stops worker execution."""
+    """Whether any verdict stops the work. An advising queen's no does not: it is a
+    warning, and the operator decides (:attr:`QueenVerdict.warns`)."""
 
-    return any(verdict.verdict in {"deny", "defer"} for verdict in verdicts)
+    return any(verdict.stops for verdict in verdicts)
 
 
 def verdicts_as_metadata(verdicts: Iterable[QueenVerdict]) -> list[dict[str, Any]]:
