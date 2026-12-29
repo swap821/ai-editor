@@ -44,7 +44,10 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import TYPE_CHECKING, Any, Optional
+
+if TYPE_CHECKING:
+    from aios.probe_session import ProbeSession
 
 try:
     import httpx
@@ -491,11 +494,12 @@ def run_live(checklist: Checklist, *, host: str, port: int, keep_server: bool) -
             "sessionId": session_id,
         }
 
-        client = httpx.Client(timeout=180.0)
+        from aios.probe_session import ProbeSession
+
+        client = ProbeSession(server.base_url)
+        client.bootstrap("Live Proof Driver")
         try:
-            frames, human_required = _post_generate_collect(
-                client, server.base_url, body
-            )
+            frames, human_required = _post_generate_collect(client, body)
         except ProveItFailure as exc:
             checklist.record(2, "DIRECTIVE", proved=False, error=str(exc))
             return 1
@@ -523,9 +527,7 @@ def run_live(checklist: Checklist, *, host: str, port: int, keep_server: bool) -
             )
             body["messages"].append({"role": "user", "content": [{"text": nudge}]})
             try:
-                frames, human_required = _post_generate_collect(
-                    client, server.base_url, body
-                )
+                frames, human_required = _post_generate_collect(client, body)
             except ProveItFailure:
                 break
 
@@ -575,9 +577,7 @@ def run_live(checklist: Checklist, *, host: str, port: int, keep_server: bool) -
             "approvalTokens": [approval_token],
         }
         try:
-            resume_frames, second_pause = _post_generate_collect(
-                client, server.base_url, resume_body
-            )
+            resume_frames, second_pause = _post_generate_collect(client, resume_body)
         except ProveItFailure as exc:
             checklist.record(4, "APPROVAL", proved=False, error=str(exc))
             return 1
@@ -593,7 +593,7 @@ def run_live(checklist: Checklist, *, host: str, port: int, keep_server: bool) -
             resume_body["approvalTokens"] = [token2]
             try:
                 resume_frames, second_pause = _post_generate_collect(
-                    client, server.base_url, resume_body
+                    client, resume_body
                 )
             except ProveItFailure:
                 break
@@ -615,7 +615,7 @@ def run_live(checklist: Checklist, *, host: str, port: int, keep_server: bool) -
     finally:
         client_local = locals().get("client")
         if client_local is not None:
-            client_local.close()
+            client_local.http.close()
         if not keep_server:
             server.kill()
         deleted = restore_training_ground(scope_root, before_files)
@@ -626,17 +626,23 @@ def run_live(checklist: Checklist, *, host: str, port: int, keep_server: bool) -
 
 
 def _post_generate_collect(
-    client: "httpx.Client", base_url: str, body: dict[str, Any]
+    client: ProbeSession, body: dict[str, Any]
 ) -> tuple[list[tuple[str, dict[str, Any]]], Optional[dict[str, Any]]]:
+    from requests import RequestException
+
+    from aios.probe_session import ProbeAuthError
+
     try:
-        resp = client.post(f"{base_url}/api/generate", json=body)
-    except httpx.HTTPError as exc:
+        with client.post_stream("/api/generate", body, 180) as resp:
+            if resp.status_code in (401, 403):
+                raise ProbeAuthError()
+            if resp.status_code != 200:
+                raise ProveItFailure(
+                    f"POST /api/generate -> HTTP {resp.status_code}: {resp.text[:300]}"
+                )
+            frames = parse_sse(resp.text)
+    except RequestException as exc:
         raise ProveItFailure(f"POST /api/generate failed: {exc}") from exc
-    if resp.status_code != 200:
-        raise ProveItFailure(
-            f"POST /api/generate -> HTTP {resp.status_code}: {resp.text[:300]}"
-        )
-    frames = parse_sse(resp.text)
     human_required = None
     for event, payload in frames:
         if event == "human_required":
@@ -1186,9 +1192,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     checklist = Checklist(mode_label=mode)
 
     if mode == "live":
-        code = run_live(
-            checklist, host=args.host, port=args.port, keep_server=args.keep_server
-        )
+        from aios.probe_session import PROBE_AUTH_GUIDANCE, ProbeAuthError
+
+        try:
+            code = run_live(
+                checklist, host=args.host, port=args.port, keep_server=args.keep_server
+            )
+        except ProbeAuthError:
+            print(PROBE_AUTH_GUIDANCE, file=sys.stderr)
+            return 1
     else:
         code = run_scripted(checklist, sabotage=args.sabotage)
 

@@ -200,3 +200,15 @@ def test_the_module_states_that_it_is_not_containment() -> None:
     doc = agent_bridge.__doc__ or ""
     assert "NOT the boundary" in doc
     assert "CHOOSES" in doc or "chooses" in doc
+
+
+@pytest.mark.parametrize("pattern", ["/api/health", r"\.env", "../secrets"])
+def test_a_text_that_is_searched_for_is_not_a_path(pattern: str) -> None:
+    """Until 2026-12-29 a search for a route or for ".env" was refused as a read."""
+    assert authorize("Grep", {"pattern": pattern}).allowed
+    assert not authorize("Grep", {"pattern": "x", "path": "../.."}).allowed
+
+
+def test_the_pattern_of_a_glob_is_a_path() -> None:
+    assert not authorize("Glob", {"pattern": "../../*.pem"}).allowed
+    assert authorize("Glob", {"pattern": "aios/**/*.py"}).allowed

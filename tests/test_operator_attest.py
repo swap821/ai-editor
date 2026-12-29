@@ -342,3 +342,42 @@ def test_a_spine_organ_is_still_refused_even_when_stale() -> None:
     ok, why = operator_attest.eligibility(row, spine={1, 2, 3, 4, 5})
     assert not ok
     assert "spine" in why.lower()
+
+
+@pytest.mark.parametrize(("status", "stdout"), [(128, "a" * 40), (0, "")])
+def test_attestation_refuses_unresolved_head(
+    tmp_path, monkeypatch, capsys, status, stdout
+):
+    import json
+    from subprocess import CompletedProcess
+    from types import SimpleNamespace
+
+    ledger = tmp_path / "ledger.json"
+    original = json.dumps(
+        [_row(condition_verdicts=_verdicts(C10="NOT MET - needs a human look"))]
+    )
+    ledger.write_text(original, encoding="utf-8")
+    monkeypatch.setattr(operator_attest, "LEDGER_PATH", ledger)
+    monkeypatch.setattr(operator_attest, "_spine_attested", lambda: set())
+    monkeypatch.setattr(
+        operator_attest,
+        "subprocess",
+        SimpleNamespace(
+            run=lambda args, **kwargs: CompletedProcess(args, status, stdout, "")
+        ),
+    )
+
+    code = operator_attest.main(
+        [
+            "--attest",
+            "90",
+            "--i-am-the-operator",
+            "the operator",
+            "--observed",
+            "The live evidence completed as expected.",
+        ]
+    )
+
+    assert code == 2
+    assert "could not resolve git HEAD" in capsys.readouterr().err
+    assert ledger.read_text(encoding="utf-8") == original

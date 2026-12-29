@@ -309,3 +309,51 @@ def test_a_non_live_evidence_row_is_ignored() -> None:
     record.live_evidence[0].proof_level = "fixture"
 
     assert not _verify._evidence_currency_failures(record, REPO_ROOT)
+
+
+@pytest.mark.parametrize("other_failure", [False, True])
+def test_spine_staleness_does_not_mask_another_finding(
+    tmp_path, monkeypatch, capsys, other_failure
+):
+    from aios.application.governance import organ_ledger
+
+    record = _record("a" * 40, ["aios/security/gateway.py"])
+    record.organ_id = 1
+    record.status = "green"
+    record.condition_verdicts = {}
+    ledger = tmp_path / "ledger.json"
+    ledger.write_text('[{"organ_id": 1}]', encoding="utf-8")
+    junit = tmp_path / "junit.xml"
+    junit.touch()
+    monkeypatch.setattr(organ_ledger, "load_ledger", lambda _: [record])
+    monkeypatch.setattr(organ_ledger, "current_commit_sha", lambda _: "b" * 40)
+    monkeypatch.setattr(_verify, "LEDGER_PATH", ledger)
+    monkeypatch.setattr(_verify, "PHASE5_DIR", tmp_path)
+    monkeypatch.setattr(_verify, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(_verify, "_entrypoint_drift", lambda *_: ["gateway.py"])
+    for name in (
+        "_referenced_test_files",
+        "_condition_proof_failures",
+        "_verdict_contradiction_failures",
+        "_mission_count_failures",
+        "_citation_failures",
+        "_owner_reachability_failures",
+        "_governability_failures",
+    ):
+        monkeypatch.setattr(_verify, name, lambda *_: [])
+    monkeypatch.setattr(
+        _verify, "_evidence_reference_failures", lambda *a, **k: ([], 0)
+    )
+    monkeypatch.setattr(_verify, "_parse_junit", lambda *_: {})
+    findings = _verify._staleness_failures(record, tmp_path)
+    if other_failure:
+        findings.append(("C6", "focused_tests path missing: FROZEN-SPINE.py"))
+    monkeypatch.setattr(_verify, "_mechanical_checks", lambda *a, **k: findings)
+
+    assert _verify.main(["--test-results", str(junit)]) == int(other_failure)
+    captured = capsys.readouterr()
+    assert "OPERATOR ACTION REQUIRED" in captured.err
+    assert "attestation is STALE" in captured.err
+    assert f"green mechanical failures: {int(other_failure)}" in captured.out
+    if other_failure:
+        assert "focused_tests path missing" in captured.err

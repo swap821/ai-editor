@@ -18,11 +18,21 @@ from pathlib import Path
 from aios.application.governance.organ_ledger import _default_ledger_path, load_ledger
 from aios.domain.governance.contracts import OrganRecord
 
-_PY_CITE_RE = re.compile(r"([\w./\\-]+\.py)::([\w]+(?:\.[\w*]+)?)")
-_FE_CITE_RE = re.compile(r"(frontend/[\w./\-]+\.(?:tsx?|jsx?))::([\w]+(?:\.[\w]+)?)")
+_PY_CITE_RE = re.compile(r"((?:[a-zA-Z]:)?[\w./\\-]+\.py)::(\w+(?:\.[\w*]+)?)")
+_FE_CITE_RE = re.compile(
+    r"((?:[a-zA-Z]:)?(?:[\w./\\-]*[/\\])?frontend[/\\][\w./\\-]+\.(?:tsx?|jsx?))"
+    r"::(\w+(?:\.\w+)?)"
+)
 _TS_CLASS_RE = re.compile(r"\b(?:export\s+)?class\s+(\w+)\b")
 _TS_FN_RE = re.compile(r"\b(?:export\s+)?(?:async\s+)?function\s+(\w+)\b")
-_TS_METHOD_RE = re.compile(r"\b(\w+)\s*\([^)]*\)\s*(?::\s*\w+)?\s*\{")
+_TS_METHOD_RE = re.compile(
+    r"(?:^|(?<=[\n;{}]))[ \t]*"
+    r"(?:(?:public|protected|private|static|async|override|readonly|get|set)\s+)*"
+    r"(\w+)\s*\([^)]*\)\s*(?::\s*[\w.$<>\[\]| &]+)?\s*$"
+)
+_TS_NONCODE_RE = re.compile(
+    r"""//[^\n]*|/\*.*?\*/|(["'\x60])(?:\\.|(?!\1).)*\1""", re.S
+)
 
 
 def _extract_cites_from_blocker(text: str) -> list[tuple[str, str]]:
@@ -110,16 +120,34 @@ def _resolve_frontend_symbol(file_path: Path, symbol: str) -> str | None:
     except OSError as exc:
         return f"cannot read {file_path}: {exc}"
 
+    source = _TS_NONCODE_RE.sub(lambda match: re.sub(r"[^\n]", " ", match[0]), source)
     classes = set(_TS_CLASS_RE.findall(source))
     functions = set(_TS_FN_RE.findall(source))
 
     if "." in symbol:
         class_name, method_name = symbol.rsplit(".", 1)
-        if class_name not in classes:
+        declaration = re.search(
+            rf"\bclass\s+{re.escape(class_name)}\b[^{{;]*{{", source
+        )
+        if declaration is None:
             return f"class {class_name!r} not found in {file_path}"
-        if method_name not in _TS_METHOD_RE.findall(source):
-            return f"method {symbol!r} not found in {file_path}"
-        return None
+        depth = 1
+        member_start = declaration.end()
+        for brace in re.finditer(r"[{}]", source[member_start:]):
+            position = declaration.end() + brace.start()
+            if brace[0] == "{":
+                if depth == 1 and method_name in _TS_METHOD_RE.findall(
+                    source[member_start:position]
+                ):
+                    return None
+                depth += 1
+            else:
+                depth -= 1
+                if depth == 0:
+                    break
+                if depth == 1:
+                    member_start = position + 1
+        return f"method {symbol!r} not found in {file_path}"
 
     if symbol in classes or symbol in functions:
         return None
@@ -172,15 +200,12 @@ def validate_na_cites(
     for record in records:
         for origin, text in na_cite_sources(record):
             for rel_path, symbol in _extract_cites_from_blocker(text):
-                file_path = root / rel_path
-                if not file_path.exists():
-                    violations.append(
-                        f"organ_id {record.organ_id} ({record.name}) {origin} "
-                        f"N/A-BY-DESIGN cite {rel_path}::{symbol} — "
-                        "file does not exist"
-                    )
-                    continue
-                if rel_path.endswith(".py"):
+                file_path = (root / rel_path).resolve()
+                if not file_path.is_relative_to(root):
+                    issue = "path is outside the repository"
+                elif not file_path.exists():
+                    issue = "file does not exist"
+                elif rel_path.endswith(".py"):
                     issue = _resolve_python_symbol(file_path, symbol)
                 else:
                     issue = _resolve_frontend_symbol(file_path, symbol)
