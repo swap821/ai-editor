@@ -476,12 +476,17 @@ def cmd_task(args: argparse.Namespace) -> int:
             "slot of your envelope"
         )
         return 0
-    waiting = {t["task_id"] for t in led.escalated_waiting()}
+    waiting = {t["task_id"]: t["warning"] for t in led.escalated_waiting()}
     for t in led.task_progress():
         p = t["proposal"]
         state = t["status"]
         if t["task_id"] in waiting:
-            state += " (escalated by the clerk: waits for your word, `task let`)"
+            why = (
+                "its council warns"
+                if waiting[t["task_id"]]
+                else "escalated by the clerk"
+            )
+            state += f" ({why}: waits for your word, `task let`)"
         if p and len(t["proposals"]) > 1:
             state += " -> proposals " + ", ".join(
                 f"{m['proposal_id']} {m['status']}" for m in t["proposals"]

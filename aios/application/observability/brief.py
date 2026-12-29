@@ -142,14 +142,24 @@ class Brief:
         }
 
 
+#: The ledger's state of a goal its council passed with a warning (2026-12-29).
+WARNED = "warned"
+
+
 def goal_question(goal: Mapping[str, Any]) -> dict[str, Any]:
-    """How GAGOS asks for its operator's word on an escalated *goal*, in its first
-    message of a day and in the room Jobs."""
+    """How GAGOS asks for its operator's word on a *goal* its clerk escalated or its
+    council warned of, in its first message of a day and in the room Jobs."""
     name = PurePosixPath(str(goal.get("rel") or "")).name
+    warning = str(goal.get("warning") or "")
+    text = (
+        f"May I still work on {name}? {warning}"
+        if warning
+        else f"May I work on {name}? {_first_sentence(goal.get('text'))}"
+    )
     return {
         "kind": "goal",
         "id": goal["task_id"],
-        "text": f"May I work on {name}? {_first_sentence(goal.get('text'))}".strip(),
+        "text": text.strip(),
         "detail": str(goal.get("text") or ""),
     }
 
@@ -201,8 +211,9 @@ class Facts:
     #: ``limited_since``, ``last_limited_at``, ``calls``, ``detail`` (the
     #: ledger's ``plan_limit``).
     limits: tuple[Mapping[str, Any], ...] = ()
-    #: Council goals the clerk escalated, waiting for his word: ``task_id``,
-    #: ``rel``, ``text``, ``severity``, ``area``, oldest first.
+    #: Goals waiting for the operator's word, because the clerk escalated them or
+    #: their council warns: ``task_id``, ``rel``, ``text``, ``severity``, ``area``,
+    #: ``warning``, oldest first.
     escalated: tuple[Mapping[str, Any], ...] = ()
     #: Every open pull request, whoever opened it, as the health watch last read
     #: them: ``number``, ``title``, ``state``, ``failing`` (check names).
@@ -630,18 +641,22 @@ def ledger_facts(ledger_db: Path, since: datetime) -> dict[str, Any]:
 
 
 def escalated_waiting(conn: sqlite3.Connection) -> tuple[dict[str, Any], ...]:
-    """The open council goals the clerk escalated and the operator has not let
-    run, oldest first: the same set as the ledger's ``escalated_waiting``,
-    read here without writing (a ledger from before any of the three tables
-    has none)."""
+    """The open goals that wait for the operator's word, oldest first: the same set
+    as the ledger's ``escalated_waiting``, read here without writing (a ledger from
+    before any of the tables has none)."""
     try:
         rows = conn.execute(
-            "SELECT t.task_id, t.rel, t.text, i.clerk FROM tasks t "
-            "JOIN council_goals c ON c.task_id = t.task_id "
-            "JOIN goal_intake i ON i.task_id = t.task_id "
-            "WHERE t.status = 'open' AND i.state = 'escalated' "
+            "SELECT t.task_id, t.rel, t.text, i.clerk, "
+            "CASE WHEN m.state = ? THEN m.reason ELSE '' END AS warning "
+            "FROM tasks t LEFT JOIN goal_intake i ON i.task_id = t.task_id "
+            "LEFT JOIN goal_missions m ON m.id = ("
+            "SELECT max(id) FROM goal_missions WHERE task_id = t.task_id) "
+            "WHERE t.status = 'open' "
             "AND t.task_id NOT IN (SELECT task_id FROM operator_lets) "
-            "ORDER BY t.created_at"
+            "AND (m.state = ? OR (i.state = 'escalated' "
+            "AND t.task_id IN (SELECT task_id FROM council_goals))) "
+            "ORDER BY t.created_at",
+            (WARNED, WARNED),
         ).fetchall()
     except sqlite3.OperationalError:
         return ()
@@ -658,6 +673,7 @@ def escalated_waiting(conn: sqlite3.Connection) -> tuple[dict[str, Any], ...]:
                 "text": r["text"],
                 "severity": triage.get("severity"),
                 "area": triage.get("area"),
+                "warning": str(r["warning"] or ""),
             }
         )
     return tuple(out)
