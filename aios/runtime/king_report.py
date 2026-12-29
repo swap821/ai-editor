@@ -19,12 +19,31 @@ from aios.runtime.contracts import (
 )
 
 
+def both_sides(verdicts: list[QueenVerdict]) -> str:
+    """Which queens warn and of what, and which have nothing against the job; "" when
+    none warns. The King shows both sides, the operator decides (2026-12-23)."""
+    said = []
+    for verdict in (v for v in verdicts if v.warns):
+        line = f"My {_queen(verdict)} queen warns: {verdict.reason.rstrip('.')}."
+        first = str(next(iter(verdict.metadata.get("cautions") or []), "")).strip()
+        said.append(f"{line} The first: {first[:300].rstrip('.')}." if first else line)
+    if not said:
+        return ""
+    fine = sorted({_queen(v) for v in verdicts if not v.warns})
+    if len(fine) > 1:
+        names = f"{', '.join(fine[:-1])} and {fine[-1]}"
+        said.append(f"My {names} queens have nothing against it.")
+    elif fine:
+        said.append(f"My {fine[0]} queen has nothing against it.")
+    return " ".join(said)
+
+
+def _queen(verdict: QueenVerdict) -> str:
+    return verdict.queen.replace("_", " ")
+
+
 def build_king_report(*, ledger: RunLedger, result: WorkerResult) -> KingReport:
-    denied = [
-        verdict
-        for verdict in ledger.council_verdicts
-        if verdict.verdict in {"deny", "defer"}
-    ]
+    denied = [verdict for verdict in ledger.council_verdicts if verdict.stops]
     if denied:
         status = (
             "failed" if any(v.verdict == "deny" for v in denied) else "needs_revision"
@@ -182,7 +201,8 @@ def build_deliberation_report(
         approval_needed=contract.requires_approval,
         rollback_available=False,
         evidence={"council": [v.model_dump() for v in verdicts]},
-        human_summary=(
+        human_summary=both_sides(verdicts)
+        or (
             "Council deliberation complete; awaiting King approval before the "
             "worker may act."
         ),

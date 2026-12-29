@@ -154,7 +154,7 @@ def goals_hour(led: DailyLedger, root: Path, *, service=None) -> None:
 #: (its King and Planner on the local model).
 MISSIONS_PER_HOUR = 2
 #: Origination outcomes that spent an envelope slot: never tried again.
-SLOT_SPENT = ("awaiting_approval", "blocked", "failed")
+SLOT_SPENT = ("awaiting_approval", "warned", "blocked", "failed")
 #: What became of a mission GAGOS ran (move A3): its worker's change was
 #: promoted, the run failed, or the envelope no longer approved it.
 RUN_STATES = ("completed", "run_failed", "run_refused")
@@ -234,14 +234,15 @@ def drop_unlet(led: DailyLedger, *, now: datetime | None = None) -> list[str]:
         if until is None or now < until:
             continue
         tid = t["task_id"]
+        why = "its council warned of it" if t["warning"] else "its clerk escalated it"
         reason = (
-            f"dropped by GAGOS on {now:%Y-%m-%d}: its clerk escalated it and the "
+            f"dropped by GAGOS on {now:%Y-%m-%d}: {why} and the "
             f"operator did not let it run within {ESCALATED_WAIT_DAYS} days"
         )
         if led.drop_task(tid, reason):
             dropped.append(tid)
             print(
-                f"  goal {tid} is dropped: its clerk escalated it "
+                f"  goal {tid} is dropped: {why} "
                 f"({t['severity']}, {t['area']}) and the operator did not let it "
                 f"run within {ESCALATED_WAIT_DAYS} days; its author may set it "
                 "again if it still holds"
@@ -313,9 +314,13 @@ def missions_hour(
     for t in led.escalated_waiting() if only is None else ():
         until = escalated_until(t)
         print(
-            f"  goal {t['task_id']} waits for the operator's word: the clerk "
-            f"escalated it ({t['severity']}, {t['area']}); "
-            f"`task let {t['task_id']}` lets it run as a mission, "
+            f"  goal {t['task_id']} waits for the operator's word: "
+            + (
+                f"its council warns ({t['warning'][:160]}); "
+                if t["warning"]
+                else f"the clerk escalated it ({t['severity']}, {t['area']}); "
+            )
+            + f"`task let {t['task_id']}` lets it run as a mission, "
             f"`task cancel {t['task_id']}` drops it"
             + (f"; without his word it is dropped on {until:%Y-%m-%d}" if until else "")
         )
