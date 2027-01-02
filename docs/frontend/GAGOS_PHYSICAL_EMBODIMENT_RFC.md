@@ -198,10 +198,11 @@ grammar:
    useful feedback, but it is not yet the conductor's secondary verification
    field or a durable distinction between verified, unverified and failed
    material.
-4. Memory trails and scars are floating arcs/boxes around the cortex. The
-   product-owned slice now adds a bounded static cue for recalled, promoted and
-   reflex layers, but it does not yet distinguish every persistence depth or
-   provide a loaded-scene resource diagnostic.
+4. Every learned thing is one point of the network inside the head; the
+   floating arcs and boxes around the cortex, a second copy, left on
+   2027-01-03. The product-owned slice adds a bounded static cue for recalled,
+   promoted and reflex layers, but it does not yet distinguish every
+   persistence depth or provide a loaded-scene resource diagnostic.
 5. Workspace materialization has real anchors and DOM content, and the
    product-owned `physicalMaterialization.ts` now projects canonical surface
    continuity into the conductor seat markers. The scene still mixes old

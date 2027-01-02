@@ -146,11 +146,15 @@ const VERTEX = /* glsl */ `
       float edge = openEdge(mv.xyz);
       if (edge < 4.0) {
         if (facing > -0.05) {
-          mv.xyz = openAside(mv.xyz);
-          float after = openEdge(mv.xyz);      // bunched as much as *edge / after*
-          float rim = (after - 0.8) / 0.16, leak = (1.0 - aRelief.w) * exp(-2.5 * (after - 0.8));
-          shown = smoothstep(-0.05, 0.14, facing) * pow(edge / after, 0.6)
-            * (lit + (uHole.x * exp(-rim * rim) + uHole.y * leak) * (0.3 + 0.7 * onThread));
+          float ends = openRim(aRelief.w);
+          // The outline of the head keeps its shape: there the folds stay where they are.
+          vec4 aside = openAside(mv.xyz, ends);
+          float moves = smoothstep(0.08, 0.28, facing);
+          mv.xyz = mix(mv.xyz, aside.xyz, moves);
+          float after = openEdge(mv.xyz);
+          float rim = (after - ends) / 0.16, leak = (1.0 - aRelief.w) * exp(-2.5 * max(after - ends, 0.0));
+          shown = smoothstep(-0.05, 0.14, facing) * mix(1.0, aside.w, moves)
+            * (lit + (uHole.x * aRelief.w * exp(-rim * rim) + uHole.y * leak) * (0.3 + 0.7 * onThread));
         } else {
           shown = smoothstep(0.05, -0.25, facing) * openAt(mv.xyz) * openGlow(mv.xyz) * uHole.z * (0.2 + 0.8 * onThread);
         }
@@ -331,12 +335,13 @@ export function createPointFieldMaterial(overrides: PointFieldUniformOverrides =
     uniforms: {
       uTime: overrides.uTime ?? { value: 0 },
       uOpen: openPlaces.uOpen,
+      uAlong: openPlaces.uAlong,
       uHeadGain: { value: 4.5 },
       uLamp: { value: new THREE.Vector4(-0.59, 0.59, 0.55, 1) },
       uLight: { value: new THREE.Vector4(0.05, 0.7, 2.6, 0.6) },
       uSkin: { value: 1.0 },
       uSwell: { value: 1.0 },
-      uHole: { value: new THREE.Vector3(1.6, 0.5, 0.35) },
+      uHole: { value: new THREE.Vector3(0.7, 0.5, 0.5) },
       uWave: { value: new THREE.Vector2(-9, 0) },
       uPixelRatio: { value: 1.5 }, // set per-frame from the renderer DPR
       uRefDist: { value: 15.0 },   // ~ camera→brain distance (points-mode poster camera z)

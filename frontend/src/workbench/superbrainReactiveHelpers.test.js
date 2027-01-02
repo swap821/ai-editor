@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Vector3 } from 'three';
 import {
-  getStableRandom,
   jaggedArc,
   providerColor,
   providerThickness,
@@ -36,16 +35,5 @@ describe('jaggedArc', () => {
     } finally {
       random.mockRestore();
     }
-  });
-});
-
-describe('getStableRandom', () => {
-  it('returns a repeatable value in the unit interval for each seed', () => {
-    const first = getStableRandom(42);
-
-    expect(getStableRandom(42)).toBe(first);
-    expect(first).toBeGreaterThanOrEqual(0);
-    expect(first).toBeLessThan(1);
-    expect(getStableRandom(43)).not.toBe(first);
   });
 });

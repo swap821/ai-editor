@@ -26,6 +26,7 @@ from tools.face_look.answers import (
     STOP,
     Player,
     book,
+    learned,
 )
 
 RECORDED = book()
@@ -145,6 +146,29 @@ def test_a_gagos_that_has_worked_answers_alike(tmp_path) -> None:
     told = RECORDED["in GET /api/v1/development/metrics"]["json"]
     assert _differs(_shape(told), _shape(really)) == []
     assert _differs(_shape(really), _shape(told))  # recorded names must stay
+
+
+def test_what_it_has_learned_looks_like_what_gagos_has_learned(tmp_path) -> None:
+    """An empty GAGOS hid for months what the operator saw around its head: one line
+    or red cube for everything it had learned."""
+    from aios.application.memory.institutional_skills import (
+        InstitutionalSkillAdapter,
+        SkillTrailIndex,
+    )
+    from aios.domain.learning.repository import SkillRepository
+
+    db = tmp_path / "learned.db"
+    library = InstitutionalSkillAdapter(SkillRepository(db), SkillTrailIndex(db))
+    for success in (True, False):
+        library.record_attempt(
+            "a job", ["read_file"], success=success, principal="operator:of-the-test"
+        )
+    really = library.trail_map()
+    told = RECORDED["in GET /api/v1/development/trails"]["json"]
+    assert told["trails"] == learned() and len(learned()) == 90
+    assert _differs(_shape(told["trails"][0]), _shape(really["trails"][0])) == []
+    assert _differs(_shape(told), _shape(really)) == []
+    assert told["summary"]["verified"] + told["summary"]["candidate"] == 90
 
 
 def test_nobody_real_is_in_the_answers() -> None:

@@ -28,6 +28,7 @@ export const BACKBONE_VERTEX = /* glsl */ `
   varying float vPhase;
   varying float vSpeed;
   varying float vOpen;
+  varying float vNear;
   ${OPEN_GLSL}
 
   void main() {
@@ -37,6 +38,7 @@ export const BACKBONE_VERTEX = /* glsl */ `
     vSpeed = aSpeed;
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
     vOpen = openAt(mvPosition.xyz);
+    vNear = openNear(mvPosition.xyz);
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
@@ -62,6 +64,7 @@ export const WIRE_FRAGMENT = /* glsl */ `
   uniform float uReducedMotion; // 1 = no packet travel (a11y)
 
   varying float vOpen;          // the head is closed; only where it opens the network shows
+  varying float vNear;          // 0 deep in the opening .. 1 near the eye
 
   varying vec2 vUv;
   varying vec3 vColor;
@@ -110,7 +113,8 @@ export const WIRE_FRAGMENT = /* glsl */ `
     // Hard physical cut at the endpoints (no fading into the nodes).
     if (vUv.x < 0.005 || vUv.x > 0.995) discard;
 
-    gl_FragColor = vec4(finalColor * vOpen, 1.0);
+    // Equally bright from front to back, the strands looked pasted across the opening.
+    gl_FragColor = vec4(finalColor * vOpen * (0.15 + 1.35 * vNear * vNear), 1.0);
   }
 `;
 
@@ -128,6 +132,7 @@ export const NODE_VERTEX = /* glsl */ `
   varying float vActivation;
   varying float vIgniteDelay;
   varying float vOpen;
+  varying float vNear;
   ${OPEN_GLSL}
 
   void main() {
@@ -138,7 +143,9 @@ export const NODE_VERTEX = /* glsl */ `
     #endif
     vActivation = aActivation;
     vIgniteDelay = aIgniteDelay;
-    vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+    vec4 middle = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    vNear = openNear(middle.xyz);
+    vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position * (0.65 + 0.75 * vNear), 1.0);
     vNormalV = normalize(normalMatrix * mat3(instanceMatrix) * normal);
     vViewDirV = -mvPosition.xyz;
     vOpen = openAt(mvPosition.xyz);
@@ -153,6 +160,7 @@ export const NODE_FRAGMENT = /* glsl */ `
   uniform float uArrival; // 0 settled .. 1 arriving (coalescence ignite)
 
   varying float vOpen;
+  varying float vNear;
 
   varying vec3 vColor;
   varying vec3 vNormalV;
@@ -169,7 +177,7 @@ export const NODE_FRAGMENT = /* glsl */ `
     // UNCHANGED — only luminance is lifted, so the sacred palette holds).
     vec3 core = vColor * 0.72;
     vec3 rim = vColor * fres * 1.7;
-    vec3 col = (core + rim) * uNodeGain;
+    vec3 col = (core + rim) * uNodeGain * (0.2 + 1.15 * vNear); // stars: the near ones brighter
 
     // P2 — DATA-TRUE per-node firing: when this node's hub ran its kind of real
     // work, surge in the node's own hue (crossing the bloom knee) + whiten the

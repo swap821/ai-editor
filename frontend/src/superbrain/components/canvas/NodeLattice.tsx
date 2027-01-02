@@ -159,7 +159,7 @@ export default function NodeLattice({
       uniforms: {
         uBurst: uniforms.uBurst,
         uHold: uniforms.uHold,
-        uOpen: openPlaces.uOpen,
+        uOpen: openPlaces.uOpen, uAlong: openPlaces.uAlong,
         uArrival: uniforms.uArrival,
         uNodeGain: { value: NODE_GAIN }, // idle-brightness lever (keep idle below knee)
       },
@@ -235,7 +235,7 @@ export default function NodeLattice({
         uTime: uniforms.uTime,
         uBurst: uniforms.uBurst,
         uHold: uniforms.uHold,
-        uOpen: openPlaces.uOpen,
+        uOpen: openPlaces.uOpen, uAlong: openPlaces.uAlong,
         uArrival: uniforms.uArrival,
         uReducedMotion: reducedMotionUniform.current,
         uSignalGain: { value: SIGNAL_GAIN },
@@ -256,10 +256,10 @@ export default function NodeLattice({
     const tubeGeoms: THREE.BufferGeometry[] = [];
     for (let i = 0; i < HUBS.length - 1; i++) {
       const hub = HUBS[i];
-      const mid = new THREE.Vector3().lerpVectors(router.pos, hub.pos, 0.5);
+      const mid = new THREE.Vector3().lerpVectors(router.inside, hub.inside, 0.5);
       // Slight bow so the four buses don't read as flat spokes.
       mid.addScaledVector(randomUnit(bbRandom), 0.03);
-      const curve = new THREE.CatmullRomCurve3([router.pos.clone(), mid, hub.pos.clone()]);
+      const curve = new THREE.CatmullRomCurve3([router.inside.clone(), mid, hub.inside.clone()]);
       const g = new THREE.TubeGeometry(curve, 32, BACKBONE_TUBE_RADIUS, 6, false);
       const vc = g.attributes.position.count;
       const cArr = new Float32Array(vc * 3);
@@ -288,7 +288,7 @@ export default function NodeLattice({
         uTime: uniforms.uTime,
         uBurst: uniforms.uBurst,
         uHold: uniforms.uHold,
-        uOpen: openPlaces.uOpen,
+        uOpen: openPlaces.uOpen, uAlong: openPlaces.uAlong,
         uArrival: uniforms.uArrival,
         uReducedMotion: reducedMotionUniform.current,
         uSignalGain: { value: SIGNAL_GAIN },
