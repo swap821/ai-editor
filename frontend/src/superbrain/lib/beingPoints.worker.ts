@@ -1,5 +1,5 @@
 // The being's points, made beside the page (see useBeingPoints.ts).
-import { loadFolds } from './cortexFolds';
+import { loadHead } from './headDots';
 import { buffersOf, computeBeingPoints, type BeingOrder } from './beingPoints';
 
 const worker = self as unknown as {
@@ -8,6 +8,6 @@ const worker = self as unknown as {
 };
 
 worker.onmessage = async ({ data }) => {
-  const points = computeBeingPoints({ ...data, folds: data.kind === 'brain' ? await loadFolds() : null });
+  const points = computeBeingPoints({ ...data, head: data.kind === 'brain' ? await loadHead() : null });
   worker.postMessage(points, buffersOf(points));
 };

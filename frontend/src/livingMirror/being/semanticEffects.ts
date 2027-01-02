@@ -9,7 +9,6 @@ export type SemanticWorkerVisualState = 'bud' | 'branch' | 'conduct' | 'held' | 
 export interface SemanticEffectTransition {
   enteredSignals: BeingSignal[];
   workerVisualStates: SemanticWorkerVisualState[];
-  actionPulse: boolean;
 }
 
 const MAX_VISUAL_WORKERS = 8;
@@ -74,6 +73,5 @@ export function deriveSemanticEffectTransition(
   return {
     enteredSignals: current.signals.filter((signal) => !previousSignals.has(signal)),
     workerVisualStates: current.workers.slice(0, MAX_VISUAL_WORKERS).map(({ state }) => workerVisualState(state, stopped)),
-    actionPulse: !stopped && current.motion === 'conduct',
   };
 }

@@ -50,8 +50,9 @@ async function being(reduced = false) {
   const gl = { domElement: canvas, getPixelRatio: () => 1, setSize() {}, setPixelRatio() {}, render() {} } as unknown as RootState['gl'];
   await root.configure({ gl, scene: new THREE.Scene(), camera, frameloop: 'never', size: { width: 720, height: 720, left: 0, top: 0 } });
   setBodyGroupWorldMatrix(new THREE.Matrix4());
-  const show = (physical: PhysicalBodyProjection) => act(async () => { root.render(<>
-    <BrainPointField source={source} uniforms={uniforms} count={96} spineCount={256} spineScale={0.4} physical={physical} />
+  const show = (physical: PhysicalBodyProjection, lineOpen = false) => act(async () => { root.render(<>
+    <BrainPointField source={source} uniforms={uniforms} count={96} spineCount={256} spineScale={0.4} physical={physical}
+      intakeAttentionActive={lineOpen} />
     <BodyIntakeAnchors physical={physical} />
     <CommandNerve3D reducedMotion={reduced} />
   </>); });
@@ -81,6 +82,44 @@ it('stays bright while it thinks about your question, and makes room only for op
     expect(u.uBodyOpacity.value).toBeGreaterThan(0.99);
     showContentSurface({ filepath: 'fixture://work', language: '', code: 'A' }); run(4000);
     expect(u.uBodyOpacity.value).toBeLessThan(0.3);
+  } finally { await end(); }
+});
+
+it('lets the lamp on its head go to your words while you write them, and back when you stop', async () => {
+  const { show, run, u, end } = await being();
+  try {
+    await show(RESTING, true); run(2500);
+    expect(u.uLamp.value.y).toBeGreaterThan(0.4); // the line is open, but nobody writes
+    sendImpulse('word', clock); run(2500);
+    expect(u.uLamp.value.y).toBeLessThan(0.3);
+    run(6500);
+    expect(u.uLamp.value.y).toBeGreaterThan(0.4);
+    showContentSurface({ filepath: 'fixture://work', language: '', code: 'A' }); run(3000);
+    expect(u.uLamp.value.x).toBeGreaterThan(0.5); // the open room stands at its other side
+  } finally { await end(); }
+});
+
+it('runs waves over its head while it thinks; Stop holds them where they are', async () => {
+  const { show, run, u, end } = await being();
+  try {
+    run(500);
+    expect(u.uWave.value.y).toBe(0);
+    setConversationPhase('thinking'); await show(THINKING); run(800);
+    expect(u.uWave.value.y).toBeGreaterThan(1);
+    const crest = u.uWave.value.x; run(200);
+    expect(u.uWave.value.x).toBeGreaterThan(crest + 0.1); // what you sent is taken in from the back
+    await show({ ...THINKING, phase: 'stopped', cortex: { posture: 'stopped' } });
+    const held = [...u.uWave.value.toArray(), ...u.uLamp.value.toArray()]; run(800);
+    expect([...u.uWave.value.toArray(), ...u.uLamp.value.toArray()]).toEqual(held);
+  } finally { await end(); }
+});
+
+it('runs no wave with less motion', async () => {
+  const { show, run, u, end } = await being(true);
+  try {
+    setConversationPhase('thinking'); await show(THINKING); run(800);
+    expect(u.uWave.value.y).toBe(0);
+    expect(u.uLamp.value.w).toBeCloseTo(0.65, 5);
   } finally { await end(); }
 });
 

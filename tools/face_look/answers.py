@@ -92,6 +92,41 @@ ALL_KINDS = {
 Book = dict[str, dict[str, Any]]
 
 
+def learned(things: int = 90) -> list[dict[str, Any]]:
+    """What a GAGOS has learned that has worked for months: long faded, half of it with a
+    failure. An empty one showed a face nobody has: until 3 January 2027 a line or a red
+    cube hung around the head for each of them, and none of our pictures had them."""
+    return [
+        {
+            "skill_id": n,
+            "id": n,
+            "goal_pattern": f"a job of the test, number {n}",
+            "steps": ["read_file", "edit_file"],
+            "status": "candidate" if n % 5 else "verified",
+            "quarantined": False,
+            "review_ready": False,
+            "success_count": 2 - n % 2,
+            "failure_count": n % 2,
+            "success_rate": 1.0 - n % 2 / 2,
+            "confidence": 0.5,
+            "reuse_success_count": 0,
+            "reuse_failure_count": 0,
+            "freshness": 0.004,
+            "reuse_factor": 1.0,
+            "strength": 0.004,
+            "updated_at": "2026-09-27T10:00:00+00:00",
+            "last_reused_at": None,
+            "institutional": {
+                "skill_id": f"arc-{n}",
+                "version": 1,
+                "state": "candidate" if n % 5 else "active",
+            },
+            "principal": "operator:of-the-test",
+        }
+        for n in range(1, things + 1)
+    ]
+
+
 def _stop(engaged: bool) -> dict[str, Any]:
     done = (
         "revoke_capabilities",
@@ -121,6 +156,10 @@ def book(name: str = "plain") -> Book:
     told: Book = json.loads(RECORDED.read_text(encoding="utf-8"))
     told[f"in GET {STOP}"] = _stop(name == "stopped")
     told["in POST /api/v1/chat"] = {"status": 200, "said": LONG}
+    past = told["in GET /api/v1/development/trails"]["json"]
+    past["trails"] = learned()
+    for status in ("verified", "candidate"):
+        past["summary"][status] = sum(t["status"] == status for t in past["trails"])
     if name == "jobs":
         alone = {"jobs": [A_JOB], "questions": []}
         told["in GET /api/gagos/jobs"] = {"status": 200, "json": alone}

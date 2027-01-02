@@ -1,5 +1,5 @@
 import { Line } from '@react-three/drei';
-import { CONDUCTOR_COLORS, anchorWorldPosition, beadPointsForProgress, getStableRandom, sampleWorldPosition } from './superbrainReactiveHelpers';
+import { CONDUCTOR_COLORS, anchorWorldPosition, beadPointsForProgress, sampleWorldPosition } from './superbrainReactiveHelpers';
 import { SEGMENT_ANCHORS } from '../superbrain/lib/spineAnatomy';
 import * as THREE from 'three';
 import { CortexAttentionCurrent } from './SuperbrainReactiveParts';
@@ -27,8 +27,6 @@ export function SuperbrainReactiveScene({
   cortexCueGroupsRef,
   cortexCurrentColor,
   cortexCurrentPaths,
-  cortexPostureColor,
-  cortexPostureOpacity,
   councilDissentPaths,
   focusSeatIndex,
   heldApprovalSeat,
@@ -44,12 +42,9 @@ export function SuperbrainReactiveScene({
   physical,
   physicalSurfaceBySeat,
   reducedMotion,
-  semanticPulseMaterialRef,
-  semanticPulseMeshRef,
   spineFlash,
   spineFlashBeadRef,
   spineFlashLineRef,
-  stigmergyTrails,
   syncCortexAttachment,
   tier,
   verificationFieldColor,
@@ -235,26 +230,7 @@ export function SuperbrainReactiveScene({
         </group>
       )}
     
-      {/* Conduct pulse: a bounded semantic cue around the cortex. */}
       <group ref={group => { cortexCueGroupsRef.current[2] = group; }} name="cortex-field-attachment">
-      {!conductorStopped && <mesh
-        ref={semanticPulseMeshRef}
-        data-testid="cortex-posture-field"
-        position={cortex}
-        scale={[0.24, 0.24, 0.24]}
-      >
-        <sphereGeometry args={[1, 20, 20]} />
-        <meshBasicMaterial
-          ref={semanticPulseMaterialRef}
-          color={cortexPostureColor}
-          transparent
-          opacity={cortexPostureOpacity}
-          depthWrite={false}
-          side={THREE.DoubleSide}
-          blending={THREE.AdditiveBlending}
-        />
-      </mesh>}
-    
       {physical.memory.layer !== 'none' && (
         <mesh
           data-testid="memory-cerebellar-field"
@@ -375,70 +351,6 @@ export function SuperbrainReactiveScene({
           </group>
         );
       })}
-    
-      {/* Trails and Scars (Stigmergy pheromones and mistakes) */}
-      <group ref={group => { cortexCueGroupsRef.current[3] = group; }} name="cortex-trail-attachment">
-      {stigmergyTrails.map((t, i) => {
-        const seed = t.skill_id ?? i;
-        const rand1 = getStableRandom(seed);
-        const rand2 = getStableRandom(seed + 9999);
-        const radius = 3.25; // float slightly above brain
-        const phi = Math.acos(2 * rand1 - 1);
-        const theta = 2 * Math.PI * rand2;
-        
-        const pos = new THREE.Vector3(
-          radius * Math.sin(phi) * Math.cos(theta),
-          radius * Math.sin(phi) * Math.sin(theta),
-          radius * Math.cos(phi)
-        ).add(cortex);
-    
-        const isScar = t.failure_count > 0 || t.status === 'failed';
-        const color = isScar ? '#ff2a2a' : (t.status === 'verified' ? '#00e5ff' : '#aefeff');
-        const opacity = Math.max(0.15, (t.strength ?? 0.5) * (isScar ? 0.8 : 1.0));
-    
-        if (isScar) {
-          return (
-            <mesh key={`scar-${seed}`} position={pos}>
-              <boxGeometry args={[0.07, 0.07, 0.07]} />
-              <meshBasicMaterial color={color} transparent opacity={opacity} depthWrite={false} blending={THREE.AdditiveBlending} />
-            </mesh>
-          );
-        } else {
-          // generate short arc along the sphere
-          const phi2 = phi + (getStableRandom(seed + 1) - 0.5) * 0.4;
-          const theta2 = theta + (getStableRandom(seed + 2) - 0.5) * 0.4;
-          const pos2 = new THREE.Vector3(
-            radius * Math.sin(phi2) * Math.cos(theta2),
-            radius * Math.sin(phi2) * Math.sin(theta2),
-            radius * Math.cos(phi2)
-          ).add(cortex);
-          
-          const arcPoints = [];
-          for (let s = 0; s <= 5; s++) {
-             const t_val = s / 5;
-             const p = new THREE.Vector3()
-               .lerpVectors(pos, pos2, t_val)
-               .sub(cortex)
-               .normalize()
-               .multiplyScalar(radius)
-               .add(cortex);
-             arcPoints.push(p);
-          }
-          return (
-            <Line 
-              key={`trail-${seed}`} 
-              points={arcPoints} 
-              color={color} 
-              lineWidth={2} 
-              transparent 
-              opacity={opacity} 
-              blending={THREE.AdditiveBlending} 
-              depthWrite={false} 
-            />
-          );
-        }
-      })}
-      </group>
     </group>
   );
 }

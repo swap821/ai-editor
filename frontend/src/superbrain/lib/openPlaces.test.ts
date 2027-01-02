@@ -35,9 +35,9 @@ describe('where the head opens', () => {
     places.tick(1 / 60, 0, mind({ thinking: true }), false);
     const first = places.open[at('CAUSAL')];
     expect(first).toBeGreaterThan(0);
-    expect(first).toBeLessThan(0.05);
+    expect(first).toBeLessThan(0.03);
     places.tick(1 / 60, 0, mind({ thinking: true }), true);
-    expect(places.open[at('CAUSAL')]).toBeGreaterThan(0.25);
+    expect(places.open[at('CAUSAL')]).toBeGreaterThan(0.15);
   });
 
   it('opens where a real step of work belongs, and closes again', () => {
@@ -66,7 +66,7 @@ describe('where the head opens', () => {
     expect(wide(places)).toEqual([]);
   });
 
-  it('follows the head and the eye, as wide as the head is large', () => {
+  it('follows the head and the eye, over the network there and as wide as the head is large', () => {
     const places = new OpenPlaces();
     places.tick(1, 0, mind({ thinking: true }), true);
     const head = new THREE.Object3D();
@@ -74,10 +74,24 @@ describe('where the head opens', () => {
     const camera = new THREE.PerspectiveCamera();
     camera.position.z = 10; camera.updateMatrixWorld();
     places.follow(head, camera);
-    const { pos } = HUBS[at('CAUSAL')];
+    const pos = HUBS[at('CAUSAL')].inside;
     const [x, y, z, width] = places.uOpen.value[at('CAUSAL')].toArray();
     expect([x, y, z]).toEqual([expect.closeTo(1 + 2 * pos.x), expect.closeTo(2 + 2 * pos.y), expect.closeTo(3 + 2 * pos.z - 10)]);
     expect(width).toBeCloseTo(2 * places.open[at('CAUSAL')]);
     expect(places.uOpen.value[at('SIGNAL')].w).toBe(0);
+  });
+
+  it('runs the way the folds run there, as the eye sees them', () => {
+    const places = new OpenPlaces(), head = new THREE.Object3D(), camera = new THREE.PerspectiveCamera();
+    const { along } = HUBS[at('CAUSAL')], seen = places.uAlong.value[at('CAUSAL')];
+    head.rotation.y = -Math.PI / 2; head.updateMatrixWorld(); camera.updateMatrixWorld();
+    places.follow(head, camera); // from its side: the front is at the left, and back is right
+    expect(seen.length()).toBeCloseTo(1);
+    expect(seen.y / seen.x).toBeCloseTo(along.y / -along.z);
+    // Looked at straight along the folds they have no direction. The opening keeps its own.
+    const before = seen.clone();
+    head.rotation.set(0, 0, 0); head.quaternion.setFromUnitVectors(along, new THREE.Vector3(0, 0, -1)); head.updateMatrixWorld();
+    places.follow(head, camera);
+    expect(seen.distanceTo(before)).toBeLessThan(1e-6);
   });
 });

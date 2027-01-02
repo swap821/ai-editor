@@ -6,13 +6,14 @@ import { getWeather, hesitationFlinch, installWeather, tensionOf } from '@/lib/p
 import { subscribeCognition } from '@/lib/cognitionBus';
 import * as THREE from 'three';
 import { useBeingPoints } from '@/lib/useBeingPoints';
-import { createPointFieldMaterial, POINT_SPRITE_LUMINOUS_AREA } from '@/lib/pointFieldMaterial';
+import { createPointFieldMaterial, HEAD_COVER, POINT_SPRITE_LUMINOUS_AREA } from '@/lib/pointFieldMaterial';
 import { pointPresenceHeight, pointViewportScale } from '@/lib/pointViewportScale';
 import { lifecycleTargets } from '@/lib/pointFieldLifecycle';
 import { bodyHoldForProjection, deriveBodyPosture, lifecyclePhaseForPhysicalProjection, type PhysicalBodyProjection } from '@/lib/bodyPosture';
 import { getOrganismPhase } from '@/lib/organismPhaseBus';
 import { getConversationPhase, conversationToOrganismPhase } from '@/lib/conversationPhaseBus';
-import { bodyLight, readBody, sendArrivesAt } from '@/lib/nerveImpulse';
+import { bodyLight, readBody, sendArrivesAt, writesNow } from '@/lib/nerveImpulse';
+import { HeadLight } from '@/lib/headLight';
 import { INTAKE_RING_OUTER } from '@/lib/spinePointField';
 import { CORD_Z } from '@/lib/spineAnatomyData';
 import { setSpineFusion, setCortexAnchor, getCortexAnchor, getBrainDockScale, setCortexShape, clearCortexShape } from '@/lib/spineFusionBus';
@@ -103,6 +104,7 @@ export default function BrainPointField({
   const approvalReleaseRef = useRef(-1); // clock (s) the operator last RELEASED an approval hold (burst)
   const approvalWasHeldRef = useRef(false); // falling-edge detector for approval_hold
   const light = useMemo(bodyLight, []); // your words and its phrases, in the body
+  const headLight = useMemo(() => new HeadLight(), []); // the lamp on its head, and the waves over it
   const gl = useThree((s) => s.gl);
   const getRootState = useThree((s) => s.get);
 
@@ -125,6 +127,8 @@ export default function BrainPointField({
     g.setAttribute('aScatter', new THREE.BufferAttribute(being.scatter, 3));
     g.setAttribute('aBirth', new THREE.BufferAttribute(being.births, 1));
     g.setAttribute('aBand', new THREE.BufferAttribute(being.bands, 1));
+    g.setAttribute('aRelief', new THREE.BufferAttribute(being.reliefs, 4, true));
+    g.setAttribute('aThread', new THREE.BufferAttribute(being.threads, 4, true));
     // The fused cord must not be dimmed by the head's overlapping sprites.
     g.setAttribute('aCortex', new THREE.BufferAttribute(being.cortexMask, 1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...being.sphere.center), being.sphere.radius);
@@ -225,15 +229,15 @@ export default function BrainPointField({
     const { size: viewport } = getRootState(); // CSS canvas size, not a post-FX buffer size
     const area = projectedCortexArea(pointsRef.current, cortexBounds, camera,
       viewport.width, viewport.height, projectionCorner);
-    // Existing pane light remains the ceiling. Head-only allocation leaves the
-    // fused spine, point size, hues, geometry, posture gains and lab look intact.
+    // Head-only allocation leaves the fused spine, point size, hues, geometry, posture
+    // gains and lab look intact.
     const size = u.uSize.value * u.uViewportScale.value;
     const dpr = u.uPixelRatio.value;
     const spriteArea = Math.max(cortexSpriteArea * size * size, headCount / (dpr * dpr))
       * POINT_SPRITE_LUMINOUS_AREA;
     const existingLight = u.uProjectionEnergy.value;
     if (area !== null && Number.isFinite(spriteArea) && spriteArea > 0 && existingLight > 0) {
-      u.uCortexProjectionEnergy.value = Math.min(1, area / (spriteArea * existingLight));
+      u.uCortexProjectionEnergy.value = Math.min(3, HEAD_COVER * area / (spriteArea * existingLight));
     }
   };
 
@@ -395,6 +399,15 @@ export default function BrainPointField({
         }
         u.uWakeWave.value = wake;
       }
+    }
+
+    // THE HEAD'S LIGHT stands where its attention is. Stopped or held, it stays as it is.
+    if (bodyAttentionAllowed) {
+      const thinks = convPhase === 'thinking' || physical?.phase === 'planning';
+      headLight.tick(delta, state.clock.elapsedTime, thinks ? 'thinks' : replyStreaming ? 'speaks'
+        : intakeAttentionActive && writesNow() ? 'listens' : workOpen ? 'works' : 'rest', reduce);
+      u.uLamp.value.copy(headLight.lamp);
+      u.uWave.value.copy(headLight.wave);
     }
 
     // WORDS IN THE BODY (nerveImpulse): yours fall into the root, its phrases leave

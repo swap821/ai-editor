@@ -86,7 +86,6 @@ describe('SuperbrainReactiveEffects memory projection', () => {
 
     expect(view.container.querySelector('[data-testid="memory-cerebellar-field"]')).not.toBeNull();
     expect(derivePhysicalSnapshot(mockBeing.current).memory).toEqual({ layer: 'reflex', pulse: 'conduct' });
-    expect(view.container.querySelector('[data-testid="cortex-posture-field"]')).not.toBeNull();
     expect(view.container.querySelector('[data-testid="physical-conductor-path"]')).toBeNull();
   });
 });

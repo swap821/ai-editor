@@ -13,7 +13,6 @@ vi.mock('./superbrainReactiveHelpers', () => ({
   CONDUCTOR_COLORS: { held: '#aa5500' },
   beadPointsForProgress: () => [[0, 0, 0], [0, 1, 0]],
   sampleWorldPosition: () => [0, 0, 0],
-  getStableRandom: () => 0.5,
 }));
 vi.mock('./SuperbrainReactiveParts', () => ({ CortexAttentionCurrent: () => null }));
 vi.mock('../superbrain/lib/spineAnatomy', () => ({ SEGMENT_ANCHORS: [0, 1, 2] }));
@@ -28,16 +27,14 @@ function sceneProps(overrides = {}) {
     conductor: { trunkTint: '#123456' }, conductorHeld: false, conductorLineOpacity: 0.5,
     conductorLineWidth: 1, conductorPathPoints: [], conductorSeatSignals: [], conductorStopped: false,
     cortex: new THREE.Vector3(0, 0, 0), cortexCueGroupsRef: { current: [] },
-    cortexCurrentColor: '#ffffff', cortexCurrentPaths: [], cortexPostureColor: '#ffffff',
-    cortexPostureOpacity: 0.2, councilDissentPaths: [], focusSeatIndex: null, heldApprovalSeat: null,
+    cortexCurrentColor: '#ffffff', cortexCurrentPaths: [], councilDissentPaths: [], focusSeatIndex: null, heldApprovalSeat: null,
     lightnings: [], membraneColor: '#ffffff', membraneOpacity: 0.4, membraneRef: { current: null },
     memoryFieldColor: '#ffffff', memoryFieldPosition: [0, 0, 0], memoryFieldScale: 1,
     moteNodesRef: { current: {} }, motes: {},
     physical: { cortex: { activity: 0, convergence: 0 }, memory: { layer: 'none' }, membrane: { state: 'clear' } },
     physicalSurfaceBySeat: new Map(), reducedMotion: true,
-    semanticPulseMaterialRef: { current: null }, semanticPulseMeshRef: { current: null },
     spineFlash: { intensity: 0, progress: 0 }, spineFlashBeadRef: { current: null },
-    spineFlashLineRef: { current: null }, stigmergyTrails: [], syncCortexAttachment: () => {},
+    spineFlashLineRef: { current: null }, syncCortexAttachment: () => {},
     tier: 'high', verificationFieldColor: '#ffffff', verificationFieldOpacity: 0.2,
     verificationFieldScale: 1, verificationState: 'none',
   };
@@ -72,18 +69,16 @@ describe('SuperbrainReactiveScene', () => {
     expect(view.queryByTestId('verify-aurora')).toBeNull();
   });
 
-  it('tints a held conductor path, and drops the path and posture field when the conductor stops', () => {
+  it('tints a held conductor path, and drops the path when the conductor stops', () => {
     const path = { conductorPathPoints: [[0, 0, 0], [1, 0, 0]] };
     const view = render(<SuperbrainReactiveScene {...sceneProps(path)} />);
     expect(view.getByTestId('physical-conductor-path').getAttribute('data-color')).toBe('#123456');
 
     view.rerender(<SuperbrainReactiveScene {...sceneProps({ ...path, conductorHeld: true })} />);
     expect(view.getByTestId('physical-conductor-path').getAttribute('data-color')).toBe('#aa5500');
-    expect(view.queryByTestId('cortex-posture-field')).not.toBeNull();
 
     view.rerender(<SuperbrainReactiveScene {...sceneProps({ ...path, conductorStopped: true })} />);
     expect(view.queryByTestId('physical-conductor-path')).toBeNull();
-    expect(view.queryByTestId('cortex-posture-field')).toBeNull();
   });
 
   it('gives each membrane state its own shape', () => {
@@ -118,21 +113,5 @@ describe('SuperbrainReactiveScene', () => {
 
     view.rerender(<SuperbrainReactiveScene {...sceneProps({ moteNodesRef })} />);
     expect(Object.keys(moteNodesRef.current)).toEqual([]);
-  });
-
-  it('draws a failed trail as a scar block and a verified trail as an arc', () => {
-    const stigmergyTrails = [
-      { skill_id: 1, failure_count: 1, strength: 0.5 },
-      { skill_id: 2, failure_count: 0, status: 'verified', strength: 0.7 },
-    ];
-    const view = render(<SuperbrainReactiveScene {...sceneProps({ stigmergyTrails })} />);
-    const group = view.container.querySelector('[name="cortex-trail-attachment"]');
-    const scar = group?.querySelector('mesh meshbasicmaterial');
-    expect(group?.querySelectorAll('boxgeometry')).toHaveLength(1);
-    expect(scar?.getAttribute('color')).toBe('#ff2a2a');
-    expect(Number(scar?.getAttribute('opacity'))).toBeCloseTo(0.4);
-    const arc = view.getByTestId('plain-line');
-    expect(arc.getAttribute('data-color')).toBe('#00e5ff');
-    expect(arc.getAttribute('data-points')).toBe('6');
   });
 });

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   IMPULSES, LIGHT_SIZE, MAX_IMPULSES, SPINE_MS, bodyLight, clearImpulses, nerveLight, readBody, readNerve,
-  sendArrivesAt, sendImpulse,
+  sendArrivesAt, sendImpulse, writesNow,
 } from './nerveImpulse';
 
 const light = nerveLight();
@@ -135,6 +135,17 @@ describe('what the body shows of it', () => {
     expect(body.voiceAt).toBe(-1);
     readBody(SPINE_MS * 0.5, body);
     expect(running(SPINE_MS * 0.5)).toEqual([]);
+  });
+
+  it('knows that you write as long as your last word is fresh, and only from words', () => {
+    sendImpulse('send', 1000); sendImpulse('voice', 1000);
+    expect(writesNow(1000)).toBe(false);
+    sendImpulse('word', 1000);
+    expect(writesNow(1000)).toBe(true);
+    expect(writesNow(5900)).toBe(true);
+    expect(writesNow(6100)).toBe(false);
+    sendImpulse('word', 7000); clearImpulses();
+    expect(writesNow(7000)).toBe(false);
   });
 
   it('says nothing about a phrase as a drop: it leaves the root, it does not fall in', () => {

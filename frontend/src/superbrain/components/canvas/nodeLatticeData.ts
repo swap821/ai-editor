@@ -28,7 +28,7 @@ const BRAIN_MIN = new THREE.Vector3(-0.379, -0.222, -0.439);
 
 const BRAIN_MAX = new THREE.Vector3(0.382, 0.633, 0.553);
 
-const BRAIN_CENTER = new THREE.Vector3().addVectors(BRAIN_MIN, BRAIN_MAX).multiplyScalar(0.5);
+export const BRAIN_CENTER = new THREE.Vector3().addVectors(BRAIN_MIN, BRAIN_MAX).multiplyScalar(0.5);
 
 /** Risk R1 (clipping through the non-box mesh): keep placement 15% inward of
  *  the bounding box for Phase 1. A three-mesh-bvh inside-test is a later phase
@@ -46,19 +46,26 @@ export interface Hub {
   key: string;
   /** brain-group-local position */
   pos: THREE.Vector3;
+  /** Where its network lies and the head opens over it: a little inside, folds all round. */
+  inside: THREE.Vector3;
+  /** The way the folds run there: its network and the opening over it are long that way. */
+  along: THREE.Vector3;
   color: string;
   /** the work this lobe owns (waveLabelForTool routing), for P2 wiring */
   routes: string;
   authored?: boolean;
 }
 
+const hub = (key: string, pos: THREE.Vector3, along: [number, number, number], color: string, routes: string, authored = false): Hub =>
+  ({ key, pos, inside: pos.clone().lerp(BRAIN_CENTER, 0.34), along: new THREE.Vector3(...along).normalize(), color, routes, authored });
+
 export const HUBS: Hub[] = [
-  { key: 'CAUSAL', pos: new THREE.Vector3(0.0, 0.26, 0.48), color: '#ff3b28', routes: 'plan/skill/recall/memory' }, // frontal
-  { key: 'ARCHIVE', pos: new THREE.Vector3(0.34, 0.16, 0.11), color: '#36f07a', routes: 'read/search/list/web/fetch' }, // temporal
-  { key: 'LATTICE', pos: new THREE.Vector3(0.0, 0.61, 0.11), color: '#19d4f0', routes: 'create/edit/write/exec/verify' }, // parietal crown
-  { key: 'SIGNAL', pos: new THREE.Vector3(0.05, 0.31, -0.38), color: '#9b3bff', routes: 'signal/route/security' }, // occipital
+  hub('CAUSAL', new THREE.Vector3(0.0, 0.26, 0.48), [0, 0.35, -1], '#ff3b28', 'plan/skill/recall/memory'), // frontal
+  hub('ARCHIVE', new THREE.Vector3(0.34, 0.16, 0.11), [0, 0.45, -1], '#36f07a', 'read/search/list/web/fetch'), // temporal
+  hub('LATTICE', new THREE.Vector3(0.0, 0.61, 0.11), [0.3, -0.25, -1], '#19d4f0', 'create/edit/write/exec/verify'), // parietal crown
+  hub('SIGNAL', new THREE.Vector3(0.05, 0.31, -0.38), [0, 1, 0.45], '#9b3bff', 'signal/route/security'), // occipital
   // AUTHORED (not a data anchor): the central compute/router bus the four lobes feed.
-  { key: 'ROUTER', pos: BRAIN_CENTER.clone(), color: '#6a35ff', routes: 'router/provider/security spine', authored: true },
+  hub('ROUTER', BRAIN_CENTER.clone(), [0, 0.5, -1], '#6a35ff', 'router/provider/security spine', true),
 ];
 
 /* ---------------------------------------------------------------------------
@@ -77,7 +84,7 @@ export const SATELLITES_PER_HUB: Record<QualityTier, number> = { high: 24, mediu
 export const EDGE_K: Record<QualityTier, number> = { high: 3, medium: 2, low: 0 };
 
 /** NODE_SIZE — energy-sphere radii (brain-group-local units). */
-const HUB_RADIUS = 0.05;
+const HUB_RADIUS = 0.036; // hardly larger than the others: a thick knot in an opening looks like a pupil
 
 const SAT_RADIUS = 0.03;
 
@@ -88,28 +95,28 @@ export const LOBE_RADIUS = 0.11;
 /** Presentation-only radius cap: fine nodes should reveal the cortex, not
  *  merge into filled lobes. Dense real-data regions share the same summed
  *  node-disc area budget; topology and strength-derived radii stay intact. */
-export const NODE_RENDER_SCALE = 0.25;
+export const NODE_RENDER_SCALE = 0.17;
 
 export const NODE_REGION_AREA_BUDGET = 0.2;
 
 /** GLOW levers (idle brightness; firing/burst push past the bloom knee). */
-export const NODE_GAIN = 1.1;
+export const NODE_GAIN = 2.4;
 
- // node brightness — pushed past the PostFX bloom knee so the
-                       // memory nodes POP/bloom through the translucent cortex during reveal
-export const EDGE_CARRIER_GAIN = 4.0;
+ // node brightness: seen through an opening in the solid head, so crisp
+                       // stars under the bloom knee, not a cloud of light
+export const EDGE_CARRIER_GAIN = 3.6;
 
- // lobe-wire always-visible (dial down if too web-like)
-export const BACKBONE_CARRIER_GAIN = 4.5;
+ // lobe-wire always-visible, fainter than the nodes it joins
+export const BACKBONE_CARRIER_GAIN = 3.0;
 
  // major bus slightly brighter than lobe edges
-export const SIGNAL_GAIN = 3.0;
+export const SIGNAL_GAIN = 1.4;
 
- // packet peak luma >> 1 so glitters cross the bloom knee
+ // packet peak luma just over 1: a glint, not a flash
 /** FLOW_SPEED — packet travel multipliers (per-edge speed jitter on top). */
-export const EDGE_TUBE_RADIUS = 0.0034;
+export const EDGE_TUBE_RADIUS = 0.002;
 
-export const BACKBONE_TUBE_RADIUS = 0.005;
+export const BACKBONE_TUBE_RADIUS = 0.003;
 
 /** Map a tool name to the hub whose lobe owns that kind of work — MIRRORS
  *  SuperbrainScene.waveLabelForTool so the lattice and the cortex agree on
@@ -196,13 +203,15 @@ export function randomUnit(rng: () => number): THREE.Vector3 {
   return new THREE.Vector3(s * Math.cos(t), s * Math.sin(t), u);
 }
 
-/** Clamp a point to 15% inside the brain bounding box (R1). */
-function clampInward(p: THREE.Vector3): void {
+/** Keep a point 15% inside the brain bounding box (R1). What would lie outside is mirrored
+ *  back in: held at the wall, half a network would stand there in one flat row. */
+function keepInside(p: THREE.Vector3): void {
   const lo = new THREE.Vector3().lerpVectors(BRAIN_CENTER, BRAIN_MIN, INWARD);
   const hi = new THREE.Vector3().lerpVectors(BRAIN_CENTER, BRAIN_MAX, INWARD);
-  p.x = THREE.MathUtils.clamp(p.x, lo.x, hi.x);
-  p.y = THREE.MathUtils.clamp(p.y, lo.y, hi.y);
-  p.z = THREE.MathUtils.clamp(p.z, lo.z, hi.z);
+  for (const axis of ['x', 'y', 'z'] as const) {
+    if (p[axis] > hi[axis]) p[axis] = 2 * hi[axis] - p[axis];
+    if (p[axis] < lo[axis]) p[axis] = 2 * lo[axis] - p[axis];
+  }
 }
 
 /** Largest center→corner distance of the inward-clamped box. Normalizes the
@@ -225,6 +234,14 @@ function strHash(s: string): number {
     h = Math.imul(h, 0x01000193) >>> 0;
   }
   return h;
+}
+
+/** A place in *hub*'s network: anywhere in a ball that is drawn long the way the folds run. */
+function placeIn({ inside, along }: Hub, random: () => number): THREE.Vector3 {
+  const off = randomUnit(random).multiplyScalar(LOBE_RADIUS * Math.cbrt(random()));
+  const place = inside.clone().add(off).addScaledVector(along, off.dot(along) * 0.9);
+  keepInside(place);
+  return place;
 }
 
 /** Real-data input for buildLatticeData. Both fields are optional; whichever
@@ -290,10 +307,7 @@ export function buildLatticeData(tier: QualityTier, real?: RealLatticeData): Lat
       const hub = HUBS[hi];
       // Seeded offset inside LOBE_RADIUS so positions are stable across re-renders.
       const rng = createSeededRandom(h);
-      const dir = randomUnit(rng);
-      const r = LOBE_RADIUS * Math.cbrt(rng());
-      const pos = hub.pos.clone().addScaledVector(dir, r);
-      clampInward(pos);
+      const pos = placeIn(hub, rng);
       posMap.set(entity, pos);
       const depth = depthOf.get(entity) ?? 1;
       nodes.push({
@@ -335,15 +349,13 @@ export function buildLatticeData(tier: QualityTier, real?: RealLatticeData): Lat
       const hi = strHash(t.goal_pattern) % HUBS.length;
       const hub = HUBS[hi];
       const rng = createSeededRandom(strHash(String(t.skill_id)));
-      const dir = randomUnit(rng);
-      const r = LOBE_RADIUS * Math.cbrt(rng());
-      const pos = hub.pos.clone().addScaledVector(dir, r);
-      clampInward(pos);
+      const pos = placeIn(hub, rng);
       posBySkill.set(t.skill_id, pos);
       nodes.push({
         pos,
         color: new THREE.Color(hub.color),
-        radius: SAT_RADIUS * (0.6 + THREE.MathUtils.clamp(t.strength, 0, 1) * 0.8),
+        // Even what it has almost forgotten stays visible through an opening.
+        radius: SAT_RADIUS * 1.6 * (0.6 + THREE.MathUtils.clamp(t.strength, 0, 1) * 0.8),
         hub: hi,
         isHub: false,
         igniteDelay: THREE.MathUtils.clamp(1 - t.freshness, 0, 1),
@@ -387,7 +399,7 @@ export function buildLatticeData(tier: QualityTier, real?: RealLatticeData): Lat
   /* ---- nodes: 1 hub per anchor + tier-budgeted satellites per lobe ---- */
   const nodes: LatticeNode[] = [];
   HUBS.forEach((hub, hi) => {
-    const pos = hub.pos.clone();
+    const pos = hub.inside.clone();
     nodes.push({
       pos,
       color: new THREE.Color(hub.color),
@@ -402,10 +414,7 @@ export function buildLatticeData(tier: QualityTier, real?: RealLatticeData): Lat
     const base = new THREE.Color(hub.color);
     for (let s = 0; s < satN; s++) {
       // Uniform-in-sphere scatter (cbrt for even volume density).
-      const dir = randomUnit(random);
-      const r = LOBE_RADIUS * Math.cbrt(random());
-      const p = hub.pos.clone().addScaledVector(dir, r);
-      clampInward(p);
+      const p = placeIn(hub, random);
       // Slight per-node value variation gives the cluster depth.
       const c = base.clone().multiplyScalar(0.7 + random() * 0.5);
       nodes.push({
@@ -429,8 +438,8 @@ export function buildLatticeData(tier: QualityTier, real?: RealLatticeData): Lat
     const pushEdge = (a: THREE.Vector3, b: THREE.Vector3, color: THREE.Color) =>
       edges.push({ a, b, color, phase: random() * TAU, speed: 0.5 + random() * 1.5 });
 
-    // Spokes: every satellite links to its hub.
-    cluster.forEach((sat) => pushEdge(hubNode.pos, sat.pos, hubColor));
+    // Spokes: every satellite links to its hub, faintly: the links between them carry the picture.
+    cluster.forEach((sat) => pushEdge(hubNode.pos, sat.pos, hubColor.clone().multiplyScalar(0.3)));
 
     // k-nearest links within the cluster (deduped, intra-region only).
     if (k > 0) {

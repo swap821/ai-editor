@@ -52,7 +52,7 @@ it.each([
     const being: BeingPresentation = { phase: 'resting', taskState: 'done-unverified', coherence: 'fresh', motion: 'calm',
       attention: 'none', signals: ['memory-recalled'], workers: [] };
     const physical = derivePhysicalSnapshot(being);
-    let bodyRoot!: THREE.Group, dock!: THREE.Group, field!: THREE.Points, cue!: THREE.Mesh, memory!: THREE.Mesh, verification!: THREE.Mesh;
+    let bodyRoot!: THREE.Group, dock!: THREE.Group, field!: THREE.Points, memory!: THREE.Mesh, verification!: THREE.Mesh;
     let inputLine!: THREE.Object3D & { geometry: THREE.BufferGeometry }, pulse!: THREE.Mesh;
     let currents: (THREE.Object3D & { geometry: THREE.BufferGeometry })[] = [];
     let paints = 0;
@@ -63,7 +63,6 @@ it.each([
           if (object.name === 'actual-body-root') bodyRoot = object as THREE.Group;
           if (object.name === 'actual-dock') dock = object as THREE.Group;
           if (object instanceof THREE.Points) field = object;
-          if (testId(object) === 'cortex-posture-field') cue = object as THREE.Mesh;
           if (testId(object) === 'memory-cerebellar-field') memory = object as THREE.Mesh;
           if (testId(object) === 'verification-field') verification = object as THREE.Mesh;
           if (testId(object) === 'cortex-current') { inputLine = object as typeof inputLine; currents.push(inputLine); }
@@ -93,7 +92,7 @@ it.each([
       await renderScene(seat === null);
       let time = 0;
       step(time);
-      expect(cue && memory && verification && inputLine && field).toBeTruthy();
+      expect(memory && verification && inputLine && field).toBeTruthy();
       const originalGeometry = field.geometry;
       const intakeContactError = () => {
         const fusion = getSpineFusion();
@@ -131,9 +130,6 @@ it.each([
         }
         expect(headCount).toBeGreaterThan(0);
         head.divideScalar(headCount).applyMatrix4(field.matrixWorld);
-        const actual = cue.getWorldPosition(new THREE.Vector3());
-        expect.soft(actual.distanceTo(head), `cue scale=${scale} dock=${dockScale}`).toBeLessThan(1e-5);
-        expect.soft(cue.getWorldScale(new THREE.Vector3()).x).toBeCloseTo(0.24, 7);
         const poseRotation = bodyRoot.getWorldQuaternion(new THREE.Quaternion());
         expect.soft(memory.getWorldPosition(new THREE.Vector3()).distanceTo(head.clone().add(new THREE.Vector3(-0.16, -0.06, 0.035).applyQuaternion(poseRotation)))).toBeLessThan(1e-5);
         expect.soft(verification.getWorldPosition(new THREE.Vector3()).distanceTo(head.clone().add(new THREE.Vector3(0, 0, 0.02).applyQuaternion(poseRotation)))).toBeLessThan(1e-5);

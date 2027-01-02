@@ -23,22 +23,23 @@ const VERTEX = /* glsl */ `
   }`;
 const HIDES = /* glsl */ `
   varying vec3 vPlace; ${OPEN_GLSL}
-  void main() { if (openAt(vPlace) > 0.35) discard; gl_FragColor = vec4(0.0); }`;
-/** One soft light per place, in its own colour: a square before the eye, as wide as the hole. */
+  void main() { if (openAt(vPlace) > 0.5) discard; gl_FragColor = vec4(0.0); }`;
+/** One soft light per place, in its own colour: a square before the eye, over the whole opening.
+ *  Faint: inside the head it is night, and the network are its stars. */
 const LIGHT_VERTEX = /* glsl */ `
   attribute float aPlace; attribute vec3 aHue;
   uniform vec4 uOpen[${HUBS.length}]; varying vec2 vAt; varying vec3 vHue;
   void main() {
     vec4 open = uOpen[int(aPlace + 0.5)];
     vAt = position.xy; vHue = aHue;
-    gl_Position = open.w > 0.0 ? projectionMatrix * vec4(open.xyz + vec3(position.xy * open.w, 0.0), 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+    gl_Position = open.w > 0.0 ? projectionMatrix * vec4(open.xyz + vec3(position.xy * open.w * 1.5, 0.0), 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
   }`;
 const LIGHT_FRAGMENT = /* glsl */ `
   varying vec2 vAt; varying vec3 vHue;
   void main() {
     float away = length(vAt); if (away > 1.0) discard;
     float soft = 1.0 - away;
-    gl_FragColor = vec4(vHue * (0.3 * soft * soft * soft + 0.5 * pow(soft, 7.0)), 1.0);
+    gl_FragColor = vec4(vHue * (0.04 * soft * soft * soft + 0.02 * pow(soft, 7.0)), 1.0);
   }`;
 
 function lightsShape(): THREE.BufferGeometry {
@@ -77,7 +78,7 @@ export function BrainOccluder({ source, arrival, physical }: {
       parts,
       hides: new THREE.ShaderMaterial({
         vertexShader: VERTEX, fragmentShader: HIDES, colorWrite: false,
-        uniforms: { uOpen: openPlaces.uOpen, uInside: { value: INSIDE / size } },
+        uniforms: { uOpen: openPlaces.uOpen, uAlong: openPlaces.uAlong, uInside: { value: INSIDE / size } },
       }),
       shape: lightsShape(),
       shines: new THREE.ShaderMaterial({

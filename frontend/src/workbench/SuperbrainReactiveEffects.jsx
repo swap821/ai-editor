@@ -12,8 +12,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { subscribeSwarmHUD } from '../superbrain/lib/swarmHUDStore';
-import { subscribeCognition } from '../superbrain/lib/cognitionBus';
-import { getKnownTrails } from '../superbrain/lib/aiosAdapter';
 import {
   copyBodyGroupWorldMatrix,
   fuseSpinePoint,
@@ -136,7 +134,6 @@ export default function SuperbrainReactiveEffects({ presentationOverride = null,
   const reducedMotion = useReducedMotion();
   const [lightnings, setLightnings] = useState([]);
   const [motes, setMotes] = useState({});
-  const [stigmergyTrails, setStigmergyTrails] = useState(() => [...(getKnownTrails() || [])]);
   const motesRef = useRef({});
   const [aurora, setAurora] = useState(getAuroraState);
   const [spineFlash, setSpineFlash] = useState(getSpineFlashState);
@@ -169,9 +166,6 @@ export default function SuperbrainReactiveEffects({ presentationOverride = null,
   }
   const previousBeingRef = useRef(null);
   const terminalWorkerExpiryRef = useRef(new Map());
-  const semanticPulseRef = useRef(0);
-  const semanticPulseMeshRef = useRef(null);
-  const semanticPulseMaterialRef = useRef(null);
   const actionPresentationStoppedRef = useRef(actionPresentationStopped);
   const reducedMotionRef = useRef(reducedMotion);
   const coherenceSemanticsRef = useRef(coherenceSemantics);
@@ -200,7 +194,6 @@ export default function SuperbrainReactiveEffects({ presentationOverride = null,
   useEffect(() => {
     const transition = deriveSemanticEffectTransition(previousBeingRef.current, being);
     previousBeingRef.current = being;
-    if (!actionPresentationStopped && !reducedMotion && transition.actionPulse) semanticPulseRef.current = Math.max(semanticPulseRef.current, 0.72);
     if (!actionPresentationStopped && !reducedMotion && transition.enteredSignals.includes('verification-pass')) setAuroraIntensity(1, 'pass');
     if (!actionPresentationStopped && !reducedMotion && transition.enteredSignals.includes('verification-fail')) setAuroraIntensity(1, 'fail');
   }, [actionPresentationStopped, being, reducedMotion]);
@@ -208,14 +201,13 @@ export default function SuperbrainReactiveEffects({ presentationOverride = null,
   useEffect(() => {
     if (!actionPresentationStopped) return;
     // Stop is a presentation boundary: remove transient action effects and
-    // freeze their local bridges while preserving workers and evidence trails.
+    // freeze their local bridges while preserving workers.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the stop boundary must synchronously clear an already-mounted transient.
     setLightnings([]);
     setAuroraIntensity(0, 'caution');
     setSpineFlash({ intensity: 0, progress: 1 });
     spineFlashAnimationRef.current = { intensity: 0, progress: 1 };
     spineFlashElapsedRef.current = SPINE_FLASH_DURATION_S;
-    semanticPulseRef.current = 0;
   }, [actionPresentationStopped]);
 
   useEffect(() => {
@@ -230,7 +222,6 @@ export default function SuperbrainReactiveEffects({ presentationOverride = null,
     setSpineFlash({ intensity: 0, progress: 1 });
     spineFlashAnimationRef.current = { intensity: 0, progress: 1 };
     spineFlashElapsedRef.current = SPINE_FLASH_DURATION_S;
-    semanticPulseRef.current = 0;
   }, [reducedMotion]);
 
   useEffect(() => {
@@ -293,18 +284,7 @@ export default function SuperbrainReactiveEffects({ presentationOverride = null,
       lastCloudIndices.current = current;
     });
 
-    // Verify-pass aurora and Stigmergy trails/scars updates.
-    // getKnownTrails might return the same array reference so we spread.
-    const unsubCognition = subscribeCognition((event) => {
-      if (event.type === 'telemetry') {
-        setStigmergyTrails([...(getKnownTrails() || [])]);
-      }
-    });
-
-    return () => {
-      unsubSwarm();
-      unsubCognition();
-    };
+    return unsubSwarm;
   }, []);
 
   // Temporary worker motes are keyed by admitted identity so roster changes do
@@ -389,10 +369,6 @@ export default function SuperbrainReactiveEffects({ presentationOverride = null,
   }, [hasTerminalWorkerMotes]);
 
   const coherenceOpacity = coherenceSemantics.opacity;
-  const cortexPostureOpacity = Math.min(
-    0.11,
-    (0.028 + physical.cortex.activity * 0.045 + physical.cortex.convergence * 0.025) * coherenceOpacity,
-  );
   const conductorHeld = conductor.hold
     || physical.membrane.state === 'held'
     || physical.membrane.state === 'refused'
@@ -408,13 +384,7 @@ export default function SuperbrainReactiveEffects({ presentationOverride = null,
       rendererInfoRef.current = info ?? null;
       composerDrawCallSamplerRef.current = createComposerFrameDrawCallSampler(info);
     }
-    if (actionPresentationStopped || reducedMotionRef.current) {
-      semanticPulseRef.current = 0;
-      if (semanticPulseMaterialRef.current) {
-        semanticPulseMaterialRef.current.opacity = actionPresentationStopped ? 0 : cortexPostureOpacity;
-      }
-      return;
-    }
+    if (actionPresentationStopped || reducedMotionRef.current) return;
     const coherence = coherenceSemanticsRef.current;
     // Decay transient effects through refs and native scene objects. React
     // state changes only when a real cognition event arrives, not per frame.
@@ -492,16 +462,6 @@ export default function SuperbrainReactiveEffects({ presentationOverride = null,
         updateLineGeometryPoints(branchLine.geometry, scratch.points);
         branchLine.material.opacity = (m.visualState === 'dissolved' ? 0.14 : m.visualState === 'held' ? 0.4 : 0.58) * coherence.opacity;
       }
-    }
-    semanticPulseRef.current = Math.max(0, semanticPulseRef.current - delta * 0.8);
-    if (semanticPulseMeshRef.current) {
-      semanticPulseMeshRef.current.scale.setScalar(0.24 + semanticPulseRef.current * 0.2);
-    }
-    if (semanticPulseMaterialRef.current) {
-      semanticPulseMaterialRef.current.opacity = Math.min(
-        0.14,
-        cortexPostureOpacity + semanticPulseRef.current * 0.12 * coherence.opacity,
-      );
     }
   });
 
@@ -679,8 +639,6 @@ export default function SuperbrainReactiveEffects({ presentationOverride = null,
       cortexCueGroupsRef={cortexCueGroupsRef}
       cortexCurrentColor={cortexCurrentColor}
       cortexCurrentPaths={cortexCurrentPaths}
-      cortexPostureColor={cortexPostureColor}
-      cortexPostureOpacity={cortexPostureOpacity}
       councilDissentPaths={councilDissentPaths}
       focusSeatIndex={focusSeatIndex}
       heldApprovalSeat={heldApprovalSeat}
@@ -696,12 +654,9 @@ export default function SuperbrainReactiveEffects({ presentationOverride = null,
       physical={physical}
       physicalSurfaceBySeat={physicalSurfaceBySeat}
       reducedMotion={reducedMotion}
-      semanticPulseMaterialRef={semanticPulseMaterialRef}
-      semanticPulseMeshRef={semanticPulseMeshRef}
       spineFlash={spineFlash}
       spineFlashBeadRef={spineFlashBeadRef}
       spineFlashLineRef={spineFlashLineRef}
-      stigmergyTrails={stigmergyTrails}
       syncCortexAttachment={syncCortexAttachment}
       tier={tier}
       verificationFieldColor={verificationFieldColor}

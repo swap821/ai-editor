@@ -6,6 +6,7 @@ import {
   markSwarmCloudSubtask,
   resetSwarmHUD,
 } from '../superbrain/lib/swarmHUDStore';
+import * as adapter from '../superbrain/lib/aiosAdapter';
 import { useMirrorStore } from '../superbrain/lib/mirrorStore';
 import { setSpineFusion, __resetSpineFusionForTests } from '../superbrain/lib/spineFusionBus';
 import {
@@ -52,9 +53,23 @@ describe('SuperbrainReactiveEffects', () => {
     const { default: SuperbrainReactiveEffects } = await import('./SuperbrainReactiveEffects');
     const { container } = render(<SuperbrainReactiveEffects />);
 
-    expect(container.querySelector('[data-testid="cortex-posture-field"]')).not.toBeNull();
+    expect(container.querySelector('[name="superbrain-reactive-effects"]')).not.toBeNull();
     expect(getAuroraState().intensity).toBe(0);
     expect(container.querySelector('[data-testid="verify-aurora"]')).toBeNull();
+  });
+
+  // Until 3 January 2027 every learned thing also hung around the head, as a pale stick or a
+  // red cube. No picture of ours had them: our test GAGOS had learned nothing.
+  it('draws nothing around the head for what it has learned: that is the network inside it', async () => {
+    vi.spyOn(adapter, 'getKnownTrails').mockReturnValue([0, 1].map((failure_count) => ({
+      skill_id: failure_count + 1, goal_pattern: 'a job', status: 'candidate', quarantined: false, success_count: 1,
+      reuse_success_count: 0, failure_count, reuse_failure_count: 0, strength: 1, freshness: 1,
+    })));
+    const { default: SuperbrainReactiveEffects } = await import('./SuperbrainReactiveEffects');
+    const { container } = render(<SuperbrainReactiveEffects />);
+    expect(container.querySelector('[name="superbrain-reactive-effects"]')).not.toBeNull();
+    expect(container.querySelector('boxgeometry')).toBeNull();
+    expect(container.querySelector('[data-testid="line"]')).toBeNull();
   });
 
   it('spikes the verify aurora from an admitted mirror verification and renders the bloom', async () => {

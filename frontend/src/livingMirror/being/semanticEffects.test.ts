@@ -44,11 +44,6 @@ describe('semantic organism effect transitions', () => {
     ]);
   });
 
-  it('does not request an action pulse for a stopped organism', () => {
-    const current = base({ phase: 'stopped', motion: 'stop', coherence: 'stopped', signals: ['emergency-stop'] });
-    expect(deriveSemanticEffectTransition(null, current).actionPulse).toBe(false);
-  });
-
   it('freezes action-bearing worker visuals when Emergency Stop is engaged', () => {
     const current = base({
       phase: 'stopped',
