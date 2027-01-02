@@ -20,6 +20,7 @@ from aios.domain.identity.models import Principal
 from aios.interfaces.http.edge_security import get_api_token_authority
 from aios.security.audit_logger import (
     AuditError,
+    AuditKeyKeptOutside,
     get_anchor,
     list_recent_entries,
     log_action,
@@ -84,6 +85,8 @@ def security_rotate_tokens(
     try:
         new_key_id = rotate_audit_key()
         log_action(principal.principal_id, "rotated audit signing key", "YELLOW")
+    except AuditKeyKeptOutside as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except AuditError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     return {"status": "rotated", "newKeyId": new_key_id}

@@ -141,6 +141,10 @@ class AuditError(RuntimeError):
     """Raised when an audit write fails; signals the fail-closed policy."""
 
 
+class AuditKeyKeptOutside(AuditError):
+    """The signing key comes from outside the ledger, so it cannot be changed here."""
+
+
 @dataclass(frozen=True)
 class AuditEntry:
     """A freshly appended ledger entry."""
@@ -627,7 +631,6 @@ def _check_tip_anchor(
     return True
 
 
-
 class AuditLoggerAuthority:
     """Own the tamper-evident audit ledger (Decision A / organ 4).
 
@@ -642,6 +645,14 @@ class AuditLoggerAuthority:
     def rotate_audit_key(self) -> int:
         if not _ED25519_AVAILABLE:
             raise AuditError("Ed25519 cryptography unavailable — cannot rotate keys.")
+        if _pinned_public_keys():
+            # The check trusts only the keys pinned outside this database. What a
+            # key made here signs would read as forged, from its first entry on.
+            raise AuditKeyKeptOutside(
+                "The key that signs this record is kept outside it. A new one made "
+                "here would be unknown to the check, and the record would read as "
+                "broken. Nothing was changed."
+            )
 
         cache_key = str(self.db_path)
         _ensure_initialized(self.db_path)
@@ -697,7 +708,9 @@ class AuditLoggerAuthority:
             # ALTER-if-missing: add hash_version to a pre-Phase-3 ledger (existing rows
             # are legacy v1; new appends write v2). CREATE TABLE IF NOT EXISTS never
             # adds a column to an existing table.
-            cols = {row[1] for row in conn.execute("PRAGMA table_info(tamper_audit_trail)")}
+            cols = {
+                row[1] for row in conn.execute("PRAGMA table_info(tamper_audit_trail)")
+            }
             if "hash_version" not in cols:
                 conn.execute(
                     "ALTER TABLE tamper_audit_trail "
@@ -857,11 +870,13 @@ class AuditLoggerAuthority:
 
             pub_keys: dict[int, Ed25519PublicKey] = {}
             if verify_signatures and _ED25519_AVAILABLE:
-                for row in conn.execute("SELECT key_id, public_key_hex FROM audit_keys"):
+                for row in conn.execute(
+                    "SELECT key_id, public_key_hex FROM audit_keys"
+                ):
                     try:
                         pk_bytes = bytes.fromhex(row["public_key_hex"])
-                        pub_keys[int(row["key_id"])] = Ed25519PublicKey.from_public_bytes(
-                            pk_bytes
+                        pub_keys[int(row["key_id"])] = (
+                            Ed25519PublicKey.from_public_bytes(pk_bytes)
                         )
                     except Exception:  # noqa: BLE001
                         logger.warning(
@@ -903,7 +918,9 @@ class AuditLoggerAuthority:
                     total_entries=len(rows),
                     broken_at=eid,
                     reason="Chain linkage broken (previous_hash mismatch).",
-                    head_hash=previous_hash if eid == int(rows[0]["entry_id"]) else None,
+                    head_hash=previous_hash
+                    if eid == int(rows[0]["entry_id"])
+                    else None,
                     signature_valid=len(invalid_sigs) == 0,
                     invalid_signatures=tuple(invalid_sigs),
                     unsigned_entries=unsigned_count,
@@ -999,7 +1016,6 @@ class AuditLoggerAuthority:
         anchored: Optional[bool] = (
             bool(pinned) if (verify_signatures and _ED25519_AVAILABLE) else None
         )
-
 
         # --- 4. Tip-anchor check (Phase 3): detect tail-truncation on a verify-to-tip. ---
         tip_anchor_valid: Optional[bool] = None

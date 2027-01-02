@@ -121,7 +121,7 @@ export default function SecurityAuditPanel() {
             <button
               type="button"
               className="is-reject"
-              onClick={() => handleAction('/api/v1/security/tokens/rotate', 'Rotate Tokens')}
+              onClick={() => handleAction('/api/v1/security/tokens/rotate', 'Rotate Tokens', { confirm: true })}
               disabled={busyAction !== null}
             >
               <Key size={14} /> Rotate Tokens

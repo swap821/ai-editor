@@ -98,4 +98,17 @@ describe('SecurityAuditPanel', () => {
       );
     });
   });
+
+  it('sends the confirmation the rotation asks for', async () => {
+    vi.stubGlobal('confirm', () => true);
+    vi.stubGlobal('alert', () => undefined);
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ entries: [], chainValid: true, trustAnchored: true }) });
+    render(<SecurityAuditPanel />);
+    fireEvent.click(await screen.findByRole('button', { name: /rotate/i }));
+    await waitFor(() => {
+      const sent = fetchMock.mock.calls.find(([url]) => String(url).includes('/security/tokens/rotate'));
+      expect(JSON.parse(sent?.[1]?.body ?? '{}')).toMatchObject({ confirm: true });
+    });
+    vi.unstubAllGlobals();
+  });
 });
