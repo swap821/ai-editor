@@ -17,9 +17,10 @@ import hashlib
 import math
 import os
 import re
+from array import array
 from collections import Counter
 from dataclasses import dataclass
-from typing import Pattern
+from typing import Callable, Pattern
 
 #: Minimum length for a token to be considered for entropy-based detection.
 _ENTROPY_MIN_LEN: int = 20
@@ -403,6 +404,69 @@ def _is_inside_redacted(pos: int, spans: list[tuple[int, int]]) -> bool:
     return False
 
 
+def _hide(
+    pattern: "re.Pattern[str]",
+    replace: "Callable[[re.Match[str]], str]",
+    text: str,
+    places: "array[int]",
+) -> "tuple[str, array[int]]":
+    """``pattern.sub`` that keeps each character's place in the payload.
+
+    A marker is longer or shorter than what it hides. After the first one an
+    offset in the text is no longer an offset in the payload, so *places* says
+    for each character where it stood there; a marker's own characters: -1.
+    """
+    parts: list[str] = []
+    kept = array("q")
+    last = 0
+    for match in pattern.finditer(text):
+        said = replace(match)
+        if said == match.group(0):
+            continue
+        parts += (text[last : match.start()], said)
+        kept += places[last : match.start()]
+        kept.extend([-1] * len(said))
+        last = match.end()
+    if not parts:
+        return text, places
+    return "".join(parts) + text[last:], kept + places[last:]
+
+
+def _hide_found(
+    found: list[tuple[int, int, str]], payload: str, text: str, places: "array[int]"
+) -> str:
+    """Hide in *text* whatever stood at the *found* places of the payload.
+
+    Finds that overlap are one. Where a part is hidden already, the rest is hidden
+    too: a visible tail is half a secret.
+    """
+    regions: list[tuple[int, int, str]] = []
+    for begins, ends, label in found:
+        if regions and begins < regions[-1][1]:
+            first, last, name = regions[-1]
+            regions[-1] = (first, max(last, ends), name)
+        else:
+            regions.append((begins, ends, label))
+    parts: list[str] = []
+    current = 0
+    hiding = False
+    for sign, place in zip(text, places):
+        if place < 0:  # a marker's own character
+            parts.append(sign)
+            hiding = False
+            continue
+        while current < len(regions) and regions[current][1] <= place:
+            current += 1
+            hiding = False
+        if current == len(regions) or place < regions[current][0]:
+            parts.append(sign)
+        elif not hiding:
+            begins, ends, label = regions[current]
+            parts.append(f"<REDACTED:{label}:{_fingerprint(payload[begins:ends])}>")
+            hiding = True
+    return "".join(parts)
+
+
 class SecretScannerAuthority:
     """Own the secret detection and redaction boundary (Decision A / organ 3).
 
@@ -426,19 +490,26 @@ class SecretScannerAuthority:
 
         findings: list[str] = []
         scrubbed = payload
+        places = array("q", range(len(payload)))
 
         # Pass 1 — named credential formats.
         for name, pattern in _NAMED_PATTERNS:
 
-            def _replace(match: "re.Match[str]", _name: str = name) -> str:
-                # For the broad AWS_SECRET_KEY pattern, require AWS context.
+            def _replace(
+                match: "re.Match[str]",
+                _name: str = name,
+                _places: "array[int]" = places,
+            ) -> str:
+                # For the broad AWS_SECRET_KEY pattern, require AWS context around
+                # its place in the payload. Without a place there: hide it.
                 if _name == "AWS_SECRET_KEY":
-                    if not _has_aws_context(payload, match.start()):
+                    place = _places[match.start()]
+                    if place >= 0 and not _has_aws_context(payload, place):
                         return match.group(0)
                 findings.append(_name)
                 return f"<REDACTED:{_name}:{_fingerprint(match.group(0))}>"
 
-            scrubbed = pattern.sub(_replace, scrubbed)
+            scrubbed, places = _hide(pattern, _replace, scrubbed, places)
 
         # After Pass 1, record where the redacted markers are so Pass 2 never
         # re-processes the hash fingerprints inside them.
@@ -465,32 +536,17 @@ class SecretScannerAuthority:
                 return f"<REDACTED:HIGH_ENTROPY:{_fingerprint(token)}>"
             return token
 
-        scrubbed = _ENTROPY_TOKEN.sub(_entropy_replace, scrubbed)
+        scrubbed, places = _hide(_ENTROPY_TOKEN, _entropy_replace, scrubbed, places)
 
         # Pass 3 — sliding-window entropy for Base64 spanning token boundaries.
-        # Refresh the redacted spans after Pass 2 before running Pass 3.
-        redacted_spans = _redacted_spans(scrubbed)
-        slide_matches = _sliding_window_entropy_scan(payload)
-        if slide_matches:
-            # Build a new scrubbed string by processing original payload with
-            # sliding-window matches merged with named-pattern/entropy matches.
-            result_parts: list[str] = []
-            last_idx = 0
-            for start, end, label in slide_matches:
-                if start < last_idx:
-                    continue
-                # Check if this region overlaps with an already-redacted segment.
-                if any(s < end and start < e for s, e in redacted_spans):
-                    continue
-                result_parts.append(scrubbed[last_idx:start])
-                original_region = payload[start:end]
-                findings.append(label)
-                result_parts.append(
-                    f"<REDACTED:{label}:{_fingerprint(original_region)}>"
-                )
-                last_idx = end
-            result_parts.append(scrubbed[last_idx:])
-            scrubbed = "".join(result_parts)
+        # The scan speaks of places in the payload, so what it found is looked for
+        # at those places in the text as it stands now.
+        found = _sliding_window_entropy_scan(payload)
+        if found:
+            shown = _hide_found(found, payload, scrubbed, places)
+            if shown != scrubbed:
+                findings.extend(label for _, _, label in found)
+                scrubbed = shown
 
         # De-duplicate findings while preserving first-seen order.
         unique_findings = tuple(dict.fromkeys(findings))
