@@ -40,7 +40,9 @@ def read_png(path: Path) -> np.ndarray:
             packed += data[at + 8 : at + 8 + size]
         at += 12 + size
     step = {2: 3, 6: 4, 0: 1}[kind]
-    raw = np.frombuffer(zlib.decompress(packed), np.uint8).reshape(height, 1 + width * step)
+    raw = np.frombuffer(zlib.decompress(packed), np.uint8).reshape(
+        height, 1 + width * step
+    )
     out = np.zeros((height, width * step), np.uint8)
     above = np.zeros(width * step, np.int32)
     for y in range(height):
@@ -64,7 +66,11 @@ def _unfiltered(how: int, line: np.ndarray, above: np.ndarray, step: int) -> np.
             guess = (left + top) >> 1
         else:
             near = left + top - corner
-            by_left, by_top, by_corner = abs(near - left), abs(near - top), abs(near - corner)
+            by_left, by_top, by_corner = (
+                abs(near - left),
+                abs(near - top),
+                abs(near - corner),
+            )
             if by_left <= by_top and by_left <= by_corner:
                 guess = left
             else:
@@ -78,12 +84,20 @@ def write_png(path: Path, picture: np.ndarray) -> None:
     raw = b"".join(b"\x00" + picture[y].tobytes() for y in range(height))
 
     def part(name: bytes, data: bytes) -> bytes:
-        return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
+        return (
+            struct.pack(">I", len(data))
+            + name
+            + data
+            + struct.pack(">I", zlib.crc32(name + data))
+        )
 
     head = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(
-        b"\x89PNG\r\n\x1a\n" + part(b"IHDR", head) + part(b"IDAT", zlib.compress(raw, 9)) + part(b"IEND", b"")
+        b"\x89PNG\r\n\x1a\n"
+        + part(b"IHDR", head)
+        + part(b"IDAT", zlib.compress(raw, 9))
+        + part(b"IEND", b"")
     )
 
 
@@ -100,13 +114,20 @@ def read_model(path: Path) -> list[np.ndarray]:
         kind = np.dtype({5126: "<f4", 5123: "<u2", 5125: "<u4"}[part["componentType"]])
         stride = view.get("byteStride")
         if stride and stride != wide * kind.itemsize:
-            rows = [np.frombuffer(body, kind, wide, start + r * stride) for r in range(part["count"])]
+            rows = [
+                np.frombuffer(body, kind, wide, start + r * stride)
+                for r in range(part["count"])
+            ]
             return np.stack(rows)
-        return np.frombuffer(body, kind, part["count"] * wide, start).reshape(part["count"], wide)
+        return np.frombuffer(body, kind, part["count"] * wide, start).reshape(
+            part["count"], wide
+        )
 
     piece = about["meshes"][0]["primitives"][0]
     names = ("POSITION", "TEXCOORD_0", "NORMAL", "TANGENT")
-    return [read(piece["attributes"][name]).astype(float) for name in names] + [read(piece["indices"]).reshape(-1, 3)]
+    return [read(piece["attributes"][name]).astype(float) for name in names] + [
+        read(piece["indices"]).reshape(-1, 3)
+    ]
 
 
 def unit(vectors: np.ndarray) -> np.ndarray:
@@ -126,11 +147,16 @@ class Lines:
             for value in (paint - paint.mean(), np.ones(len(places)))
         ]
         f, half = np.fft.fftfreq(GRID) / self.cell, np.fft.rfftfreq(GRID) / self.cell
-        self.squared = f[:, None, None] ** 2 + f[None, :, None] ** 2 + half[None, None] ** 2
+        self.squared = (
+            f[:, None, None] ** 2 + f[None, :, None] ** 2 + half[None, None] ** 2
+        )
 
     def at_width(self, width: float) -> Callable[[np.ndarray], np.ndarray]:
         kernel = np.exp(-2 * np.pi**2 * width * width * self.squared)
-        value, weight = (np.fft.irfftn(wave * kernel, (GRID,) * 3, axes=(0, 1, 2)) for wave in self.waves)
+        value, weight = (
+            np.fft.irfftn(wave * kernel, (GRID,) * 3, axes=(0, 1, 2))
+            for wave in self.waves
+        )
         field = value / np.maximum(weight, 1e-3 * weight.max())
 
         def look(places: np.ndarray) -> np.ndarray:
@@ -150,8 +176,13 @@ class Lines:
 def bake(public: Path) -> np.ndarray:
     places, uvs, normals, tangents, corners = read_model(public / "models/brain.glb")
     places = places * 0.01
-    paint = read_png(public / "textures/brain/diffuse.png")[:, :, :3] @ np.array([0.3, 0.59, 0.11])
-    bumps = read_png(public / "textures/brain/normal.png")[:, :, :3].astype(float) / 127.5 - 1
+    paint = read_png(public / "textures/brain/diffuse.png")[:, :, :3] @ np.array(
+        [0.3, 0.59, 0.11]
+    )
+    bumps = (
+        read_png(public / "textures/brain/normal.png")[:, :, :3].astype(float) / 127.5
+        - 1
+    )
     random = np.random.default_rng(3)
     a, b, c = (places[corners[:, i]] for i in range(3))
     area = np.linalg.norm(np.cross(b - a, c - a), axis=1)
@@ -181,7 +212,11 @@ def bake(public: Path) -> np.ndarray:
         across = np.cross(out, along) * np.sign(mixed[:, 3:])
         y, x = texel(uv)
         bump = bumps[y, x]
-        painted = along * bump[:, :1] * 1.5 + across * bump[:, 1:2] * 1.5 + out * np.clip(bump[:, 2:3], 0.05, 1)
+        painted = (
+            along * bump[:, :1] * 1.5
+            + across * bump[:, 1:2] * 1.5
+            + out * np.clip(bump[:, 2:3], 0.05, 1)
+        )
         light = (unit(painted) * unit(0.75 * UP + out)).sum(1)
         t = np.clip(((fine(place) - broad(place)) / spread + 1.1) / 1.7, 0, 1)
         at = (y // 2) * SIZE + x // 2
