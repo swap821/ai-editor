@@ -23,12 +23,14 @@ the system remembers is exactly what an operator may need mid-incident. Only
         --approver operator:swap --reason "wrong fix" --apply   # sign
 
 Operator-run only. It signs with ``AIOS_LEARNING_KEY_LIVE`` from YOUR
-environment and refuses without it. It never prints a key. There is no "all".
+environment, or, in a terminal of your own, with the one in your keystore. It
+refuses without it. It never prints a key. There is no "all".
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import sqlite3
 import sys
 from pathlib import Path
@@ -52,6 +54,8 @@ from aios.memory.provenance import (  # noqa: E402
     Provenance,
     ProvenanceStore,
 )
+from aios.operations import keystore  # noqa: E402
+from tools import operator_recover  # noqa: E402
 from tools.readmit_learning import CHANNELS  # noqa: E402
 
 #: Content keys for the channels a machine LEARNS into. A fact is not keyed:
@@ -155,6 +159,24 @@ def _cascade(
     return cascade_withdrawal(store, db, roots)
 
 
+def _signer(ask: Callable[[str], str] = input) -> LearningSigner:
+    """The live key of this terminal, else the one in the operator's keystore.
+
+    Every program of this user can open the keystore. So from there it signs only
+    for a person who types the word in a terminal of their own.
+    """
+    signer = LearningSigner.from_env()
+    if "live" in signer.kinds or not operator_recover._interactive():
+        return signer
+    if ask("Type revoke to sign with the key in your keystore: ").strip() != "revoke":
+        return signer
+    try:
+        stored = keystore.production_environment(keystore.default_keystore())
+    except keystore.KeystoreUnavailable:
+        return signer
+    return LearningSigner.from_env({**os.environ, **stored})
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--memory-db", type=Path, default=config.MEMORY_DB_PATH)
@@ -180,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
         done = revoke(
             args.memory_db,
             ProvenanceStore(args.memory_db),
-            LearningSigner.from_env(),
+            _signer(),
             table=args.table,
             ids=ids,
             approver=args.approver,
