@@ -1,3 +1,5 @@
+import { OPEN_GLSL } from '../../lib/openPlaces';
+
 /**
  * NodeLattice's GLSL: the backbone and wire shaders, and the node point shaders.
  *
@@ -25,13 +27,17 @@ export const BACKBONE_VERTEX = /* glsl */ `
   varying vec3 vColor;
   varying float vPhase;
   varying float vSpeed;
+  varying float vOpen;
+  ${OPEN_GLSL}
 
   void main() {
     vUv = uv;
     vColor = aWireColor;
     vPhase = aPhase;
     vSpeed = aSpeed;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    vOpen = openAt(mvPosition.xyz);
+    gl_Position = projectionMatrix * mvPosition;
   }
 `;
 
@@ -54,6 +60,8 @@ export const WIRE_FRAGMENT = /* glsl */ `
   uniform float uCarrierGain; // lifts the dim wire so the GRAPH reads even between packets
   uniform float uArrival;       // 0 settled .. 1 arriving (coalescence wipe)
   uniform float uReducedMotion; // 1 = no packet travel (a11y)
+
+  varying float vOpen;          // the head is closed; only where it opens the network shows
 
   varying vec2 vUv;
   varying vec3 vColor;
@@ -102,7 +110,7 @@ export const WIRE_FRAGMENT = /* glsl */ `
     // Hard physical cut at the endpoints (no fading into the nodes).
     if (vUv.x < 0.005 || vUv.x > 0.995) discard;
 
-    gl_FragColor = vec4(finalColor, 1.0);
+    gl_FragColor = vec4(finalColor * vOpen, 1.0);
   }
 `;
 
@@ -119,6 +127,8 @@ export const NODE_VERTEX = /* glsl */ `
   varying vec3 vViewDirV;
   varying float vActivation;
   varying float vIgniteDelay;
+  varying float vOpen;
+  ${OPEN_GLSL}
 
   void main() {
     #ifdef USE_INSTANCING_COLOR
@@ -131,6 +141,7 @@ export const NODE_VERTEX = /* glsl */ `
     vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
     vNormalV = normalize(normalMatrix * mat3(instanceMatrix) * normal);
     vViewDirV = -mvPosition.xyz;
+    vOpen = openAt(mvPosition.xyz);
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
@@ -140,6 +151,8 @@ export const NODE_FRAGMENT = /* glsl */ `
   uniform float uHold;
   uniform float uNodeGain;
   uniform float uArrival; // 0 settled .. 1 arriving (coalescence ignite)
+
+  varying float vOpen;
 
   varying vec3 vColor;
   varying vec3 vNormalV;
@@ -185,6 +198,6 @@ export const NODE_FRAGMENT = /* glsl */ `
     // A small spark overshoot exactly at the ignition front.
     col += vColor * pow(ignite, 4.0) * (1.0 - ignite) * 3.0;
 
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(col * vOpen, 1.0);
   }
 `;

@@ -31,6 +31,7 @@ import { deriveVoyageDrift } from '@/lib/voyageDrift';
 import { setBrainDockScale } from '@/lib/spineFusionBus';
 import OrganSurface from './OrganSurface';
 import BrainPointField from './BrainPointField';
+import { BrainOccluder } from './BrainOccluder';
 import NeuralAura from './NeuralAura';
 import { SubsystemErrorBoundary } from './SubsystemErrorBoundary';
 import CorticalSignals from '../../core/AttentionField';
@@ -539,6 +540,9 @@ export function BrainModel({
           <primitive object={brainAsset.object} />
         ))}
         {BEING_MODE === 'mesh' && <primitive object={neuralSkin.object} scale={1.004} />}
+        {BEING_MODE === 'points' && (
+          <BrainOccluder source={brainAsset.object} arrival={uniforms.uArrival} physical={physical} />
+        )}
         {BEING_MODE === 'points' && (
           /* ONE CLOUD: brain + spine are a single point geometry. The spine is
              FUSED in with its cord-top welded to the brain's real brainstem
