@@ -1,6 +1,7 @@
 // frontend/src/superbrain/lib/pointFieldSampler.ts
 import * as THREE from 'three';
 import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js';
+import { readFold, type FoldPicture } from './cortexFolds';
 
 const TAU = Math.PI * 2;
 
@@ -14,6 +15,8 @@ export interface PointFieldSource {
   axisMin: number;
   /** group-local Y that maps to aBand=1 (e.g. root base). */
   axisMax: number;
+  /** Its folds, when it has some: they move a dot and take or give it light. */
+  folds?: FoldPicture | null;
 }
 
 export interface PointFieldData {
@@ -43,6 +46,12 @@ function createSeededRandom(seed: number) {
 
 /** Tiny hand-drawn jitter so points don't read as mechanically scanned (% of model scale). */
 const JITTER = 0.012;
+/** From the deepest furrow to the highest ridge, in the model's own size. */
+const FOLD_DEPTH = 0.03;
+/** The height at which a dot stays where the smooth surface is. */
+const FOLD_LEVEL = 0.62;
+/** A furrow gets this share of a ridge's dots. */
+const FURROW_SHARE = 0.07;
 
 type SeedableSampler = MeshSurfaceSampler & { randomFunction: () => number };
 
@@ -69,6 +78,7 @@ export function samplePointField(
   const position = new THREE.Vector3();
   const normal = new THREE.Vector3();
   const color = new THREE.Color();
+  const uv = new THREE.Vector2();
   const dir = new THREE.Vector3();
   const normalMatrix = new THREE.Matrix3();
 
@@ -117,14 +127,28 @@ export function samplePointField(
       normalMatrix.getNormalMatrix(mesh.matrixWorld);
 
       for (; writeIndex < target && writeIndex < totalCount; writeIndex++) {
-        sampler.sample(position, normal, hasColor ? color : undefined);
+        const folds = mesh.geometry.getAttribute('uv') ? src.folds : null;
+        let fold = { height: 1, light: 1 };
+        // Most dots lie on the ridges. Every side gets its share: the eye goes all the way round.
+        for (let tries = 0; tries < 12; tries++) {
+          sampler.sample(position, normal, hasColor ? color : undefined, folds ? uv : undefined);
+          if (!folds) break;
+          fold = readFold(folds, uv.x, uv.y);
+          if (random() < FURROW_SHARE + (1 - FURROW_SHARE) * fold.height) break;
+        }
         position.applyMatrix4(mesh.matrixWorld);
         normal.applyMatrix3(normalMatrix).normalize();
+        if (folds) {
+          position.addScaledVector(normal, (fold.height - FOLD_LEVEL) * FOLD_DEPTH);
+          // Brightness only: the operator's colours keep their hue.
+          color.multiplyScalar((0.3 + 0.7 * fold.light) * (0.2 + 0.8 * fold.height));
+        }
 
-        // hand-drawn jitter
-        position.x += (random() - 0.5) * JITTER;
-        position.y += (random() - 0.5) * JITTER;
-        position.z += (random() - 0.5) * JITTER;
+        // hand-drawn jitter; it would smear the folds
+        const jitter = folds ? 0 : JITTER;
+        position.x += (random() - 0.5) * jitter;
+        position.y += (random() - 0.5) * jitter;
+        position.z += (random() - 0.5) * jitter;
 
         positions[writeIndex * 3] = position.x;
         positions[writeIndex * 3 + 1] = position.y;

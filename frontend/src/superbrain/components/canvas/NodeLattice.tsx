@@ -43,6 +43,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { openPlaces } from '../../lib/openPlaces';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createSeededRandom } from '@/lib/seededRandom';
 import { subscribeCognition } from '@/lib/cognitionBus';
@@ -158,15 +159,15 @@ export default function NodeLattice({
       uniforms: {
         uBurst: uniforms.uBurst,
         uHold: uniforms.uHold,
+        uOpen: openPlaces.uOpen,
         uArrival: uniforms.uArrival,
         uNodeGain: { value: NODE_GAIN }, // idle-brightness lever (keep idle below knee)
       },
       transparent: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      // depthTest off so the glowing interior reads THROUGH the (now glass)
-      // cortex shell — an x-ray of the living circuitry. Tuning point for HIS eyes.
-      depthTest: false,
+      // Inside a solid head: seen only where the head opens (openPlaces).
+      depthTest: true,
       toneMapped: false,
     });
     const nodeMesh = new THREE.InstancedMesh(nodeGeo, nodeMat, nodes.length);
@@ -234,6 +235,7 @@ export default function NodeLattice({
         uTime: uniforms.uTime,
         uBurst: uniforms.uBurst,
         uHold: uniforms.uHold,
+        uOpen: openPlaces.uOpen,
         uArrival: uniforms.uArrival,
         uReducedMotion: reducedMotionUniform.current,
         uSignalGain: { value: SIGNAL_GAIN },
@@ -242,7 +244,7 @@ export default function NodeLattice({
       transparent: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      depthTest: false,
+      depthTest: true,
     });
     const edgeMesh = new THREE.Mesh(edgeGeo, edgeMat);
     edgeMesh.frustumCulled = false;
@@ -286,6 +288,7 @@ export default function NodeLattice({
         uTime: uniforms.uTime,
         uBurst: uniforms.uBurst,
         uHold: uniforms.uHold,
+        uOpen: openPlaces.uOpen,
         uArrival: uniforms.uArrival,
         uReducedMotion: reducedMotionUniform.current,
         uSignalGain: { value: SIGNAL_GAIN },
@@ -294,7 +297,7 @@ export default function NodeLattice({
       transparent: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      depthTest: false,
+      depthTest: true,
     });
     const backboneMesh = new THREE.Mesh(backboneGeo, backboneMat);
     backboneMesh.frustumCulled = false;
@@ -423,8 +426,12 @@ export default function NodeLattice({
     };
   }, [built]);
 
+  // A closed head costs nothing for what it hides.
+  const inside = useRef<THREE.Group>(null);
+  useFrame(() => { if (inside.current) inside.current.visible = openPlaces.anyOpen; });
+
   return (
-    <group>
+    <group ref={inside}>
       <primitive object={built.nodeMesh} />
       <primitive object={built.edgeMesh} />
       <primitive object={built.backboneMesh} />

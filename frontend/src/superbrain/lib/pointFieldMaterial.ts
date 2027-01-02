@@ -1,6 +1,9 @@
 // frontend/src/superbrain/lib/pointFieldMaterial.ts
 import * as THREE from 'three';
+import { OPEN_GLSL, openPlaces } from './openPlaces';
 
+/** How much less the head's dots tremble and twinkle on their own: folds need still dots. */
+const HEAD_CALM = '0.85';
 const GLOW_POWER = 2.4, CORE_POWER = 9;
 const GLOW_WEIGHT = 0.62, CORE_WEIGHT = 0.85;
 // Integral over the unit point square: radial t=(1-2r), disk radius1/2.
@@ -57,6 +60,10 @@ const VERTEX = /* glsl */ `
   varying float vAlpha;
   varying float vAxis;       // raw normalized body axis (0 roots -> 1 cortex) for ignite weighting
   varying float vDrop;       // the light of a word on the ground
+  varying float vShown;      // how much of a dot the eye gets: nothing of the head's far side
+  uniform float uHeadGain;   // the head's light: half its dots are hidden, and its furrows are dark
+  uniform float uHeadDot;    // size of the head's dots beside the cord's
+  ${OPEN_GLSL}
   void main() {
     vColor = aColor;
     vCortex = aCortex;
@@ -74,7 +81,7 @@ const VERTEX = /* glsl */ `
     // shimmer — calm laminar drift when the mind is sure (uTension 0 reproduces
     // the prior 0.002 / 1.7 exactly), fine-grained restlessness when unsure.
     float tension = clamp(uTension, 0.0, 1.0);
-    p += aNormal * (0.002 + 0.004 * tension) * sin(uTime * (1.7 + 2.3 * tension) + aPhase);
+    p += aNormal * (0.002 + 0.004 * tension) * (1.0 - ${HEAD_CALM} * aCortex) * sin(uTime * (1.7 + 2.3 * tension) + aPhase);
     // FLOW BAND: a soft gaussian highlight sweeping the body axis (subtle on the
     // brain; reads strongly down the spine).
     float center = fract(uTime * uFlowSpeed);
@@ -97,6 +104,18 @@ const VERTEX = /* glsl */ `
     p.y += vDrop * 0.05 * uGround.z;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     vViewZ = -mv.z;
+    // THE HEAD IS SOLID: a dot on its far side is not drawn. Where it opens (openPlaces)
+    // it turns to glass: the outline stays, and one looks at its inner wall, lit by the
+    // network that works there.
+    float facing = dot(normalize(normalMatrix * aNormal), normalize(-mv.xyz));
+    float front = smoothstep(-0.05, 0.14, facing);
+    float solid = front * mix(0.45, 1.0, clamp(facing, 0.0, 1.0));
+    float glass = front * pow(1.0 - clamp(facing, 0.0, 1.0), 2.0) * 0.8
+      + smoothstep(0.05, -0.25, facing) * 0.34;
+    // While it streams in or dissolves there is no head yet to hide anything.
+    float whole = aCortex * smoothstep(0.55, 0.95, uArrival) * (1.0 - tr);
+    vShown = mix(1.0, mix(solid, glass, openAt(mv.xyz)) * uHeadGain, whole);
+    if (vShown < 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
     // Weak, reference-normalized depth scaling: atten ~ 1 at the brain so points
     // stay a near-constant pixel size (the flat-poster read); never the runaway
     // drawingBufferHeight/z factor that balloons every point to the 64px clamp.
@@ -107,7 +126,7 @@ const VERTEX = /* glsl */ `
     // shrinks to nothing as uSprayHide -> 1. (Operator call 2026-06-23.)
     float tailMask = smoothstep(uSprayBand * 0.25, uSprayBand, aBand);
     float sprayFactor = mix(1.0, tailMask, clamp(uSprayHide, 0.0, 1.0));
-    gl_PointSize = min(uSize * uViewportScale * aSize * uPixelRatio * atten * (1.0 + band * 0.2 + vDrop * 0.6) * vAlpha * sprayFactor, 64.0);
+    gl_PointSize = min(uSize * mix(1.0, uHeadDot, aCortex) * uViewportScale * aSize * uPixelRatio * atten * (1.0 + band * 0.2 + vDrop * 0.6) * vAlpha * sprayFactor, 64.0);
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -123,6 +142,7 @@ const FRAGMENT = /* glsl */ `
   varying float vSeed;
   varying float vAxis;
   varying float vDrop;
+  varying float vShown;
   uniform vec3 uPostureColor;
   uniform float uPostureTint;
   uniform float uGlowMul;
@@ -159,7 +179,8 @@ const FRAGMENT = /* glsl */ `
     float core = pow(t, ${CORE_POWER.toFixed(1)});                  // tight bright core
     float intensity = glow * ${GLOW_WEIGHT.toFixed(2)} + core * ${CORE_WEIGHT.toFixed(2)};
     // gentle desynced twinkle
-    intensity *= 0.82 + 0.18 * sin(uTime * 0.7 + vSeed);
+    float twinkle = 0.18 * (1.0 - ${HEAD_CALM} * vCortex);
+    intensity *= 1.0 - twinkle + twinkle * sin(uTime * 0.7 + vSeed);
     // Energy-restore (x1.6): vColor * uPostureColor multiplies two sub-1 colors,
     // darkening the cloud under a strong posture tint (the think dim). The cortex
     // already compensates (brainMaterial); the point shader did not. Scalar lift =
@@ -233,7 +254,7 @@ const FRAGMENT = /* glsl */ `
     // Preserve light per projected area in a tiny presence band, rather than
     // adding the full-size cloud's energy into a handful of white pixels.
     // Scalar-only: region/posture hues, sampled colors and textures stay intact.
-    emissive *= uProjectionEnergy * mix(1.0, uCortexProjectionEnergy, vCortex);
+    emissive *= uProjectionEnergy * mix(1.0, uCortexProjectionEnergy, vCortex) * vShown;
     // P2.1 DEPTH HAZE (poster depth-slab): distant points recede toward zero so the
     // being reads as a VOLUME in space, not a flat decal. Additive-correct (dim, not
     // alpha-blend). uFogStart/Density/Strength are live __POINTFIELD dials; strength 0
@@ -263,6 +284,9 @@ export function createPointFieldMaterial(overrides: PointFieldUniformOverrides =
     fragmentShader: FRAGMENT,
     uniforms: {
       uTime: overrides.uTime ?? { value: 0 },
+      uOpen: openPlaces.uOpen,
+      uHeadGain: { value: 2.5 },
+      uHeadDot: { value: 1.1 },
       uPixelRatio: { value: 1.5 }, // set per-frame from the renderer DPR
       uRefDist: { value: 15.0 },   // ~ camera→brain distance (points-mode poster camera z)
       uSize: { value: 2.8 },       // finer puncta (poster's dense fine-dot read; pairs with the 200k+ count on the RTX 3050)
@@ -305,10 +329,10 @@ export function createPointFieldMaterial(overrides: PointFieldUniformOverrides =
     },
     transparent: true,
     depthWrite: false,
-    depthTest: false,
+    depthTest: true, // the head's inner surface (BrainOccluder) hides what lies behind it
     toneMapped: false,
     blending: THREE.AdditiveBlending,
   });
-  material.customProgramCacheKey = () => 'pointfield_v23';
+  material.customProgramCacheKey = () => 'pointfield_v24';
   return material;
 }
