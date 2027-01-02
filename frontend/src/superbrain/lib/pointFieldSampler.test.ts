@@ -64,4 +64,38 @@ describe('samplePointField', () => {
       expect(d.bands[i]).toBeLessThanOrEqual(1);
     }
   });
+
+  describe('with painted folds', () => {
+    /** A square before the eye: a ridge on its left half, a furrow on its right. */
+    const square = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial());
+    const colors = new Float32Array(4 * 3).fill(0.5);
+    square.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const folds = { size: 2, data: new Uint8ClampedArray([255, 255, 0, 255, 0, 255, 0, 255, 255, 255, 0, 255, 0, 255, 0, 255]) };
+    const sample = (picture: typeof folds | null) => samplePointField(
+      [{ object: square, share: 1, axisMin: -1, axisMax: 1, folds: picture }], 4000, 5);
+    const sides = (d: ReturnType<typeof sample>) => {
+      const at = Array.from({ length: d.count }, (_, i) => i);
+      return { ridge: at.filter((i) => d.positions[i * 3] < 0), furrow: at.filter((i) => d.positions[i * 3] >= 0) };
+    };
+
+    it('lays most dots on the ridges, and some in the furrows', () => {
+      const { ridge, furrow } = sides(sample(folds));
+      expect(furrow.length).toBeGreaterThan(100);
+      expect(ridge.length).toBeGreaterThan(furrow.length * 8);
+    });
+
+    it('raises a ridge, sinks a furrow and keeps its light low, in the same hue', () => {
+      const d = sample(folds);
+      const { ridge, furrow } = sides(d);
+      expect(d.positions[ridge[0] * 3 + 2]).toBeCloseTo(0.38 * 0.03, 5);
+      expect(d.positions[furrow[0] * 3 + 2]).toBeCloseTo(-0.62 * 0.03, 5);
+      expect(d.colors[ridge[0] * 3] / d.colors[furrow[0] * 3]).toBeCloseTo(5, 3);
+      expect(d.colors[furrow[0] * 3]).toBeCloseTo(d.colors[furrow[0] * 3 + 2], 6);
+    });
+
+    it('without the picture the surface is as it was', () => {
+      const { ridge, furrow } = sides(sample(null));
+      expect(ridge.length / furrow.length).toBeCloseTo(1, 0);
+    });
+  });
 });

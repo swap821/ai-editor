@@ -6,6 +6,7 @@
 // nothing else moved meanwhile (measured 2026-12-28).
 import * as THREE from 'three';
 import { bodyColumnBounds } from './bodyEnvelope';
+import type { FoldPicture } from './cortexFolds';
 import { samplePointField, type PointFieldData } from './pointFieldSampler';
 import { SEGMENT_BOTTOM_Y } from './spineAnatomyData';
 import { BODY_AXIS_MAX, BODY_AXIS_MIN, buildSpinePoints } from './spinePointField';
@@ -20,6 +21,7 @@ interface Surface {
   position: Float32Array;
   normal: Float32Array | null;
   color: Float32Array | null;
+  uv: Float32Array | null;
 }
 
 export interface BeingWanted {
@@ -34,7 +36,11 @@ export interface BeingWanted {
   spineScale: number;
 }
 
-export interface BeingOrder extends Omit<BeingWanted, 'source'> { surfaces: Surface[] }
+export interface BeingOrder extends Omit<BeingWanted, 'source'> {
+  surfaces: Surface[];
+  /** The painted folds; the worker brings them. Without them the head is smooth. */
+  folds?: FoldPicture | null;
+}
 
 export interface BeingPoints extends PointFieldData {
   /** How many of the points are the head's; they come first. */
@@ -56,13 +62,13 @@ export interface BeingPoints extends PointFieldData {
 const HEAD_SEED = 0x50494e54;
 const CORD_SEED = 0x5350494e;
 
-function plain(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined): Float32Array | null {
+function plain(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined, size = 3): Float32Array | null {
   if (!attribute) return null;
-  const values = new Float32Array(attribute.count * 3);
+  const values = new Float32Array(attribute.count * size);
   for (let i = 0; i < attribute.count; i++) {
-    values[i * 3] = attribute.getX(i);
-    values[i * 3 + 1] = attribute.getY(i);
-    values[i * 3 + 2] = attribute.getZ(i);
+    values[i * size] = attribute.getX(i);
+    values[i * size + 1] = attribute.getY(i);
+    if (size > 2) values[i * size + 2] = attribute.getZ(i);
   }
   return values;
 }
@@ -82,6 +88,7 @@ export function orderFor({ source, ...wanted }: BeingWanted): BeingOrder {
       position: plain(attributes.position)!,
       normal: plain(attributes.normal),
       color: plain(attributes.color),
+      uv: plain(attributes.uv, 2),
     });
   });
   return { ...wanted, surfaces };
@@ -93,7 +100,7 @@ function modelOf(surfaces: Surface[]): THREE.Object3D {
     const shape = new THREE.BufferGeometry();
     if (index) shape.setIndex(new THREE.BufferAttribute(index, 1));
     for (const [name, values] of Object.entries(arrays)) {
-      if (values) shape.setAttribute(name, new THREE.BufferAttribute(values, 3));
+      if (values) shape.setAttribute(name, new THREE.BufferAttribute(values, name === 'uv' ? 2 : 3));
     }
     const mesh = new THREE.Mesh(shape);
     mesh.matrixAutoUpdate = false;
@@ -147,7 +154,7 @@ function withBreath(box: THREE.Box3): Bounds {
 }
 
 /** Every point of the being. Pure: the same order gives the same points. */
-export function computeBeingPoints({ kind, count, spineCount, spineScale: s, surfaces }: BeingOrder): BeingPoints {
+export function computeBeingPoints({ kind, count, spineCount, spineScale: s, surfaces, folds }: BeingOrder): BeingPoints {
   let data: PointFieldData;
   let cortexAnchor: Place | null = null;
   let cortexBounds: Bounds | null = null;
@@ -160,7 +167,7 @@ export function computeBeingPoints({ kind, count, spineCount, spineScale: s, sur
   } else {
     // aBand spans the FULL body axis so the flow band sweeps brain↔roots together.
     const brain = samplePointField(
-      [{ object: modelOf(surfaces), share: 1, axisMin: BODY_AXIS_MIN, axisMax: BODY_AXIS_MAX }], count, HEAD_SEED);
+      [{ object: modelOf(surfaces), share: 1, axisMin: BODY_AXIS_MIN, axisMax: BODY_AXIS_MAX, folds }], count, HEAD_SEED);
     // Biased to the top half, so returning energy lands in the glowing head and
     // not in the lower brainstem.
     cortexAnchor = extremeCentroid(brain.positions, brain.count, false, 0.55);

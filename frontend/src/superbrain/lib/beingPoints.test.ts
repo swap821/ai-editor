@@ -20,6 +20,7 @@ function model(): THREE.Object3D {
   shape.setAttribute('position', new THREE.InterleavedBufferAttribute(buffer, 3, 0));
   shape.setAttribute('normal', new THREE.InterleavedBufferAttribute(buffer, 3, 3));
   shape.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  shape.setAttribute('uv', ball.getAttribute('uv'));
   const root = new THREE.Group();
   root.scale.setScalar(0.009999999776482582);
   const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial());
@@ -64,6 +65,13 @@ describe('the points of the being', () => {
     const measured = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(points.positions, 3));
     measured.computeBoundingSphere();
     expect(points.sphere).toEqual({ center: measured.boundingSphere!.center.toArray(), radius: measured.boundingSphere!.radius });
+  });
+
+  it('wear the painted folds when they come with the order', () => {
+    const folded = (height: number) => computeBeingPoints(structuredClone({ ...orderFor({ ...wanted, source: model() }),
+      folds: { size: 1, data: new Uint8ClampedArray([height, 255, 0, 255]) } }));
+    const top = (points: ReturnType<typeof computeBeingPoints>) => points.cortexBounds!.max[1];
+    expect(top(folded(255)) - top(folded(0))).toBeCloseTo(0.03, 2);
   });
 
   it('can stand alone as a cord, without a model', () => {
