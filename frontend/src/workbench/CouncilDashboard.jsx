@@ -173,24 +173,15 @@ function SelfAnalysisProposals() {
     return () => ctrl.abort();
   }, [load]);
 
-  const act = useCallback(
-    async (id, action) => {
-      if (
-        action === 'apply' &&
-        !window.confirm(`Apply proposal #${id} to aios/? (gated, verified, auto-rollback)`)
-      ) {
-        return;
-      }
+  const reject = useCallback(
+    async (id) => {
       setBusyId(id);
       setActionError('');
       try {
-        await postJson(
-          `/api/v1/self-analysis/proposals/${id}/${action}`,
-          action === 'apply' ? { approvedBy: 'operator' } : {},
-        );
+        await postJson(`/api/v1/self-analysis/proposals/${id}/reject`, {});
         void load();
       } catch {
-        setActionError(`Could not ${action} proposal #${id}`);
+        setActionError(`Could not reject proposal #${id}`);
       } finally {
         setBusyId(null);
       }
@@ -225,11 +216,8 @@ function SelfAnalysisProposals() {
               ) : null}
               {p.status === 'proposed' ? (
                 <div className="council-dashboard__decision-actions">
-                  <button type="button" disabled={busyId === p.id} onClick={() => act(p.id, 'apply')}>
-                    {busyId === p.id ? 'Working…' : 'Approve & apply'}
-                  </button>
-                  <button type="button" disabled={busyId === p.id} onClick={() => act(p.id, 'reject')}>
-                    Reject
+                  <button type="button" disabled={busyId === p.id} onClick={() => reject(p.id)}>
+                    {busyId === p.id ? 'Working…' : 'Reject'}
                   </button>
                 </div>
               ) : null}
