@@ -342,6 +342,8 @@ describe('CouncilDashboard sovereignty views', () => {
     // single-text-node evidence line instead.
     expect(await screen.findByRole('region', { name: 'Proposal 7' })).toBeInTheDocument();
     expect(screen.getByText('radon rank D on example()')).toBeInTheDocument();
+    // Applying never worked from here; the button is gone.
+    expect(screen.queryByRole('button', { name: /approve|apply/i })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
     await waitFor(() =>
       expect(posts.some((p) => p.url.includes('/self-analysis/proposals/7/reject'))).toBe(true),

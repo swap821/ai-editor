@@ -21,6 +21,7 @@ vi.mock('./MaterializedTabSurface', () => ({
     <div>
       <output data-testid="revealed">{props.revealedCount}</output>
       <output data-testid="overflow">{props.contentOverflowLabel}</output>
+      <output data-testid="approval-line">{props.approvalOverflowLabel}</output>
       <output data-testid="streaming">{String(props.streaming)}</output>
       <button type="button" disabled={props.buttonDisabled} onClick={() => void props.handleApprove()}>
         approve
@@ -144,5 +145,19 @@ describe('MaterializedTab', () => {
     render(<MaterializedTab tab={approvalTab('unfurling')} reducedMotion />);
     expect(buttonNamed('approve').disabled).toBe(true);
     expect(buttonNamed('reject').disabled).toBe(true);
+  });
+
+  it.each([
+    ['approve', () => vi.mocked(approvePendingApproval).mockRejectedValue(new Error('offline'))],
+    ['reject', () => vi.mocked(rejectPendingApproval).mockResolvedValue({ confirmed: false })],
+  ] as const)('says that the answer "%s" may not have arrived', async (name, lose) => {
+    lose();
+    render(<MaterializedTab tab={approvalTab('live')} reducedMotion />);
+    expect(textOf('approval-line')).not.toContain('may not have arrived');
+    await act(async () => {
+      fireEvent.click(buttonNamed(name));
+    });
+    expect(textOf('approval-line')).toContain('may not have arrived');
+    expect(buttonNamed(name).disabled).toBe(false);
   });
 });

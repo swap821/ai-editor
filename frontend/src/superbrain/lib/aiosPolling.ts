@@ -63,12 +63,6 @@ export function trailLabel(goal: string): string {
   return goal.replace(/\s+/g, ' ').trim().slice(0, 48).toUpperCase();
 }
 
-const seenTrailTotals = new Map<number, number>();
-
-const seenTrailFailures = new Map<number, number>();
-
-const seenTrailStatus = new Map<number, string>();
-
 let linkUp = false;
 
 /** The live pheromone map as of the last successful poll (empty offline). */
@@ -99,8 +93,6 @@ export interface AutonomySnapshot {
 }
 
 let lastAutonomy: AutonomySnapshot | null = null;
-
-const seenAutonomyStatus = new Map<string, string>();
 
 /** The brain's actual trail field — what the grasp system may recall. */
 export function getKnownTrails(): readonly TrailRow[] {
@@ -298,9 +290,6 @@ export async function fetchOperatorModel(): Promise<OperatorModel> {
 /** Test seam: clear the module's poll memory between test cases. */
 export function __resetAiosAdapterForTests(): void {
   __resetSessionForTests();
-  seenTrailTotals.clear();
-  seenTrailFailures.clear();
-  seenTrailStatus.clear();
   linkUp = false;
   knownTrails = [];
   setPendingApprovalState(null);
@@ -309,7 +298,6 @@ export function __resetAiosAdapterForTests(): void {
   chainValid = null;
   chainEntries = 0;
   lastAutonomy = null;
-  seenAutonomyStatus.clear();
 }
 
 /** Audit hash-chain probe — sampled every few polls (it walks the ledger). */
@@ -339,7 +327,6 @@ export async function pollOnce(): Promise<void> {
     if (!linkUp) {
       linkUp = true;
       setMetricLink(true);
-      
     }
 
     knownTrails = trails;
@@ -354,36 +341,6 @@ export async function pollOnce(): Promise<void> {
       signals: avg(trails, (t) => t.freshness) * 100,
     });
 
-    for (const trail of trails) {
-      const total = trail.success_count + trail.reuse_success_count;
-      const previous = seenTrailTotals.get(trail.skill_id);
-      if (previous !== undefined && total > previous) {
-        
-      }
-      seenTrailTotals.set(trail.skill_id, total);
-
-      // MASTERY: a trail the system itself promoted candidate -> verified is
-      // the rarest, most-earned event the brain has. The scene answers with
-      // the full synapse storm.
-      const previousStatus = seenTrailStatus.get(trail.skill_id);
-      if (
-        previousStatus !== undefined &&
-        previousStatus !== 'verified' &&
-        trail.status === 'verified'
-      ) {
-        
-      }
-      seenTrailStatus.set(trail.skill_id, trail.status);
-
-      // The dark side of stigmergy is signal too: failures weaken a trail.
-      const failures = (trail.failure_count ?? 0) + (trail.reuse_failure_count ?? 0);
-      const previousFailures = seenTrailFailures.get(trail.skill_id);
-      if (previousFailures !== undefined && failures > previousFailures) {
-        
-      }
-      seenTrailFailures.set(trail.skill_id, failures);
-    }
-
     // Tamper-evidence: walk the audit hash-chain every few polls (it scans
     // the ledger — not a per-poll cost; first verdict ~5 polls after boot).
     pollCount += 1;
@@ -395,12 +352,8 @@ export async function pollOnce(): Promise<void> {
         });
         if (chainRes.ok) {
           const chain = (await chainRes.json()) as { valid?: boolean; total_entries?: number };
-          const wasValid = chainValid;
           chainValid = chain.valid === true ? true : chain.valid === false ? false : null;
           chainEntries = typeof chain.total_entries === 'number' ? chain.total_entries : 0;
-          if (chainValid === false && wasValid !== false) {
-            
-          }
         }
       } catch {
         chainValid = null; // unknown, never asserted
@@ -408,10 +361,9 @@ export async function pollOnce(): Promise<void> {
     }
 
     // Earned autonomy: the brain's GROWN capabilities, read every poll so the
-    // HUD shows them promptly (cheap ledger). A class crossing probation ->
-    // earned means the mind earned the right to act without a human on that
-    // class. Best-effort and SEPARATE from the critical trails+metrics fetch:
-    // an older backend without the endpoint never breaks the poll/link.
+    // HUD shows them promptly (cheap ledger). Best-effort and SEPARATE from the
+    // critical trails+metrics fetch: an older backend without the endpoint never
+    // breaks the poll/link.
     try {
       const autRes = await fetch(`${AIOS_BASE}/api/v1/development/autonomy`, {
         credentials: FETCH_CREDENTIALS,
@@ -419,13 +371,6 @@ export async function pollOnce(): Promise<void> {
       });
       if (autRes.ok) {
         lastAutonomy = (await autRes.json()) as AutonomySnapshot;
-        for (const entry of lastAutonomy.entries ?? []) {
-          const prev = seenAutonomyStatus.get(entry.signature);
-          if (prev !== undefined && prev !== 'earned' && entry.status === 'earned') {
-            
-          }
-          seenAutonomyStatus.set(entry.signature, entry.status);
-        }
       }
     } catch {
       // autonomy is advisory to the scene; never break the poll on its absence

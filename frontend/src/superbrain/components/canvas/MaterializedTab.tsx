@@ -38,6 +38,8 @@ import { runMaterializedTabFrame } from './materializedTabFrame';
 import { MaterializedTabSurface } from './MaterializedTabSurface';
 
 
+const ANSWER_LOST = 'Your answer may not have arrived. Look in the conversation.';
+
 export default function MaterializedTab({
   tab,
   reducedMotion,
@@ -74,6 +76,7 @@ export default function MaterializedTab({
   // points being keeps its clean-dark-glass look until he turns a knob on :5173.
   const surfaceDial = useSurfaceDial();
   const [approvalBusy, setApprovalBusy] = useState(false);
+  const [approvalProblem, setApprovalProblem] = useState('');
   const [revealedCount, setRevealedCount] = useState(0);
   const revealedCountRef = useRef(0);
   const revealTabIdRef = useRef<string | null>(null);
@@ -444,30 +447,33 @@ export default function MaterializedTab({
     return () => window.clearInterval(id);
   }, [contentPreview.lines.length, tab.id, tab.kind, reducedMotion]);
 
-  const handleApprove = async () => {
+  const settle = async (answer: () => Promise<boolean>) => {
     if (buttonDisabled) return;
     setApprovalBusy(true);
+    setApprovalProblem('');
+    let arrived = false;
     try {
-      await approvePendingApproval();
+      arrived = await answer();
+    } catch {
+      // Said below: silence would read as if the answer had arrived.
     } finally {
       setApprovalBusy(false);
     }
+    if (!arrived) setApprovalProblem(ANSWER_LOST);
   };
 
-  const handleReject = async () => {
-    if (buttonDisabled) return;
-    setApprovalBusy(true);
-    try {
-      await rejectPendingApproval();
-    } finally {
-      setApprovalBusy(false);
-    }
-  };
+  const handleApprove = () =>
+    settle(async () => {
+      const result = await approvePendingApproval();
+      return result.ok || result.paused;
+    });
+
+  const handleReject = () => settle(async () => (await rejectPendingApproval()).confirmed);
 
   return (
     <MaterializedTabSurface
       approvalBusy={approvalBusy}
-      approvalOverflowLabel={approvalOverflowLabel}
+      approvalOverflowLabel={approvalProblem || approvalOverflowLabel}
       approvalPreview={approvalPreview}
       beadRefs={beadRefs}
       bodyRef={bodyRef}
