@@ -141,6 +141,10 @@ class AuditError(RuntimeError):
     """Raised when an audit write fails; signals the fail-closed policy."""
 
 
+class AuditKeyKeptOutside(AuditError):
+    """The signing key comes from outside the ledger, so it cannot be changed here."""
+
+
 @dataclass(frozen=True)
 class AuditEntry:
     """A freshly appended ledger entry."""
@@ -674,6 +678,14 @@ class AuditLoggerAuthority:
     def rotate_audit_key(self) -> int:
         if not _ED25519_AVAILABLE:
             raise AuditError("Ed25519 cryptography unavailable — cannot rotate keys.")
+        if _pinned_public_keys():
+            # The check trusts only the keys pinned outside this database. What a
+            # key made here signs would read as forged, from its first entry on.
+            raise AuditKeyKeptOutside(
+                "The key that signs this record is kept outside it. A new one made "
+                "here would be unknown to the check, and the record would read as "
+                "broken. Nothing was changed."
+            )
 
         cache_key = str(self.db_path)
         _ensure_initialized(self.db_path)
