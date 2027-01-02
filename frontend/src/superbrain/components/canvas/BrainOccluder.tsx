@@ -23,7 +23,7 @@ const VERTEX = /* glsl */ `
   }`;
 const HIDES = /* glsl */ `
   varying vec3 vPlace; ${OPEN_GLSL}
-  void main() { if (openAt(vPlace) > 0.35) discard; gl_FragColor = vec4(0.0); }`;
+  void main() { if (openEdge(vPlace) < 0.8) discard; gl_FragColor = vec4(0.0); }`;
 /** One soft light per place, in its own colour: a square before the eye, as wide as the hole. */
 const LIGHT_VERTEX = /* glsl */ `
   attribute float aPlace; attribute vec3 aHue;
@@ -38,7 +38,7 @@ const LIGHT_FRAGMENT = /* glsl */ `
   void main() {
     float away = length(vAt); if (away > 1.0) discard;
     float soft = 1.0 - away;
-    gl_FragColor = vec4(vHue * (0.3 * soft * soft * soft + 0.5 * pow(soft, 7.0)), 1.0);
+    gl_FragColor = vec4(vHue * (0.1 * soft * soft * soft + 0.16 * pow(soft, 7.0)), 1.0);
   }`;
 
 function lightsShape(): THREE.BufferGeometry {

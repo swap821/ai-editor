@@ -28,7 +28,7 @@ const BRAIN_MIN = new THREE.Vector3(-0.379, -0.222, -0.439);
 
 const BRAIN_MAX = new THREE.Vector3(0.382, 0.633, 0.553);
 
-const BRAIN_CENTER = new THREE.Vector3().addVectors(BRAIN_MIN, BRAIN_MAX).multiplyScalar(0.5);
+export const BRAIN_CENTER = new THREE.Vector3().addVectors(BRAIN_MIN, BRAIN_MAX).multiplyScalar(0.5);
 
 /** Risk R1 (clipping through the non-box mesh): keep placement 15% inward of
  *  the bounding box for Phase 1. A three-mesh-bvh inside-test is a later phase
@@ -88,28 +88,28 @@ export const LOBE_RADIUS = 0.11;
 /** Presentation-only radius cap: fine nodes should reveal the cortex, not
  *  merge into filled lobes. Dense real-data regions share the same summed
  *  node-disc area budget; topology and strength-derived radii stay intact. */
-export const NODE_RENDER_SCALE = 0.25;
+export const NODE_RENDER_SCALE = 0.17;
 
 export const NODE_REGION_AREA_BUDGET = 0.2;
 
 /** GLOW levers (idle brightness; firing/burst push past the bloom knee). */
-export const NODE_GAIN = 1.1;
+export const NODE_GAIN = 0.7;
 
- // node brightness — pushed past the PostFX bloom knee so the
-                       // memory nodes POP/bloom through the translucent cortex during reveal
-export const EDGE_CARRIER_GAIN = 4.0;
+ // node brightness: seen through an opening in the solid head, so crisp
+                       // stars under the bloom knee, not a cloud of light
+export const EDGE_CARRIER_GAIN = 1.6;
 
- // lobe-wire always-visible (dial down if too web-like)
-export const BACKBONE_CARRIER_GAIN = 4.5;
+ // lobe-wire always-visible, fainter than the nodes it joins
+export const BACKBONE_CARRIER_GAIN = 3.0;
 
  // major bus slightly brighter than lobe edges
-export const SIGNAL_GAIN = 3.0;
+export const SIGNAL_GAIN = 1.4;
 
- // packet peak luma >> 1 so glitters cross the bloom knee
+ // packet peak luma just over 1: a glint, not a flash
 /** FLOW_SPEED — packet travel multipliers (per-edge speed jitter on top). */
-export const EDGE_TUBE_RADIUS = 0.0034;
+export const EDGE_TUBE_RADIUS = 0.002;
 
-export const BACKBONE_TUBE_RADIUS = 0.005;
+export const BACKBONE_TUBE_RADIUS = 0.003;
 
 /** Map a tool name to the hub whose lobe owns that kind of work — MIRRORS
  *  SuperbrainScene.waveLabelForTool so the lattice and the cortex agree on

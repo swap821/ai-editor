@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   TAU,
   applyRegionVertexColors,
+  pureRegionColor,
   randomWaveOrigin,
   waveLabelForTool,
   waveOriginForLabel,
@@ -109,6 +110,33 @@ describe('brainRegionColors', () => {
         expect(channel).toBeLessThanOrEqual(1);
       }
     }
+  });
+
+  it("gives each dot one region's own colour; from afar they are the colour of the skin there", () => {
+    const places: [number, number, number][] = [[0, 0.6, 0.1], [0, 0.3, 0.5], [0.3, 0.35, 0.25], [0.3, 0.3, 0.05], [0.1, 0.35, -0.3], [0.1, -0.1, -0.2]];
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(places.flat(), 3));
+    const root = new THREE.Group();
+    root.add(new THREE.Mesh(geometry));
+    applyRegionVertexColors(root);
+    const skin = geometry.getAttribute('color');
+    const dot = new THREE.Color(), hsl = { h: 0, s: 0, l: 0 }, many = 4000;
+    places.forEach((place, i) => {
+      const sum = [0, 0, 0], worn = new Set<string>();
+      for (let n = 0; n < many; n++) {
+        pureRegionColor(new THREE.Vector3(...place), (n + 0.5) / many, dot);
+        dot.toArray().forEach((value, channel) => { sum[channel] += value / many; });
+        worn.add(dot.getHexString());
+        // Never a grey mix: the palette's own strength.
+        expect(dot.getHSL(hsl, THREE.SRGBColorSpace).s).toBeGreaterThan(0.75);
+      }
+      expect(worn.size).toBeLessThanOrEqual(5);
+      // The skin is also darker in its hollows, all channels alike.
+      const hollow = skin.getX(i) / sum[0];
+      expect(hollow).toBeGreaterThan(0.5);
+      expect(skin.getY(i) / sum[1] / hollow).toBeCloseTo(1, 1);
+      expect(skin.getZ(i) / sum[2] / hollow).toBeCloseTo(1, 1);
+    });
   });
 
   it('overwrites GLB-authored vertex colours instead of keeping them', () => {

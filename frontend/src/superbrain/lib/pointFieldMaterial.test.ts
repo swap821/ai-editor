@@ -42,10 +42,16 @@ describe('createPointFieldMaterial', () => {
     expect(m.uniforms.uBreath).toBe(shared.uBreath); // same object → live phase-lock
   });
 
+  it('draws a head without threads too: what has no length is never normalised', () => {
+    // normalize(vec3(0.0)) is not a number, and one such number takes the whole dot away.
+    expect(createPointFieldMaterial().vertexShader).toContain('aThread.xyz');
+    expect(createPointFieldMaterial().vertexShader).not.toMatch(/normalize\([^;]*aThread/);
+  });
+
   it('emits above 1.0 for bloom and has a versioned cache key', () => {
     const m = createPointFieldMaterial();
     expect(m.uniforms.uGlowMul.value).toBeGreaterThan(1.0);
     expect(m.uniforms.uProjectionEnergy.value).toBe(1);
-    expect(m.customProgramCacheKey()).toBe('pointfield_v24');
+    expect(m.customProgramCacheKey()).toBe('pointfield_v25');
   });
 });

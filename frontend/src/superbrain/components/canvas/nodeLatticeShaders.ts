@@ -175,8 +175,8 @@ export const NODE_FRAGMENT = /* glsl */ `
     // work, surge in the node's own hue (crossing the bloom knee) + whiten the
     // core. This is the lattice "thinking" region-by-region on live events.
     float act = clamp(vActivation, 0.0, 1.0);
-    col += vColor * act * 2.2;
-    col = mix(col, vec3(1.0), act * 0.5);
+    col += vColor * act * 1.1;
+    col = mix(col, vec3(1.0), act * 0.15);
 
     // Whole-organism pulse on directive / synthesis / burst events.
     col = mix(col, vec3(1.0), uBurst * 0.5);

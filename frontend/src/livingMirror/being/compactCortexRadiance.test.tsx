@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import BrainPointField from '../../superbrain/components/canvas/BrainPointField';
 import { SCENE_UNIFORMS } from '../../superbrain/components/canvas/SuperbrainScene';
 import type { PhysicalBodyProjection } from '../../superbrain/lib/bodyPosture';
+import { HEAD_COVER } from '../../superbrain/lib/pointFieldMaterial';
 
 vi.mock('../../superbrain/lib/brainScene', () => ({ preloadBrainScene() {} }));
 extend({ Points: THREE.Points, Group: THREE.Group });
@@ -137,12 +138,12 @@ it.each([false, true])('budgets cortex light against its achieved projection, no
     const cortexEnergy = () => material.uniforms.uCortexProjectionEnergy?.value ?? 1;
     const full = cortexEnergy();
     expect.soft(full).toBeGreaterThan(0);
-    expect.soft(full).toBeLessThan(0.6); // authored high-tier population in an approximately 94px square
+    expect.soft(full).toBeLessThan(0.6 * HEAD_COVER); // authored high-tier population in an approximately 94px square
     // Source RGB already contains intensity and SRC_ALPHA multiplies by it
     // again. The blended radial kernel is ~2.826%, not ~7.724%, of the square.
     expect(material.blending).toBe(THREE.AdditiveBlending);
     expect(material.premultipliedAlpha).toBe(false);
-    expect.soft(full).toBeGreaterThan(0.2);
+    expect.soft(full).toBeGreaterThan(0.2 * HEAD_COVER);
     expect(material.uniforms.uProjectionEnergy.value).toBe(1); // spine keeps its original light
 
     // The later frame subscriber changes the ancestor AFTER the point-field's

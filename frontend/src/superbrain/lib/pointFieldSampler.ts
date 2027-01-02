@@ -1,7 +1,6 @@
 // frontend/src/superbrain/lib/pointFieldSampler.ts
 import * as THREE from 'three';
 import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js';
-import { readFold, type FoldPicture } from './cortexFolds';
 
 const TAU = Math.PI * 2;
 
@@ -15,8 +14,6 @@ export interface PointFieldSource {
   axisMin: number;
   /** group-local Y that maps to aBand=1 (e.g. root base). */
   axisMax: number;
-  /** Its folds, when it has some: they move a dot and take or give it light. */
-  folds?: FoldPicture | null;
 }
 
 export interface PointFieldData {
@@ -29,11 +26,20 @@ export interface PointFieldData {
   scatter: Float32Array;   // itemSize 3 (unit dir, arrival/dissolve)
   births: Float32Array;    // itemSize 1 (0..1 stagger)
   bands: Float32Array;     // itemSize 1 (normalized body-axis coord)
+  reliefs: Int8Array;      // itemSize 4: away from the folded skin, and how high it lies
+  threads: Int8Array;      // itemSize 4: the way its thread runs, and which one (0 none)
   count: number;
 }
 
+/** For dots without folds and threads: the light meets them as the smooth skin lies. */
+export function smoothSkin(normals: Float32Array): Pick<PointFieldData, 'reliefs' | 'threads'> {
+  const reliefs = new Int8Array((normals.length / 3) * 4).fill(127);
+  for (let i = 0; i < normals.length; i++) reliefs[i + Math.floor(i / 3)] = Math.round(normals[i] * 127);
+  return { reliefs, threads: new Int8Array(reliefs.length) };
+}
+
 /** Project-standard mulberry32 (matches CorticalSignals/NodeLattice). */
-function createSeededRandom(seed: number) {
+export function createSeededRandom(seed: number) {
   let state = seed >>> 0;
   return () => {
     state += 0x6d2b79f5;
@@ -46,12 +52,6 @@ function createSeededRandom(seed: number) {
 
 /** Tiny hand-drawn jitter so points don't read as mechanically scanned (% of model scale). */
 const JITTER = 0.012;
-/** From the deepest furrow to the highest ridge, in the model's own size. */
-const FOLD_DEPTH = 0.03;
-/** The height at which a dot stays where the smooth surface is. */
-const FOLD_LEVEL = 0.62;
-/** A furrow gets this share of a ridge's dots. */
-const FURROW_SHARE = 0.07;
 
 type SeedableSampler = MeshSurfaceSampler & { randomFunction: () => number };
 
@@ -78,7 +78,6 @@ export function samplePointField(
   const position = new THREE.Vector3();
   const normal = new THREE.Vector3();
   const color = new THREE.Color();
-  const uv = new THREE.Vector2();
   const dir = new THREE.Vector3();
   const normalMatrix = new THREE.Matrix3();
 
@@ -127,28 +126,14 @@ export function samplePointField(
       normalMatrix.getNormalMatrix(mesh.matrixWorld);
 
       for (; writeIndex < target && writeIndex < totalCount; writeIndex++) {
-        const folds = mesh.geometry.getAttribute('uv') ? src.folds : null;
-        let fold = { height: 1, light: 1 };
-        // Most dots lie on the ridges. Every side gets its share: the eye goes all the way round.
-        for (let tries = 0; tries < 12; tries++) {
-          sampler.sample(position, normal, hasColor ? color : undefined, folds ? uv : undefined);
-          if (!folds) break;
-          fold = readFold(folds, uv.x, uv.y);
-          if (random() < FURROW_SHARE + (1 - FURROW_SHARE) * fold.height) break;
-        }
+        sampler.sample(position, normal, hasColor ? color : undefined);
         position.applyMatrix4(mesh.matrixWorld);
         normal.applyMatrix3(normalMatrix).normalize();
-        if (folds) {
-          position.addScaledVector(normal, (fold.height - FOLD_LEVEL) * FOLD_DEPTH);
-          // Brightness only: the operator's colours keep their hue.
-          color.multiplyScalar((0.3 + 0.7 * fold.light) * (0.2 + 0.8 * fold.height));
-        }
 
-        // hand-drawn jitter; it would smear the folds
-        const jitter = folds ? 0 : JITTER;
-        position.x += (random() - 0.5) * jitter;
-        position.y += (random() - 0.5) * jitter;
-        position.z += (random() - 0.5) * jitter;
+        // hand-drawn jitter
+        position.x += (random() - 0.5) * JITTER;
+        position.y += (random() - 0.5) * JITTER;
+        position.z += (random() - 0.5) * JITTER;
 
         positions[writeIndex * 3] = position.x;
         positions[writeIndex * 3 + 1] = position.y;
@@ -181,5 +166,5 @@ export function samplePointField(
     });
   });
 
-  return { positions, colors, normals, sizes, phases, speeds, scatter, births, bands, count: totalCount };
+  return { positions, colors, normals, sizes, phases, speeds, scatter, births, bands, ...smoothSkin(normals), count: totalCount };
 }

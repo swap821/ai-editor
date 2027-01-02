@@ -2,20 +2,51 @@
 // place a human brain would use: in front for plans and memory, at the side for reading
 // and searching, on top for doing and checking, at the back for signals.
 import * as THREE from 'three';
-import { HUBS, hubIndexForEvent } from '../components/canvas/nodeLatticeData';
+import { BRAIN_CENTER, HUBS, hubIndexForEvent } from '../components/canvas/nodeLatticeData';
 
-/** How open the head is where the eye looks through *place*: 0 closed, 1 open. The
- *  radius of a hole travels in w, so a head that comes nearer opens as wide. */
+/** Where the rim of a hole lies, in its own width. */
+const RIM = 0.8;
+/** openEdge: how far from the nearest opening the eye looks through *place*: 0 its middle,
+ *  0.8 its rim. openAt: how open the head is there, 0 closed, 1 open. openGlow: how much of
+ *  the light inside reaches *place*. openAside: the folds part like a curtain: what lay over
+ *  the hole now lies bunched at its rim. The width of a hole travels in w, so a head that
+ *  comes nearer opens as wide. */
 export const OPEN_GLSL = /* glsl */ `
   uniform vec4 uOpen[${HUBS.length}];
-  float openAt(vec3 place) {
-    float open = 0.0;
+  // How wide an opening is that way: longer than high and a little crooked, as grown.
+  float openWide(vec4 open, vec2 way) {
+    vec2 to = way / max(length(way), 0.0001);
+    return open.w * (1.0 + 0.16 * (to.x * to.x - to.y * to.y) + 0.1 * to.y * (3.0 - 4.0 * to.y * to.y) - 0.07 * to.x);
+  }
+  float openEdge(vec3 place) {
+    float edge = 9.0;
     for (int i = 0; i < ${HUBS.length}; i++) {
       if (uOpen[i].w <= 0.0) continue;
-      float away = distance(place.xy * (uOpen[i].z / place.z), uOpen[i].xy);
-      open = max(open, 1.0 - smoothstep(0.72, 1.0, away / uOpen[i].w));
+      vec2 way = place.xy * (uOpen[i].z / place.z) - uOpen[i].xy;
+      edge = min(edge, length(way) / openWide(uOpen[i], way));
     }
-    return open;
+    return edge;
+  }
+  float openAt(vec3 place) { return 1.0 - smoothstep(0.72, 0.9, openEdge(place)); }
+  float openGlow(vec3 place) {
+    float glow = 0.0;
+    for (int i = 0; i < ${HUBS.length}; i++) {
+      if (uOpen[i].w <= 0.0) continue;
+      vec3 way = (place - uOpen[i].xyz) / uOpen[i].w;
+      glow = max(glow, 1.0 / (1.0 + 2.5 * dot(way, way)));
+    }
+    return glow;
+  }
+  vec3 openAside(vec3 place) {
+    for (int i = 0; i < ${HUBS.length}; i++) {
+      if (uOpen[i].w <= 0.0) continue;
+      float deeper = place.z / uOpen[i].z;
+      vec2 way = place.xy / deeper - uOpen[i].xy;
+      float edge = max(length(way) / openWide(uOpen[i], way), 0.001);
+      float after = pow(edge * edge * edge + ${(RIM ** 3).toFixed(3)}, 1.0 / 3.0);
+      place.xy = (uOpen[i].xy + way * after / edge) * deeper;
+    }
+    return place;
   }`;
 
 export interface Mind {
@@ -26,7 +57,9 @@ export interface Mind {
 }
 
 /** How wide a place opens, in the head's own size (the head is about one wide). */
-const WIDTH = 0.3;
+const WIDTH = 0.16;
+/** The networks lie a little inside the head, and so do the holes over them. */
+const INWARD = 0.1;
 /** One step of work is over in a moment; its place stays open long enough to be seen. */
 const STEP_S = 1.6;
 const OPENS = 4, CLOSES = 2.2;
@@ -63,7 +96,7 @@ export class OpenPlaces {
   follow(head: THREE.Object3D, camera: THREE.Camera): void {
     const size = this.place.setFromMatrixScale(head.matrixWorld).x;
     HUBS.forEach(({ pos }, i) => {
-      this.place.copy(pos).applyMatrix4(head.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+      this.place.lerpVectors(pos, BRAIN_CENTER, INWARD).applyMatrix4(head.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
       this.uOpen.value[i].set(this.place.x, this.place.y, this.place.z, this.open[i] * size);
     });
   }

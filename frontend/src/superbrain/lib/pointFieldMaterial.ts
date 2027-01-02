@@ -16,6 +16,10 @@ export const POINT_SPRITE_LUMINOUS_AREA = Math.PI / 2 * (
   + CORE_WEIGHT * CORE_WEIGHT / ((2 * CORE_POWER + 1) * (2 * CORE_POWER + 2))
 );
 
+/** The head has as much light for each pixel it covers, whatever its size and however many
+ *  dots a machine can draw: this much of what would fill it once. */
+export const HEAD_COVER = 0.06;
+
 export interface PointFieldUniformOverrides {
   uTime?: { value: number };
   uPostureColor?: { value: THREE.Color };
@@ -46,6 +50,8 @@ const VERTEX = /* glsl */ `
   uniform vec4 uDrops;       // words that fell into the root: place 0 root .. 1 outer ring, and light; twice
   attribute float aSize;
   attribute float aCortex;   // 1 sampled head, 0 fused cord; separate light allocation
+  attribute vec4 aRelief;    // away from the folded skin, and how high it lies there
+  attribute vec4 aThread;    // the way its thread runs, and which one from the furrow (0 none)
   attribute vec3 aColor;
   attribute vec3 aNormal;    // surface normal — breathe displaces along it
   attribute float aPhase;    // 0..2π per-point desync (shimmer + twinkle seed)
@@ -61,9 +67,28 @@ const VERTEX = /* glsl */ `
   varying float vAxis;       // raw normalized body axis (0 roots -> 1 cortex) for ignite weighting
   varying float vDrop;       // the light of a word on the ground
   varying float vShown;      // how much of a dot the eye gets: nothing of the head's far side
-  uniform float uHeadGain;   // the head's light: half its dots are hidden, and its furrows are dark
-  uniform float uHeadDot;    // size of the head's dots beside the cord's
+  uniform float uHeadGain;   // all light of the head
+  uniform vec4 uLamp;        // where its lamp stands, in the eye's space, and how bright it is
+  uniform vec4 uLight;       // light from everywhere, from the lamp, on the threads, at the edge
+  uniform float uSkin;       // the skin's light beside the threads'
+  uniform float uSwell;      // a lit dot is larger
+  uniform vec3 uHole;        // light on the rim, out of the furrows round it, and on the far wall
+  uniform vec2 uWave;        // a wave of light over the head: where its crest is, and how bright
   ${OPEN_GLSL}
+  // THE HEAD'S LIGHT: one lamp from above left. The folded skin turns to it or away, and a
+  // thread lights up only where the lamp stands square to it, as on a gilded etching: so the
+  // light runs along the folds whenever the head, the eye or the lamp moves.
+  float headLight(vec3 eye, float facing, float onThread) {
+    vec3 fold = normalize(normalMatrix * aRelief.xyz);
+    vec3 between = normalize(uLamp.xyz + eye);
+    float hollow = mix(0.1, 1.0, aRelief.w);
+    float body = (uLight.x + uLight.y * uLamp.w * pow(clamp((dot(fold, uLamp.xyz) + 0.15) / 1.15, 0.0, 1.0), 1.3)) * hollow;
+    vec3 way = normalMatrix * aThread.xyz;
+    float askew = dot(way / max(length(way), 0.001), between); // a smooth head has no threads
+    float etched = pow(max(1.0 - askew * askew, 0.0), 8.0) * pow(max(dot(fold, between), 0.0), 3.0) * hollow;
+    float edge = pow(1.0 - clamp(facing, 0.0, 1.0), 3.0);
+    return mix(uSkin * (1.6 * body + 0.3 * edge), body + uLight.z * uLamp.w * etched + uLight.w * edge, onThread);
+  }
   void main() {
     vColor = aColor;
     vCortex = aCortex;
@@ -104,17 +129,38 @@ const VERTEX = /* glsl */ `
     p.y += vDrop * 0.05 * uGround.z;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     vViewZ = -mv.z;
-    // THE HEAD IS SOLID: a dot on its far side is not drawn. Where it opens (openPlaces)
-    // it turns to glass: the outline stays, and one looks at its inner wall, lit by the
-    // network that works there.
-    float facing = dot(normalize(normalMatrix * aNormal), normalize(-mv.xyz));
-    float front = smoothstep(-0.05, 0.14, facing);
-    float solid = front * mix(0.45, 1.0, clamp(facing, 0.0, 1.0));
-    float glass = front * pow(1.0 - clamp(facing, 0.0, 1.0), 2.0) * 0.8
-      + smoothstep(0.05, -0.25, facing) * 0.34;
-    // While it streams in or dissolves there is no head yet to hide anything.
-    float whole = aCortex * smoothstep(0.55, 0.95, uArrival) * (1.0 - tr);
-    vShown = mix(1.0, mix(solid, glass, openAt(mv.xyz)) * uHeadGain, whole);
+    // THE HEAD IS SOLID: a dot on its far side is not drawn. Where it opens (openPlaces) the
+    // folds part like a curtain. Light from inside lies on the rim, shines out of the furrows
+    // round it and falls on the far wall.
+    float lit = 1.0;
+    vShown = 1.0;
+    if (aCortex > 0.5) {
+      vec3 eye = normalize(-mv.xyz);
+      float facing = dot(normalize(normalMatrix * aNormal), eye);
+      float onThread = step(0.004, aThread.w);
+      lit = headLight(eye, facing, onThread);
+      // A wave of light goes over the head, a little later on each thread.
+      float off = (position.z - uWave.x + aThread.w * 1.5) / 0.13;
+      lit *= 1.0 + uWave.y * exp(-off * off);
+      float shown = smoothstep(-0.05, 0.14, facing) * lit;
+      float edge = openEdge(mv.xyz);
+      if (edge < 4.0) {
+        if (facing > -0.05) {
+          mv.xyz = openAside(mv.xyz);
+          float after = openEdge(mv.xyz);      // bunched as much as *edge / after*
+          float rim = (after - 0.8) / 0.16, leak = (1.0 - aRelief.w) * exp(-2.5 * (after - 0.8));
+          shown = smoothstep(-0.05, 0.14, facing) * pow(edge / after, 0.6)
+            * (lit + (uHole.x * exp(-rim * rim) + uHole.y * leak) * (0.3 + 0.7 * onThread));
+        } else {
+          shown = smoothstep(0.05, -0.25, facing) * openAt(mv.xyz) * openGlow(mv.xyz) * uHole.z * (0.2 + 0.8 * onThread);
+        }
+      }
+      // While it streams in or dissolves there is no head yet to hide anything. Then it folds
+      // itself: the threads light up one after another, from the furrows to the ridges.
+      float whole = smoothstep(0.55, 0.95, uArrival);
+      shown *= mix(1.0, smoothstep(0.0, 0.25, whole * 1.25 - min(aThread.w * 14.0, 1.0)), onThread);
+      vShown = mix(1.0, shown * uHeadGain, whole * (1.0 - tr));
+    }
     if (vShown < 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
     // Weak, reference-normalized depth scaling: atten ~ 1 at the brain so points
     // stay a near-constant pixel size (the flat-poster read); never the runaway
@@ -126,7 +172,7 @@ const VERTEX = /* glsl */ `
     // shrinks to nothing as uSprayHide -> 1. (Operator call 2026-06-23.)
     float tailMask = smoothstep(uSprayBand * 0.25, uSprayBand, aBand);
     float sprayFactor = mix(1.0, tailMask, clamp(uSprayHide, 0.0, 1.0));
-    gl_PointSize = min(uSize * mix(1.0, uHeadDot, aCortex) * uViewportScale * aSize * uPixelRatio * atten * (1.0 + band * 0.2 + vDrop * 0.6) * vAlpha * sprayFactor, 64.0);
+    gl_PointSize = min(uSize * (1.0 + aCortex * uSwell * clamp(lit - 0.35, 0.0, 1.0)) * uViewportScale * aSize * uPixelRatio * atten * (1.0 + band * 0.2 + vDrop * 0.6) * vAlpha * sprayFactor, 64.0);
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -285,8 +331,13 @@ export function createPointFieldMaterial(overrides: PointFieldUniformOverrides =
     uniforms: {
       uTime: overrides.uTime ?? { value: 0 },
       uOpen: openPlaces.uOpen,
-      uHeadGain: { value: 2.5 },
-      uHeadDot: { value: 1.1 },
+      uHeadGain: { value: 4.5 },
+      uLamp: { value: new THREE.Vector4(-0.59, 0.59, 0.55, 1) },
+      uLight: { value: new THREE.Vector4(0.05, 0.7, 2.6, 0.6) },
+      uSkin: { value: 1.0 },
+      uSwell: { value: 1.0 },
+      uHole: { value: new THREE.Vector3(1.6, 0.5, 0.35) },
+      uWave: { value: new THREE.Vector2(-9, 0) },
       uPixelRatio: { value: 1.5 }, // set per-frame from the renderer DPR
       uRefDist: { value: 15.0 },   // ~ camera→brain distance (points-mode poster camera z)
       uSize: { value: 2.8 },       // finer puncta (poster's dense fine-dot read; pairs with the 200k+ count on the RTX 3050)
@@ -333,6 +384,6 @@ export function createPointFieldMaterial(overrides: PointFieldUniformOverrides =
     toneMapped: false,
     blending: THREE.AdditiveBlending,
   });
-  material.customProgramCacheKey = () => 'pointfield_v24';
+  material.customProgramCacheKey = () => 'pointfield_v25';
   return material;
 }

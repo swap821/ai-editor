@@ -6,8 +6,9 @@
 // nothing else moved meanwhile (measured 2026-12-28).
 import * as THREE from 'three';
 import { bodyColumnBounds } from './bodyEnvelope';
-import type { FoldPicture } from './cortexFolds';
-import { samplePointField, type PointFieldData } from './pointFieldSampler';
+import { pureRegionColor } from '../components/canvas/brainRegionColors';
+import { HEAD_LOW, HEAD_WIDE, type HeadDots } from './headDots';
+import { createSeededRandom, samplePointField, type PointFieldData } from './pointFieldSampler';
 import { SEGMENT_BOTTOM_Y } from './spineAnatomyData';
 import { BODY_AXIS_MAX, BODY_AXIS_MIN, buildSpinePoints } from './spinePointField';
 
@@ -21,7 +22,6 @@ interface Surface {
   position: Float32Array;
   normal: Float32Array | null;
   color: Float32Array | null;
-  uv: Float32Array | null;
 }
 
 export interface BeingWanted {
@@ -38,8 +38,8 @@ export interface BeingWanted {
 
 export interface BeingOrder extends Omit<BeingWanted, 'source'> {
   surfaces: Surface[];
-  /** The painted folds; the worker brings them. Without them the head is smooth. */
-  folds?: FoldPicture | null;
+  /** The head's own dots; the worker brings them. Without them the head is smooth. */
+  head?: HeadDots | null;
 }
 
 export interface BeingPoints extends PointFieldData {
@@ -62,13 +62,13 @@ export interface BeingPoints extends PointFieldData {
 const HEAD_SEED = 0x50494e54;
 const CORD_SEED = 0x5350494e;
 
-function plain(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined, size = 3): Float32Array | null {
+function plain(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined): Float32Array | null {
   if (!attribute) return null;
-  const values = new Float32Array(attribute.count * size);
+  const values = new Float32Array(attribute.count * 3);
   for (let i = 0; i < attribute.count; i++) {
-    values[i * size] = attribute.getX(i);
-    values[i * size + 1] = attribute.getY(i);
-    if (size > 2) values[i * size + 2] = attribute.getZ(i);
+    values[i * 3] = attribute.getX(i);
+    values[i * 3 + 1] = attribute.getY(i);
+    values[i * 3 + 2] = attribute.getZ(i);
   }
   return values;
 }
@@ -88,7 +88,6 @@ export function orderFor({ source, ...wanted }: BeingWanted): BeingOrder {
       position: plain(attributes.position)!,
       normal: plain(attributes.normal),
       color: plain(attributes.color),
-      uv: plain(attributes.uv, 2),
     });
   });
   return { ...wanted, surfaces };
@@ -100,7 +99,7 @@ function modelOf(surfaces: Surface[]): THREE.Object3D {
     const shape = new THREE.BufferGeometry();
     if (index) shape.setIndex(new THREE.BufferAttribute(index, 1));
     for (const [name, values] of Object.entries(arrays)) {
-      if (values) shape.setAttribute(name, new THREE.BufferAttribute(values, name === 'uv' ? 2 : 3));
+      if (values) shape.setAttribute(name, new THREE.BufferAttribute(values, 3));
     }
     const mesh = new THREE.Mesh(shape);
     mesh.matrixAutoUpdate = false;
@@ -110,10 +109,42 @@ function modelOf(surfaces: Surface[]): THREE.Object3D {
   return model;
 }
 
+/** Size of a pearl on a thread and of a dot of the skin, beside the cord's. */
+const PEARL = 1.05, SKIN = 1.15;
+
+/** The first *wanted* of the head's own dots: every thread, and as much skin as is left. */
+function headPoints(head: HeadDots, wanted: number): PointFieldData {
+  const count = Math.min(wanted, head.count);
+  const three = () => new Float32Array(count * 3), one = () => new Float32Array(count);
+  const all: PointFieldData = {
+    count, positions: three(), colors: three(), normals: three(), scatter: three(),
+    sizes: one(), phases: one(), speeds: one(), births: one(), bands: one(),
+    reliefs: new Int8Array(count * 4), threads: new Int8Array(count * 4),
+  };
+  const random = createSeededRandom(HEAD_SEED);
+  const at = new THREE.Vector3(), way = new THREE.Vector3(), color = new THREE.Color();
+  for (let i = 0; i < count; i++) {
+    at.fromArray(head.place, i * 3).multiplyScalar(HEAD_WIDE / 65535).addScalar(HEAD_LOW).toArray(all.positions, i * 3);
+    pureRegionColor(at, head.weave[i] / 255, color).toArray(all.colors, i * 3);
+    way.fromArray(head.out, i * 3).normalize().toArray(all.normals, i * 3);
+    way.set(random() - 0.5, random() - 0.5, random() - 0.5).normalize().toArray(all.scatter, i * 3);
+    all.reliefs.set(head.relief.subarray(i * 3, i * 3 + 3), i * 4);
+    all.reliefs[i * 4 + 3] = head.height[i] >> 1;
+    all.threads.set(head.along.subarray(i * 3, i * 3 + 3), i * 4);
+    all.threads[i * 4 + 3] = Math.min(127, head.lane[i]);
+    all.sizes[i] = head.lane[i] ? PEARL : SKIN;
+    all.phases[i] = random() * Math.PI * 2;
+    all.speeds[i] = 0.6 + random() * 0.8;
+    all.births[i] = random();
+    all.bands[i] = THREE.MathUtils.clamp((at.y - BODY_AXIS_MIN) / (BODY_AXIS_MAX - BODY_AXIS_MIN), 0, 1);
+  }
+  return all;
+}
+
 /** Concatenate two point-field datasets into one (brain first, then spine). */
 function mergeData(a: PointFieldData, b: PointFieldData): PointFieldData {
-  const joined = (x: Float32Array, y: Float32Array) => {
-    const all = new Float32Array(x.length + y.length);
+  const joined = <T extends Float32Array | Int8Array>(x: T, y: T): T => {
+    const all = new (x.constructor as new (length: number) => T)(x.length + y.length);
     all.set(x, 0);
     all.set(y, x.length);
     return all;
@@ -128,6 +159,8 @@ function mergeData(a: PointFieldData, b: PointFieldData): PointFieldData {
     scatter: joined(a.scatter, b.scatter),
     births: joined(a.births, b.births),
     bands: joined(a.bands, b.bands),
+    reliefs: joined(a.reliefs, b.reliefs),
+    threads: joined(a.threads, b.threads),
     count: a.count + b.count,
   };
 }
@@ -154,20 +187,22 @@ function withBreath(box: THREE.Box3): Bounds {
 }
 
 /** Every point of the being. Pure: the same order gives the same points. */
-export function computeBeingPoints({ kind, count, spineCount, spineScale: s, surfaces, folds }: BeingOrder): BeingPoints {
+export function computeBeingPoints({ kind, count, spineCount, spineScale: s, surfaces, head }: BeingOrder): BeingPoints {
   let data: PointFieldData;
   let cortexAnchor: Place | null = null;
   let cortexBounds: Bounds | null = null;
   let cortexSpriteArea = 0;
   let weld: Place | null = null;
+  let headCount = 0;
   // Where the cord ends and the root fan begins, in this field's space.
   let columnFloorY: number | null = null;
   if (kind === 'spine') {
     data = buildSpinePoints(count, CORD_SEED);
   } else {
     // aBand spans the FULL body axis so the flow band sweeps brain↔roots together.
-    const brain = samplePointField(
-      [{ object: modelOf(surfaces), share: 1, axisMin: BODY_AXIS_MIN, axisMax: BODY_AXIS_MAX, folds }], count, HEAD_SEED);
+    const brain = head ? headPoints(head, count) : samplePointField(
+      [{ object: modelOf(surfaces), share: 1, axisMin: BODY_AXIS_MIN, axisMax: BODY_AXIS_MAX }], count, HEAD_SEED);
+    headCount = brain.count;
     // Biased to the top half, so returning energy lands in the glowing head and
     // not in the lower brainstem.
     cortexAnchor = extremeCentroid(brain.positions, brain.count, false, 0.55);
@@ -196,11 +231,11 @@ export function computeBeingPoints({ kind, count, spineCount, spineScale: s, sur
     }
   }
   const cortexMask = new Uint8Array(data.count);
-  if (kind === 'brain') cortexMask.fill(1, 0, count);
+  cortexMask.fill(1, 0, headCount);
   const all = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
   all.computeBoundingSphere();
   return {
-    ...data, headCount: kind === 'brain' ? count : 0, cortexMask, cortexAnchor, cortexBounds, cortexSpriteArea, weld,
+    ...data, headCount, cortexMask, cortexAnchor, cortexBounds, cortexSpriteArea, weld,
     bodyBounds: withBreath(bodyColumnBounds(data.positions, columnFloorY)),
     sphere: { center: all.boundingSphere!.center.toArray(), radius: all.boundingSphere!.radius },
   };

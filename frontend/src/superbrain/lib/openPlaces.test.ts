@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { HUBS } from '../components/canvas/nodeLatticeData';
+import { BRAIN_CENTER, HUBS } from '../components/canvas/nodeLatticeData';
 import { OpenPlaces, type Mind } from './openPlaces';
 
 const at = (key: string) => HUBS.findIndex((hub) => hub.key === key);
@@ -35,9 +35,9 @@ describe('where the head opens', () => {
     places.tick(1 / 60, 0, mind({ thinking: true }), false);
     const first = places.open[at('CAUSAL')];
     expect(first).toBeGreaterThan(0);
-    expect(first).toBeLessThan(0.05);
+    expect(first).toBeLessThan(0.03);
     places.tick(1 / 60, 0, mind({ thinking: true }), true);
-    expect(places.open[at('CAUSAL')]).toBeGreaterThan(0.25);
+    expect(places.open[at('CAUSAL')]).toBeGreaterThan(0.15);
   });
 
   it('opens where a real step of work belongs, and closes again', () => {
@@ -66,7 +66,7 @@ describe('where the head opens', () => {
     expect(wide(places)).toEqual([]);
   });
 
-  it('follows the head and the eye, as wide as the head is large', () => {
+  it('follows the head and the eye, a little inside the head and as wide as the head is large', () => {
     const places = new OpenPlaces();
     places.tick(1, 0, mind({ thinking: true }), true);
     const head = new THREE.Object3D();
@@ -74,7 +74,7 @@ describe('where the head opens', () => {
     const camera = new THREE.PerspectiveCamera();
     camera.position.z = 10; camera.updateMatrixWorld();
     places.follow(head, camera);
-    const { pos } = HUBS[at('CAUSAL')];
+    const pos = HUBS[at('CAUSAL')].pos.clone().lerp(BRAIN_CENTER, 0.1);
     const [x, y, z, width] = places.uOpen.value[at('CAUSAL')].toArray();
     expect([x, y, z]).toEqual([expect.closeTo(1 + 2 * pos.x), expect.closeTo(2 + 2 * pos.y), expect.closeTo(3 + 2 * pos.z - 10)]);
     expect(width).toBeCloseTo(2 * places.open[at('CAUSAL')]);

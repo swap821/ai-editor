@@ -76,10 +76,15 @@ export function bodyLight(): BodyLight {
   return { drops: new Float32Array(4), voiceAt: -1 };
 }
 
+/** So long after a word of yours you still count as writing. */
+const WRITES_MS = 5000;
+
 let impulses: Impulse[] = [];
+let wordAt = -Infinity;
 
 export function sendImpulse(kind: ImpulseKind, startsAt: number = performance.now()): void {
   const now = startsAt;
+  if (kind === 'word') wordAt = now;
   impulses = impulses.filter((one) => now - one.startsAt < IMPULSES[one.kind].travelMs + DROP_MS);
   impulses.push({ kind, startsAt });
   if (impulses.length <= MAX_IMPULSES) return;
@@ -89,6 +94,12 @@ export function sendImpulse(kind: ImpulseKind, startsAt: number = performance.no
 
 export function clearImpulses(): void {
   impulses = [];
+  wordAt = -Infinity;
+}
+
+/** Whether you finished a word a moment ago. */
+export function writesNow(now: number = performance.now()): boolean {
+  return now - wordAt < WRITES_MS;
 }
 
 /** When the newest thing you sent reaches the being, or null. */

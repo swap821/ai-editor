@@ -1,6 +1,6 @@
 // frontend/src/superbrain/lib/spinePointField.ts
 import * as THREE from 'three';
-import type { PointFieldData } from './pointFieldSampler';
+import { smoothSkin, type PointFieldData } from './pointFieldSampler';
 import {
   SEGMENT_BOTTOM_Y,
   CORD_Z,
@@ -312,5 +312,5 @@ export function buildSpinePoints(count: number, seed: number): PointFieldData {
     );
   }
 
-  return { positions, colors, normals, sizes, phases, speeds, scatter, births, bands, count };
+  return { positions, colors, normals, sizes, phases, speeds, scatter, births, bands, ...smoothSkin(normals), count };
 }

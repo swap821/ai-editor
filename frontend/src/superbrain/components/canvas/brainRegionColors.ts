@@ -119,6 +119,82 @@ const smoothstep = (edge0: number, edge1: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
+const CENTER = new THREE.Vector3().addVectors(BRAIN_MIN, BRAIN_MAX).multiplyScalar(0.5);
+const HALF = new THREE.Vector3().subVectors(BRAIN_MAX, BRAIN_MIN).multiplyScalar(0.5);
+const frontal = new THREE.Color(), temporal = new THREE.Color(), occipital = new THREE.Color();
+/** The five regions' colours at the place last asked for, and how strong each is there. */
+const HUES = [frontal, REGION_PARIETAL, temporal, occipital, REGION_CEREBELLUM];
+const WEIGHTS = [0, 0, 0, 0, 0];
+
+/** Which regions meet at *v* (brain-group-local): fills HUES and WEIGHTS, gives their sum. */
+function regionsAt(v: THREE.Vector3): number {
+  // Normalized anatomical coordinates.
+  const az = (ANTERIOR_SIGN * (v.z - CENTER.z)) / HALF.z;        // -1 rear .. +1 front
+  const h = (v.y - BRAIN_MIN.y) / (BRAIN_MAX.y - BRAIN_MIN.y);   // 0 bottom .. 1 top
+
+  // Organic boundary wobble — two decorrelated fbm samples.
+  const n1 = fbm3(v.x * 7.0, v.y * 7.0, v.z * 7.0);
+  const n2 = fbm3(v.x * 5.0 + 93.7, v.y * 5.0 + 11.3, v.z * 5.0 + 57.9);
+  const azn = az + n1 * 0.34;
+  const hn = h + n2 * 0.22;
+
+  // Region weights (smooth, overlapping — blended, never hard-edged).
+  const lowRear = smoothstep(0.12, 0.55, -azn) * smoothstep(0.42, 0.12, hn);
+  // Height-damped so red owns the frontal FACE while the cyan crown keeps
+  // the dome (red never climbs over the top).
+  const wFrontal = smoothstep(0.22, 0.62, azn) * (1 - smoothstep(0.55, 0.85, hn) * 0.8);
+  // Ventral / stem coverage: anything near the underside leans deep violet
+  // (damped under the frontal lobe so the front underside stays warm).
+  const ventral = smoothstep(0.3, 0.04, hn) * (1 - wFrontal * 0.6);
+  const wCerebellum = lowRear * 1.4 + ventral * 1.1;
+  // Occipital boosted 1.6x so violet/magenta wins the rear quarter (the
+  // judges measured the rear silhouette reading green otherwise).
+  const wOccipital = smoothstep(0.0, 0.45, -azn) * (1 - lowRear * 0.85) * 1.6;
+  // Crown: no occipital damp + 1.4x so the top reads icy cyan, not pink.
+  // Rear-damped: the cyan crown is a top sliver — the rear-top belongs to
+  // the occipital violet.
+  const wParietal = smoothstep(0.46, 0.78, hn) * (1 - wFrontal * 0.45)
+    * (1 - smoothstep(0.1, 0.5, -azn) * 0.7) * 1.7;
+  // Temporal green confined to the mid-lateral zone.
+  const wTemporal = Math.max(
+    (1 - smoothstep(0.05, 0.45, Math.abs(azn))) * smoothstep(0.78, 0.3, hn),
+    0.02, // tiny floor keeps the total weight nonzero
+  );
+
+  // Intra-region gradients.
+  frontal.lerpColors(REGION_FRONTAL_EDGE, REGION_FRONTAL_CORE, smoothstep(0.1, 0.65, azn));
+  temporal.lerpColors(REGION_TEMPORAL, REGION_TEMPORAL_LIME, smoothstep(0.45, 0.18, hn));
+  // Magenta sits LOW-rear, violet at the top — reversed so the hot pink
+  // no longer bleeds into the cyan crown.
+  occipital.lerpColors(REGION_OCCIPITAL, REGION_OCCIPITAL_HOT, smoothstep(0.75, 0.25, hn));
+
+  // Sharpen region dominance: a linear blend of complementary hues makes
+  // mud (red + cyan = washed pink). The exponent pushes each vertex toward
+  // its strongest region while the fbm wobble keeps boundaries organic.
+  let total = 0;
+  [wFrontal, wParietal, wTemporal, wOccipital, wCerebellum].forEach((weight, i) => {
+    total += WEIGHTS[i] = Math.pow(weight, 1.85);
+  });
+  return total;
+}
+
+/** Luminance floor: no near-black region. */
+function notTooDark(out: THREE.Color): THREE.Color {
+  const lum = out.r * 0.2126 + out.g * 0.7152 + out.b * 0.0722;
+  if (lum >= REGION_LUMINANCE_FLOOR) return out;
+  return lum < 1e-4 ? out.copy(REGION_CEREBELLUM) : out.multiplyScalar(REGION_LUMINANCE_FLOOR / lum);
+}
+
+/**
+ * One region's own colour at *v*; *weave* (0 to 1) says which. Where two regions meet, dots
+ * of both lie side by side, as in a pointillist's painting, instead of mixing to grey.
+ */
+export function pureRegionColor(v: THREE.Vector3, weave: number, out: THREE.Color): THREE.Color {
+  let left = weave * regionsAt(v), region = 0;
+  while (region < 4 && left > WEIGHTS[region]) left -= WEIGHTS[region++];
+  return notTooDark(out.copy(HUES[region]));
+}
+
 /**
  * Bakes anatomical region colors into a vertex "color" attribute for every
  * unique geometry under `root`, plus an "objectPos" attribute holding the
@@ -128,15 +204,8 @@ const smoothstep = (edge0: number, edge1: number, v: number) => {
 export function applyRegionVertexColors(root: THREE.Object3D) {
   root.updateMatrixWorld(true);
 
-  const center = new THREE.Vector3().addVectors(BRAIN_MIN, BRAIN_MAX).multiplyScalar(0.5);
-  const halfExtents = new THREE.Vector3().subVectors(BRAIN_MAX, BRAIN_MIN).multiplyScalar(0.5);
-  const halfZ = halfExtents.z;
-  const spanY = BRAIN_MAX.y - BRAIN_MIN.y;
   const v = new THREE.Vector3();
   const out = new THREE.Color();
-  const frontal = new THREE.Color();
-  const temporal = new THREE.Color();
-  const occipital = new THREE.Color();
 
   // Unique geometries (clone(true) SHARES them across the brain / wireframe /
   // aura layers). GLB-authored color attributes are intentionally overwritten:
@@ -162,9 +231,9 @@ export function applyRegionVertexColors(root: THREE.Object3D) {
     const radii = new Float32Array(position.count);
     for (let i = 0; i < position.count; i++) {
       v.fromBufferAttribute(position, i).applyMatrix4(matrixWorld);
-      const rx = (v.x - center.x) / halfExtents.x;
-      const ry = (v.y - center.y) / halfExtents.y;
-      const rz = (v.z - center.z) / halfExtents.z;
+      const rx = (v.x - CENTER.x) / HALF.x;
+      const ry = (v.y - CENTER.y) / HALF.y;
+      const rz = (v.z - CENTER.z) / HALF.z;
       const radius = Math.sqrt(rx * rx + ry * ry + rz * rz);
       radii[i] = radius;
       radiusSum += radius;
@@ -189,71 +258,10 @@ export function applyRegionVertexColors(root: THREE.Object3D) {
       objectPositions[i * 3 + 1] = v.y;
       objectPositions[i * 3 + 2] = v.z;
 
-      // Normalized anatomical coordinates.
-      const az = (ANTERIOR_SIGN * (v.z - center.z)) / halfZ;        // -1 rear .. +1 front
-      const h = (v.y - BRAIN_MIN.y) / spanY;                        // 0 bottom .. 1 top
-
-      // Organic boundary wobble — two decorrelated fbm samples.
-      const n1 = fbm3(v.x * 7.0, v.y * 7.0, v.z * 7.0);
-      const n2 = fbm3(v.x * 5.0 + 93.7, v.y * 5.0 + 11.3, v.z * 5.0 + 57.9);
-      const azn = az + n1 * 0.34;
-      const hn = h + n2 * 0.22;
-
-      // Region weights (smooth, overlapping — blended, never hard-edged).
-      const lowRear = smoothstep(0.12, 0.55, -azn) * smoothstep(0.42, 0.12, hn);
-      // Height-damped so red owns the frontal FACE while the cyan crown keeps
-      // the dome (red never climbs over the top).
-      const wFrontal = smoothstep(0.22, 0.62, azn) * (1 - smoothstep(0.55, 0.85, hn) * 0.8);
-      // Ventral / stem coverage: anything near the underside leans deep violet
-      // (damped under the frontal lobe so the front underside stays warm).
-      const ventral = smoothstep(0.3, 0.04, hn) * (1 - wFrontal * 0.6);
-      const wCerebellum = lowRear * 1.4 + ventral * 1.1;
-      // Occipital boosted 1.6x so violet/magenta wins the rear quarter (the
-      // judges measured the rear silhouette reading green otherwise).
-      const wOccipital = smoothstep(0.0, 0.45, -azn) * (1 - lowRear * 0.85) * 1.6;
-      // Crown: no occipital damp + 1.4x so the top reads icy cyan, not pink.
-      // Rear-damped: the cyan crown is a top sliver — the rear-top belongs to
-      // the occipital violet.
-      const wParietal = smoothstep(0.46, 0.78, hn) * (1 - wFrontal * 0.45)
-        * (1 - smoothstep(0.1, 0.5, -azn) * 0.7) * 1.7;
-      // Temporal green confined to the mid-lateral zone.
-      const wTemporal = Math.max(
-        (1 - smoothstep(0.05, 0.45, Math.abs(azn))) * smoothstep(0.78, 0.3, hn),
-        0.02, // tiny floor keeps the total weight nonzero
-      );
-
-      // Intra-region gradients.
-      frontal.lerpColors(REGION_FRONTAL_EDGE, REGION_FRONTAL_CORE, smoothstep(0.1, 0.65, azn));
-      temporal.lerpColors(REGION_TEMPORAL, REGION_TEMPORAL_LIME, smoothstep(0.45, 0.18, hn));
-      // Magenta sits LOW-rear, violet at the top — reversed so the hot pink
-      // no longer bleeds into the cyan crown.
-      occipital.lerpColors(REGION_OCCIPITAL, REGION_OCCIPITAL_HOT, smoothstep(0.75, 0.25, hn));
-
-      // Sharpen region dominance: a linear blend of complementary hues makes
-      // mud (red + cyan = washed pink). The exponent pushes each vertex toward
-      // its strongest region while the fbm wobble keeps boundaries organic.
-      const pFrontal = Math.pow(wFrontal, 1.85);
-      const pParietal = Math.pow(wParietal, 1.85);
-      const pTemporal = Math.pow(wTemporal, 1.85);
-      const pOccipital = Math.pow(wOccipital, 1.85);
-      const pCerebellum = Math.pow(wCerebellum, 1.85);
-
-      const total = pFrontal + pParietal + pTemporal + pOccipital + pCerebellum;
-      out.setRGB(
-        (frontal.r * pFrontal + REGION_PARIETAL.r * pParietal + temporal.r * pTemporal +
-          occipital.r * pOccipital + REGION_CEREBELLUM.r * pCerebellum) / total,
-        (frontal.g * pFrontal + REGION_PARIETAL.g * pParietal + temporal.g * pTemporal +
-          occipital.g * pOccipital + REGION_CEREBELLUM.g * pCerebellum) / total,
-        (frontal.b * pFrontal + REGION_PARIETAL.b * pParietal + temporal.b * pTemporal +
-          occipital.b * pOccipital + REGION_CEREBELLUM.b * pCerebellum) / total,
-      );
-
-      // Luminance floor BEFORE cavity darkening — no near-black region blends.
-      const lum = out.r * 0.2126 + out.g * 0.7152 + out.b * 0.0722;
-      if (lum < REGION_LUMINANCE_FLOOR) {
-        if (lum < 1e-4) out.copy(REGION_CEREBELLUM);
-        else out.multiplyScalar(REGION_LUMINANCE_FLOOR / lum);
-      }
+      const total = regionsAt(v);
+      const mixed = (channel: 'r' | 'g' | 'b') => HUES.reduce((sum, hue, r) => sum + hue[channel] * WEIGHTS[r], 0) / total;
+      // BEFORE cavity darkening.
+      notTooDark(out.setRGB(mixed('r'), mixed('g'), mixed('b')));
 
       // AO-like cavity darkening: vertices that dip below the mean shell
       // radius (sulci) fall toward CAVITY_DARKEN; gyral crests stay bright.
@@ -279,10 +287,6 @@ export function applyRegionVertexColors(root: THREE.Object3D) {
 /*  is what upgrades "animated" to "sentient".                                 */
 /* -------------------------------------------------------------------------- */
 
-const WAVE_CENTER = new THREE.Vector3().addVectors(BRAIN_MIN, BRAIN_MAX).multiplyScalar(0.5);
-
-const WAVE_HALF = new THREE.Vector3().subVectors(BRAIN_MAX, BRAIN_MIN).multiplyScalar(0.5);
-
 export const WAVE_REGION_ANCHORS: { pattern: RegExp; origin: THREE.Vector3 }[] = [
   // Signal-flavored intake lands occipital (rear violet), archives temporal,
   // causal/graph work frontal, lattices on the parietal crown.
@@ -296,9 +300,9 @@ export function randomWaveOrigin(random: () => number): THREE.Vector3 {
   const theta = random() * TAU;
   const phi = Math.acos(2 * random() - 1);
   return new THREE.Vector3(
-    WAVE_CENTER.x + Math.sin(phi) * Math.cos(theta) * WAVE_HALF.x * 0.92,
-    WAVE_CENTER.y + Math.cos(phi) * WAVE_HALF.y * 0.92,
-    WAVE_CENTER.z + Math.sin(phi) * Math.sin(theta) * WAVE_HALF.z * 0.92,
+    CENTER.x + Math.sin(phi) * Math.cos(theta) * HALF.x * 0.92,
+    CENTER.y + Math.cos(phi) * HALF.y * 0.92,
+    CENTER.z + Math.sin(phi) * Math.sin(theta) * HALF.z * 0.92,
   );
 }
 
