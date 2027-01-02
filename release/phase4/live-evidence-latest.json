@@ -1,9 +1,9 @@
 {
   "schema": "phase4-live-evidence-v1",
-  "generated_at": "2027-01-02T17:08:12+00:00",
-  "tip_sha": "7d42269e45de656b844913093eb11d54647fa093",
+  "generated_at": "2027-01-02T17:34:26+00:00",
+  "tip_sha": "1cfd7f8f1191e22ee44372ba8a5a6792276d1f7a",
   "runner": "scripts/phase4_live_evidence.py",
-  "command": "C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 7d42269e45de656b844913093eb11d54647fa093",
+  "command": "C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 1cfd7f8f1191e22ee44372ba8a5a6792276d1f7a",
   "docker_available": true,
   "docker_note": "docker info exit 0",
   "proofs": [
@@ -82,7 +82,7 @@
       "name": "Secret Scanner",
       "passed": true,
       "command": "SecretScannerAuthority.scan_and_redact (read-only)",
-      "evidence": "owner=SecretScannerAuthority; real key detected=('OPENAI_API_KEY',) and absent from redacted output; ordinary prose not flagged"
+      "evidence": "owner=SecretScannerAuthority; real key detected=('OPENAI_API_KEY', 'HIGH_ENTROPY') and absent from redacted output; ordinary prose not flagged"
     },
     {
       "organ_id": 4,
@@ -138,14 +138,14 @@
       "name": "Staged Workspace Manager (construction)",
       "passed": true,
       "command": "StagedWorkspaceAuthority.stage+load real disk",
-      "evidence": "staged lease_id=5f26de3eacfb4c88b6e2723064c5a325 mission=mission-p4-14 workspace=C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-bbfvdkdb\\staged-root\\5f26de3eacfb4c88b6e2723064c5a325 baseline=6fc358b543368ecf\u2026"
+      "evidence": "staged lease_id=7a1cac21d3cc493799a06b0e0998520b mission=mission-p4-14 workspace=C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-lrmscaj3\\staged-root\\7a1cac21d3cc493799a06b0e0998520b baseline=6fc358b543368ecf\u2026"
     },
     {
       "organ_id": 21,
       "name": "Queen Council Orchestrator",
       "passed": true,
       "command": "QueenCouncilAuthority(runtime_root under AIOS_DATA_DIR/council_runtime)",
-      "evidence": "QueenCouncilAuthority constructed at C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-bbfvdkdb\\aios-data\\council_runtime\\phase4-21; deliberation_authority=DeliberationCouncilAuthority"
+      "evidence": "QueenCouncilAuthority constructed at C:\\Users\\kumar\\AppData\\Local\\Temp\\phase4-live-lrmscaj3\\aios-data\\council_runtime\\phase4-21; deliberation_authority=DeliberationCouncilAuthority"
     },
     {
       "organ_id": 22,
@@ -222,7 +222,7 @@
       "name": "Cloud Budget and Provider-Health Organ",
       "passed": true,
       "command": "ProviderHealthBudgetAuthority circuit open",
-      "evidence": "after 2 failures is_call_allowed=False snapshot=provider='ollama' reachable=True credential_valid=True rate_limited=False recent_failure_count=2 measured_latency_ms=None budget_remaining=None circuit_state='open' last_successful_call_at=None evaluated_at='2027-01-02T17:08:08+00:00'"
+      "evidence": "after 2 failures is_call_allowed=False snapshot=provider='ollama' reachable=True credential_valid=True rate_limited=False recent_failure_count=2 measured_latency_ms=None budget_remaining=None circuit_state='open' last_successful_call_at=None evaluated_at='2027-01-02T17:34:23+00:00'"
     },
     {
       "organ_id": 36,
@@ -285,7 +285,7 @@
       "name": "Provenance and Explanation Surface",
       "passed": true,
       "command": "PrivacyAuditTracker.record + reopen real SQLite",
-      "evidence": "rows_before=1 rows_after_reopen=1 durable_status={'durable': True, 'path': 'C:\\\\Users\\\\kumar\\\\AppData\\\\Local\\\\Temp\\\\phase4-live-bbfvdkdb\\\\organ50_privacy_audits.db', 'status': 'available', 'bytes': 16384, 'max_records': 50} db_bytes=16384"
+      "evidence": "rows_before=1 rows_after_reopen=1 durable_status={'durable': True, 'path': 'C:\\\\Users\\\\kumar\\\\AppData\\\\Local\\\\Temp\\\\phase4-live-lrmscaj3\\\\organ50_privacy_audits.db', 'status': 'available', 'bytes': 16384, 'max_records': 50} db_bytes=16384"
     },
     {
       "organ_id": 19,
@@ -299,14 +299,14 @@
       "name": "Observability and Health Organ",
       "passed": true,
       "command": "ObservabilityAuthority.health + TestClient GET /health",
-      "evidence": "/health status=ok version=0.1.0; authority.health={'trace': {'request_id': 'fc51f25d-404c-4b83-8180-e4928e1be3d9'}, 'logs': {'durable': False, 'reason': 'no durable log handler attached'}, 'metrics': {'status': 'available', 'collector': 'MetricsCollector'}}; Docker container log durability NOT claimed"
+      "evidence": "/health status=ok version=0.1.0; authority.health={'trace': {'request_id': '6aabf4e7-2248-471f-bcf6-3bd5d00a8052'}, 'logs': {'durable': False, 'reason': 'no durable log handler attached'}, 'metrics': {'status': 'available', 'collector': 'MetricsCollector'}}; Docker container log durability NOT claimed"
     },
     {
       "organ_id": 53,
       "name": "Installation, Configuration and Key Authority",
       "passed": true,
       "command": "InstallationConfigurationAuthority.rotate + reopen SQLite",
-      "evidence": "rotate persisted; state=ApiTokenRotationState(current_token_digest='8960e49616611feddc444dab8025ecaa459731f2920a722c1954a556862cfa8a', current_issued_at=1798909690.675003, previous_token_digest='d47cc2534bdaaa6990383b852bebbcbb02418db716fb803dd223e72f29df4924', previous_expires_at=1798909750.675003, retired=()); reopen_configured=True db_bytes=8192"
+      "evidence": "rotate persisted; state=ApiTokenRotationState(current_token_digest='87ce38b350c64a64d2b513be0644105033bdf064a395699ce239c053b4b475de', current_issued_at=1798911264.3245642, previous_token_digest='d47cc2534bdaaa6990383b852bebbcbb02418db716fb803dd223e72f29df4924', previous_expires_at=1798911324.3245642, retired=()); reopen_configured=True db_bytes=8192"
     },
     {
       "organ_id": 54,

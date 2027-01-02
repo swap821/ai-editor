@@ -4043,10 +4043,15 @@
         "description": "Phase 4 absolute live run on tip 7d42269e45de656b844913093eb11d54647fa093: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 7d42269e45de656b844913093eb11d54647fa093 exit=0; artifact=release/phase4/live-evidence-7d42269e45de.json; InstallationConfigurationAuthority.rotate + reopen SQLite => rotate persisted; state=ApiTokenRotationState(current_token_digest='8960e49616611feddc444dab8025ecaa459731f2920a722c1954a556862cfa8a', current_issued_at=1798909690.675003, previous_token_digest='d47cc2534bdaaa6990383b852bebbcbb02418db716fb803dd223e72f29df4924', previous_expires_at=1798909750.675003, retired=()); reopen_configured=True db_bytes=8192",
         "commit_sha": "7d42269e45de656b844913093eb11d54647fa093",
         "proof_level": "live"
+      },
+      {
+        "description": "Phase 4 absolute live run on tip 1cfd7f8f1191e22ee44372ba8a5a6792276d1f7a: command=C:\\Users\\kumar\\ai-editor\\.venv\\Scripts\\python.exe scripts/phase4_live_evidence.py --tip 1cfd7f8f1191e22ee44372ba8a5a6792276d1f7a exit=0; artifact=release/phase4/live-evidence-1cfd7f8f1191.json; InstallationConfigurationAuthority.rotate + reopen SQLite => rotate persisted; state=ApiTokenRotationState(current_token_digest='87ce38b350c64a64d2b513be0644105033bdf064a395699ce239c053b4b475de', current_issued_at=1798911264.3245642, previous_token_digest='d47cc2534bdaaa6990383b852bebbcbb02418db716fb803dd223e72f29df4924', previous_expires_at=1798911324.3245642, retired=()); reopen_configured=True db_bytes=8192",
+        "commit_sha": "1cfd7f8f1191e22ee44372ba8a5a6792276d1f7a",
+        "proof_level": "live"
       }
     ],
     "known_blockers": [],
-    "last_verified_sha": "7d42269e45de656b844913093eb11d54647fa093",
+    "last_verified_sha": "1cfd7f8f1191e22ee44372ba8a5a6792276d1f7a",
     "requires_live_evidence": false,
     "condition_verdicts": {
       "C1": "PASS \u2014 InstallationConfigurationAuthority class defined in production_entrypoints ['aios/domain/security/api_token.py', 'aios/infrastructure/security/api_token_store.py', 'aios/application/security/api_token_authority.py'] (Decision A / enforce_owner_attestation)",
