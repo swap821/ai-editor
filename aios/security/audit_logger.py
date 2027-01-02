@@ -631,6 +631,39 @@ def _check_tip_anchor(
     return True
 
 
+def _why_no_late_signature(conn: sqlite3.Connection) -> str:
+    """Why the unsigned entries must not be signed now; empty when they may be.
+
+    A late signature says "this entry is genuine", so the whole chain has to hold
+    first. An unsigned entry from a time when this ledger was signing already has
+    lost its signature: that is tampering, and a new one would hide it.
+    """
+    first_key = conn.execute("SELECT MIN(created_at) FROM audit_keys").fetchone()[0]
+    previous_hash = config.AUDIT_GENESIS_HASH
+    signing = False
+    for entry in conn.execute("SELECT * FROM tamper_audit_trail ORDER BY entry_id ASC"):
+        try:
+            version = int(entry["hash_version"])
+        except (IndexError, KeyError, TypeError):
+            version = 1  # as in verify_chain: a row from before the column
+        computed = compute_entry_hash(
+            previous_hash,
+            entry["timestamp"],
+            entry["actor"],
+            entry["action_payload"],
+            entry["security_zone"],
+            version=version,
+        )
+        if (entry["previous_hash"], entry["current_hash"]) != (previous_hash, computed):
+            return f"entry {entry['entry_id']} does not match the chain"
+        if entry["signature"]:
+            signing = True
+        elif signing or (first_key and entry["timestamp"] >= first_key):
+            return f"entry {entry['entry_id']} has lost its signature"
+        previous_hash = entry["current_hash"]
+    return ""
+
+
 class AuditLoggerAuthority:
     """Own the tamper-evident audit ledger (Decision A / organ 4).
 
@@ -1184,6 +1217,8 @@ class AuditLoggerAuthority:
         conn = _connect(self.db_path)
         signed_count = 0
         try:
+            if why := _why_no_late_signature(conn):
+                raise AuditError(f"No entry was signed: {why}.")
             rows = conn.execute(
                 "SELECT entry_id, previous_hash, timestamp, actor, action_payload, "
                 "       security_zone, current_hash "
@@ -1215,6 +1250,8 @@ class AuditLoggerAuthority:
                     signed_count,
                     sign_state.key_id,
                 )
+        except AuditError:
+            raise
         except Exception as exc:  # noqa: BLE001
             logger.error("Retroactive signing failed: %s", exc)
         finally:
